@@ -48,7 +48,7 @@
 </section>
 
 <style>
-  section { display: grid; align-content: start; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
   .rank { margin: 0; padding: 0; list-style: none; }
   .rank li + li { border-top: 1px solid var(--line); }
   .rank button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 12px; border: 0; background: none; color: var(--text); font: 500 14px/1.3 var(--body); text-align: left; cursor: pointer; }

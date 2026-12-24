@@ -111,7 +111,7 @@
   .tabs button[aria-selected='true'] { background: var(--surface-2); box-shadow: inset 0 -3px 0 var(--accent); color: var(--text); }
   .tabs button:focus-visible { outline-offset: -3px; }
 
-  .body { display: grid; gap: 14px; padding: 12px; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px; }
   .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 22px; margin: 0; }
   .rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 5px 10px; min-width: 0; }
   .rows dt { font: 700 14px/1.3 var(--body); }
@@ -120,7 +120,7 @@
   .rows .meter, .rows .why, .rows .do { grid-column: 1 / -1; }
   .rows .why { color: var(--muted); font: 500 13px/1.4 var(--body); }
 
-  .coach { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .coach { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
   .coach-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   .coach-ovr { font: 900 40px/.85 var(--display); font-variant-numeric: tabular-nums; }
   .coach-who p { display: grid; flex: 1; gap: 3px; min-width: 120px; margin: 0; }
@@ -133,7 +133,7 @@
   .coach li .cx-bar { grid-column: 1 / -1; }
   .coach .trust { grid-column: 1 / -1; }
 
-  .path { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .path { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
   .rungs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
   .rungs li { display: grid; place-items: center; min-height: 32px; border-bottom: 3px solid var(--line); color: var(--muted); font: 800 17px/1 var(--display); text-transform: uppercase; }
   .rungs li.been { border-bottom-color: var(--muted); color: var(--text); }
@@ -150,7 +150,7 @@
   .guide dd { margin: 0; color: var(--muted); font: 500 13px/1.45 var(--body); }
   .guide .here dt { color: var(--accent); }
 
-  .seasons { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .seasons { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
   .seasons li { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: 500 13px/1.3 var(--body); font-variant-numeric: tabular-nums; }
   .seasons li:last-child { border-bottom: 0; padding-bottom: 0; }
   .seasons span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

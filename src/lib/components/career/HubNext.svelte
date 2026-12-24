@@ -24,6 +24,8 @@
   /** Troféu do organizador, só em Major e Tier S. */
   export let trophy: { art: string; height: number } | null = null;
   export let heading: 'h1' | 'h2' = 'h2';
+  /** O botão preso embaixo no celular. Desligado quando o botão só leva para um lugar desta mesma página. */
+  export let dock = true;
 
   let button: HTMLElement | null = null;
   let docked = false;
@@ -62,7 +64,7 @@
   <slot name="report" />
 </section>
 
-{#if docked && cta && !cta.disabled}
+{#if dock && docked && cta && !cta.disabled}
   <div class="dock"><span>{title}</span><button type="button" class="cx-cta" on:click={cta.run}>{cta.label}</button></div>
 {/if}
 
@@ -77,7 +79,7 @@
   .mark b.long { font-size: 34px; line-height: 1; }
   .mark small { color: var(--muted); font: 600 12px/1.2 var(--body); font-variant-numeric: tabular-nums; }
 
-  .copy { display: grid; gap: 7px; min-width: 0; }
+  .copy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; }
   .title { margin: 0; font: 900 clamp(26px, 3vw, 44px)/.95 var(--display); letter-spacing: .003em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
   /* O ponto fica antes de cada item e é cortado no começo da linha: nunca sobra pendurado quando quebra. */
   .facts { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; overflow: clip; color: var(--muted); font: 500 14px/1.35 var(--body); list-style: none; }
@@ -95,7 +97,8 @@
 
   .trophy { --w: 72px; width: var(--w); height: calc(var(--fh) / 320 * var(--w)); max-height: 104px; background: var(--sheet) 0 0 / calc(var(--w) * 24) 100% no-repeat; }
 
-  .act { display: grid; gap: 6px; width: 252px; }
+  .act { display: grid; gap: 6px; min-width: 252px; }
+  .act .main { white-space: nowrap; }
   .act .cx-btn { border-color: transparent; background: transparent; color: var(--muted); }
   .warn { margin: 0; color: var(--accent-2); font: 700 13px/1.35 var(--body); }
   .status { grid-column: 1 / -1; margin: 0; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font: 600 14px/1.4 var(--body); }
@@ -108,7 +111,7 @@
   }
 
   @media (max-width: 1100px) {
-    .act { width: 216px; }
+    .act { min-width: 216px; }
     .act .main { padding-inline: 10px; font-size: 20px; }
     .next { gap: 10px 16px; }
   }
@@ -125,8 +128,8 @@
     .strength { font-size: 13px; }
     .bars { display: none; }
     .trophy { display: none; }
-    .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; width: auto; }
-    .act .main { flex: 1 1 180px; font-size: 22px; }
+    .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+    .act .main { flex: 1 1 180px; font-size: 22px; white-space: normal; }
     .act .cx-btn { flex: 0 1 auto; min-height: 52px; border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); color: var(--text); }
     .warn { flex: 1 1 100%; }
 

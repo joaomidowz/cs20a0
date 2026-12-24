@@ -116,7 +116,7 @@
 </section>
 
 <style>
-  .week { display: grid; container-type: inline-size; }
+  .week { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
   .meter { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 600 13px/1.2 var(--body); }
   .meter b { color: var(--text); font-weight: 800; }
   .pips { display: flex; gap: 3px; }

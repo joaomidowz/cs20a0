@@ -33,6 +33,8 @@
   .nums b { color: var(--text); }
   .gold { color: var(--gold); font-weight: 700; }
   .links { display: flex; gap: 16px; }
+  /* No celular os links ocupam a linha deles: a área de toque de 44px invade a folga do painel em vez de abrir um vão. */
+  @media (max-width: 760px) { .links { flex: 1 0 100%; gap: 24px; margin-block: -8px -12px; } }
   .place-Campeão { --place: var(--gold); }
   .place-Vice { --place: var(--vice); }
   .place-Semis { --place: var(--semi); }

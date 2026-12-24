@@ -36,7 +36,7 @@ describe('Central do jogador no celular', () => {
     const next = hub('HubNext.svelte');
     expect(next.match(/class="cx-cta main"/g)).toHaveLength(1);
     expect(next).toContain('docked = !entry.isIntersecting && entry.boundingClientRect.top < 0;');
-    expect(next).toContain('{#if docked && cta && !cta.disabled}');
+    expect(next).toContain('{#if dock && docked && cta && !cta.disabled}');
     expect(next).toContain('  .dock { display: none; }');
   });
 
@@ -77,8 +77,8 @@ describe('Central do jogador no celular', () => {
 describe('ao vivo sem corte no celular', () => {
   it('a faixa ao vivo quebra linha e o chip do rival encolhe com reticências', () => {
     const block = lastPhoneBlock(source(PAGE));
-    expect(block).toContain('.live-strip { flex-wrap: wrap; gap: 8px 10px; }');
-    expect(block).toContain('.live-strip strong { flex: 1 1 140px; }');
+    expect(block).toContain('.live-strip { flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding-block: 6px 12px; }');
+    expect(block).toContain('.live-strip strong { flex: 1 0 100%; order: 1; }');
     expect(block).toContain('.rival-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }');
   });
 

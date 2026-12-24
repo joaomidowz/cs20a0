@@ -44,7 +44,7 @@
 </section>
 
 <style>
-  section { display: grid; align-content: start; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
   .news, .lines { margin: 0; padding: 0; list-style: none; }
   .news li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 9px 12px; }
   .news li + li, .lines li + li { border-top: 1px solid var(--line); }

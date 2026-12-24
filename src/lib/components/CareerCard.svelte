@@ -138,7 +138,7 @@
   .r-superstar { --r: #2de2ff; --r-ink: #8ff0ff; box-shadow: 0 0 18px rgb(45 226 255 / 12%); }
   .r-legend { --r: #ffcc55; --r-ink: #ffd97f; box-shadow: 0 0 20px rgb(255 204 85 / 14%); }
   .r-goat { --r: #e4ff3b; --r-ink: #efff8a; box-shadow: 0 0 22px rgb(215 239 82 / 18%); animation: goat-glow 2.8s ease-in-out infinite; }
-  :global(:root[data-theme='light']) .ccard { --r-ink: color-mix(in srgb, var(--r) 55%, var(--text)); }
+  :global(:root[data-theme='light']) .ccard { --r-ink: color-mix(in srgb, var(--r) 44%, var(--text)); }
   .ccard.me { border-width: 2px; border-color: var(--r); }
   .ccard:not(.r-common):hover, .ccard.me:hover { box-shadow: 0 10px 30px color-mix(in srgb, var(--r) 22%, transparent); }
   .ccard:has(.face:hover) { transform: translateY(-3px); }
@@ -308,6 +308,8 @@
   .size-lineup { container-type: inline-size; }
   .size-lineup .ovr { font-size: 44px; }
   .size-lineup .nick { font-size: 23px; }
+  /* Quem joga fora do idioma leva a etiqueta da call: na coluna estreita ela fica com o lugar da idade. */
+  @container (max-width: 172px) { .size-lineup .meta:has(.call) .age { display: none; } }
   @container (max-width: 135px) {
     .size-lineup .face { gap: 5px; padding: 8px 7px; }
     .size-lineup .ovr { font-size: 32px; }

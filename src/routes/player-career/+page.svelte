@@ -3,7 +3,7 @@
   // (modo controlado: o motor anda round a round e o feed/strip/placar são os componentes de sempre); no round
   // decisivo do mapa a simulação PARA e a decisão é sua — situação da matriz da sua função (decisions.ts),
   // 3 alternativas, edge na probabilidade e o RNG do motor decide o round. Estado local, sem servidor.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import '../../app.css';
   import Navbar from '$lib/components/Navbar.svelte';
   import { game } from '$lib/game/store';
@@ -28,7 +28,7 @@
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
-  import { climbGoal, countryPt, fieldStrength, indicatorsOf } from '$lib/components/career/hubView';
+  import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
   import { ATTR_LABEL, applyAgenda, applyCustomTraining, coachTalk, coachTalksLeft, type AgendaChip } from '$lib/game/playerCareer/agenda';
@@ -1101,6 +1101,8 @@
       // Nada esperando resposta: pode vir um dilema da semana (conflito real, no máximo 3 por temporada).
       if (!result.benched) career = rollDilemma(career, index + 1);
     }
+    // O resultado e o próximo passo ficam no topo da Central: volta para lá em vez de cair no meio da página.
+    void tick().then(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   }
 
   function closeEvent() {
@@ -1404,8 +1406,10 @@
     trust: life?.coachTrust ?? null, talksLeft
   } satisfies CoachView) : null;
   $: contractLine = career ? contractOf(career) : null;
+  /** Quanto você fala o idioma da call, em frase: "você é nativo", "seu nível é básico", "você não fala". */
+  const speaks = (fluency: number) => (fluency >= 100 ? 'você é nativo' : fluency > 0 ? `seu nível é ${fluencyLabel(fluency)}` : 'você não fala');
   $: callLine = langFit ? {
-    text: `Call em ${LANGUAGE_LABEL[langFit.language]}, você ${fluencyLabel(langFit.fluency)}${langFit.penalty ? `: −${langFit.penalty} de overall nos parceiros` : ''}`,
+    text: `Call em ${LANGUAGE_LABEL[langFit.language]}, ${speaks(langFit.fluency)}${langFit.penalty ? `: −${langFit.penalty} de overall nos parceiros` : ''}`,
     warn: langFit.penalty > 0,
     title: langFit.penalty ? 'As conversas também rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.' : 'Você fala o idioma da call.'
   } : null;
@@ -1425,11 +1429,12 @@
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
   $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
   $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
+  $: over = career && live && liveOver ? overOf(career, live, bracketPath) : null;
   $: report = career && !live && !career.pendingOffers ? reportOf(career, lastEventReport) : null;
 
   /** O topo da Central em cada fase: propostas na mesa, próximo campeonato, temporada fechando e entre temporadas. */
   function topOf(state: PlayerCareerState, entry: typeof currentEntry, field: typeof nextField, closing: boolean, waiting: boolean, pending: number, banner: string | null, pace: typeof nextPace, stage: MajorStageKey | null) {
-    const base = { strength: null, alt: null, status: banner, warn: null, trophy: null };
+    const base = { strength: null, alt: null, status: banner, warn: null, trophy: null, dock: !state.pendingOffers };
     if (state.pendingOffers) {
       const count = state.pendingOffers.length;
       return {
@@ -1453,7 +1458,7 @@
           ...(target ? [`Vale vaga no ${eventName(target)}`] : []),
           ...(entry.format === 'major' ? [stage ? `Vocês entram no ${STAGE_NAME[stage]}` : 'Sem vaga pelo ranking'] : [FORMAT_SHORT(entry)]),
           SERIES_SHORT(entry),
-          ...(entry.location ? [entry.location] : []),
+          ...(entry.location ? [placePt(entry.location)] : []),
           ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
         ],
         strength: entry.format === 'major' && !stage ? null : fieldStrength(field),
@@ -1473,10 +1478,33 @@
     }
     const count = eventsFor(state.orgId, state);
     return {
-      ...base, mark: { top: 'Temporada', big: String(state.seasonNumber), bottom: String(state.year) }, title: `${orgOf(state.orgId).name} em ${state.year}`,
+      ...base, status: null, mark: { top: 'Temporada', big: String(state.seasonNumber), bottom: String(state.year) }, title: `${orgOf(state.orgId).name} em ${state.year}`,
       facts: [teamTierLabel(currentLevelOf(state, state.orgId)), `${count} campeonatos pela frente`],
       cta: { label: 'Abrir temporada', run: openSeason }
     };
+  }
+
+  /** O campeonato acabou na sua frente: o mesmo topo da Central mostra onde você parou e fecha ele. */
+  function overOf(state: PlayerCareerState, event: NonNullable<typeof live>, path: typeof bracketPath) {
+    const entry = state.calendar?.[liveIndex];
+    const place = event.run.champion ? 'Campeão' : event.finished ? placementLabel(event.run.placement) : 'Você saiu';
+    const last = [...path].reverse().find((step) => step.score && step.opponent);
+    return {
+      mark: { top: 'Encerrado', big: PLACE_SHORT[place] ?? place, bottom: entry?.month ? `${MONTH_LABEL[entry.month - 1].toLowerCase()} ${state.year}` : String(state.year) },
+      title: eventName(entry?.name ?? 'Campeonato'),
+      facts: [eventTierLabel(entry?.tier, currentLevelOf(state, state.orgId)), ...(last ? [`${last.status === 'won' ? 'Venceu' : 'Perdeu'} ${last.score} ${last.status === 'won' ? 'contra' : 'para'} ${last.opponent}`] : [])],
+      status: event.finished ? null : 'O resto do campeonato roda sozinho quando você fechar.',
+      cta: { label: 'Fechar campeonato', run: closeEvent },
+      alt: event.run.tournament ? { label: liveStage ? 'Visão do Major' : 'Tabela e chave', run: () => { overviewOpen = true; } } : null
+    };
+  }
+
+  // Acabou a última série e você já leu a sua call: sobe para o resultado, que é onde está o próximo passo.
+  let overSeen = false;
+  $: if (!live) overSeen = false;
+  $: if (over && !overSeen && !callOutcome && !resolving && !clutch) {
+    overSeen = true;
+    void tick().then(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   }
 
   /** O último campeonato: o que acabou de fechar ou, depois de recarregar, o último já jogado do calendário. */
@@ -1509,7 +1537,7 @@
   }
 
   function teamRowsOf(bond: number | null, fit: typeof langFit): FactRow[] {
-    const language = fit ? [{ key: 'idioma', label: 'Idioma da call', value: LANGUAGE_LABEL[fit.language], tone: (fit.penalty ? 'bad' : 'good') as FactRow['tone'], meaning: fit.penalty ? `Você ${fluencyLabel(fit.fluency)}: os parceiros perdem ${fit.penalty} de overall em quadra. Cada campeonato ensina um pouco e a semana tem aulas.` : `Você ${fluencyLabel(fit.fluency)}. Nada se perde na call.` }] : [];
+    const language = fit ? [{ key: 'idioma', label: 'Idioma da call', value: LANGUAGE_LABEL[fit.language], tone: (fit.penalty ? 'bad' : 'good') as FactRow['tone'], meaning: fit.penalty ? `${speaks(fit.fluency).replace(/^./, (first) => first.toUpperCase())}: os parceiros perdem ${fit.penalty} de overall em quadra. Cada campeonato ensina um pouco e a semana tem aulas.` : `${speaks(fit.fluency).replace(/^./, (first) => first.toUpperCase())}. Nada se perde na call.` }] : [];
     return bond === null ? language : [
       { key: 'elenco', label: 'Elenco', value: String(bond), fill: bond, tone: toneOf(bond, (value) => value >= 70, (value) => value < 40), meaning: 'Relação média com os parceiros. Cada um com 70 ou mais rende +1 em quadra, com 85 rende +2; abaixo de 40, −1.' },
       ...language
@@ -1553,7 +1581,7 @@
 
   function goToOffers() {
     const panel = document.getElementById('propostas');
-    panel?.scrollIntoView({ block: 'start' });
+    panel?.scrollIntoView({ block: 'start', behavior: 'instant' });
     panel?.focus({ preventScroll: true });
   }
 </script>
@@ -1914,9 +1942,6 @@
                 <div class="note"><span>{lastLog.agingNote}</span></div>
               {/if}
             </section>
-            {#if lastLog.hltvTop?.length}
-              <CareerHltvTop year={lastLog.year} top={lastLog.hltvTop} rookie={lastLog.rookie ?? null} myRank={lastLog.hltvRank ?? null} myRating={lastLog.seasonRating} />
-            {/if}
           {/if}
 
           <section class="offers-panel" id="propostas" tabindex="-1" aria-label="Janela de mercado">
@@ -1935,7 +1960,7 @@
                   {#if offer.kind === 'loan'}<span class="ln">Contrato segue com a <b>{orgOf(career.orgId).name}</b>: você volta no fim da temporada</span>
                   {:else if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
                   {#if offer.buyoutUsd}<span class="ln">{offer.kind === 'sale' ? 'Pagou a multa' : 'Paga a sua multa'} de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
-                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · você {fluencyLabel(offerFluency)}</span>{/if}
+                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
                   <span class="ln">Campeonatos <b>{eventsFor(offer.orgId, career)} / temporada</b></span>
                   <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
                 </button>
@@ -1962,20 +1987,20 @@
               {/if}
             </div>
           </section>
+          {#if lastLog?.hltvTop?.length}
+            <CareerHltvTop year={lastLog.year} top={lastLog.hltvTop} rookie={lastLog.rookie ?? null} myRank={lastLog.hltvRank ?? null} myRating={lastLog.seasonRating} />
+          {/if}
         {:else if live}
-          <div class="live-strip" class:done={liveOver}>
-            <span class="live-badge"><i></i>{liveOver ? 'ENCERRADO' : 'AO VIVO'}</span>
-            <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
-            {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
-            {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
-            <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
-          </div>
-          {#if liveOver}
-            <div class="finish">
-              <p class="series">{live.run.champion ? 'Campeão' : live.finished ? placementLabel(live.run.placement) : 'Você saiu'}{live.finished ? '' : ' · o resto roda ao fechar'}</p>
-              <button class="cta" on:click={closeEvent}>Fechar campeonato</button>
-            </div>
+          {#if over}
+            <HubNext {...over} />
           {:else}
+            <div class="live-strip">
+              <span class="live-badge"><i></i>AO VIVO</span>
+              <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
+              {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
+              {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
+              <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
+            </div>
             <div class="run-controls">
               <div class="speed-group">
                 <span>Velocidade</span>
@@ -2157,7 +2182,7 @@
         <div class="standing"><HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} /></div>
         <aside class="flank" aria-label="Temporada e mundo">
           {#if career.calendar}
-            <HubCalendar entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => (entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel))} nameOf={eventName} placeOf={(entry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null)} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
+            <HubCalendar paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => (entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel))} nameOf={eventName} placeOf={(entry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null)} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
           {/if}
           <HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} />
         </aside>
@@ -2230,7 +2255,7 @@
         </header>
         <h2 class="display event-title" id="event-title">{eventName(sheetEntry.name)}</h2>
         <p class="event-where">
-          {[sheetEntry.month ? MONTH_FULL[sheetEntry.month - 1] : null, sheetEntry.location, sheetEntry.organizer].filter(Boolean).join(' · ')}
+          {[sheetEntry.month ? MONTH_FULL[sheetEntry.month - 1] : null, sheetEntry.location ? placePt(sheetEntry.location) : null, sheetEntry.organizer].filter(Boolean).join(' · ')}
           {#if sheetEntry.note}<span class="event-tag">Retorno</span>{/if}
           {#if !sheetEntry.result}<span class="event-tag soft">{currentEntry?.index === eventSheet ? 'Próximo a jogar' : 'Ainda vai acontecer'}</span>{/if}
         </p>
@@ -2892,7 +2917,7 @@
               <span class="label" class:up={offer.orgLevel < currentLevel}>{offer.orgLevel < currentLevel ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === currentLevel ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`}</span>
               <b class="display">{offer.orgName}</b>
               <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
-                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · você {fluencyLabel(offerFluency)}</span>{/if}
+                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
               {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
               {#if offer.buyoutUsd}<span class="ln">Paga a sua multa de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
               <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
@@ -2958,7 +2983,7 @@
     font-family: var(--body);
   }
   /* No claro, os três tons do jogo um passo mais escuros: texto pequeno passa de 4,5:1 também em cima de --surface-2. */
-  :global(:root[data-theme='light']) .page { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1f63b8; --t: #8a5a00; }
+  :global(:root[data-theme='light']) .page { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --danger: #b4231c; --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1f63b8; --t: #8a5a00; }
   .page :global(button) { border-radius: 0; }
   .display { margin: 0; font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .9; }
   .eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 12px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; }
@@ -2980,6 +3005,7 @@
   .secondary-btn.small { min-height: 34px; padding: 0 8px; font-size: 12px; letter-spacing: .04em; }
   .danger-btn { min-height: 44px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line)); background: transparent; color: var(--danger); font: 700 13px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
   .danger-btn:hover, .danger-btn.solid { background: var(--danger); color: #140404; border-color: var(--danger); }
+  :global(:root[data-theme='light']) .danger-btn:hover, :global(:root[data-theme='light']) .danger-btn.solid { color: #fff; }
   .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
   .page :global(button:focus-visible), .page :global(a:focus-visible), .page :global(input:focus-visible), .page :global(select:focus-visible), .page :global(summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -3448,8 +3474,8 @@
   .offer .label { margin: 0; }
   .offer .label.up { color: var(--accent); }
   .offer > b { font-size: 28px; overflow-wrap: break-word; }
-  .offer .ln { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 14px; }
-  .offer .ln b { color: var(--text); text-align: right; }
+  .offer .ln { color: var(--muted); font-size: 14px; }
+  .offer .ln b { color: var(--text); }
   .offer .ln b.accent { color: var(--accent); }
   .offer.stay { border-style: dashed; }
 
@@ -3459,14 +3485,10 @@
   .live-tag-tier { margin-left: auto; padding: 4px 8px; border: 1px solid var(--line); color: var(--muted); font: 800 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
   .live-badge { display: inline-flex; align-items: center; gap: 7px; color: var(--danger); font: 900 12px/1 var(--body); letter-spacing: .14em; white-space: nowrap; }
   .live-badge i { width: 8px; height: 8px; background: var(--danger); animation: pulse 1.2s infinite; }
-  .live-strip.done { border-color: var(--line); background: var(--surface-2); }
-  .live-strip.done .live-badge { color: var(--muted); }
-  .live-strip.done .live-badge i { background: var(--muted); animation: none; }
   .chip-note { display: inline-block; margin: 0; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 12px/1.3 var(--body); letter-spacing: .06em; text-transform: uppercase; }
   .run-controls { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .speed-group { display: grid; gap: 6px; }
   .speed-group > span { color: var(--muted); font: 800 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
-  .finish { display: grid; gap: 0; }
   .series { margin: 0; font: 900 32px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 
   /* Round decisivo: a decisão dentro do placar */
@@ -3755,9 +3777,10 @@
   .evo-skills li b { font-variant-numeric: tabular-nums; text-align: right; }
   @media (max-width: 520px) { .evo-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } .evo-skills li { grid-template-columns: 80px minmax(0, 1fr) 70px; } }
   @media (max-width: 680px) {
-    /* Ao vivo no celular: AO VIVO e o nome do campeonato na primeira linha; o rival e o botão da tabela embaixo. */
-    .live-strip { flex-wrap: wrap; gap: 8px 10px; }
-    .live-strip strong { flex: 1 1 140px; }
+    /* Ao vivo no celular: AO VIVO e o botão da tabela na primeira linha; o nome do campeonato e o rival embaixo. */
+    .live-strip { flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding-block: 6px 12px; }
+    .live-strip strong { flex: 1 0 100%; order: 1; }
+    .rival-chip { order: 2; }
     .rival-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     /* Sala de troféus: abas com 44px de toque (quebram em duas linhas). */
     .room-tabs button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 10px; }

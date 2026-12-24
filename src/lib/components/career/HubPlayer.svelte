@@ -53,7 +53,7 @@
 </div>
 
 <style>
-  .you { display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .you { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; }
 
   .evo { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: 600 13px/1.2 var(--body); text-align: left; cursor: pointer; }
   .evo b { flex: 1; min-width: 0; color: var(--text); font-weight: 700; }
