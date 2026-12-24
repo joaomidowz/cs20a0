@@ -8,7 +8,8 @@ import rawProspects from '$lib/data/cs/career-prospects.game.json';
 import { applyAging } from '../career/aging';
 import { createSeededRng } from '../simulation';
 import { regionOf } from './calendar';
-import { announcedRetirementYear, calibration, coreCountryOf, initialBenches, initialFreeAgents, keepsIdentity, memberBirthYear, memberCatalogOverall, memberNick, memberRoles, ORG_BASE_POWER, sceneOrgById, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
+import { announcedRetirementYear, calibration, coreCountryOf, isAgeEstimated, keepsIdentity, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, REAL_ONLY_LEVEL, sceneOrgById, withEstimates, type SceneOrg, type SceneRosterMember } from './data';
+import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRealSceneStart, usesRealScene, type StartScene } from './startScene';
 import type { CareerMember } from './engine';
 
 export interface SceneTransfer {
@@ -27,6 +28,8 @@ export interface SceneRetirement {
   nick: string;
   orgName: string;
   age: number;
+  /** A idade é estimada (o nascimento real não é conhecido): a tela não mostra como fato. */
+  ageEstimated?: boolean;
   /** Quem entrou no lugar (subiu de um time de baixo ou da base). */
   replacement: string;
 }
@@ -153,7 +156,7 @@ function withVeteranGap(season: number, rosters: Map<string, SceneRosterMember[]
   if (cached) return cached;
   const year = yearOfSeason(season);
   const adjusted = new Map([...rosters].map(([id, roster]) => [id, roster.map((member) => {
-    const born = memberBirthYear(member);
+    const born = memberBornFor(member);
     if (born === null || member.overall === undefined) return member;
     const gap = veteranGap(year - born);
     return gap > 0 ? { ...member, overall: Math.max(40, member.overall - gap) } : member;
@@ -171,6 +174,20 @@ export const ANNOUNCED_RETIRE_CHANCE = 0.7;
 /** Chance de pendurar na virada da temporada: nada antes dos 33, sobe 12 pontos por ano, certo aos 38. */
 export const npcRetireChance = (age: number): number => (age >= 38 ? 1 : age >= 33 ? 0.15 + (age - 33) * 0.12 : 0);
 
+/** Teto do jogador inventado com a regra "só gente real" ligada: ele nunca sai do Tier C, então não vira craque lá. */
+export const INVENTED_CEILING = 76;
+
+/** Jogador inventado (vaga sem jogador real ou jovem criado pelo mundo): do Tier B para cima ele não joga. */
+export const isInvented = (member: SceneRosterMember): boolean => Boolean(member.generated);
+
+/** Nascimento de quem é inventado e não tem data: fixo pelo nick (17 a 24 anos em 2026). */
+export const inventedBorn = (seed: string, nick: string): number => 2026 - (17 + Math.floor(createSeededRng(`${seed}:born:${nick.toLowerCase()}`)() * 8));
+
+/** Com a regra "só gente real", o veterano real do Tier B e do Tier C estica a carreira (é a cena semiprofissional): a
+ *  mesma régua, 3 anos depois. No Tier S e no Tier A ela não muda. */
+export const LOWER_TIER_EXTRA_YEARS = 3;
+export const realRetireChance = (age: number, level: number): number => npcRetireChance(level >= 3 ? age - LOWER_TIER_EXTRA_YEARS : age);
+
 const SYLLABLES = ['ka', 'zo', 'ri', 'vex', 'lu', 'dra', 'ny', 'xo', 'ten', 'mi', 'zer', 'ko', 'sa', 'fy', 'ru', 'ghost', 'nik', 'lo', 'bru', 'tz'];
 
 const rollNick = (rng: () => number) => {
@@ -180,15 +197,15 @@ const rollNick = (rng: () => number) => {
 
 /** Jovem da base que sobe para fechar o elenco (nick gerado; jogador fictício do mundo da carreira). O nick nunca
  *  repete o de alguém em `taken` (todos os elencos da virada): a busca e as vagas acham o jogador pelo nick. */
-function prospect(rng: () => number, country: string | null, role: string | null, year: number, level: number, dev: Map<string, MemberDev>, taken: Set<string>): SceneRosterMember {
+function prospect(rng: () => number, country: string | null, role: string | null, year: number, level: number, dev: Map<string, MemberDev>, taken: Set<string>, real = false): SceneRosterMember {
   let nick = rollNick(rng);
   for (let tries = 0; tries < 8 && taken.has(nick.toLowerCase()); tries += 1) nick = rollNick(rng);
   while (taken.has(nick.toLowerCase())) nick += String(Math.floor(rng() * 9) + 1);
   taken.add(nick.toLowerCase());
-  const member: SceneRosterMember = { nick, country, birthDate: `${year - 18}-06-01`, roles: role ? [role] : [], catalogBaseId: null, prospect: true };
+  const member: SceneRosterMember = { nick, country, birthDate: `${year - 18}-06-01`, roles: role ? [role] : [], catalogBaseId: null, prospect: true, ...(real ? { generated: true } : {}) };
   // Começa abaixo da faixa do time que o subiu; o teto é sorteado (pode estourar ou travar).
   const overall = Math.max(45, (ORG_BASE_POWER[Math.min(4, level)] ?? 66) - 4 - Math.round(rng() * 6));
-  dev.set(memberKey(member), { overall, potential: Math.min(97, overall + headroom(18, rng)), rate: 0.9 + rng() * 0.3 });
+  dev.set(memberKey(member), { overall, potential: Math.min(real ? INVENTED_CEILING : 97, overall + headroom(18, rng)), rate: 0.9 + rng() * 0.3 });
   return { ...member, overall };
 }
 
@@ -225,6 +242,43 @@ const rulesV2 = (seed: string, season: number) => season >= (rulesStart.get(seed
 /** Jogadores do mundo que a sua carreira contratou (sem time → seu reserva ou seu time): o mundo não os oferece mais a
  *  ninguém a partir da temporada seguinte à contratação. */
 const careerTaken = new Map<string, string>();
+
+/**
+ * Times do Tier C que a sua carreira subiu, e desde que temporada (`orgId@temporada`): dali em diante neles também só
+ * joga gente real, como em todo time do Tier B para cima.
+ */
+const promotedOrgs = new Map<string, string>();
+function promotedIn(seed: string, season: number): Set<string> {
+  const signature = promotedOrgs.get(seed);
+  if (!signature) return new Set();
+  return new Set(signature.split('|').map((entry) => entry.split('@')).filter(([, since]) => Number(since) <= season).map(([orgId]) => orgId));
+}
+
+/** A página registra os times do Tier C que a carreira subiu (engine.ts, realOrgs). */
+export function registerPromotedOrgs(seed: string, since: Readonly<Record<string, number>>) {
+  const signature = Object.entries(since).map(([orgId, season]) => `${sceneOrgById.get(orgId)?.id ?? orgId}@${season}`).sort().join('|');
+  if ((promotedOrgs.get(seed) ?? '') === signature) return;
+  if (signature) promotedOrgs.set(seed, signature);
+  else promotedOrgs.delete(seed);
+  forgetWorld(seed);
+}
+
+/** A página registra a temporada do save em que a cena de agora (e a regra "só gente real") passa a valer; sem o campo,
+ *  desde a primeira. */
+export function registerRealScene(seed: string, from: number | undefined) {
+  if (setRealSceneStart(seed, from ?? 1)) forgetWorld(seed);
+}
+
+/** Em que times só joga gente real nesta temporada (nenhum, antes de a regra valer). */
+function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
+  if (!usesRealScene(seed, season)) return () => false;
+  const promoted = promotedIn(seed, season);
+  return (org) => org.level <= REAL_ONLY_LEVEL || promoted.has(org.id);
+}
+
+/** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
+export const worldStamp = (seed: string): string =>
+  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}`;
 
 /** Trocar a trava descarta os mundos e elencos guardados dessa seed. */
 function forgetWorld(seed: string) {
@@ -292,41 +346,320 @@ const swapIn = (roster: SceneRosterMember[], out: SceneRosterMember, incoming: S
 /** Os nicks de todos os elencos (minúsculos), para o jovem gerado não repetir ninguém. */
 const nicksOf = (rosters: Map<string, SceneRosterMember[]>) => new Set([...rosters.values()].flatMap((roster) => roster.map((member) => member.nick.toLowerCase())));
 
-/** O mundo da temporada 1: a cena coletada, com o teto oculto de cada um sorteado pela seed da carreira. */
-function baseWorld(seed: string): WorldSeason {
+/** O desenvolvimento de partida (2026) de todo jogador da cena: overall, teto oculto e ritmo, com rng por jogador (a ordem
+ *  não muda o de ninguém). */
+function startingDev(seed: string, scene: StartScene, rosters: Map<string, SceneRosterMember[]>, benches: Map<string, SceneRosterMember[]>, free: Array<{ member: SceneRosterMember; level: number }>, real: boolean): Map<string, MemberDev> {
   const dev = new Map<string, MemberDev>();
   const year = yearOfSeason(1);
-  const startBenches = initialBenches();
-  const startFree = initialFreeAgents();
-  // Quem começa sem time ganha o desenvolvimento na base do último nível dele (rng por jogador, como todo mundo).
-  for (const { member, level } of startFree) {
+  const add = (member: SceneRosterMember, base: number) => {
     const key = memberKey(member);
-    if (dev.has(key)) continue;
+    if (dev.has(key)) return;
     const rng = createSeededRng(`${seed}:dev:${key}`);
-    const born = memberBirthYear(member);
-    const overall = memberCatalogOverall(member) ?? Math.round(ORG_BASE_POWER[level] ?? 66);
-    dev.set(key, { overall, potential: Math.min(99, overall + headroom(born === null ? null : year - born, rng)), rate: 0.85 + rng() * 0.35 });
-  }
-  for (const org of sceneOrgs) {
-    const base = org.power ?? ORG_BASE_POWER[org.level] ?? 66;
-    // O banco ganha o mesmo desenvolvimento (rng por jogador: não mexe no de mais ninguém).
-    for (const member of [...org.roster, ...(startBenches.get(org.id) ?? [])]) {
-      const key = memberKey(member);
-      if (dev.has(key)) continue;
-      const rng = createSeededRng(`${seed}:dev:${key}`);
-      const born = memberBirthYear(member);
-      const overall = memberCatalogOverall(member) ?? Math.round(base);
-      dev.set(key, { overall, potential: Math.min(99, overall + headroom(born === null ? null : year - born, rng)), rate: 0.85 + rng() * 0.35 });
-    }
-  }
+    const born = memberBornFor(member);
+    const overall = memberCatalogOverall(member) ?? Math.round(base);
+    // Inventado não passa do teto do Tier C, onde ele vai jogar a vida toda.
+    dev.set(key, { overall, potential: Math.min(real && isInvented(member) ? INVENTED_CEILING : 99, overall + headroom(born === null ? null : year - born, rng)), rate: 0.85 + rng() * 0.35 });
+  };
+  // Quem começa sem time ganha o desenvolvimento na base do último nível dele.
+  for (const { member, level } of free) add(member, ORG_BASE_POWER[level] ?? 66);
+  for (const org of scene.orgs) for (const member of [...(rosters.get(org.id) ?? []), ...(benches.get(org.id) ?? [])]) add(member, org.power ?? ORG_BASE_POWER[org.level] ?? 66);
+  return dev;
+}
+
+/** O mundo da temporada 1: a cena coletada, com o teto oculto de cada um sorteado pela seed da carreira. */
+function baseWorld(seed: string): WorldSeason {
+  const real = usesRealScene(seed, 1);
+  const scene = sceneFor(seed, 1);
+  const startBenches = scene.benches();
+  const startFree = scene.freeAgents();
+  // Quem é inventado também tem idade (fixa pela seed): cresce até o teto do Tier C e um dia para.
+  const rosters = new Map(scene.orgs.map((org) => [org.id, real
+    ? org.roster.map((member) => (isInvented(member) && memberBornFor(member) === null ? { ...member, birthGuess: inventedBorn(seed, member.nick) } : member))
+    : org.roster]));
+  const dev = startingDev(seed, scene, rosters, startBenches, startFree, real);
   const withDev = (member: SceneRosterMember) => {
     const overall = dev.get(memberKey(member))?.overall;
     return overall === undefined || overall === member.overall ? member : { ...member, overall };
   };
   const benches = new Map([...startBenches].map(([orgId, members]) => [orgId, members.map((member) => ({ member: withDev(member), since: 1 }))]));
   const freeAgents = startFree.map(({ member, level }) => ({ member: withDev(member), since: 1, level }));
-  const rosters = new Map(sceneOrgs.map((org) => [org.id, org.roster]));
   return { rosters, contracts: signContracts(seed, 1, rosters, new Map(), true), benches, freeAgents, benchMoves: [], transfers: [], retirements: [], debuts: [], dev, previousOverall: new Map() };
+}
+
+/** O que uma virada do mundo carrega: a cena da temporada e quem pode jogar em cada time. */
+interface Turn {
+  season: number;
+  year: number;
+  scene: StartScene;
+  /** A regra "do Tier B para cima só gente real" já vale nesta temporada desta carreira. */
+  real: boolean;
+  /** Time em que só joga gente real: Tier S, A e B, e o Tier C que a sua carreira subiu. */
+  realOnly(org: SceneOrg): boolean;
+  /** Esse jogador pode jogar nesse time? (inventado, só no Tier C) */
+  allows(member: SceneRosterMember, org: SceneOrg): boolean;
+  /** O time mantém a cara dele (identidade da cena da temporada)? */
+  keeps(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[]): boolean;
+  /** Quantos reais ainda podem parar nesta virada sem faltar gente para as vagas do Tier B para cima. */
+  retireLeft: number;
+}
+
+/** O que a virada vai mudando enquanto preenche vagas. */
+interface Market {
+  rosters: Map<string, SceneRosterMember[]>;
+  benches: Map<string, BenchEntry[]>;
+  free: BenchEntry[];
+  dev: Map<string, MemberDev>;
+  taken: Set<string>;
+  moves: SceneBenchMove[];
+  rng: () => number;
+  /** O banco e os sem time se mexem nesta temporada? */
+  market: boolean;
+  /** Quem para nesta virada: ninguém contrata. */
+  leaving: Set<SceneRosterMember>;
+}
+
+const mainRoles = new WeakMap<SceneRosterMember, string | null>();
+/** A função principal do jogador (guardada: a virada pergunta milhares de vezes). */
+function mainRole(member: SceneRosterMember): string | null {
+  let role = mainRoles.get(member);
+  if (role === undefined) mainRoles.set(member, (role = memberRoles(member)[0] ?? null));
+  return role;
+}
+
+/** Quantos reais na ativa o mundo guarda para cada vaga do Tier B para cima: abaixo disso o veterano segue mais um ano
+ *  (o jogo não conhece todo jovem real que ainda vai aparecer, e a vaga dele não pode ir para um inventado). */
+export const REAL_RESERVE = 1.25;
+
+/** O real pode parar agora? Conta a parada. */
+function mayRetire(turn: Turn, member: SceneRosterMember): boolean {
+  if (!turn.real || isInvented(member)) return true;
+  if (turn.retireLeft <= 0) return false;
+  turn.retireLeft -= 1;
+  return true;
+}
+
+/**
+ * Preenche a vaga de `leaving` e devolve quem entrou (null: ninguém pode). No Tier C entra um real sem time ou nasce um
+ * inventado. Do Tier B para cima só entra gente real: do próprio banco, sem time ou de um time de baixo, que então preenche
+ * a vaga dele do mesmo jeito, até a corrente chegar no Tier C (é só lá que nasce inventado). Primeiro alguém da função que
+ * mantém a cara do time; sem ninguém, a função cede antes da identidade.
+ */
+function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRosterMember, filler: SceneRosterMember | null = null): SceneRosterMember | null {
+  const { rosters, rng } = market;
+  const roster = rosters.get(org.id) ?? [];
+  const role = memberRoles(leaving)[0] ?? null;
+  const put = (incoming: SceneRosterMember) => {
+    rosters.set(org.id, swapIn(roster, leaving, incoming));
+    return incoming;
+  };
+  const outside = market.market ? fromOutside(turn, org, roster, leaving, role, market.benches, market.free, market.moves) : null;
+  if (outside) {
+    market.free = market.free.filter((entry) => entry.member !== outside);
+    return put(outside);
+  }
+  if (!turn.realOnly(org)) {
+    // O inventado que estava acima do Tier C desce para esta vaga; senão nasce um jovem do país do núcleo do time.
+    if (filler && turn.keeps(org.id, roster, swapIn(roster, leaving, filler))) return put(filler);
+    return put(prospect(rng, coreCountryOf(org.id, roster, leaving.country, turn.scene.identity(org.id)), role, turn.year, org.level, market.dev, market.taken, true));
+  }
+  const can = (other: SceneRosterMember, sameRole: boolean) =>
+    !isInvented(other) && (!sameRole || !role || mainRole(other) === role) && !market.leaving.has(other) && !roster.includes(other);
+  // A identidade só olha o país de quem entra: uma conta por país basta para o mundo inteiro.
+  const byCountry = new Map<string | null, boolean>();
+  const keepsCore = (other: SceneRosterMember) => {
+    const country = nationOf(other);
+    let keeps = byCountry.get(country);
+    if (keeps === undefined) byCountry.set(country, (keeps = turn.keeps(org.id, roster, swapIn(roster, leaving, other))));
+    return keeps;
+  };
+  const take = (donor: SceneOrg, candidate: SceneRosterMember) => (fillSeat(turn, market, donor, candidate, filler) ? put(candidate) : null);
+  const below = turn.scene.orgs.filter((donor) => donor.level > org.level || (donor.level === org.level && !turn.realOnly(donor)));
+  // Um time sorteado um ou dois níveis abaixo, como sempre foi.
+  const near = below.filter((donor) => donor.level <= org.level + 2);
+  for (let tries = 0; tries < 6 && near.length; tries += 1) {
+    const donor = near[Math.floor(rng() * near.length)];
+    const candidate = (rosters.get(donor.id) ?? []).find((other) => can(other, true) && keepsCore(other));
+    if (candidate && take(donor, candidate)) return candidate;
+  }
+  // O sorteio não achou: o melhor de baixo (o nível mais perto primeiro); depois sem exigir a função; por fim, a identidade.
+  for (const [sameRole, sameCore] of [[true, true], [false, true], [true, false], [false, false]] as const) {
+    const options: Array<{ donor: SceneOrg; candidate: SceneRosterMember; power: number; away: number }> = [];
+    for (const donor of below) {
+      for (const candidate of rosters.get(donor.id) ?? []) {
+        if (!can(candidate, sameRole) || (sameCore && !keepsCore(candidate))) continue;
+        // Sem ninguém do país do núcleo, vem alguém da região do time antes de alguém de fora.
+        const away = sameCore || !nationOf(candidate) || regionOf(nationOf(candidate)) !== org.region ? 1 : 0;
+        options.push({ donor, candidate, power: strength(candidate, donor), away });
+      }
+    }
+    for (let tried = 0; tried < 12 && options.length; tried += 1) {
+      let best = 0;
+      for (let index = 1; index < options.length; index += 1) {
+        const [left, right] = [options[index], options[best]];
+        if ((left.away - right.away || left.donor.level - right.donor.level || right.power - left.power) < 0) best = index;
+      }
+      const [{ donor, candidate }] = options.splice(best, 1);
+      if (take(donor, candidate)) return candidate;
+    }
+    const free = market.market ? market.free.filter((entry) => can(entry.member, sameRole) && (!sameCore || keepsCore(entry.member))).sort((left, right) => strength(right.member, org) - strength(left.member, org))[0] : undefined;
+    if (!free) continue;
+    market.free = market.free.filter((entry) => entry !== free);
+    market.moves.push({ season: turn.season, nick: memberNick(free.member), kind: 'faSigned', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
+    return put(free.member);
+  }
+  return null;
+}
+
+/**
+ * Aposentadorias com a regra "só gente real": sorteia quem quer parar, deixa ir primeiro os mais velhos (até o limite
+ * que não esvazia as vagas do Tier B para cima) e preenche cada vaga com fillSeat. Antes disso, tira de cima quem não podia
+ * estar lá: o inventado de um save que acabou de entrar na regra ou do time do Tier C que você subiu.
+ */
+function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): BenchEntry[] {
+  const { rosters, rng } = market;
+  const { scene, season, year } = turn;
+  for (const org of scene.orgs) {
+    if (!turn.realOnly(org)) continue;
+    for (const member of [...(rosters.get(org.id) ?? [])]) if (isInvented(member)) fillSeat(turn, market, org, member, member);
+  }
+  // Depois da primeira virada ninguém mais "cobre" a vaga que a HLTV não listava: é o time dele.
+  if (season === 2) for (const [id, roster] of rosters) {
+    if (roster.some((member) => member.coverOf)) rosters.set(id, roster.map(({ coverOf: _coverOf, ...member }) => member));
+  }
+  const people = [...[...rosters.values()].flat(), ...[...market.benches.values()].flat().map((entry) => entry.member), ...market.free.map((entry) => entry.member)];
+  const seats = scene.orgs.filter((org) => turn.realOnly(org)).length * 5;
+  turn.retireLeft = Math.max(0, people.filter((member) => !isInvented(member)).length - Math.ceil(seats * REAL_RESERVE));
+  const wants: Array<{ org: SceneOrg; member: SceneRosterMember; age: number; announced: boolean }> = [];
+  for (const org of scene.orgs) for (const member of rosters.get(org.id) ?? []) {
+    const born = memberBornFor(member);
+    if (born === null) continue;
+    const age = year - born;
+    const announcedYear = announcedRetirementYear(member);
+    const announced = announcedYear !== null && year >= announcedYear;
+    const chance = isInvented(member) ? npcRetireChance(age) : realRetireChance(age, org.level);
+    if (rng() < (announced ? Math.max(ANNOUNCED_RETIRE_CHANCE, chance) : chance)) wants.push({ org, member, age, announced });
+  }
+  const stopping = wants.sort((a, b) => Number(b.announced) - Number(a.announced) || b.age - a.age).filter(({ member }) => mayRetire(turn, member));
+  for (const { member } of stopping) market.leaving.add(member);
+  for (const { org, member, age } of stopping) {
+    const replacement = fillSeat(turn, market, org, member);
+    if (!replacement) continue; // ninguém real para a vaga: ele joga mais um ano
+    retirements.push({ season, nick: memberNick(member), orgName: org.name, age, ...(isAgeEstimated(member) ? { ageEstimated: true } : {}), replacement: memberNick(replacement) });
+  }
+  return market.free;
+}
+
+/** Quem está na lista de transferências (com fonte, career-bench.game.json) é o primeiro a trocar de time: vai para um do
+ *  mesmo nível ou vizinho, trocado por alguém da função com a força mais parecida. */
+function moveListed(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>) {
+  const { scene, season } = turn;
+  for (const from of scene.orgs) for (const listed of [...(rosters.get(from.id) ?? [])]) {
+    if (!listed.transferListed) continue;
+    const { transferListed: _listed, ...player } = listed;
+    const fromRoster = rosters.get(from.id) ?? [];
+    const role = memberRoles(player)[0] ?? null;
+    const options = scene.orgs.flatMap((to) => {
+      if (to.id === from.id || Math.abs(to.level - from.level) > 1) return [];
+      const toRoster = rosters.get(to.id) ?? [];
+      return toRoster.filter((other) => !isInvented(other) && !other.transferListed && !moved.has(other.nick) && memberRoles(other)[0] === role
+        && turn.keeps(to.id, toRoster, swapIn(toRoster, other, player)) && turn.keeps(from.id, fromRoster, swapIn(fromRoster, listed, other)))
+        .map((partner) => ({ to, partner, gap: strength(player, from) - strength(partner, to) }));
+    }).filter(({ gap }) => gap >= 0).sort((a, b) => a.gap - b.gap).slice(0, 5); // ninguém solta um melhor por quem está à venda
+    const pick = options[Math.floor(rng() * options.length)];
+    if (!pick) { rosters.set(from.id, swapIn(fromRoster, listed, player)); continue; }
+    rosters.set(from.id, swapIn(fromRoster, listed, pick.partner));
+    rosters.set(pick.to.id, swapIn(rosters.get(pick.to.id) ?? [], pick.partner, player));
+    moved.add(player.nick);
+    moved.add(pick.partner.nick);
+    transfers.push({ season, nick: memberNick(player), fromId: from.id, fromName: from.name, toId: pick.to.id, toName: pick.to.name, swappedNick: memberNick(pick.partner) });
+  }
+}
+
+/**
+ * O mundo de um save que começou na cena de novembro, pronto para a primeira virada com a cena de agora. Nada do que ele
+ * jogou muda: os elencos dele seguem. Entram os times novos do ranking, os jogadores reais que o mundo dele não tinha (sem
+ * time, com a idade de hoje), as idades estimadas e a diferença que o rebalanceamento deu na carta de cada um. Os
+ * inventados ganham a marca; quem estiver do Tier B para cima perde a vaga na virada (realTurn).
+ */
+function adoptRealScene(seed: string, season: number, old: WorldSeason): WorldSeason {
+  const legacy = legacyScene();
+  const last = season - 1;
+  const known = new Set(PROSPECTS.map((kid) => kid.nick.toLowerCase()));
+  const start = [...legacy.orgs.flatMap((org) => org.roster), ...[...legacy.benches().values()].flat(), ...legacy.freeAgents().map((entry) => entry.member)];
+  for (const member of start) if (!member.generated) known.add(member.nick.toLowerCase());
+  const dev = new Map(old.dev);
+  const adopt = (member: SceneRosterMember): SceneRosterMember => {
+    const { catalogOverall: frozen, ...rest } = member;
+    const key = memberKey(member);
+    const current = dev.get(key);
+    if (isInvented(member) || !known.has(member.nick.toLowerCase())) {
+      if (current) dev.set(key, { ...current, potential: Math.max(current.overall, Math.min(INVENTED_CEILING, current.potential)) });
+      return { ...rest, generated: true, ...(memberBornFor(rest) === null ? { birthGuess: inventedBorn(seed, rest.nick) } : {}) };
+    }
+    const next = withEstimates(rest);
+    if (!current) return next;
+    const now = memberCatalogOverall(rest);
+    const delta = frozen !== undefined && now !== null ? now - frozen : 0;
+    const overall = Math.max(40, Math.min(99, current.overall + delta));
+    let potential = Math.max(overall, Math.min(99, current.potential + delta));
+    // Quem não tinha idade não crescia nem caía: agora tem (estimada) e ganha a folga dela.
+    if (memberBornFor(member) === null && memberBornFor(next) !== null) potential = Math.min(99, overall + headroom(yearOfSeason(last) - memberBornFor(next)!, createSeededRng(`${seed}:dev:${key}:idade`)));
+    dev.set(key, { ...current, overall, potential });
+    return { ...next, ...(next.overall !== undefined ? { overall } : {}) };
+  };
+  const seen = new Set<string>();
+  const enter = (member: SceneRosterMember) => { seen.add(member.nick.toLowerCase()); return member; };
+  const rosters = new Map<string, SceneRosterMember[]>();
+  for (const org of currentScene.orgs) {
+    const roster = old.rosters.get(org.id);
+    if (roster) rosters.set(org.id, roster.map((member) => enter(adopt(member))));
+  }
+  const benches = new Map([...old.benches].filter(([orgId]) => rosters.has(orgId)).map(([orgId, entries]) => [orgId, entries.map((entry) => ({ ...entry, member: enter(adopt(entry.member)) }))]));
+  const freeAgents = old.freeAgents.map((entry) => ({ ...entry, member: enter(adopt(entry.member)) }));
+  // Time que virou o mesmo de outro num rebrand: quem jogava nele fica sem time.
+  for (const org of legacy.orgs) if (!rosters.has(org.id)) for (const member of [...(old.rosters.get(org.id) ?? []), ...(old.benches.get(org.id) ?? []).map((entry) => entry.member)]) {
+    if (known.has(member.nick.toLowerCase()) && !seen.has(member.nick.toLowerCase())) freeAgents.push({ member: enter(adopt(member)), since: last, level: org.level });
+  }
+  // Os reais que o mundo dele não tinha, menos quem já parou nesta carreira, envelhecidos até a temporada passada.
+  const stopped = new Set<string>();
+  for (let at = 2; at <= last; at += 1) {
+    const world = sceneWorld(seed, at);
+    for (const entry of world.retirements) stopped.add(entry.nick.toLowerCase());
+    for (const move of world.benchMoves) if (move.kind === 'retired') stopped.add(move.nick.toLowerCase());
+  }
+  const base = currentScene.freeAgents();
+  const arrivals: Array<{ member: SceneRosterMember; level: number; orgId: string | null }> = [
+    ...currentScene.orgs.flatMap((org) => org.roster.map((member) => ({ member, level: org.level, orgId: rosters.has(org.id) ? null : org.id }))),
+    ...[...currentScene.benches()].flatMap(([orgId, members]) => members.map((member) => ({ member, level: currentScene.get(orgId)?.level ?? 3, orgId: null }))),
+    ...base.map(({ member, level }) => ({ member, level, orgId: null }))
+  ].filter(({ member }) => !isInvented(member) && !seen.has(member.nick.toLowerCase()) && !stopped.has(member.nick.toLowerCase())
+    && yearOfSeason(last) - (memberBornFor(member) ?? 2000) < 38);
+  const start2026 = startingDev(seed, currentScene, new Map(currentScene.orgs.map((org) => [org.id, org.roster])), currentScene.benches(), base, true);
+  let grown = new Map<string, MemberDev>();
+  for (const { member } of arrivals) grown.set(memberKey(member), start2026.get(memberKey(member))!);
+  const newcomers = arrivals.map(({ member }) => member);
+  for (let at = 2; at <= last; at += 1) grown = ageWorld(seed, at, new Map(), grown, newcomers);
+  const taken = new Set([...seen, ...newcomers.map((member) => member.nick.toLowerCase())]);
+  const byOrg = new Map<string, SceneRosterMember[]>();
+  for (const { member, level, orgId } of arrivals) {
+    if (seen.has(member.nick.toLowerCase())) continue;
+    enter(member);
+    const { coverOf: _coverOf, transferListed: _listed, ...rest } = member;
+    const entry = grown.get(memberKey(member));
+    if (entry) dev.set(memberKey(member), entry);
+    const ready = entry ? { ...rest, overall: entry.overall } : rest;
+    if (orgId) byOrg.set(orgId, [...(byOrg.get(orgId) ?? []), ready]);
+    else freeAgents.push({ member: ready, since: last, level });
+  }
+  // Os times novos: quem do elenco deles não está em outro time neste mundo, e a base para o resto.
+  const rng = createSeededRng(`${seed}:cena-nova:${season}`);
+  for (const org of currentScene.orgs) {
+    if (rosters.has(org.id)) continue;
+    const roster = byOrg.get(org.id) ?? [];
+    const open = org.roster.filter((member) => !roster.some((other) => sameNick(other, memberNick(member))));
+    rosters.set(org.id, [...roster, ...open.map((member) => prospect(rng, coreCountryOf(org.id, roster, org.country), memberRoles(member)[0] ?? null, yearOfSeason(last), 4, dev, taken, true))]);
+  }
+  return { ...old, rosters: new Map(currentScene.orgs.map((org) => [org.id, rosters.get(org.id)!])), benches, freeAgents, dev };
 }
 
 /** Um ano a mais para todo mundo: o motor de idade do jogador, com a forma da temporada sorteada (quem rende
@@ -342,7 +675,7 @@ function ageWorld(seed: string, season: number, rosters: Map<string, SceneRoster
       if (seen.has(key)) continue;
       seen.add(key);
       const current = dev.get(key);
-      const born = memberBirthYear(member);
+      const born = memberBornFor(member);
       if (!current || born === null) continue;
       const rng = createSeededRng(`${seed}:form:${season}:${key}`);
       const aged = applyAging({
@@ -371,7 +704,7 @@ const withOverall = (rosters: Map<string, SceneRosterMember[]>, dev: Map<string,
  *  vizinhos, olheiros e a vaga de quem cede o lugar a você dependem só da seed, então uma temporada não depende do
  *  resultado da outra (D6). Quem mostra o mundo na tela é que passa o nível de hoje (headlineTransfers). */
 export function sceneWorld(seed: string, season: number): WorldSeason {
-  const key = `${seed}:${season}:${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}`;
+  const key = `${seed}:${season}:${worldStamp(seed)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   if (season <= 1) {
@@ -379,7 +712,11 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     remember(key, base);
     return base;
   }
-  const previous = sceneWorld(seed, season - 1);
+  const real = usesRealScene(seed, season);
+  const scene = sceneFor(seed, season);
+  const before = sceneWorld(seed, season - 1);
+  // Save antigo entrando na cena de agora: o mundo que ele jogou até aqui segue, com os times e os jogadores reais novos.
+  const previous = real && !usesRealScene(seed, season - 1) ? adoptRealScene(seed, season, before) : before;
   const rosters = new Map([...previous.rosters].map(([id, roster]) => [id, [...roster]]));
   const rng = createSeededRng(`${seed}:world:${season}`);
   const transfers: SceneTransfer[] = [];
@@ -403,12 +740,30 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   };
   for (const [id, entries] of benches) benches.set(id, entries.map(refresh));
   freeAgents = freeAgents.map(refresh);
+  const realOnly = realOnlyIn(seed, season);
+  const turn: Turn = {
+    season, year, scene, real, realOnly,
+    keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
+    allows: (member, org) => !isInvented(member) || !realOnly(org),
+    retireLeft: Infinity
+  };
+  // Com a regra "só gente real", as promessas estreiam antes do mercado: quem perdeu a vaga para uma delas não some, fica
+  // sem time e pode ser contratado nesta mesma virada.
+  if (season === 2 && real) {
+    const displaced = placeProspects(turn, seed, rosters, dev, debuts, (nick) => {
+      const other = (entry: BenchEntry) => entry.member.nick.toLowerCase() !== nick.toLowerCase();
+      freeAgents = freeAgents.filter(other);
+      for (const [id, entries] of benches) if (!entries.every(other)) benches.set(id, entries.filter(other));
+    });
+    if (active) freeAgents = [...freeAgents, ...displaced];
+  }
   const taken = nicksOf(rosters);
   // Com o banco ligado, o jovem gerado também não pode repetir o nick de quem está no banco ou sem time.
-  if (contractsOn) for (const entry of [...[...benches.values()].flat(), ...freeAgents]) taken.add(entry.member.nick.toLowerCase());
+  if (contractsOn || real) for (const entry of [...[...benches.values()].flat(), ...freeAgents]) taken.add(entry.member.nick.toLowerCase());
   // 1) Aposentadorias: veterano sai; entra o melhor da mesma função de um time de baixo (só se o time mantém a
   //    identidade com ele dentro), e esse time sobe um jovem da base do país do núcleo dele.
-  for (const org of sceneOrgs) {
+  if (real) freeAgents = realTurn(turn, { rosters, benches, free: freeAgents, dev, taken, moves: benchMoves, rng, market: active, leaving: new Set() }, retirements);
+  else for (const org of scene.orgs) {
     for (const member of [...(rosters.get(org.id) ?? [])]) {
       const born = memberBirthYear(member);
       if (born === null) continue;
@@ -420,44 +775,47 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
       // O elenco de agora (pode já ter quem entrou no lugar de outro veterano nesta virada).
       const roster = rosters.get(org.id) ?? [];
       const role = memberRoles(member)[0] ?? null;
-      const donors = sceneOrgs.filter((candidate) => candidate.level === org.level + 1 || candidate.level === org.level + 2);
-      let replacement: SceneRosterMember | null = active ? fromOutside(org, roster, member, role, benches, freeAgents, benchMoves, season) : null;
+      const donors = scene.orgs.filter((candidate) => candidate.level === org.level + 1 || candidate.level === org.level + 2);
+      let replacement: SceneRosterMember | null = active ? fromOutside(turn, org, roster, member, role, benches, freeAgents, benchMoves) : null;
       if (replacement) freeAgents = freeAgents.filter((entry) => entry.member !== replacement);
       for (let tries = 0; tries < 6 && !replacement; tries += 1) {
         const donor = donors[Math.floor(rng() * donors.length)];
         if (!donor) break;
         const donorRoster = rosters.get(donor.id) ?? [];
-        const candidate = donorRoster.find((other) => (role ? memberRoles(other)[0] === role : true) && !roster.includes(other) && keepsIdentity(org.id, roster, swapIn(roster, member, other)));
+        const candidate = donorRoster.find((other) => (role ? memberRoles(other)[0] === role : true) && !roster.includes(other) && turn.keeps(org.id, roster, swapIn(roster, member, other)));
         if (!candidate) continue;
         replacement = candidate;
-        rosters.set(donor.id, swapIn(donorRoster, candidate, prospect(rng, coreCountryOf(donor.id, donorRoster, candidate.country), role, year, donor.level, dev, taken)));
+        rosters.set(donor.id, swapIn(donorRoster, candidate, prospect(rng, coreCountryOf(donor.id, donorRoster, candidate.country, scene.identity(donor.id)), role, year, donor.level, dev, taken)));
       }
-      replacement ??= prospect(rng, coreCountryOf(org.id, roster, member.country), role, year, org.level, dev, taken);
+      replacement ??= prospect(rng, coreCountryOf(org.id, roster, member.country, scene.identity(org.id)), role, year, org.level, dev, taken);
       rosters.set(org.id, swapIn(roster, member, replacement));
       retirements.push({ season, nick: memberNick(member), orgName: org.name, age, replacement: memberNick(replacement) });
     }
   }
   // 2) Na primeira virada, as promessas curadas estreiam na base da região (ou no time de referência real).
-  if (season === 2) placeProspects(seed, season, rosters, dev, debuts, year);
+  if (season === 2 && !real) placeProspects(turn, seed, rosters, dev, debuts);
   // 3) Olheiros: o jovem que estourou toma a vaga do mais fraco da mesma função um degrau acima.
-  promoteRisers(rng, rosters, transfers, season);
   const moved = new Set<string>();
-  for (let attempt = 0; attempt < TRANSFERS_PER_SEASON * 4 && transfers.length < TRANSFERS_PER_SEASON; attempt += 1) {
-    const from = sceneOrgs[Math.floor(rng() * sceneOrgs.length)];
+  if (real) moveListed(turn, rng, rosters, transfers, moved);
+  promoteRisers(turn, rng, rosters, transfers, moved);
+  // Com a regra "só gente real", quem o olheiro subiu não gasta o limite das trocas entre times.
+  const limit = TRANSFERS_PER_SEASON + (real ? transfers.length : 0);
+  for (let attempt = 0; attempt < TRANSFERS_PER_SEASON * 4 && transfers.length < limit; attempt += 1) {
+    const from = scene.orgs[Math.floor(rng() * scene.orgs.length)];
     const fromRoster = rosters.get(from.id) ?? [];
     const player = fromRoster[Math.floor(rng() * fromRoster.length)];
     if (!player || moved.has(player.nick)) continue;
     const role = memberRoles(player)[0] ?? null;
-    const targets = sceneOrgs.filter((org) => org.id !== from.id && Math.abs(org.level - from.level) <= 1);
+    const targets = scene.orgs.filter((org) => org.id !== from.id && Math.abs(org.level - from.level) <= 1);
     const to = targets[Math.floor(rng() * targets.length)];
     if (!to) continue;
     const toRoster = rosters.get(to.id) ?? [];
     const partner = toRoster.find((member) => !moved.has(member.nick) && (role ? memberRoles(member)[0] === role : !memberRoles(member).length));
-    if (!partner) continue;
+    if (!partner || !turn.allows(player, to) || !turn.allows(partner, from)) continue;
     // Os dois times mantêm a identidade contando o elenco DEPOIS da troca (3+ do país do núcleo, 3+ sul-americanos).
     const toAfter = swapIn(toRoster, partner, player);
     const fromAfter = swapIn(fromRoster, player, partner);
-    if (!keepsIdentity(to.id, toRoster, toAfter) || !keepsIdentity(from.id, fromRoster, fromAfter)) continue;
+    if (!turn.keeps(to.id, toRoster, toAfter) || !turn.keeps(from.id, fromRoster, fromAfter)) continue;
     // A coleta já lista alguns jogadores em dois elencos (trocas de 2026): nunca cria duplicata nova.
     if (toRoster.some((member) => member.nick === player.nick) || fromRoster.some((member) => member.nick === partner.nick)) continue;
     // Subir de nível exige ser o melhor dos dois; senão a troca não sai.
@@ -473,8 +831,8 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   if (active) {
     // 4a) Fim de contrato: quem terminou o contrato na temporada passada e o time não renovou vira free agent.
     const v2 = rulesV2(seed, season);
-    if (contractsOn) freeAgents = contractMarket(seed, season, year, rosters, previous.rosters, previous.contracts, benches, freeAgents, benchMoves, dev, taken, v2);
-    freeAgents = benchMarket(seed, season, year, rosters, benches, freeAgents, benchMoves, v2);
+    if (contractsOn) freeAgents = contractMarket(turn, seed, rosters, previous.rosters, previous.contracts, benches, freeAgents, benchMoves, dev, taken, v2);
+    freeAgents = benchMarket(turn, seed, rosters, benches, freeAgents, benchMoves, v2);
   }
   const previousOverall = new Map([...previous.dev].map(([memberId, entry]) => [memberId, entry.overall]));
   // 5) Contratos: quem segue no mesmo time mantém o dele; quem chegou (ou renovou) assina um novo nesta temporada.
@@ -517,7 +875,7 @@ function signContracts(seed: string, season: number, rosters: Map<string, SceneR
         contracts.set(key, before);
         continue;
       }
-      const born = memberBirthYear(member);
+      const born = memberBornFor(member);
       const years = npcContractYears(seed, key, season, born === null ? null : year - born);
       // Na cena de 2026 o contrato já está correndo: falta de 1 até a duração toda.
       const left = start ? 1 + Math.floor(createSeededRng(`${seed}:npc-contract-left:${key}`)() * years) : years;
@@ -532,10 +890,11 @@ function signContracts(seed: string, season: number, rosters: Map<string, SceneR
  * maioria das vezes; senão sai como free agent e o time põe no lugar o melhor sem time da função, alguém do banco ou um
  * jovem da base. Se ninguém mantém a identidade do time, ele renova.
  */
-function contractMarket(seed: string, season: number, year: number, rosters: Map<string, SceneRosterMember[]>, before: Map<string, SceneRosterMember[]>, contracts: Map<string, NpcContract>, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[], dev: Map<string, MemberDev>, taken: Set<string>, v2 = false): BenchEntry[] {
+function contractMarket(turn: Turn, seed: string, rosters: Map<string, SceneRosterMember[]>, before: Map<string, SceneRosterMember[]>, contracts: Map<string, NpcContract>, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[], dev: Map<string, MemberDev>, taken: Set<string>, v2 = false): BenchEntry[] {
+  const { season, year } = turn;
   const rng = createSeededRng(`${seed}:contract-market:${season}`);
   let free = [...freeAgents];
-  for (const org of sceneOrgs) {
+  for (const org of turn.scene.orgs) {
     const roster = rosters.get(org.id) ?? [];
     // Só quem já estava no time na temporada passada: quem chegou nesta virada assina contrato novo.
     const stayed = new Set((before.get(org.id) ?? []).map((member) => memberKey(member)));
@@ -546,25 +905,25 @@ function contractMarket(seed: string, season: number, year: number, rosters: Map
     for (const member of [...roster]) {
       const contract = contracts.get(memberKey(member));
       if (!contract || contract.orgId !== org.id || contract.until !== season - 1 || member.careerMade || !stayed.has(memberKey(member)) || core.has(member)) continue;
-      const born = memberBirthYear(member);
+      const born = memberBornFor(member);
       const age = born === null ? null : year - born;
       const chance = NPC_LEAVE_CHANCE + (member === weakest ? NPC_LEAVE_WEAKEST : 0) + (age !== null && age >= 30 ? NPC_LEAVE_VETERAN : 0);
       if (rng() >= chance) continue;
       const current = rosters.get(org.id) ?? [];
       const role = memberRoles(member)[0] ?? null;
-      const fits = (candidate: SceneRosterMember) => (role ? memberRoles(candidate)[0] === role : true) && keepsIdentity(org.id, current, swapIn(current, member, candidate));
+      const fits = (candidate: SceneRosterMember) => turn.allows(candidate, org) && (role ? memberRoles(candidate)[0] === role : true) && turn.keeps(org.id, current, swapIn(current, member, candidate));
       // O melhor sem time da função (do nível vizinho), depois o banco do próprio time, depois um jovem da base.
       // Quem acabou de ficar sem time nesta virada espera a próxima janela (nada de o mesmo time recontratar quem saiu).
-      const freeOne = free.filter((entry) => entry.since !== season && Math.abs((entry.level ?? org.level) - org.level) <= 1 && fits(entry.member)).sort((left, right) => strength(right.member, org) - strength(left.member, org))[0];
+      const freeOne = free.filter((entry) => entry.since !== season && Math.abs((entry.level ?? org.level) - org.level) <= 1 && fits(entry.member)).sort((left, right) => (turn.real ? Number(isInvented(left.member)) - Number(isInvented(right.member)) : 0) || strength(right.member, org) - strength(left.member, org))[0];
       const benchOne = (benches.get(org.id) ?? []).find((entry) => fits(entry.member));
       let incoming: SceneRosterMember | null = freeOne?.member ?? benchOne?.member ?? null;
       if (freeOne) free = free.filter((entry) => entry !== freeOne);
       else if (benchOne) benches.set(org.id, (benches.get(org.id) ?? []).filter((entry) => entry !== benchOne));
-      else {
-        const kid = prospect(rng, coreCountryOf(org.id, current, member.country), role, year, org.level, dev, taken);
+      else if (!turn.realOnly(org)) {
+        const kid = prospect(rng, coreCountryOf(org.id, current, member.country, turn.scene.identity(org.id)), role, year, org.level, dev, taken, turn.real);
         incoming = fits(kid) ? kid : null;
       }
-      if (!incoming) continue; // ninguém mantém a identidade: renova
+      if (!incoming) continue; // ninguém mantém a identidade (ou, do Tier B para cima, ninguém real livre): renova
       rosters.set(org.id, swapIn(current, member, incoming));
       free.push({ member, since: season, level: org.level });
       moves.push({ season, nick: memberNick(member), kind: 'contractEnd', orgId: org.id, orgName: org.name, swappedNick: memberNick(incoming) });
@@ -590,15 +949,18 @@ const FA_RETIRE_AGE = 30;
 const BENCH_LIMIT = 2;
 
 /** Na aposentadoria, o time olha primeiro para o próprio banco e depois para os sem time da mesma função. */
-function fromOutside(org: SceneOrg, roster: SceneRosterMember[], leaving: SceneRosterMember, role: string | null, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[], season: number): SceneRosterMember | null {
-  const fits = (entry: BenchEntry) => (role ? memberRoles(entry.member)[0] === role : true) && keepsIdentity(org.id, roster, swapIn(roster, leaving, entry.member));
+function fromOutside(turn: Turn, org: SceneOrg, roster: SceneRosterMember[], leaving: SceneRosterMember, role: string | null, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[]): SceneRosterMember | null {
+  const { season } = turn;
+  const fits = (entry: BenchEntry) => turn.allows(entry.member, org) && (role ? memberRoles(entry.member)[0] === role : true) && turn.keeps(org.id, roster, swapIn(roster, leaving, entry.member));
   const own = (benches.get(org.id) ?? []).find(fits);
   if (own) {
     benches.set(org.id, (benches.get(org.id) ?? []).filter((entry) => entry !== own));
     moves.push({ season, nick: memberNick(own.member), kind: 'promoted', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
     return own.member;
   }
-  const free = freeAgents.filter((entry) => Math.abs((entry.level ?? org.level) - org.level) <= 1).find(fits);
+  const options = freeAgents.filter((entry) => Math.abs((entry.level ?? org.level) - org.level) <= 1 && fits(entry));
+  // Com a regra "só gente real", o melhor real sem time vem antes de qualquer inventado.
+  const free = turn.real ? options.sort((left, right) => Number(isInvented(left.member)) - Number(isInvented(right.member)) || strength(right.member, org) - strength(left.member, org))[0] : options[0];
   if (!free) return null;
   moves.push({ season, nick: memberNick(free.member), kind: 'faSigned', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
   return free.member;
@@ -613,29 +975,31 @@ function fromOutside(org: SceneOrg, roster: SceneRosterMember[], leaving: SceneR
 const STAR_FREE_AGENT = 85;
 const STAR_FA_SIGN_CHANCE = 0.9;
 
-function benchMarket(seed: string, season: number, year: number, rosters: Map<string, SceneRosterMember[]>, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[], v2 = false): BenchEntry[] {
+function benchMarket(turn: Turn, seed: string, rosters: Map<string, SceneRosterMember[]>, benches: Map<string, BenchEntry[]>, freeAgents: BenchEntry[], moves: SceneBenchMove[], v2 = false): BenchEntry[] {
+  const { season, year, scene } = turn;
   const rng = createSeededRng(`${seed}:bench:${season}`);
   const ageOf = (member: SceneRosterMember) => {
-    const born = memberBirthYear(member);
+    const born = memberBornFor(member);
     return born === null ? null : year - born;
   };
   // O empurrão extra de quem está sem time só vale para quem já passou dos 30 (jovem sem time espera proposta).
   const retires = (member: SceneRosterMember, extra = 0) => {
     const age = ageOf(member);
-    return age !== null && rng() < Math.min(1, npcRetireChance(age) + (age >= FA_RETIRE_AGE ? extra : 0));
+    const stops = age !== null && rng() < Math.min(1, npcRetireChance(age) + (age >= FA_RETIRE_AGE ? extra : 0));
+    return stops && mayRetire(turn, member);
   };
   /** O titular mais fraco da função no time (e se a troca mantém a identidade dele). */
   const weakestFor = (orgId: string, member: SceneRosterMember) => {
-    const org = sceneOrgById.get(orgId);
+    const org = scene.get(orgId);
     const roster = rosters.get(orgId) ?? [];
     const role = memberRoles(member)[0] ?? null;
-    if (!org || roster.some((other) => sameNick(other, memberNick(member)))) return null;
+    if (!org || !turn.allows(member, org) || roster.some((other) => sameNick(other, memberNick(member)))) return null;
     // A vaga da mesma função; se o time não tem ninguém nela, disputa com quem não tem função definida na coleta.
     const sameRole = roster.filter((other) => (role ? memberRoles(other)[0] === role : true) && !other.careerMade);
     const same = sameRole.length ? sameRole : roster.filter((other) => !memberRoles(other).length && !other.careerMade);
     const weakest = [...same].sort((left, right) => strength(left, org) - strength(right, org))[0];
     if (!weakest || strength(member, org) < strength(weakest, org) + RECLAIM_MARGIN) return null;
-    return keepsIdentity(orgId, roster, swapIn(roster, weakest, member)) ? { org, roster, weakest } : null;
+    return turn.keeps(orgId, roster, swapIn(roster, weakest, member)) ? { org, roster, weakest } : null;
   };
   const bench = (orgId: string, member: SceneRosterMember) => benches.set(orgId, [...(benches.get(orgId) ?? []), { member, since: season }]);
   const signInto = (target: { org: SceneOrg; roster: SceneRosterMember[]; weakest: SceneRosterMember }, member: SceneRosterMember) => {
@@ -644,7 +1008,7 @@ function benchMarket(seed: string, season: number, year: number, rosters: Map<st
     moves.push({ season, nick: memberNick(target.weakest), kind: 'benched', orgId: target.org.id, orgName: target.org.name });
   };
   let free = [...freeAgents];
-  for (const org of sceneOrgs) {
+  for (const org of scene.orgs) {
     for (const entry of [...(benches.get(org.id) ?? [])]) {
       if (entry.since === season) continue; // acabou de chegar ao banco nesta virada
       const leave = () => benches.set(org.id, (benches.get(org.id) ?? []).filter((other) => other !== entry));
@@ -661,7 +1025,7 @@ function benchMarket(seed: string, season: number, year: number, rosters: Map<st
         continue;
       }
       if (rng() < SIGN_CHANCE) {
-        const targets = sceneOrgs.filter((other) => other.id !== org.id && Math.abs(other.level - org.level) <= 1);
+        const targets = scene.orgs.filter((other) => other.id !== org.id && Math.abs(other.level - org.level) <= 1);
         const pickTarget = targets[Math.floor(rng() * targets.length)];
         const target = pickTarget ? weakestFor(pickTarget.id, entry.member) : null;
         if (target) {
@@ -693,7 +1057,7 @@ function benchMarket(seed: string, season: number, year: number, rosters: Map<st
     if (rng() < (star ? STAR_FA_SIGN_CHANCE : FA_SIGN_CHANCE)) {
       const level = entry.level ?? 3;
       // Estrela sem time: os times de cima (do nível dele para cima) disputam; o primeiro em que ele é titular leva.
-      const targets = star ? sceneOrgs.filter((org) => org.level <= level + 1) : sceneOrgs.filter((org) => Math.abs(org.level - level) <= 1);
+      const targets = star ? scene.orgs.filter((org) => org.level <= level + 1) : scene.orgs.filter((org) => Math.abs(org.level - level) <= 1);
       const order = star ? [...targets].map((org) => ({ org, roll: rng() })).sort((left, right) => left.org.level - right.org.level || left.roll - right.roll).map((item) => item.org) : [];
       const pickTarget = star ? undefined : targets[Math.floor(rng() * targets.length)];
       const target = star ? order.map((org) => weakestFor(org.id, entry.member)).find(Boolean) ?? null : pickTarget ? weakestFor(pickTarget.id, entry.member) : null;
@@ -707,7 +1071,7 @@ function benchMarket(seed: string, season: number, year: number, rosters: Map<st
   }
   // Banco cheio (depois de todas as contratações da virada, que mandam o titular que perdeu a vaga para o banco): quem
   // está lá há mais tempo é dispensado.
-  for (const org of sceneOrgs) {
+  for (const org of scene.orgs) {
     const crowd = benches.get(org.id) ?? [];
     if (crowd.length <= BENCH_LIMIT) continue;
     const out = [...crowd].sort((left, right) => left.since - right.since).slice(0, crowd.length - BENCH_LIMIT);
@@ -721,8 +1085,13 @@ function benchMarket(seed: string, season: number, year: number, rosters: Map<st
 }
 
 /** As 19 promessas curadas entram no lugar do mais fraco da função num time da região (CCT/GC ou Challenger). */
-function placeProspects(seed: string, season: number, rosters: Map<string, SceneRosterMember[]>, dev: Map<string, MemberDev>, debuts: SceneDebut[], year: number) {
-  for (const kid of PROSPECTS) {
+function placeProspects(turn: Turn, seed: string, rosters: Map<string, SceneRosterMember[]>, dev: Map<string, MemberDev>, debuts: SceneDebut[], leaveOutside?: (nick: string) => void): BenchEntry[] {
+  const { season, year, scene } = turn;
+  const displaced: BenchEntry[] = [];
+  const playing = (kid: CuratedProspect) => [...rosters.values()].some((roster) => roster.some((member) => member.nick.toLowerCase() === kid.nick.toLowerCase()));
+  // Primeiro quem já joga na cena (vira promessa e não perde a vaga para outra promessa), depois quem estreia.
+  const kids = turn.real ? [...PROSPECTS].sort((a, b) => Number(playing(b)) - Number(playing(a))) : PROSPECTS;
+  for (const kid of kids) {
     const rng = createSeededRng(`${seed}:prospect:${kid.nick}`);
     // Já está na cena (gtw na RED Canids Academy, rkzinho no Players): vira promessa ali mesmo, sem cópia.
     const already = [...rosters].find(([, roster]) => roster.some((member) => member.nick.toLowerCase() === kid.nick.toLowerCase()));
@@ -755,12 +1124,13 @@ function placeProspects(seed: string, season: number, rosters: Map<string, Scene
       const sameRole = roster.filter((other) => memberRoles(other)[0] === kid.role);
       const options = (sameRole.length ? sameRole : roster).filter((other) => !isCurated(other));
       return [...options]
-        .sort((a, b) => (a.overall ?? memberCatalogOverall(a) ?? 0) - (b.overall ?? memberCatalogOverall(b) ?? 0))
-        .find((other) => keepsIdentity(org.id, roster, swapIn(roster, other, member)));
+        // A promessa real toma antes a vaga de um inventado (com a regra "só gente real").
+        .sort((a, b) => (turn.real ? Number(isInvented(b)) - Number(isInvented(a)) : 0) || (a.overall ?? memberCatalogOverall(a) ?? 0) - (b.overall ?? memberCatalogOverall(b) ?? 0))
+        .find((other) => turn.keeps(org.id, roster, swapIn(roster, other, member)));
     };
-    const reference = kid.referenceTeam ? sceneOrgs.find((org) => org.name.toLowerCase() === kid.referenceTeam!.toLowerCase() && org.level >= 3) : undefined;
+    const reference = kid.referenceTeam ? scene.orgs.find((org) => org.name.toLowerCase() === kid.referenceTeam!.toLowerCase() && org.level >= 3) : undefined;
     const regions = PROSPECT_REGION[kid.region] ?? ['eu'];
-    const pool = sceneOrgs.filter((org) => org.level >= 3 && org.level <= 4 && regions.includes(regionOf(org.country)));
+    const pool = scene.orgs.filter((org) => org.level >= 3 && org.level <= 4 && regions.includes(regionOf(org.country)));
     // O time de referência real primeiro; senão um sorteado da região e, se ele não pode, o próximo da lista.
     let org = reference && outIn(reference) ? reference : undefined;
     if (!org && pool.length) {
@@ -771,36 +1141,54 @@ function placeProspects(seed: string, season: number, rosters: Map<string, Scene
     const roster = rosters.get(org.id) ?? [];
     const out = outIn(org);
     if (!out) continue;
+    // Estava no banco ou sem time: sai de lá, para não ficar em dois lugares.
+    leaveOutside?.(kid.nick);
     // O teto sai da faixa do olheiro: nesta carreira ele pode virar estrela, ou parar no meio do caminho.
     const [low, high] = kid.potentialRange;
     const potential = low + Math.round(rng() * (high - low));
     dev.set(memberKey(member), { overall: kid.overall, potential, rate: kid.developmentRate });
     rosters.set(org.id, swapIn(roster, out, { ...member, overall: kid.overall }));
     debuts.push({ season, nick: kid.nick, orgId: org.id, orgName: org.name, age, overall: kid.overall });
+    if (!isInvented(out)) displaced.push({ member: out, since: season, level: org.level });
   }
+  return displaced;
 }
 
-/** Quem tem até 23 anos e já joga mais que o pior da função no degrau de cima sobe (até 10 por temporada). */
-function promoteRisers(rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], season: number) {
-  const byId = new Map(sceneOrgs.map((org) => [org.id, org]));
-  const year = yearOfSeason(season);
+/** Até quando o olheiro sobe alguém, e quantos por temporada. */
+const RISER_AGE = 23;
+const RISERS_PER_SEASON = 10;
+/** Com a regra "só gente real" não nasce craque inventado: quem sustenta o topo é o real que se destacou embaixo, então o
+ *  olheiro olha mais gente e até mais tarde. */
+const REAL_RISER_AGE = 27;
+/** Quantos sobem saindo de cada nível (do Tier S fora do top 8 até o Tier C), no máximo um por time: o top 8 não desmonta
+ *  de uma vez os times logo abaixo dele. */
+const REAL_RISERS_BY_LEVEL: Record<number, number> = { 1: 3, 2: 5, 3: 8, 4: 10 };
+
+/** O jovem que já joga mais que o pior da função no degrau de cima sobe. */
+function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>) {
+  const { season, year, scene } = turn;
+  const quota = { ...REAL_RISERS_BY_LEVEL };
+  const traded = new Set<string>();
+  const byId = new Map(scene.orgs.map((org) => [org.id, org]));
   const risers: Array<{ org: SceneOrg; member: SceneRosterMember }> = [];
   for (const [id, roster] of rosters) {
     const org = byId.get(id);
     if (!org || org.level === 0) continue;
     for (const member of roster) {
-      const born = memberBirthYear(member);
-      if (born !== null && year - born <= 23 && member.overall !== undefined) risers.push({ org, member });
+      const born = memberBornFor(member);
+      // Inventado não sobe do Tier C.
+      if (born !== null && year - born <= (turn.real ? REAL_RISER_AGE : RISER_AGE) && member.overall !== undefined && !(turn.real && isInvented(member))) risers.push({ org, member });
     }
   }
   risers.sort((a, b) => (b.member.overall ?? 0) - (a.member.overall ?? 0));
   let promoted = 0;
   for (const { org, member } of risers) {
-    if (promoted >= 10) break;
+    if (!turn.real && promoted >= RISERS_PER_SEASON) break;
+    if (turn.real && (!quota[org.level] || traded.has(org.id) || moved.has(member.nick))) continue;
     const role = memberRoles(member)[0];
     const fromRoster = rosters.get(org.id) ?? [];
     if (!fromRoster.includes(member)) continue;
-    const targets = sceneOrgs.filter((candidate) => candidate.level === org.level - 1);
+    const targets = scene.orgs.filter((candidate) => candidate.level === org.level - 1 && !traded.has(candidate.id));
     const offset = Math.floor(rng() * Math.max(1, targets.length));
     for (let index = 0; index < targets.length; index += 1) {
       const to = targets[(index + offset) % targets.length];
@@ -809,12 +1197,17 @@ function promoteRisers(rng: () => number, rosters: Map<string, SceneRosterMember
       if (!weakest || strength(member, org) < strength(weakest, to) + 2) continue;
       const toAfter = swapIn(toRoster, weakest, member);
       const fromAfter = swapIn(fromRoster, member, weakest);
-      if (!keepsIdentity(to.id, toRoster, toAfter) || !keepsIdentity(org.id, fromRoster, fromAfter)) continue;
+      if (!turn.allows(weakest, org) || !turn.keeps(to.id, toRoster, toAfter) || !turn.keeps(org.id, fromRoster, fromAfter)) continue;
       if (toRoster.some((other) => other.nick === member.nick) || fromRoster.some((other) => other.nick === weakest.nick)) continue;
       rosters.set(org.id, fromAfter);
       rosters.set(to.id, toAfter);
       transfers.push({ season, nick: memberNick(member), fromId: org.id, fromName: org.name, toId: to.id, toName: to.name, swappedNick: memberNick(weakest) });
       promoted += 1;
+      if (turn.real) {
+        quota[org.level] -= 1;
+        for (const id of [org.id, to.id]) traded.add(id);
+        for (const nick of [member.nick, weakest.nick]) moved.add(nick);
+      }
       break;
     }
   }
@@ -834,7 +1227,9 @@ const sameNick = (member: SceneRosterMember, nick: string) => memberNick(member)
 function seatMove(seed: string, seat: { orgId: string; nick: string; season?: number }): SeatMove | null {
   const season = Math.max(1, seat.season ?? 1);
   const world = sceneWorld(seed, season);
-  const from = sceneOrgById.get(seat.orgId);
+  const scene = sceneFor(seed, season);
+  const realOnly = realOnlyIn(seed, season);
+  const from = scene.get(seat.orgId);
   const leaving = from ? (world.rosters.get(from.id) ?? []).find((member) => sameNick(member, seat.nick)) : undefined;
   if (!from || !leaving) return null;
   const role = memberRoles(leaving)[0] ?? null;
@@ -842,13 +1237,15 @@ function seatMove(seed: string, seat: { orgId: string; nick: string; season?: nu
   const fromRoster = world.rosters.get(from.id) ?? [];
   const rng = createSeededRng(`${seed}:seat-move:${from.id}:${seat.nick.toLowerCase()}:${season}`);
   for (const level of [from.level, from.level + 1, from.level - 1]) {
-    const options = sceneOrgs.flatMap((org) => {
+    const options = scene.orgs.flatMap((org) => {
       if (org.id === from.id || org.level !== level) return [];
       const roster = world.rosters.get(org.id) ?? [];
       const weakest = roster.filter((member) => (role ? memberRoles(member)[0] === role : true)).sort((a, b) => strength(a, org) - strength(b, org))[0];
       if (!weakest || strength(weakest, org) >= power || roster.some((member) => sameNick(member, seat.nick))) return [];
       // Quem vem para o seu time no lugar dele também passa pela regra de identidade (dos dois lados).
-      const fits = keepsIdentity(org.id, roster, swapIn(roster, weakest, leaving)) && keepsIdentity(from.id, fromRoster, swapIn(fromRoster, leaving, weakest));
+      const fits = keepsIdentity(org.id, roster, swapIn(roster, weakest, leaving), scene.identity(org.id)) && keepsIdentity(from.id, fromRoster, swapIn(fromRoster, leaving, weakest), scene.identity(from.id));
+      // Do Tier B para cima só gente real, também nesta troca.
+      if ((isInvented(leaving) && realOnly(org)) || (isInvented(weakest) && realOnly(from))) return [];
       return fits ? [{ org, weakest }] : [];
     });
     if (!options.length) continue;
@@ -906,20 +1303,23 @@ export function placeCareerMembers(rosters: Map<string, SceneRosterMember[]>, me
   if (!active.length) return rosters;
   const next = new Map(rosters);
   for (const member of active) {
-    const id = sceneOrgById.get(member.orgId)?.id ?? member.orgId;
+    const id = next.has(member.orgId) ? member.orgId : sceneOrgById.get(member.orgId)?.id ?? member.orgId;
     const roster = next.get(id);
     const covered = roster?.[member.slot];
     if (!roster || !covered) continue;
     const roles = memberRoles(covered);
-    const made: SceneRosterMember = { nick: member.nick, country: member.country, birthDate: `${member.born}-07-01`, roles: roles.length ? roles : [member.role], catalogBaseId: null, prospect: null, overall: member.overall, careerMade: true };
+    const made: SceneRosterMember = { nick: member.nick, country: member.country, ...(member.bornEstimated ? { birthDate: null, birthGuess: member.born } : { birthDate: `${member.born}-07-01` }), roles: roles.length ? roles : [member.role], catalogBaseId: null, prospect: null, overall: member.overall, careerMade: true };
     next.set(id, roster.map((other, index) => (index === member.slot ? made : other)));
   }
   return next;
 }
 
+/** O id com que o time aparece nos elencos da temporada (um id antigo cai no time que ficou). */
+const rosterKey = (seed: string, season: number, orgId: string): string => sceneOrgIn(seed, season, orgId)?.id ?? orgId;
+
 /** O elenco do mundo do time na temporada (com as trocas das vagas, sem os membros da carreira). */
 export function worldRosterIn(seed: string, season: number, orgId: string): SceneRosterMember[] {
-  return agedSeatRostersOf(seed, season).get(sceneOrgById.get(orgId)?.id ?? orgId) ?? sceneOrgById.get(orgId)?.roster ?? [];
+  return agedSeatRostersOf(seed, season).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
 }
 
 /** A posição (índice no elenco) de um jogador do mundo no time, procurando da temporada `season` para trás: as trocas
@@ -948,6 +1348,12 @@ function seatRostersOf(seed: string, season: number): Map<string, SceneRosterMem
   const cached = bySeason.get(season);
   if (cached) return cached;
   const rosters = new Map(base);
+  const scene = sceneFor(seed, season);
+  const realOnly = realOnlyIn(seed, season);
+  const blocked = (member: SceneRosterMember, orgId: string) => {
+    const org = scene.get(orgId);
+    return isInvented(member) && org !== undefined && realOnly(org);
+  };
   const find = (nick: string) => [...rosters].find(([, roster]) => roster.some((member) => sameNick(member, nick)));
   for (const move of moves) {
     const leaving = find(move.nick);
@@ -960,7 +1366,9 @@ function seatRostersOf(seed: string, season: number): Map<string, SceneRosterMem
     const fromAfter = swapIn(fromRoster, player, standIn);
     const toAfter = swapIn(toRoster, standIn, player);
     // O mundo andou desde a troca: se nesta temporada ela tira a identidade de um dos times, ela não vale.
-    if (!keepsIdentity(fromId, fromRoster, fromAfter) || !keepsIdentity(toId, toRoster, toAfter)) continue;
+    if (!keepsIdentity(fromId, fromRoster, fromAfter, scene.identity(fromId)) || !keepsIdentity(toId, toRoster, toAfter, scene.identity(toId))) continue;
+    // Nem se ela põe um inventado do Tier B para cima (um dos dois subiu de time depois).
+    if (blocked(player, toId) || blocked(standIn, fromId)) continue;
     rosters.set(fromId, fromAfter);
     rosters.set(toId, toAfter);
   }
@@ -970,7 +1378,7 @@ function seatRostersOf(seed: string, season: number): Map<string, SceneRosterMem
 
 /** O elenco do time na temporada N da carreira. */
 export function rosterIn(seed: string, season: number, orgId: string): SceneRosterMember[] {
-  return rostersOf(seed, season).get(sceneOrgById.get(orgId)?.id ?? orgId) ?? sceneOrgById.get(orgId)?.roster ?? [];
+  return rostersOf(seed, season).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
 }
 
 /** Todos os elencos da temporada (com as trocas das suas vagas): para a busca de jogador. */
@@ -981,7 +1389,7 @@ export const worldHistory = (seed: string, season: number) => {
 };
 
 /** O banco do time na temporada (fora dos 5 titulares), com o overall da temporada. */
-export const benchIn = (seed: string, season: number, orgId: string): BenchEntry[] => sceneWorld(seed, season).benches.get(sceneOrgById.get(orgId)?.id ?? orgId) ?? [];
+export const benchIn = (seed: string, season: number, orgId: string): BenchEntry[] => sceneWorld(seed, season).benches.get(rosterKey(seed, season, orgId)) ?? [];
 
 /** O contrato do jogador do mundo na temporada (até quando e com que time), ou null se ele não é titular. */
 export const npcContractIn = (seed: string, season: number, member: SceneRosterMember): NpcContract | null => sceneWorld(seed, season).contracts.get(memberKey(member)) ?? null;
@@ -1001,7 +1409,7 @@ function topFive(roster: SceneRosterMember[], org: SceneOrg): number | null {
  * crescer sobe. Na temporada 1 é exatamente a da coleta.
  */
 export function orgPowerIn(seed: string, season: number, orgId: string): number | undefined {
-  const org = sceneOrgById.get(orgId);
+  const org = sceneOrgIn(seed, season, orgId);
   if (!org || org.power === undefined || season <= 1) return org?.power;
   const start = topFive(org.roster, org);
   const now = topFive(worldRosterIn(seed, season, org.id), org);
@@ -1011,7 +1419,7 @@ export function orgPowerIn(seed: string, season: number, orgId: string): number 
 
 /** O time como ele está na temporada N (mesmo time, elenco atualizado pelas trocas e força pelo elenco de hoje). */
 export function orgIn(seed: string, season: number, orgId: string): SceneOrg | undefined {
-  const org = sceneOrgById.get(orgId);
+  const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
   const power = orgPowerIn(seed, season, org.id);
   return { ...org, roster: rosterIn(seed, season, org.id), season, ...(power !== undefined ? { power } : {}) };
@@ -1023,7 +1431,7 @@ export function orgIn(seed: string, season: number, orgId: string): SceneOrg | u
  * da ordem em que as vagas foram registradas na página.
  */
 export function worldOrgIn(seed: string, season: number, orgId: string): SceneOrg | undefined {
-  const org = sceneOrgById.get(orgId);
+  const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
   const roster = withVeteranGap(season, sceneWorld(seed, season).rosters).get(org.id) ?? org.roster;
   const start = topFive(org.roster, org);
@@ -1040,9 +1448,10 @@ export function headlineTransfers(seed: string, season: number, limit = 6, level
     .slice(0, limit);
 }
 
-/** Quem pendurou o mouse no mundo na virada para a temporada N (mais velhos e de tier alto primeiro). */
+/** Quem pendurou o mouse no mundo na virada para a temporada N (mais velhos e de tier alto primeiro). A manchete diz a
+ *  idade, então quem só tem idade estimada fica de fora. */
 export function headlineRetirements(seed: string, season: number, limit = 4): SceneRetirement[] {
-  return [...sceneWorld(seed, season).retirements].sort((a, b) => b.age - a.age).slice(0, limit);
+  return sceneWorld(seed, season).retirements.filter((entry) => !entry.ageEstimated).sort((a, b) => b.age - a.age).slice(0, limit);
 }
 
 export interface RisingProspect {
@@ -1057,12 +1466,13 @@ export interface RisingProspect {
   curated: boolean;
 }
 
-/** As promessas da cena na temporada N: até 21 anos, as curadas primeiro, depois quem mais subiu. */
+/** As promessas da cena na temporada N: até 21 anos (idade conhecida, nunca a estimada) e gente real, as curadas
+ *  primeiro, depois quem mais subiu. */
 export function risingProspects(seed: string, season: number, limit = 4): RisingProspect[] {
   if (season <= 1) return [];
   const world = sceneWorld(seed, season);
   const year = yearOfSeason(season);
-  const byId = new Map(sceneOrgs.map((org) => [org.id, org]));
+  const byId = new Map(sceneFor(seed, season).orgs.map((org) => [org.id, org]));
   const list: RisingProspect[] = [];
   const seen = new Set<string>();
   for (const [orgId, roster] of world.rosters) {
@@ -1071,7 +1481,7 @@ export function risingProspects(seed: string, season: number, limit = 4): Rising
     for (const member of roster) {
       const born = memberBirthYear(member);
       const key = memberKey(member);
-      if (born === null || year - born > 21 || seen.has(key) || member.overall === undefined) continue;
+      if (born === null || year - born > 21 || seen.has(key) || member.overall === undefined || isInvented(member)) continue;
       seen.add(key);
       const before = world.previousOverall.get(key);
       list.push({ nick: memberNick(member), age: year - born, overall: member.overall, delta: before === undefined ? 0 : member.overall - before, orgId: org.id, orgName: org.name, curated: isCurated(member) });
