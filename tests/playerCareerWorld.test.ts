@@ -41,7 +41,8 @@ describe('o mundo troca jogadores', () => {
     expect(sceneWorld('w-1', 1).transfers).toHaveLength(0);
     const second = sceneWorld('w-1', 2);
     expect(second.transfers.length).toBeGreaterThan(5);
-    expect(second.transfers.length).toBeLessThanOrEqual(TRANSFERS_PER_SEASON);
+    // Com a regra "só gente real" o olheiro (até 26 por virada) e a lista de transferências não gastam o limite das trocas.
+    expect(second.transfers.length).toBeLessThanOrEqual(TRANSFERS_PER_SEASON + 30);
     expect(sceneWorld('w-1', 2)).toBe(second);
     expect(headlineTransfers('w-1', 2, 4)).toHaveLength(4);
   });

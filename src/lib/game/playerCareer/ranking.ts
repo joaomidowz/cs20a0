@@ -1,16 +1,17 @@
 // src/lib/game/playerCareer/ranking.ts
 // O ranking de times (D7): os resultados dos últimos 12 meses (temporada atual e a anterior, com peso caindo mês a mês),
 // ponderados pelo tier do campeonato e pela colocação, mais uma base pequena pela força do elenco. Na primeira temporada
-// do circuito, uma base de partida pelos pontos do ranking real da HLTV (novembro de 2026) some ao longo do ano. O tier de
+// do circuito, uma base de partida pelos pontos do ranking real da HLTV (21/12/2026) some ao longo do ano. O tier de
 // cada time sai daqui (tiers.ts levelFromRank): 1 a 16 Tier S (1 a 8 com o selo Elite), abaixo o nível de casa. Tudo é leitura:
 // nada daqui volta para a evolução do mundo (sceneWorld), e nada daqui pergunta currentLevelOf, orgOf ou levelIn
 // (eles leem este ranking: seria recursão).
 import type { EventTier, Region } from './calendar';
-import { ORG_BASE_POWER, sceneOrgById, sceneOrgs } from './data';
+import { ORG_BASE_POWER, sceneOrgById } from './data';
+import { sceneFor, sceneOrgIn } from './startScene';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { TEAM_TIER_BY_LEVEL, homeLevelOf, levelFromRank, type TeamTier } from './tiers';
 import { canonicalOrgId, circuitClock, circuitFromOf, circuitGeneration, clockValue, placementsOf, worldEventByName, worldResultsUntil, type CircuitClock } from './circuit';
-import { worldOrgIn } from './world';
+import { worldOrgIn, worldStamp } from './world';
 
 /** `level`: o nível do time agora (0 = Tier S com o selo Elite; tiers.ts), de onde sai `tier`. */
 export interface RankedTeam { orgId: string; name: string; rank: number; points: number; delta: number; tier: TeamTier; level: number; region: Region }
@@ -28,7 +29,7 @@ export function placeShare(place: number): number {
 export const resultWeight = (age: number): number => (age < 0 || age >= 12 ? 0 : (12 - age) / 12);
 /** Base de partida (o ranking real antes da carreira): forte no topo, nada abaixo do Tier B. */
 export const priorPoints = (power: number): number => Math.round(Math.max(0, power - 76) ** 2 * 9);
-/** Base de partida do ranking real (HLTV de novembro de 2026, D12) na escala de `priorPoints`: os 944 pontos da FURIA
+/** Base de partida do ranking real (HLTV de 21/12/2026, D12) na escala de `priorPoints`: os 944 pontos da FURIA
  *  valem o mesmo que um time de força 92. Quem não está entre os 250 da HLTV não tem base real. */
 export const REAL_PRIOR_SCALE = 2.5;
 export const realPriorPoints = (points: number | null | undefined): number => Math.round((points ?? 0) * REAL_PRIOR_SCALE);
@@ -89,10 +90,10 @@ function digest(state: PlayerCareerState): string {
 const powers = new Map<string, Map<string, number>>();
 /** A força de cada time na temporada (elenco da seed, sem as suas vagas). */
 function powerOf(seed: string, season: number): Map<string, number> {
-  const key = `${seed}:${season}`;
+  const key = `${seed}:${season}:${worldStamp(seed)}`;
   const cached = powers.get(key);
   if (cached) return cached;
-  const map = new Map(sceneOrgs.map((org) => [org.id, worldOrgIn(seed, season, org.id)?.power ?? ORG_BASE_POWER[org.level] ?? 60]));
+  const map = new Map(sceneFor(seed, season).orgs.map((org) => [org.id, worldOrgIn(seed, season, org.id)?.power ?? ORG_BASE_POWER[org.level] ?? 60]));
   powers.set(key, map);
   if (powers.size > 16) powers.delete(powers.keys().next().value!);
   return map;
@@ -102,7 +103,7 @@ const computedCache = new Map<string, Computed>();
 const COMPUTED_LIMIT = 64;
 
 function computed(state: PlayerCareerState, at: CircuitClock): Computed {
-  const key = `${digest(state)}|${at.season}:${at.month}|${circuitGeneration()}`;
+  const key = `${digest(state)}|${at.season}:${at.month}|${circuitGeneration()}|${worldStamp(state.seed)}`;
   const hit = computedCache.get(key);
   if (hit) return hit;
   const points = new Map<string, number>();
@@ -116,13 +117,15 @@ function computed(state: PlayerCareerState, at: CircuitClock): Computed {
   const priorWeight = at.season < from ? 1 : at.season === from ? (12 - at.month) / 12 : 0;
   const now = powerOf(state.seed, Math.max(1, at.season));
   const start = priorWeight && from > 1 ? powerOf(state.seed, from) : null;
-  for (const org of sceneOrgs) {
+  // Os times da cena daquela temporada (um save antigo segue com os dele até a virada para a cena de agora).
+  const { orgs } = sceneFor(state.seed, Math.max(1, at.season));
+  for (const org of orgs) {
     add(org.id, basePoints(now.get(org.id) ?? 60));
     if (!priorWeight) continue;
     // Circuito desde a 1ª temporada: a base é o ranking real. Começou depois (save antigo): a força do mundo naquela temporada.
     add(org.id, (from <= 1 ? realPriorPoints(org.worldPoints) : priorPoints(start!.get(org.id) ?? 60)) * priorWeight);
   }
-  const order = sceneOrgs.map((org) => org.id).sort((a, b) =>
+  const order = orgs.map((org) => org.id).sort((a, b) =>
     (points.get(b) ?? 0) - (points.get(a) ?? 0) || (now.get(b) ?? 0) - (now.get(a) ?? 0) || (sceneOrgById.get(a)?.name ?? a).localeCompare(sceneOrgById.get(b)?.name ?? b));
   const value: Computed = { order, points, index: new Map(order.map((orgId, position) => [orgId, position])) };
   computedCache.set(key, value);
@@ -154,7 +157,7 @@ export function teamRanking(state: PlayerCareerState, at?: { season: number; mon
   const before = previous ? computed(state, previous) : null;
   const userOrg = canonicalOrgId(state.orgId);
   return current.order.map((orgId, position) => {
-    const org = sceneOrgById.get(orgId)!;
+    const org = sceneOrgIn(state.seed, now.season, orgId)!;
     const rank = position + 1;
     // Nunca currentLevelOf aqui: ele pergunta ao ranking (recursão). O seu time mostra o nível de temporada.
     const level = orgId === userOrg ? homeLevelOf(state, state.orgId) : levelFromRank(rank, homeLevelOf(state, orgId));

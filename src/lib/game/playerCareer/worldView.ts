@@ -4,7 +4,8 @@
 // parcial. O componente CareerWorld.svelte só desenha o que sai daqui. Nada aqui simula: só lê o cache do circuito.
 import { MONTH_LABEL, TIER_LABEL, type EventTier, type Region } from './calendar';
 import { circuitClock, worldEventsOf, worldResult, type CircuitClock, type WorldEvent, type WorldEventResult } from './circuit';
-import { sceneOrgById, sceneOrgs } from './data';
+import { sceneOrgById } from './data';
+import { orgIdByName } from './startScene';
 import { evpsOf, orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import { teamRanking, type RankedTeam } from './ranking';
 import { teamTierTitle, type TeamTier } from './tiers';
@@ -46,10 +47,9 @@ export function circuitSource(state: PlayerCareerState): WorldSource {
   };
 }
 
-const ORG_ID_BY_NAME = new Map(sceneOrgs.map((org) => [org.name.toLowerCase(), org.id] as const));
 
 /** Id do time pelo nome (os seus resultados guardam o campeão pelo nome). */
-export const orgIdOfName = (name: string): string | null => ORG_ID_BY_NAME.get(name.toLowerCase()) ?? null;
+export const orgIdOfName = (name: string): string | null => orgIdByName(name) ?? null;
 
 export interface CareerResult { season: number; orgId: string; result: TournamentResult }
 
@@ -351,7 +351,7 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
       const orgId = orgIdOfName(move.orgName);
       return {
         key: `aposentadoria:${move.nick}:${move.orgName}`, nick: move.nick, orgId, orgName: move.orgName,
-        detail: `${move.orgName} · ${move.age} anos`, note: `Pendurou o mouse. Entra ${move.replacement}.`, rank: best(orgId)
+        detail: move.ageEstimated ? move.orgName : `${move.orgName} · ${move.age} anos`, note: `Pendurou o mouse. Entra ${move.replacement}.`, rank: best(orgId)
       };
     })],
     ['estreia', history.debuts.map((move) => ({

@@ -26,6 +26,7 @@ import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
 import { calculateHistoricalTeamPower, createSeededRng } from '../simulation';
+import { sceneFor } from './startScene';
 import { orgIn } from './world';
 import { canonicalOrgId, circuitClock, worldEventByKey, worldEventOfEntry, worldFieldOf } from './circuit';
 import { QUALIFIER_FORMAT, asQualifierResult, entryKind, qualifierField, userQualifierRegion } from './qualifiers';
@@ -34,13 +35,13 @@ import { regionOf, type Region } from './calendar';
 import { npcLanguagePenalty } from './language';
 import { randomNick } from './extraTeams';
 import { applyCareerMapProfiles } from './careerMaps';
-import { memberCatalogOverall, memberNick, ORG_BASE_POWER, orgLanguage, rosterBySlot, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
+import { memberCatalogOverall, memberNick, ORG_BASE_POWER, orgLanguage, rosterBySlot, sceneOrgById, type SceneOrg } from './data';
 import type { BracketLine, CalendarEntry, EventMvp, EventPlays, PlayerCareerState, PlayerRole, PlayHighlight, TournamentResult } from './engine';
 import { levelIn, orgOf } from './engine';
 import { arcPowerOf, eventArcOf, type EventArc } from './form';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
-import { matesOf, myPlayerOf } from './squad';
+import { matesOf, myPlayerOf, realArrival } from './squad';
 
 const LATEST_POOL_YEAR = Math.max(...Object.keys(ACTIVE_DUTY_POOLS_BY_YEAR).map(Number));
 
@@ -116,7 +117,10 @@ export function userEnginePlayers(state: PlayerCareerState): Player[] {
   // No banco: o substituto joga na sua função, um pouco abaixo do seu nível.
   if ((state.benchedEvents ?? 0) > 0) {
     const rng = createSeededRng(`${state.seed}:sub:${state.seasonNumber}`);
-    const sub = enginePlayer(`${state.seed}:sub`, randomNick(`${state.seed}:sub:${state.seasonNumber}`), Math.max(45, state.overall - 2), state.role, rng);
+    const target = Math.max(45, state.overall - 2);
+    // De preferência um real sem time dessa função e desse nível.
+    const real = realArrival(state, state.role, target);
+    const sub = enginePlayer(`${state.seed}:sub`, real?.nick ?? randomNick(`${state.seed}:sub:${state.seasonNumber}`), real?.overall ?? target, state.role, rng);
     return [sub, ...matesOf(state).map((mate) => mate.player)];
   }
   return [myPlayerOf(state), ...matesOf(state).map((mate) => mate.player)];
@@ -178,7 +182,7 @@ export function sceneEventOpponents(state: PlayerCareerState, eventIndex: number
     : 0;
   const home = userRegion(state);
   const regional = Math.round(setup.opponents * share);
-  const inBand = (low: number, high: number, local: boolean | null) => sceneOrgs.filter((org) =>
+  const inBand = (low: number, high: number, local: boolean | null) => sceneFor(state.seed, state.seasonNumber).orgs.filter((org) =>
     org.id !== state.orgId && levelIn(state, org) >= low && levelIn(state, org) <= high && (local === null || (org.region === home) === local));
   // Rivais da faixa do evento; se faltar gente (Tier S tem 8 times), abre a faixa um degrau por vez.
   const widen = (local: boolean | null, needed: number) => {

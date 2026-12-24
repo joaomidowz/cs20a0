@@ -7,6 +7,7 @@
 // Os níveis 0 e 1 são os dois o Tier S (top 16); o nível 0 (top 8) leva o selo "Elite" dentro dele.
 import { TIER_LABEL, type EventTier } from './calendar';
 import { sceneOrgById } from './data';
+import { sceneOrgIn } from './startScene';
 import type { PlayerCareerState, SeasonLog } from './engine';
 import { teamRankOf } from './ranking';
 
@@ -51,8 +52,12 @@ export function baseLevelOf(orgId: string): number {
 
 /** O nível que esta carreira deu ao time (o acesso e o rebaixamento do seu time, ou o nível com que você assinou) ou o
  *  do catálogo. Não olha o ranking: é o nível de temporada do seu time e o piso dos times da cena fora do top 16. */
-export function homeLevelOf(state: Pick<PlayerCareerState, 'orgLevels'> | null | undefined, orgId: string): number {
-  return state?.orgLevels?.[orgId] ?? baseLevelOf(orgId);
+export function homeLevelOf(state: (Pick<PlayerCareerState, 'orgLevels'> & Partial<Pick<PlayerCareerState, 'seed' | 'seasonNumber'>>) | null | undefined, orgId: string): number {
+  const own = state?.orgLevels?.[orgId];
+  if (own !== undefined) return own;
+  // Save antigo: até a virada para a cena de agora, o nível de catálogo é o da cena em que ele joga.
+  if (state?.seed && state.seasonNumber && orgId !== LAN_HOUSE_ID) return sceneOrgIn(state.seed, state.seasonNumber, orgId)?.level ?? 5;
+  return baseLevelOf(orgId);
 }
 
 /** Nível pelo ranking (D5 e D7): 1 a 8 é o Tier S com o selo Elite (nível 0), 9 a 16 o resto do Tier S (nível 1);

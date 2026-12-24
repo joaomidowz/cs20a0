@@ -13,7 +13,8 @@ import { dynastySwissBestOf } from '../dynasty/format';
 import type { HistoricalTeam, Player } from '../types';
 import { worldCircuitOf, type EventFormat, type EventTemplate, type EventTier } from './calendar';
 import { mapProfile } from './careerMaps';
-import { sceneOrgById, sceneOrgs } from './data';
+import { sceneOrgById } from './data';
+import { orgIdByName } from './startScene';
 import type { CalendarEntry, EventLine, PlayerCareerState, TournamentResult } from './engine';
 import { careerMapPool, ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
 import { rankOrderAt } from './ranking';
@@ -143,7 +144,6 @@ export function userEntryOf(state: PlayerCareerState, event: WorldEvent): { entr
 }
 
 const PLACE_OF_LABEL: Record<string, number> = { 'Campeão': 1, Vice: 2, Semis: 3, Quartas: 5, 'Fase suíça': 9, 'Stage 2': 17, 'Stage 1': 25 };
-const orgIdByName = new Map(sceneOrgs.map((org) => [org.name, org.id]));
 
 /** As colocações de um resultado seu: as gravadas ou, em save antigo, o que dá para tirar do relatório (você, o campeão e a chave). */
 export function placementsOf(result: TournamentResult, userOrgId: string): Array<{ orgId: string; place: number }> {
@@ -152,10 +152,10 @@ export function placementsOf(result: TournamentResult, userOrgId: string): Array
   const mine = PLACE_OF_LABEL[result.placement];
   if (mine) places.set(userOrgId, mine);
   for (const line of result.bracket ?? []) {
-    const loser = orgIdByName.get(line.aWon ? line.b : line.a);
+    const loser = orgIdByName(line.aWon ? line.b : line.a);
     if (loser && !places.has(loser)) places.set(loser, line.phase === 'final' ? 2 : line.phase === 'semifinal' ? 3 : 5);
   }
-  const champion = result.champion ? orgIdByName.get(result.champion) : undefined;
+  const champion = result.champion ? orgIdByName(result.champion) : undefined;
   if (champion && !places.has(champion)) places.set(champion, 1);
   return [...places].map(([orgId, place]) => ({ orgId, place }));
 }
@@ -169,7 +169,7 @@ function userWorldResult(state: PlayerCareerState, event: WorldEvent, result: To
     key: event.key, season: event.season, name: event.name, tier: event.tier, month: event.month,
     field: placements.map((entry): WorldEventSlot => ({ orgId: entry.orgId, via: entry.orgId === userOrg ? 'user' : 'invite' })),
     placements, champion: at(1), runnerUp: at(2),
-    mvp: result.mvp ? { nick: result.mvp.nick, orgId: result.mvp.you ? userOrg : orgIdByName.get(result.mvp.team) ?? '', rating: result.mvp.rating } : null,
+    mvp: result.mvp ? { nick: result.mvp.nick, orgId: result.mvp.you ? userOrg : orgIdByName(result.mvp.team) ?? '', rating: result.mvp.rating } : null,
     topPlayers: result.topPlayers ?? [],
     ...(result.lines ? { lines: result.lines } : {}),
     userPlayed: true

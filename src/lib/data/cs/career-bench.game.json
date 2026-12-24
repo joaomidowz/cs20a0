@@ -3,6 +3,22 @@
   "note": "Banco dos times e jogadores sem time (free agents) no começo da Carreira de Jogador (2026). Status pesquisado no HLTV e em notícias em 2026-11-12 (planilha status_jogadores_cs2). 'Sem time confirmado' e 'Em competição' (stand-in ou mix sem vínculo) entram como sem time. A identidade (país, nascimento, função) vem da coleta da cena (career-scene); aqui só o vínculo e a fonte.",
   "bench": [
     {
+      "orgId": "falcons-2026",
+      "nick": "karrigan",
+      "since": 2026,
+      "transferListed": true,
+      "source": "https://www.hltv.org/news/46209/official-falcons-bench-karrigan-and-kyousuke",
+      "note": "Banco e lista de transferências desde 09/12/2026, sem substituto anunciado (NiKo assume como IGL). No jogo os dois cobrem as vagas até a primeira virada e são os primeiros a sair."
+    },
+    {
+      "orgId": "falcons-2026",
+      "nick": "kyousuke",
+      "since": 2026,
+      "transferListed": true,
+      "source": "https://www.hltv.org/news/46209/official-falcons-bench-karrigan-and-kyousuke",
+      "note": "Banco e lista de transferências desde 09/12/2026, sem substituto anunciado (NiKo assume como IGL). No jogo os dois cobrem as vagas até a primeira virada e são os primeiros a sair."
+    },
+    {
       "orgId": "aurora-2026",
       "nick": "maj3r",
       "since": 2026,

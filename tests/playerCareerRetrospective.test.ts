@@ -99,7 +99,7 @@ describe('nível da era', () => {
     expect(retro.eras[0].level).toBe(0);
     expect(retro.seasonsList[0].level).toBe(0);
     // Time que hoje é nível 1 continua no 1; temporada nova (com tier) não é traduzida.
-    expect(buildRetrospective(retiredWith([log(2026, 'g2-2026', 'G2', 1, [result('Etapa 1', 'Vice', undefined)])])).eras[0].level).toBe(1);
+    expect(buildRetrospective(retiredWith([log(2026, 'falcons-2026', 'Falcons', 1, [result('Etapa 1', 'Vice', undefined)])])).eras[0].level).toBe(1);
     expect(buildRetrospective(retiredWith([log(2027, 'vitality-2026', 'Vitality', 1, [result('IEM 2027', 'Vice', 'A')])])).eras[0].level).toBe(1);
   });
 

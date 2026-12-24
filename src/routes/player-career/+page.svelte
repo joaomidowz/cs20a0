@@ -3,6 +3,7 @@
   // (modo controlado: o motor anda round a round e o feed/strip/placar são os componentes de sempre); no round
   // decisivo do mapa a simulação PARA e a decisão é sua — situação da matriz da sua função (decisions.ts),
   // 3 alternativas, edge na probabilidade e o RNG do motor decide o round. Estado local, sem servidor.
+  import { orgIdByName as orgIdInScene } from '$lib/game/playerCareer/startScene';
   import { onDestroy, onMount, tick } from 'svelte';
   import '../../app.css';
   import Navbar from '$lib/components/Navbar.svelte';
@@ -204,7 +205,7 @@
   let lastTalk: { mateId: string; line: string; delta: number } | null = null;
   let sheetStageTab: string | null = null;
   /** Id da org pelo nome (para o escudo certo nas listas que guardam só o nome). */
-  const orgIdByName = (name: string) => sceneOrgs.find((org) => org.name === name)?.id ?? name;
+  const orgIdByName = (name: string) => orgIdInScene(name) ?? name; // acha também o nome antigo do time
   /** Escolha de função nova (aberta pelo elenco) e o recado do vestiário (troca de função, saída de parceiro). */
   let roleSheetOpen = false;
   /** Aviso rápido em cima de uma carta (conversa, troca de função, saída de parceiro): some em 5 s. */
@@ -2473,7 +2474,7 @@
     <div class="modal-backdrop" role="presentation" on:click|self={() => (promoteOpen = false)}>
       <div class="modal promote-modal" role="dialog" aria-modal="true" aria-labelledby="promote-title" use:focusInside>
         <header class="modal-head">
-          <span class="eyebrow" id="promote-title">Banco · {benchReserve.nick} ({ROLE_SHORT[benchReserve.role]} · {benchReserve.overall} · {career.year - benchReserve.born} anos{benchReserve.potential > benchReserve.overall && career.year - benchReserve.born < 24 ? ' · ainda cresce' : ''}) entra no lugar de</span>
+          <span class="eyebrow" id="promote-title">Banco · {benchReserve.nick} ({ROLE_SHORT[benchReserve.role]} · {benchReserve.overall} · {benchReserve.bornEstimated ? 'cerca de ' : ''}{career.year - benchReserve.born} anos{benchReserve.potential > benchReserve.overall && career.year - benchReserve.born < 24 ? ' · ainda cresce' : ''}) entra no lugar de</span>
           <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (promoteOpen = false)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>

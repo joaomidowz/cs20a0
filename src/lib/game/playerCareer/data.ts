@@ -16,6 +16,7 @@ import rawBirthYears from '$lib/data/cs/career-birth-years.game.json';
 import rawRealRanking from '$lib/data/cs/career-hltv-ranking.game.json';
 import rawBench from '$lib/data/cs/career-bench.game.json';
 import rawAcademies from '$lib/data/cs/career-academies.game.json';
+import rawRealPlayers from '$lib/data/cs/career-real-players.game.json';
 import { countryOfFlag, teamLanguage, type Language } from './language';
 import { countryFromTournaments, extraSceneOrgs, generatedRoster, isProspectNick, orgNationOf, reserveLookalikes, reserveNicks, setStayRule, sheetRosterFor } from './extraTeams';
 
@@ -29,12 +30,23 @@ export interface SceneRosterMember {
   prospect: boolean | null;
   /** Overall da temporada no mundo da carreira (evolui com a idade; ausente na cena coletada = catálogo). */
   overall?: number;
+  /** Overall da carta na cena congelada de um save antigo (startScene.ts); ausente = o catálogo de agora. */
+  catalogOverall?: number;
   /** Identidade curada de promessa (link HLTV), quando o jogador veio da base real. */
   hltv?: string;
   /** Promessa da base real curada (career-prospects.game.json), com ou sem link HLTV. */
   curated?: boolean;
-  /** Vaga sem jogador real conhecido: nick gerado (placeholder). */
+  /** Jogador inventado (vaga sem jogador real conhecido ou jovem criado pelo mundo): só pode jogar no Tier C. */
   generated?: boolean;
+  /** Ano de nascimento ESTIMADO (pelo id da HLTV, career-real-players.game.json), só quando o real não é conhecido. O mundo
+   *  usa para envelhecer o jogador; a tela nunca mostra como fato (memberAgeEstimate). */
+  birthGuess?: number;
+  /** País ESTIMADO (o núcleo do time), só quando `country` é null. Vale para a identidade dos times, não como fato. */
+  countryGuess?: string;
+  /** Cobre uma vaga que a HLTV não lista neste time (id): escolha do jogo, não é contratação anunciada. */
+  coverOf?: string;
+  /** Na lista de transferências (banco com fonte em career-bench.game.json): é o primeiro a sair na virada. */
+  transferListed?: boolean;
   /** Criado na sua carreira (reserva promovido, substituto): membro do time no lugar de quem estava na posição. */
   careerMade?: boolean;
 }
@@ -47,9 +59,9 @@ export interface SceneOrg {
   tournaments: SceneTournamentRef[];
   roster: SceneRosterMember[];
   sources: Array<{ tournament?: string; url?: string }>;
-  /** Posição no ranking real (HLTV de novembro de 2026), quando o time aparece nele. */
+  /** Posição no ranking real (HLTV de 21/12/2026), quando o time aparece nele. */
   worldRank?: number | null;
-  /** Pontos do time no ranking real (HLTV de novembro de 2026): a base do ranking no começo da carreira. */
+  /** Pontos do time no ranking real (HLTV de 21/12/2026): a base do ranking no começo da carreira. */
   worldPoints?: number | null;
   /** Força base do time no motor (média do quinteto antes dos jogadores reais do catálogo). */
   power?: number;
@@ -165,7 +177,7 @@ function applyStayRules(org: SceneOrg): SceneOrg | { duplicateOf: string; id: st
   return { ...org, roster: generatedRoster(org.name, orgNationOf(kept), [], kept, gone.map((member) => member.roles[0] ?? 'rifler')) };
 }
 
-/** Um time do ranking mundial real (HLTV de novembro de 2026), já casado com a cena por scripts/apply-hltv-ranking.ts. */
+/** Um time do ranking mundial real (HLTV de 21/12/2026), já casado com a cena por scripts/apply-hltv-ranking.ts. */
 export interface RealRankingTeam {
   rank: number;
   /** Nome na HLTV. */
@@ -185,13 +197,15 @@ export interface RealRankingTeam {
 export interface RealRankingFile {
   source: string;
   teams: RealRankingTeam[];
+  /** Times do ranking anterior que saíram da lista: seguem na cena, sem posição, com quem não foi para outro time. */
+  former?: RealRankingTeam[];
   /** Ids de orgs fundidas (duplicadas) para a org que ficou: saves antigos continuam achando o time. */
   aliases: Record<string, string>;
 }
 export const realRanking = rawRealRanking as unknown as RealRankingFile;
 
 /** Nicks de todo jogador do ranking real: o gerador nunca cria um sósia deles. */
-const REAL_RANKING_NICKS = realRanking.teams.flatMap((team) => team.roster.flatMap((member) => [member.nick, ...(member.formerNick ? [member.formerNick] : [])]));
+const REAL_RANKING_NICKS = [...realRanking.teams, ...(realRanking.former ?? [])].flatMap((team) => team.roster.flatMap((member) => [member.nick, ...(member.formerNick ? [member.formerNick] : [])]));
 
 /** Tier S: os 8 melhores do ranking real; tier 1: do 9º ao 16º (finalistas e semifinalistas de Major, top da HLTV). */
 export const TIER_S_RANK = 8;
@@ -250,7 +264,7 @@ function rebalanceTiers(orgs: SceneOrg[]): SceneOrg[] {
     for (const level of [2, 3] as const) {
       const here = orgs.filter((org) => org.region === region && levels.get(org.id) === level).length;
       const candidates = orgs
-        .filter((org) => org.region === region && levels.get(org.id) === level + 1 && !/academy|junior|talent|nxt/i.test(org.name))
+        .filter((org) => org.region === region && levels.get(org.id) === level + 1 && realCount(org) >= REAL_CORE && !/academy|junior|talent|nxt/i.test(org.name))
         .sort((a, b) => sceneScore(b) - sceneScore(a) || a.name.localeCompare(b.name));
       for (const org of candidates.slice(0, Math.max(0, REGION_FLOOR[region][level] - here))) levels.set(org.id, level);
     }
@@ -274,6 +288,76 @@ const withKnownCountry = (member: SceneRosterMember): SceneRosterMember => {
   return country ? { ...member, country } : member;
 };
 
+/** Até este nível (Tier S, A e B) só joga gente real; inventado, só no Tier C (decisão do dono, 2026-12-24). */
+export const REAL_ONLY_LEVEL = 3;
+/** Quantos jogadores reais um time precisa ter para seguir no Tier B ou acima (as outras vagas são cobertas por gente
+ *  real); com menos, começa no Tier C. */
+export const REAL_CORE = 3;
+const realCount = (org: SceneOrg) => org.roster.filter((member) => !member.generated).length;
+
+function dropWithoutRealCore(org: SceneOrg): SceneOrg {
+  return org.level > REAL_ONLY_LEVEL || realCount(org) >= REAL_CORE ? org : { ...org, level: 4, power: ORG_BASE_POWER[4] };
+}
+
+/** Um jogador real em career-real-players.game.json (scripts/build-career-real-players.ts). */
+export interface RealPlayerEntry { nick: string; country: string | null; birthDate: string | null; roles: string[]; catalogBaseId: string | null }
+interface RealPlayersFile {
+  /** Estimativas por nick (minúsculo), só para o que não é conhecido: `born` pelo id da HLTV, `country` pelo time. */
+  estimates: Record<string, { born?: number; country?: string }>;
+  /** Vagas que a HLTV não lista (Tier S, A e B), cobertas por gente real: do próprio banco, da base ou sem time. */
+  seats: Array<{ orgId: string; via: 'banco' | 'ex-titular' | 'base' | 'sem time'; player: RealPlayerEntry }>;
+  /** Reais sem time na cena do jogo em 2026 (a situação real deles não foi conferida), com o nível onde procuram vaga. */
+  free: Array<{ level: number; player: RealPlayerEntry }>;
+}
+const realPlayers = rawRealPlayers as unknown as RealPlayersFile;
+
+/** Leva as estimativas (idade e país) para quem não tem o dado real, sempre nos campos de estimativa. */
+export function withEstimates(member: SceneRosterMember): SceneRosterMember {
+  if (member.generated || member.careerMade) return member;
+  const guess = realPlayers.estimates[member.nick.toLowerCase()];
+  if (!guess) return member;
+  const born = guess.born !== undefined && !member.birthDate ? guess.born : undefined;
+  const country = guess.country !== undefined && !member.country ? guess.country : undefined;
+  return born === undefined && country === undefined ? member : { ...member, ...(born !== undefined ? { birthGuess: born } : {}), ...(country !== undefined ? { countryGuess: country } : {}) };
+}
+
+/** Quem está na lista de transferências do time (banco com fonte): cobre a vaga, mas é o primeiro a sair. */
+const TRANSFER_LISTED = new Set((rawBench as { bench: Array<{ orgId: string; nick: string; transferListed?: boolean }> }).bench.filter((entry) => entry.transferListed).map((entry) => `${entry.orgId}:${entry.nick.toLowerCase()}`));
+
+/** As vagas abertas do Tier S, A e B com os jogadores reais do arquivo, na função da vaga quando ele não tem uma. Quem veio
+ *  da base abre a vaga dele lá (Tier C, com nick gerado). */
+function coverSeats(orgs: SceneOrg[]): SceneOrg[] {
+  const covers = new Map<string, RealPlayersFile['seats']>();
+  for (const seat of realPlayers.seats) covers.set(seat.orgId, [...(covers.get(seat.orgId) ?? []), seat]);
+  const starters = new Map(orgs.flatMap((org) => org.roster.filter((member) => !member.generated).map((member) => [member.nick.toLowerCase(), org.id] as const)));
+  const lent = new Set<string>();
+  const covered = orgs.map((org): SceneOrg => {
+    if (org.level > REAL_ONLY_LEVEL) return org;
+    const queue = (covers.get(org.id) ?? []).filter((seat) => seat.via === 'base' || !starters.has(seat.player.nick.toLowerCase()));
+    if (!queue.length) return org;
+    return {
+      ...org,
+      roster: org.roster.map((member) => {
+        if (!member.generated) return member;
+        const seat = queue.shift();
+        if (!seat) return member;
+        const key = seat.player.nick.toLowerCase();
+        if (starters.has(key)) lent.add(`${starters.get(key)}:${key}`);
+        return {
+          ...seat.player, prospect: null, roles: seat.player.roles.length ? seat.player.roles : member.roles, coverOf: org.id,
+          ...(TRANSFER_LISTED.has(`${org.id}:${key}`) ? { transferListed: true } : {})
+        };
+      })
+    };
+  });
+  return covered.map((org) => {
+    const gone = org.roster.filter((member) => member.coverOf !== org.id && lent.has(`${org.id}:${member.nick.toLowerCase()}`));
+    const kept = gone.length ? org.roster.filter((member) => !gone.includes(member)) : org.roster;
+    const roster = gone.length ? generatedRoster(org.name, orgNationOf(kept), [], kept, gone.map((member) => member.roles[0] ?? 'rifler')) : kept;
+    return { ...org, roster: roster.map(withEstimates) };
+  });
+}
+
 /** Posição e pontos do ranking real por org (o id que a cena usa). */
 const REAL_RANK = new Map(realRanking.teams.map((team) => [team.orgId, team]));
 
@@ -294,8 +378,9 @@ function filledRoster(name: string, members: SceneRosterMember[]): SceneRosterMe
  * mundo. Nenhuma org some: os ids continuam os mesmos para os saves.
  */
 export function applyRealRanking(orgs: SceneOrg[], file: RealRankingFile): SceneOrg[] {
-  const byOrg = new Map(file.teams.map((team) => [team.orgId, team]));
-  const claimed = new Set(file.teams.flatMap((team) => team.roster.flatMap((member) => [member.nick, member.formerNick ?? member.nick].map((nick) => nick.toLowerCase()))));
+  const listed = [...file.teams, ...(file.former ?? [])];
+  const byOrg = new Map(listed.map((team) => [team.orgId, team]));
+  const claimed = new Set(listed.flatMap((team) => team.roster.flatMap((member) => [member.nick, member.formerNick ?? member.nick].map((nick) => nick.toLowerCase()))));
   const rosterOf = (team: RealRankingTeam, name: string) => filledRoster(name, team.roster.map(({ formerNick: _former, ...member }) => member));
   const known = new Set(orgs.map((org) => org.id));
   const updated = orgs.map((org): SceneOrg => {
@@ -309,7 +394,7 @@ export function applyRealRanking(orgs: SceneOrg[], file: RealRankingFile): Scene
     const gone = org.roster.filter((member) => !kept.includes(member)).map((member) => member.roles[0] ?? 'rifler');
     return { ...org, roster: generatedRoster(org.name, orgNationOf(kept), [], kept, gone) };
   });
-  const added = file.teams.filter((team) => team.newOrg && !known.has(team.orgId)).map((team): SceneOrg => ({
+  const added = listed.filter((team) => team.newOrg && !known.has(team.orgId)).map((team): SceneOrg => ({
     id: team.orgId,
     name: team.name,
     level: team.newOrg!.level,
@@ -317,7 +402,7 @@ export function applyRealRanking(orgs: SceneOrg[], file: RealRankingFile): Scene
     calendarDensity: team.newOrg!.level === 2 ? 9 : 10,
     tournaments: [],
     roster: rosterOf(team, team.name),
-    sources: [{ tournament: 'Ranking mundial da HLTV (novembro de 2026)', url: 'https://www.hltv.org/ranking/teams' }],
+    sources: [{ tournament: 'Ranking mundial da HLTV (2026)', url: 'https://www.hltv.org/ranking/teams' }],
     region: team.newOrg!.region
   }));
   return [...updated, ...added];
@@ -368,9 +453,10 @@ const normalized = (() => {
   }
   applyOverrides(byKey, known);
   const before = [...byKey.values()];
-  // O ranking real de novembro de 2026 (D12) vence tudo o que veio antes: elencos, nomes e times novos.
+  // O ranking real (D12; hoje o de 21/12/2026) vence tudo o que veio antes: elencos, nomes e times novos. Org que virou
+  // a mesma de outra num rebrand (KOI ficou com o elenco da Iberian Soul) sai, e o id dela abre a que ficou.
   for (const [from, to] of Object.entries(realRanking.aliases)) alias.set(from, to);
-  const orgs = applyRealRanking(before, realRanking).map((org): SceneOrg => {
+  const orgs = applyRealRanking(before.filter((org) => !(org.id in realRanking.aliases)), realRanking).map((org): SceneOrg => {
     const real = REAL_RANK.get(org.id);
     const rank = real?.rank ?? null;
     const elite = rank !== null && rank <= ELITE_RANK;
@@ -378,16 +464,20 @@ const normalized = (() => {
     const power = elite ? 92.5 - rank! * 0.5 : level === 2 && rank !== null ? tierAPower(rank) : ORG_BASE_POWER[level];
     return { ...org, roster: org.roster.map(withKnownCountry), level, worldRank: rank, worldPoints: real?.points ?? null, power: Math.round(power * 10) / 10, region: org.region ?? regionOfOrg(org) };
   });
-  // O piso do ranking real vem depois da pirâmide por região: ela continua subindo os mesmos times de antes.
-  return { orgs: rebalanceTiers(orgs).map(liftByRealRank), alias, before };
+  // Time sem base de jogadores reais desce para o Tier C antes da pirâmide por região (que só sobe quem tem a base). O
+  // piso do ranking real vem por último.
+  const open = rebalanceTiers(orgs.map(dropWithoutRealCore)).map(liftByRealRank);
+  return { orgs: coverSeats(open), open, alias, before };
 })();
 
 export const sceneOrgs = normalized.orgs;
+/** A cena com as vagas ainda abertas (antes de career-real-players.game.json): só para o script que as cobre. */
+export const sceneWithOpenSeats: readonly SceneOrg[] = normalized.open;
 /** A cena antes do ranking real (coleta, planilhas, resoluções e elencos informados): só para o script que casa o
  *  ranking da HLTV com a cena (scripts/apply-hltv-ranking.ts). O jogo lê `sceneOrgs`. */
 export const sceneBeforeRealRanking: readonly SceneOrg[] = normalized.before;
 
-interface BenchFileEntry { orgId: string; nick: string }
+interface BenchFileEntry { orgId: string; nick: string; /** Na lista de transferências do time. */ transferListed?: boolean }
 interface FreeAgentFileEntry { nick: string; lastOrgId: string }
 const benchFile = rawBench as { bench: BenchFileEntry[]; freeAgents?: FreeAgentFileEntry[] };
 
@@ -416,7 +506,7 @@ export function initialBenches(): Map<string, SceneRosterMember[]> {
     const member = org ? collectedMember(entry.nick, org.id, starters) : null;
     if (!org || !member || seen.has(member.nick.toLowerCase())) continue;
     seen.add(member.nick.toLowerCase());
-    benches.set(org.id, [...(benches.get(org.id) ?? []), member]);
+    benches.set(org.id, [...(benches.get(org.id) ?? []), withEstimates(member)]);
   }
   return benches;
 }
@@ -433,7 +523,15 @@ export function initialFreeAgents(): Array<{ member: SceneRosterMember; level: n
     const member = collectedMember(entry.nick, entry.lastOrgId, starters);
     if (!member) continue;
     seen.add(key);
-    free.push({ member, level: sceneOrgById.get(entry.lastOrgId)?.level ?? 3 });
+    free.push({ member: withEstimates(member), level: sceneOrgById.get(entry.lastOrgId)?.level ?? 3 });
+  }
+  for (const { player, level } of realPlayers.free) {
+    const key = player.nick.toLowerCase();
+    if (starters.has(key) || benched.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    const member: SceneRosterMember = { ...player, prospect: null };
+    const overall = memberCatalogOverall(member);
+    free.push({ member: withEstimates(overall === null ? member : { ...member, overall }), level });
   }
   return free;
 }
@@ -443,7 +541,7 @@ export function initialFreeAgents(): Array<{ member: SceneRosterMember; level: n
  *  nacionais) lê o da coleta completado pelo arquivo de identidades (withKnownCountry), nunca o do time. */
 export function memberCountryIn(member: SceneRosterMember, org?: { country: string | null } | null): string | null {
   if (member.country) return member.country;
-  return identityCountry(member) ?? org?.country ?? null;
+  return identityCountry(member) ?? member.countryGuess ?? org?.country ?? null;
 }
 
 /** O elenco com o país de todos resolvido (para o idioma da call). */
@@ -525,10 +623,26 @@ export function memberBirthYear(member: SceneRosterMember): number | null {
   return first ? first - ENTRY_AGE : null;
 }
 
+/** O país que conta para a identidade dos times: o real ou, sem ele, o estimado (countryGuess). Não é para mostrar. */
+export const nationOf = (member: SceneRosterMember): string | null => member.country ?? member.countryGuess ?? null;
+
+/** Ano de nascimento para o mundo envelhecer o jogador: o conhecido ou, sem ele, o estimado. */
+export const memberBornFor = (member: SceneRosterMember): number | null =>
+  (member.birthDate ? null : member.birthGuess) ?? memberBirthYear(member); // a estimativa só existe quando o ano não é conhecido
+
+/** A idade do jogador é estimada? (pelo id da HLTV ou pela estreia no catálogo, sem nascimento conhecido) */
+export function isAgeEstimated(member: SceneRosterMember): boolean {
+  if (member.birthDate || BIRTH.players[birthKey(member)] || BIRTH.players[member.nick.toLowerCase()]) return false;
+  return memberBornFor(member) !== null;
+}
+
 /** País do time: o de 3+ jogadores do elenco (time nacional, ex. MongolZ, TYLOO); misto = null (internacional). */
 export function orgNation(roster: SceneRosterMember[]): string | null {
   const counts = new Map<string, number>();
-  for (const member of roster) if (member.country) counts.set(member.country, (counts.get(member.country) ?? 0) + 1);
+  for (const member of roster) {
+    const country = nationOf(member);
+    if (country) counts.set(country, (counts.get(country) ?? 0) + 1);
+  }
   const [country, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
   return country && count >= 3 ? country : null;
 }
@@ -560,18 +674,22 @@ export function orgIdentity(orgId: string): OrgIdentity {
   if (!org) return { nation: null, southAmerican: false };
   const cached = identities.get(org.id);
   if (cached) return cached;
-  const identity: OrgIdentity = { nation: orgNation(org.roster), southAmerican: org.region === 'sa' };
+  const identity = identityOf(org);
   identities.set(org.id, identity);
   return identity;
 }
+
+/** A identidade de um elenco de partida (o país estimado de quem não tem o real conta: é o do próprio núcleo). */
+export const identityOf = (org: Pick<SceneOrg, 'roster' | 'region'>): OrgIdentity => ({ nation: orgNation(org.roster), southAmerican: org.region === 'sa' });
 
 /** Quantos do elenco contam para a identidade. Jogador sem país conhecido não conta para nada. */
 export function identityCounts(identity: OrgIdentity, roster: SceneRosterMember[]): { nation: number; southAmerican: number } {
   let nation = 0;
   let southAmerican = 0;
   for (const member of roster) {
-    if (identity.nation && member.country === identity.nation) nation += 1;
-    if (isSouthAmerican(member.country)) southAmerican += 1;
+    const country = nationOf(member);
+    if (identity.nation && country === identity.nation) nation += 1;
+    if (isSouthAmerican(country)) southAmerican += 1;
   }
   return { nation, southAmerican };
 }
@@ -581,8 +699,7 @@ export function identityCounts(identity: OrgIdentity, roster: SceneRosterMember[
  * sai"): pelo menos 3 do país do núcleo e, na região SA, pelo menos 3 sul-americanos. Time que já estava abaixo de
  * 3 (elenco de partida sem país conhecido) não pode cair mais.
  */
-export function keepsIdentity(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[]): boolean {
-  const identity = orgIdentity(orgId);
+export function keepsIdentity(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[], identity: OrgIdentity = orgIdentity(orgId)): boolean {
   if (!identity.nation && !identity.southAmerican) return true;
   const was = identityCounts(identity, before);
   const now = identityCounts(identity, after);
@@ -592,12 +709,14 @@ export function keepsIdentity(orgId: string, before: SceneRosterMember[], after:
 
 /** O país de quem sobe da base para o time: o do núcleo nacional; num time sul-americano sem núcleo, um
  *  sul-americano (o mais comum do elenco, ou Brasil); no resto, o país sugerido. */
-export function coreCountryOf(orgId: string, roster: SceneRosterMember[], fallback: string | null): string | null {
-  const identity = orgIdentity(orgId);
+export function coreCountryOf(orgId: string, roster: SceneRosterMember[], fallback: string | null, identity: OrgIdentity = orgIdentity(orgId)): string | null {
   if (identity.nation) return identity.nation;
   if (!identity.southAmerican || isSouthAmerican(fallback)) return fallback;
   const counts = new Map<string, number>();
-  for (const member of roster) if (member.country && isSouthAmerican(member.country)) counts.set(member.country, (counts.get(member.country) ?? 0) + 1);
+  for (const member of roster) {
+    const country = nationOf(member);
+    if (country && isSouthAmerican(country)) counts.set(country, (counts.get(country) ?? 0) + 1);
+  }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? 'Brazil';
 }
 
@@ -615,6 +734,7 @@ export function orgLanguage(org: { id: string; roster: SceneRosterMember[]; coun
 }
 
 export function memberCatalogOverall(member: SceneRosterMember): number | null {
+  if (member.catalogOverall !== undefined) return member.catalogOverall;
   return member.catalogBaseId ? CATALOG_OVERALL.get(member.catalogBaseId.toLowerCase()) ?? null : null;
 }
 
@@ -644,11 +764,18 @@ const CATALOG_ROLE: Map<string, PlayerRole> = (() => {
 })();
 
 /** As funções conhecidas de um jogador da cena: as da coleta (na ordem) ou, sem nenhuma, a do catálogo. */
+const rolesFromScene = new WeakMap<string[], PlayerRole[]>();
 export function memberRoles(member: SceneRosterMember): PlayerRole[] {
+  const known = rolesFromScene.get(member.roles);
+  if (known) return known;
   const fromScene = member.roles
     .map((listed) => ROLES.find((role) => ROLE_ALIASES[role].includes(listed.toLowerCase().trim())))
     .filter((role): role is PlayerRole => Boolean(role));
-  if (fromScene.length) return [...new Set(fromScene)];
+  if (fromScene.length) {
+    const roles = [...new Set(fromScene)];
+    rolesFromScene.set(member.roles, roles);
+    return roles;
+  }
   const fromCatalog = member.catalogBaseId ? CATALOG_ROLE.get(member.catalogBaseId.toLowerCase()) : undefined;
   return fromCatalog ? [fromCatalog] : [];
 }

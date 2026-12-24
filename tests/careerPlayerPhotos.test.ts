@@ -11,8 +11,8 @@ import expansion from '../src/lib/data/cs/players.expansion.game.json';
 import { LICENSED_IMAGES, careerPhotoFor, playerPhotoFor } from '../src/lib/game/visuals/licensed';
 
 const PACK = LICENSED_IMAGES.entries.filter((entry) => entry.kind === 'player' && entry.attribution.includes('pacote do dono, ranking mundial 2026-11'));
-/** Sem foto na HLTV (silhueta padrão): fica o fundo da carta. */
-const WITHOUT_PHOTO = ['MRcreed'];
+/** Fora do pacote de novembro (entraram no top 60 ou cobrem vaga nele em dezembro): fica o fundo da carta. */
+const WITHOUT_PHOTO = ['HooXi', 'mhL', 'Ag1l', 'gtw', 'fl1peR', 'tired73', 'NxStep'];
 /** Cartas de 2026 de quem não está no pacote (sem time no ranking de novembro ou sem foto na HLTV): foto geral ou avatar. */
 const CARDS_WITHOUT_2026 = [
   'hooxi', 'jabbi', 'maj3r', 'snax', 'n1ssim', 'brnz4n', 'kl1m', 'snappi', 'vsm', 'piriajr', 'marek', 'tiger', 'launx', 'bymas', 'nota', 'osee', 'tjp', 'fer',

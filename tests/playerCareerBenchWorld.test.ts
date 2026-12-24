@@ -27,18 +27,24 @@ describe('banco dos times', () => {
     expect(sceneOrgById.get(FAZE)?.roster).toHaveLength(5);
   });
 
-  it('a pesquisa de 2026-11-12 entra no começo: 25 no banco (incluindo de outro time) e 55 sem time, todos com overall', () => {
+  it('a pesquisa entra no começo: no banco quem não cobre uma vaga aberta do time, e sem time quem não achou lugar, todos com overall', () => {
     const seed = 'banco-pesquisa';
     const benched = sceneOrgs.flatMap((org) => benchIn(seed, 1, org.id).map((entry) => ({ org: org.name, nick: entry.member.nick, overall: entry.member.overall })));
-    expect(benched).toHaveLength(25);
+    // 27 no arquivo (25 de novembro mais karrigan e kyousuke): 6 cobrem uma vaga aberta do próprio time e 2 já jogam em outro
+    // (oSee na Without a Roof, Boye na ASTRAL Esports).
+    expect(benched).toHaveLength(19);
     expect(benched).toEqual(expect.arrayContaining([
       expect.objectContaining({ org: 'Astralis', nick: 'jabbi' }),
-      expect.objectContaining({ org: 'Astralis', nick: 'HooXi' }),
+      expect.objectContaining({ org: 'FUT', nick: 'launx' }),
       expect.objectContaining({ org: 'PARIVISION', nick: 'slaxejezzz' }) // banco de outro time que não o da coleta
     ]));
+    // Falcons: karrigan e kyousuke (banco, à venda desde 09/12/2026) cobrem as duas vagas que o time não anunciou.
+    const falcons = sceneOrgById.get('falcons-2026')!.roster;
+    expect(falcons.map((member) => member.nick)).toEqual(['NiKo', 'TeSeS', 'm0NESY', 'kyousuke', 'karrigan']);
+    expect(falcons.filter((member) => member.coverOf === 'falcons-2026' && member.transferListed).map((member) => member.nick)).toEqual(['kyousuke', 'karrigan']);
     const free = freeAgentsIn(seed, 1);
-    expect(free).toHaveLength(55);
-    expect(free.map((entry) => entry.member.nick)).toEqual(expect.arrayContaining(['jL', 'brnz4n', 'Perfecto', 'riskyb0b']));
+    expect(free).toHaveLength(93);
+    expect(free.map((entry) => entry.member.nick)).toEqual(expect.arrayContaining(['jL', 'Perfecto', 'riskyb0b']));
     for (const entry of [...benched, ...free.map((item) => ({ nick: item.member.nick, overall: item.member.overall }))]) expect(entry.overall).toBeGreaterThan(40);
   });
 

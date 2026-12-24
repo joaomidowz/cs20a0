@@ -1,5 +1,5 @@
 // tests/playerCareerRealRanking.test.ts
-// D12 (decisão do dono): a cena segue o ranking mundial da HLTV de novembro de 2026. Elencos dos times do ranking,
+// D12 (decisão do dono): a cena segue o ranking mundial da HLTV (21/12/2026). Elencos dos times do ranking,
 // rebrands com o id de sempre (os saves continuam achando o time), times novos com o nível pelo ranking (D11) e os
 // pontos reais como base do ranking no começo da carreira.
 import { describe, expect, it } from 'vitest';
@@ -10,12 +10,12 @@ import { teamRanking } from '../src/lib/game/playerCareer/ranking';
 const ranking = JSON.parse(JSON.stringify(realRanking)) as RealRankingFile;
 const orgOf = (rank: number) => sceneOrgs.find((org) => org.worldRank === rank)!;
 const nicksOf = (org: SceneOrg) => org.roster.map((member) => member.nick.toLowerCase());
-/** Xarás: o nick fica no time de melhor ranking (o outro time completa a vaga com o gerador). */
-const HOMONYMS: Record<string, string> = { Salazar: 'Black Phoenix', Drop: 'Chicken Coop', pr: 'Famalicão', rain: 'Vitalem Aerem', Dexter: 'Martians', max: 'RUSH' };
+/** Quem a HLTV lista na base e cobre uma vaga aberta do time principal (data.ts coverSeats). */
+const PROMOTED = new Set(sceneOrgs.flatMap((org) => org.roster.filter((member) => member.coverOf).map((member) => member.nick.toLowerCase())));
 
-describe('cena pelo ranking HLTV de novembro de 2026', () => {
-  it('os 250 times do ranking estão na cena, cada um com a posição e os pontos reais', () => {
-    expect(ranking.teams).toHaveLength(250);
+describe('cena pelo ranking HLTV de 21/12/2026', () => {
+  it('os 223 times do ranking estão na cena, cada um com a posição e os pontos reais', () => {
+    expect(ranking.teams).toHaveLength(223);
     for (const team of ranking.teams) {
       const org = sceneOrgById.get(team.orgId)!;
       expect(org, team.name).toBeDefined();
@@ -23,20 +23,17 @@ describe('cena pelo ranking HLTV de novembro de 2026', () => {
       expect(org.worldPoints, team.name).toBe(team.points);
     }
     const ranked = sceneOrgs.filter((org) => org.worldRank != null);
-    expect(ranked).toHaveLength(250);
+    expect(ranked).toHaveLength(223);
   });
 
-  it('cada time do ranking joga com o elenco da HLTV (menos os xarás) e completa até 5', () => {
+  it('cada time do ranking joga com o elenco da HLTV e completa até 5: com gente real do Tier B para cima, com gerado só no Tier C', () => {
     for (const team of ranking.teams) {
       const org = sceneOrgById.get(team.orgId)!;
       expect(org.roster, team.name).toHaveLength(5);
-      for (const member of team.roster) expect(nicksOf(org), team.name).toContain(member.nick.toLowerCase());
-      expect(org.roster.filter((member) => !member.generated).length, team.name).toBe(team.roster.length);
+      for (const member of team.roster) if (!PROMOTED.has(member.nick.toLowerCase())) expect(nicksOf(org), team.name).toContain(member.nick.toLowerCase());
+      if (org.level < 4) expect(org.roster.some((member) => member.generated), team.name).toBe(false);
     }
     expect(nicksOf(orgOf(1))).toEqual(['fallen', 'yuurih', 'yekindar', 'kscerato', 'molodoy']);
-    for (const [nick, team] of Object.entries(HOMONYMS)) {
-      expect(ranking.teams.find((entry) => entry.name === team)!.roster.some((member) => member.nick === nick), `${nick} ${team}`).toBe(false);
-    }
   });
 
   it('ninguém joga em dois times e não há dois times com o mesmo nome', () => {
@@ -55,10 +52,10 @@ describe('cena pelo ranking HLTV de novembro de 2026', () => {
     expect(sceneOrgById.get('luminosity-gaming-2026')!.id).toBe('monte-2026');
     const monte = sceneOrgs.find((org) => org.name === 'Monte')!;
     expect(monte.id).not.toBe('monte-2026');
-    expect(monte.worldRank).toBe(145);
+    expect(monte.worldRank).toBe(54);
     // Variante de nome não renomeia: FaZe da HLTV é a FaZe Clan do jogo.
     expect(sceneOrgById.get('faze-clan-2026')!.name).toBe('FaZe Clan');
-    expect(sceneOrgById.get('faze-clan-2026')!.worldRank).toBe(20);
+    expect(sceneOrgById.get('faze-clan-2026')!.worldRank).toBe(24);
   });
 
   it('nível pelo ranking real: top 8 Elite, 9 a 16 Tier S, 17 a 30 no máximo Tier A, 31 a 60 no máximo Tier B; time novo do 61º para baixo no Tier C', () => {

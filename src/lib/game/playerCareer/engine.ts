@@ -7,11 +7,11 @@ import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
 import { orgIn, rosterIn } from './world';
 import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
-import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
+import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, seasonTrainOf, sessionsPerOverall } from './growth';
-import { currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
+import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
@@ -346,6 +346,8 @@ export interface BenchPlayer {
   nick: string; role: PlayerRole; overall: number; potential: number; born: number; country: string | null;
   /** Jogador do mundo que você trouxe sem time (recruitFreeAgent): a temporada em que ele assinou. */
   fromWorld?: number;
+  /** `born` é estimado (o nascimento real não é conhecido): a tela não mostra a idade como fato. */
+  bornEstimated?: boolean;
 }
 
 /** Jogador criado na sua carreira (reserva que virou titular, substituto de quem saiu a seu pedido): é membro do time
@@ -502,6 +504,12 @@ export interface PlayerCareerState {
   contractsFrom?: number;
   /** Temporada a partir da qual valem as regras v2 do mundo (world.ts, registerWorldRules). */
   worldRulesFrom?: number;
+  /** Temporada a partir da qual o mundo parte da cena de 21/12/2026 e, do Tier B para cima, só joga gente real (world.ts,
+   *  registerRealScene): carreira nova, desde a 1; save de antes, a seguinte à em que abriu esta versão (as temporadas já
+   *  jogadas continuam na cena de novembro). */
+  realSceneFrom?: number;
+  /** Times do Tier C que esta carreira subiu, e desde que temporada: dali em diante neles também só joga gente real. */
+  realOrgs?: Record<string, number>;
   /** Temporada em que você já chamou um jogador sem time (uma vez por temporada). */
   recruitRequestedSeason?: number;
   /** Provocação de rival esperando a sua resposta, e o rival do campeonato em curso (depois de responder). */
@@ -657,6 +665,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     benchFrom: 2,
     contractsFrom: 2,
     worldRulesFrom: 2,
+    realSceneFrom: 1,
     year: 2026,
     history: [],
     calendar: null,
@@ -712,7 +721,8 @@ export function ensureDraw(state: PlayerCareerState): PlayerCareerState {
   }
   if (state.pendingDraw || state.history.length || state.status !== 'ACTIVE') return state;
   if (state.drawDone || state.calendar || state.liveEvent || state.seatsTaken.length) return state;
-  return { ...state, pendingDraw: drawStartingOptions(state.seed, state.country, state.role, state.age) };
+  // A carreira começa agora, então já é da cena nova.
+  return { ...state, realSceneFrom: state.realSceneFrom ?? 1, pendingDraw: drawStartingOptions(state.seed, state.country, state.role, state.age) };
 }
 
 const baseOrgOf = (orgId: string) => (orgId === LAN_HOUSE.id ? LAN_HOUSE : sceneOrgById.get(orgId) ?? { id: orgId, name: orgId, level: 5 });
@@ -897,7 +907,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
   const newLevel = org.id !== LAN_HOUSE.id && worldRank !== null && worldRank <= 16 ? Math.min(byResults, worldRank <= 8 ? 0 : 1) : byResults;
   if (newLevel !== org.level) log.orgChange = { from: org.level, to: newLevel };
   const orgLevels = newLevel !== org.level ? { ...(state.orgLevels ?? {}), [org.id]: newLevel } : state.orgLevels;
-  const promotedState = orgLevels === state.orgLevels ? state : { ...state, orgLevels };
+  const promotedState = orgLevels === state.orgLevels ? state : withRealOrgs({ ...state, orgLevels }, state.seasonNumber + 1);
 
   // O mercado olha a temporada no nível em que ela foi jogada (a promoção vale para a próxima). Com contrato, a janela
   // depende dele (contractWindow): sob contrato só quem paga a multa; no último ano, renovação ou livre.
@@ -1129,9 +1139,18 @@ function buildOffers(state: PlayerCareerState, seasonRating: number, titles: num
   return pickOffers(state, rng, groups, options);
 }
 
+/** Anota os times do Tier C do catálogo que esta carreira pôs no Tier B ou acima: a partir de `from` neles só joga gente
+ *  real (world.ts registerPromotedOrgs). Quem já está anotado fica com a temporada dele. */
+export function withRealOrgs(state: PlayerCareerState, from: number): PlayerCareerState {
+  const missing = Object.entries(state.orgLevels ?? {}).filter(([orgId, level]) => level <= REAL_ONLY_LEVEL && baseLevelOf(orgId) === 4 && state.realOrgs?.[orgId] === undefined);
+  return missing.length ? { ...state, realOrgs: { ...state.realOrgs, ...Object.fromEntries(missing.map(([orgId]) => [orgId, from])) } } : state;
+}
+
 /** Assinar leva o nível de hoje do time (o da proposta, que vem do ranking): é o circuito que você joga com ele. */
 function joinedLevels(state: PlayerCareerState, offer: CareerOffer): PlayerCareerState['orgLevels'] {
-  return offer.orgLevel === homeLevelOf(state, offer.orgId) ? state.orgLevels : { ...(state.orgLevels ?? {}), [offer.orgId]: offer.orgLevel };
+  // O nível de catálogo pode ser outro na cena em que a próxima temporada parte (save antigo): fica o da proposta.
+  const level = homeLevelOf(state, offer.orgId);
+  return offer.orgLevel === level && level === (state.orgLevels?.[offer.orgId] ?? baseLevelOf(offer.orgId)) ? state.orgLevels : { ...(state.orgLevels ?? {}), [offer.orgId]: offer.orgLevel };
 }
 
 export function acceptOffer(state: PlayerCareerState, orgId: string): PlayerCareerState {
@@ -1141,7 +1160,7 @@ export function acceptOffer(state: PlayerCareerState, orgId: string): PlayerCare
   const org = orgIn(state.seed, state.seasonNumber, orgId);
   const seat = org ? { ...seatToTake(org, state.role), season: state.seasonNumber } : null;
   const orgLevels = joinedLevels(state, offer);
-  const moved = { ...state, orgId, pendingOffers: null, released: false, sold: false, ...(orgLevels ? { orgLevels } : {}), ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
+  const moved = { ...withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, pendingOffers: null, released: false, sold: false, ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
   // Empréstimo: joga a temporada lá, o contrato segue sendo com a base, e volta no fim.
   if (offer.kind === 'loan') return { ...moved, loan: { fromOrgId: state.orgId, until: state.seasonNumber } };
   // Volta para a base: segue o contrato com ela (ou um novo, se ele acabou).
@@ -1280,7 +1299,7 @@ export function acceptMove(state: PlayerCareerState, orgId: string): PlayerCaree
   const offer = move.offers.find((candidate) => candidate.orgId === orgId);
   if (!offer) return state;
   const orgLevels = joinedLevels(state, offer);
-  return moveMidSeason({ ...state, ...(orgLevels ? { orgLevels } : {}) }, orgId, `${move.kind === 'cut' ? 'Cortado do' : 'Saiu do'} ${from} → ${offer.orgName}`);
+  return moveMidSeason(withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, `${move.kind === 'cut' ? 'Cortado do' : 'Saiu do'} ${from} → ${offer.orgName}`);
 }
 
 /** Recusa a proposta de um time de cima: o elenco atual gosta (moral +4). Corte não dá pra recusar. */

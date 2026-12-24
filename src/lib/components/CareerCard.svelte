@@ -83,7 +83,7 @@
         <span class="cap meta" title={profile.detail}>
           {#if profile.flag && !flagMissing}<img class="flag" src={`/flags/${profile.flag}.svg`} alt={profile.country ?? ''} width="16" height="12" on:error={() => (flagMissing = true)} />{/if}
           <span class="lang">{profile.spoken}</span>
-          {#if profile.age !== null}<span class="age">· {profile.age} anos</span>{/if}
+          {#if profile.age !== null}<span class="age">· {profile.age} anos</span>{:else if profile.ageEstimate}<span class="age">· ~{profile.ageEstimate} anos</span>{/if}
           {#if profile.call}<span class="call" class:warn={!profile.call.ok} title={`Call em ${profile.call.label}: ${profile.call.fluency}/100`}>{profile.call.code}</span>{/if}
         </span>
         {#if size === 'sheet'}<span class="cap detail">{profile.detail}</span>{/if}

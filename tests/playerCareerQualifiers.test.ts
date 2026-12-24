@@ -90,7 +90,8 @@ describe('qualificatórias no calendário', () => {
 
 describe('passar ou não passar', () => {
   it('passou: o campeonato entra logo depois e, no mundo, você entra pela qualificatória', () => {
-    const state = seasonAt('qual-pass', (org) => org.level === 2 && org.region === 'eu');
+    // Um Tier A do fim da faixa: os primeiros são convidados pelo ranking e não precisam da qualificatória.
+    const state = seasonAt('qual-pass', (org) => org.level === 2 && org.region === 'eu' && (org.worldRank ?? 0) > 25);
     const entry = qualifiersOf(state)[0];
     const played = recordEventResult(state, entry.index, qualifierResult(state, entry, 1, 'Classificado'));
     const after = applyQualifierResult(played, entry.index);

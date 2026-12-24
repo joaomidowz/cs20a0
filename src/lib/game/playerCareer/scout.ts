@@ -4,7 +4,7 @@
 // o caminho dele temporada a temporada (trocas, a vaga que cedeu para você, estreia, aposentadoria).
 import { countryName } from '../visuals/flags';
 import type { Player } from '../types';
-import { announcedRetirementYear, memberBirthYear, memberCatalogOverall, memberCountryIn, memberNick, memberRoles, orgLanguage, resolvedRoster, sceneOrgById, type SceneRosterMember } from './data';
+import { announcedRetirementYear, isAgeEstimated, memberBornFor, memberCatalogOverall, memberCountryIn, memberNick, memberRoles, orgLanguage, resolvedRoster, sceneOrgById, type SceneRosterMember } from './data';
 import type { PlayerCareerState } from './engine';
 import { englishBase, flagOf, fluencyLabel, LANGUAGE_LABEL, myFluency, nativeLanguage, npcFluency, spokenLabel, type Language } from './language';
 import { fallbackBorn, myLanguageFit, planOf, seatedNicks, teamOrgOf } from './squad';
@@ -18,7 +18,12 @@ export interface CardInfo {
   country: string | null;
   /** Idioma nativo ("Português"). */
   spoken: string;
+  /** Idade conhecida; null quando o nascimento real não é (a estimada vem em `ageEstimate`). */
   age: number | null;
+  /** Idade estimada (pelo id da HLTV ou pela estreia no catálogo), só quando a real não é conhecida. */
+  ageEstimate: number | null;
+  /** O país é o do time ou o do núcleo dele: o do jogador não foi coletado. */
+  countryEstimated: boolean;
   /** A língua da call quando ele não é nativo dela: sigla, nome, fluência e se dá para jogar sem travar. */
   call: { code: string; label: string; fluency: number; ok: boolean } | null;
   /** Uma linha com tudo (tooltip e ficha grande). */
@@ -30,18 +35,22 @@ const countryPt = (country: string | null | undefined) => {
   return flag ? countryName(flag, 'pt-BR') : country && !['Internacional', 'Non-representing'].includes(country) ? country : null;
 };
 
-function infoFrom(country: string | null, age: number | null, call: Language, fluency: number, threshold: number): CardInfo {
+function infoFrom(country: string | null, age: number | null, call: Language, fluency: number, threshold: number, estimate: { age: number | null; country: boolean } = { age: null, country: false }): CardInfo {
   const native = nativeLanguage(country) === call;
   const spoken = spokenLabel(country);
-  const place = countryPt(country);
+  const known = countryPt(country);
+  const place = known && estimate.country ? `${known} (país provável)` : known;
+  const years = age !== null ? `${age} anos` : estimate.age !== null ? `cerca de ${estimate.age} anos (estimativa)` : null;
   const callText = native ? `call em ${LANGUAGE_LABEL[call]}: nativo` : `call em ${LANGUAGE_LABEL[call]}: ${fluencyLabel(fluency)} (${fluency})`;
   return {
     flag: flagOf(country),
-    country: place,
+    country: known,
     spoken,
     age,
+    ageEstimate: age === null ? estimate.age : null,
+    countryEstimated: estimate.country,
     call: native ? null : { code: (call === 'pt-pt' ? 'pt' : call).toUpperCase(), label: LANGUAGE_LABEL[call], fluency, ok: fluency >= threshold },
-    detail: [place, `fala ${spoken}`, age === null ? null : `${age} anos`, callText].filter(Boolean).join(' · ')
+    detail: [place, `fala ${spoken}`, years, callText].filter(Boolean).join(' · ')
   };
 }
 
@@ -57,16 +66,20 @@ export function cardInfoFor(state: PlayerCareerState, orgId: string): (player: P
   const counts = new Map<string, number>();
   for (const member of roster) if (member.country) counts.set(member.country, (counts.get(member.country) ?? 0) + 1);
   const usual = orgId === 'lan-house' ? state.country : [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? state.country;
+  // Quem a coleta não diz de onde é: o país mostrado é o do time.
+  const guessed = new Set((org?.roster ?? []).filter((member) => !member.country && !member.generated).map((member) => memberNick(member).toLowerCase()));
   return (player) => {
     if (player.id === `${state.seed}:me`) return infoFrom(state.country, state.age, call, myFluency(state, call), 70);
     const nick = player.nickname ?? player.id;
     const member = byNick.get(nick.toLowerCase());
     const country = member ? member.country : usual;
-    let born = member ? memberBirthYear(member) : null;
+    const estimated = Boolean(member && !member.generated && isAgeEstimated(member));
+    let born = member ? memberBornFor(member) : null;
     if (born === null && (!member || member.generated)) born = fallbackBorn(state.seed, nick);
     const native = nativeLanguage(country);
     const fluency = member ? npcFluency(member, call) : native === call ? 100 : call === 'en' ? Math.min(100, englishBase(country) + 15) : 60;
-    return infoFrom(country, born === null ? null : year - born, call, fluency, 60);
+    const age = born === null ? null : year - born;
+    return infoFrom(country, estimated ? null : age, call, fluency, 60, { age: estimated ? age : null, country: guessed.has(nick.toLowerCase()) });
   };
 }
 
@@ -78,6 +91,7 @@ export interface ScoutHit {
   orgName: string | null;
   level: number | null;
   role: string | null;
+  /** Idade conhecida; a estimada vai só na frase (`note`). */
   age: number | null;
   overall: number | null;
   flag: string | null;
@@ -107,7 +121,7 @@ function historyOf(state: PlayerCareerState, nick: string): ScoutHit['history'] 
       if (transfer.swappedNick.toLowerCase() === key) lines.push({ year, text: `Trocou a ${transfer.toName} pela ${transfer.fromName} (no lugar do ${transfer.nick}).` });
     }
     for (const retirement of retirements) {
-      if (retirement.nick.toLowerCase() === key) lines.push({ year, text: `Pendurou o mouse aos ${retirement.age} anos, na ${retirement.orgName}.` });
+      if (retirement.nick.toLowerCase() === key) lines.push({ year, text: `Pendurou o mouse ${retirement.ageEstimated ? `com cerca de ${retirement.age}` : `aos ${retirement.age}`} anos, na ${retirement.orgName}.` });
       if (retirement.replacement.toLowerCase() === key) lines.push({ year, text: `Entrou na ${retirement.orgName} no lugar do ${retirement.nick}, que se aposentou.` });
     }
     for (const debut of debuts) if (debut.nick.toLowerCase() === key) lines.push({ year, text: `Estreou na ${debut.orgName} aos ${debut.age} anos.` });
@@ -158,17 +172,22 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
     if (!contract || contract.orgId !== (sceneOrgById.get(orgId)?.id ?? orgId)) return '';
     return contract.until <= state.seasonNumber ? ' Último ano de contrato.' : ` Contrato até ${yearOfSeason(contract.until)}.`;
   };
+  const ageNote = (member: SceneRosterMember) => (!member.generated && isAgeEstimated(member) ? ` Idade estimada: cerca de ${year - memberBornFor(member)!} anos.` : '');
   const make = (member: SceneRosterMember, orgId: string): ScoutHit => {
     const org = sceneOrgById.get(orgId);
     const nick = memberNick(member);
-    const born = memberBirthYear(member) ?? (member.generated ? fallbackBorn(state.seed, nick) : null);
+    const born = memberBornFor(member) ?? (member.generated ? fallbackBorn(state.seed, nick) : null);
+    const estimated = !member.generated && isAgeEstimated(member);
+    // Quem cobre uma vaga que a HLTV não lista: escolha do jogo, nunca apresentada como contratação.
+    const cover = member.transferListed ? ' Está na lista de transferências e cobre a vaga porque o time não anunciou ninguém.'
+      : member.coverOf ? ' Cobre no jogo uma vaga que a HLTV não lista: não é contratação anunciada.' : '';
     const onBench = orgId === state.orgId && benched.has(nick.toLowerCase());
     return {
       nick, orgId, orgName: org?.name ?? null, level: org ? currentLevelOf(state, orgId) : null, role: memberRoles(member)[0] ?? null,
-      age: born === null ? null : year - born, overall: member.overall ?? memberCatalogOverall(member) ?? null,
+      age: born === null || estimated ? null : year - born, overall: member.overall ?? memberCatalogOverall(member) ?? null,
       flag: flagOf(memberCountryIn(member, org)), spoken: spokenLabel(memberCountryIn(member, org)),
       status: onBench ? 'reserva' : 'titular',
-      note: `${onBench ? `Reserva da ${org?.name}: está no banco desde que você chegou.` : `Titular da ${org?.name}.${contractNote(member, orgId)}`}${(announcedRetirementYear(member) ?? 9999) <= year ? ' Anunciou que ia parar, mas segue jogando.' : ''}`,
+      note: `${onBench ? `Reserva da ${org?.name}: está no banco desde que você chegou.` : `Titular da ${org?.name}.${contractNote(member, orgId)}${cover}`}${ageNote(member)}${(announcedRetirementYear(member) ?? 9999) <= year ? ' Anunciou que ia parar, mas segue jogando.' : ''}`,
       history: historyOf(state, nick)
     };
   };
@@ -180,7 +199,7 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
     for (const entry of benchIn(state.seed, state.seasonNumber, orgId)) {
       if (!norm(memberNick(entry.member)).includes(q)) continue;
       const hit = make(entry.member, orgId);
-      push({ ...hit, status: 'reserva', note: `No banco da ${hit.orgName} desde ${yearOfSeason(entry.since)}: fora dos 5 titulares.` });
+      push({ ...hit, status: 'reserva', note: `No banco da ${hit.orgName} desde ${yearOfSeason(entry.since)}: fora dos 5 titulares.${ageNote(entry.member)}` });
     }
   }
   // Quem a sua carreira tirou do time (você pediu a saída e a diretoria contratou outro, ou o reserva tomou a vaga): no
@@ -206,7 +225,7 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
       continue;
     }
     const hit = make(entry.member, '');
-    push({ ...hit, orgId: null, orgName: null, level: null, status: 'livre', note: `Sem time desde ${yearOfSeason(entry.since)}: free agent, esperando proposta.` });
+    push({ ...hit, orgId: null, orgName: null, level: null, status: 'livre', note: `Sem time desde ${yearOfSeason(entry.since)}: free agent, esperando proposta.${ageNote(entry.member)}` });
   }
   // Coaches: o de cada time agora, com o caminho (assumiu, parou).
   const coachLines = (name: string) => {
@@ -242,7 +261,7 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
     for (const retirement of worldHistory(state.seed, season).retirements) {
       if (!norm(retirement.nick).includes(q)) continue;
       push({
-        nick: retirement.nick, orgId: null, orgName: retirement.orgName, level: null, role: null, age: retirement.age + (state.seasonNumber - season), overall: null,
+        nick: retirement.nick, orgId: null, orgName: retirement.orgName, level: null, role: null, age: retirement.ageEstimated ? null : retirement.age + (state.seasonNumber - season), overall: null,
         flag: null, spoken: '', status: 'aposentado', note: `Aposentado desde ${yearOfSeason(season)} (último time: ${retirement.orgName}).`, history: historyOf(state, retirement.nick)
       });
     }
