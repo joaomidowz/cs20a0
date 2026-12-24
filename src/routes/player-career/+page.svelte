@@ -60,7 +60,7 @@
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
-  import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -2771,7 +2771,7 @@
           {:else if look.stage === 'fura'}
             <b>Você chegou no teto. O treino fura.</b> A cada {look.need} semanas, +1 acima dele: falta{look.left > 1 ? 'm' : ''} {look.left}. Sem lesão até o fim da temporada, vira teto novo.
           {:else if look.stage === 'espera'}
-            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela. Depois dá para furar de novo.
+            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.bonus < CEILING_BONUS_CAP - 1} Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{/if}
           {:else if look.stage === 'maximo'}
             <b>Teto conquistado no máximo (+{CEILING_BONUS_CAP}).</b> O treino agora mexe nas habilidades (até +{TRAIN_CAP} em cada) e devolve o que a temporada tirar.
           {:else}

@@ -6,7 +6,7 @@
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
-  import { TRAINING_SEASON_CAP, seasonTrainOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import type { MapId } from '$lib/game/types';
@@ -50,6 +50,10 @@
   /** Uma sessão por semana conta para o overall, e só sem estar cansado (agenda.ts). */
   $: steppedNow = Boolean(career.week && career.week.window === trainingWindow && career.week.trainStepped);
   $: maxedYear = seasonTrainOf(career).gained >= TRAINING_SEASON_CAP;
+  /** Quadradinhos do próximo +1: aparecem sempre que o treino ainda soma, mesmo quando o +1 só sai no ano que vem
+   *  (o treino feito agora fica guardado). Somem só no máximo da carreira e na idade em que o treino só segura. */
+  $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && outlook.bonus >= CEILING_BONUS_CAP - 1) ? null
+    : { need: outlook.need, done: maxedYear || outlook.stage === 'espera' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
   $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
@@ -82,7 +86,7 @@
 <section class="week cx-panel" class:desk class:phone data-tour="treino" aria-label="Semana até o próximo campeonato">
   <header class="cx-head">
     <h2 class="cx-title">Semana de treino</h2>
-    {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
+    {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
     <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
       <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
       <span>{#if preview > 0}{preview > left ? `Não cabe: precisa de ${preview}` : `Usa ${preview}, sobra ${left - preview}`}{:else}<b>{left}</b> de {total} blocos livres{/if}</span>
@@ -163,15 +167,20 @@
 {#snippet said()}
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
 {/snippet}
+{#snippet squares()}
+  {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semanas de treino para +1 de overall`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}</span>{/if}
+{/snippet}
 {#snippet growth()}
   {#if outlook}
+    {@render squares()}
     {#if maxedYear}
-      <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada. O resto vem do seu rating no fim do ano.</p>
+      <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
-      <span class="steps" aria-hidden="true">{#each Array(outlook.need) as _, index}<i class:on={index < outlook.need - outlook.left}></i>{/each}</span>
       <p><b>{outlook.left === 1 ? 'Falta 1 semana de treino' : `Faltam ${outlook.left} semanas de treino`}</b> para +1 de overall{outlook.stage === 'fura' ? ', acima do seu teto' : ''}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Nesta semana, só o treino livre conta.'}</p>
+    {:else if outlook.stage === 'espera' && steps}
+      <p><b>Próximo +1 só em {career.year + 1}, sem lesão.</b> Treino guardado: {steps.done} de {steps.need}.</p>
     {:else}
-      <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você passou do teto nesta temporada. O próximo degrau abre na virada.'}</p>
+      <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você já subiu o último ponto acima do seu teto.'}</p>
     {/if}
   {/if}
 {/snippet}
@@ -280,6 +289,7 @@
   .lead { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
   .lead p, .lead .message { display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; color: var(--muted); font: 500 13px/1.4 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .lead b { color: var(--text); }
+  .lead .count { flex: none; font: 700 13px/1.4 var(--body); }
   .lead .chips { margin-left: 10px; }
   .desk .free, .desk .acts, .desk .maps { display: grid; grid-template-columns: 122px minmax(0, 1fr) 150px; align-items: stretch; gap: 0 10px; padding: 0 12px; }
   .desk .free { padding-top: 10px; }
