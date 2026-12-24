@@ -6,8 +6,9 @@
 import { createSeededRng } from '../simulation';
 import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
-import { memberBirthYear, memberCatalogOverall, memberNick, memberRoles, ORG_BASE_POWER, orgLanguage, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
-import { benchIn, freeAgentsIn, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldOrgOfNick, worldRosterIn } from './world';
+import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
+import { sceneOrgIn, usesRealScene } from './startScene';
+import { benchIn, freeAgentsIn, inventedBorn, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldOrgOfNick, worldRosterIn } from './world';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { randomNick } from './extraTeams';
 import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
@@ -18,7 +19,7 @@ import { entryKind } from './qualifiers';
 import { languagePenalty, learn, myFluency, nativeLanguage, NON_NATIVE_MAX, type Language } from './language';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros e o live consome.
 import { enginePlayer, SLOTS, sceneOrgEnginePlayers } from './live';
-import { ensureContract, orgOf, seatToTake, type BenchPlayer, type CareerMember, type PlayerCareerState, type PlayerRole, type SeatTaken, type SquadPlan, type TrainedAttribute, type TrainedBonus } from './engine';
+import { ensureContract, orgOf, seatToTake, withRealOrgs, type BenchPlayer, type CareerMember, type PlayerCareerState, type PlayerRole, type SeatTaken, type SquadPlan, type TrainedAttribute, type TrainedBonus } from './engine';
 import { countTrainingSession, growthDefaults } from './growth';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -31,7 +32,7 @@ export const TRAIN_CAP = 6;
  *  e as já corrigidas) nunca é refeita: trocar de função não muda quem cedeu a vaga para você. */
 function fixCurrentSeat(state: PlayerCareerState): SeatTaken[] {
   const seats = state.seatsTaken ?? [];
-  const org = sceneOrgById.get(state.orgId);
+  const org = sceneOrgIn(state.seed, 1, state.orgId);
   const index = seats.map((seat) => seat.orgId).lastIndexOf(state.orgId);
   if (!org || index < 0 || seats[index].role) return seats;
   const seat = seats[index];
@@ -46,8 +47,27 @@ function fixCurrentSeat(state: PlayerCareerState): SeatTaken[] {
   return seats.map((other, position) => (position === index ? fixed : other));
 }
 
+/**
+ * Save de antes da cena de 21/12/2026: ele termina a temporada atual no mundo em que começou, e a cena nova (com a regra
+ * "do Tier B para cima só gente real") vale da próxima em diante. O nível do seu time não muda sozinho na troca de cena.
+ */
+function ensureRealScene(state: PlayerCareerState): PlayerCareerState {
+  if (state.realSceneFrom !== undefined) return state;
+  const from = state.seasonNumber + 1;
+  registerRealScene(state.seed, from);
+  const before = sceneOrgIn(state.seed, state.seasonNumber, state.orgId);
+  const after = sceneOrgById.get(state.orgId);
+  const pinned = before && after && before.level !== after.level && state.orgLevels?.[state.orgId] === undefined
+    ? { orgLevels: { ...(state.orgLevels ?? {}), [state.orgId]: before.level } }
+    : {};
+  return withRealOrgs({ ...state, ...pinned, realSceneFrom: from }, from);
+}
+
 /** Saves antigos ganham os campos do elenco com default e os membros da carreira; nunca recria o que já existe. */
-export function ensureSquad(state: PlayerCareerState): PlayerCareerState {
+export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
+  const state = ensureRealScene(saved);
+  // As travas antes de tudo: a migração abaixo lê o mundo, e o de um save antigo é o da cena em que ele jogou.
+  registerWorldGates(state);
   // Save de antes dos contratos: o contrato acaba no fim da temporada atual (a primeira virada é como era).
   return ensureContract(migrateMembers({
     ...state,
@@ -148,7 +168,7 @@ function migrateMembers(state: PlayerCareerState): PlayerCareerState {
 }
 
 /** Idade de quem não tem data (lan house, substituto, vaga gerada): fixa pelo nick, envelhece com as temporadas. */
-export const fallbackBorn = (seed: string, nick: string) => 2026 - (17 + Math.floor(createSeededRng(`${seed}:born:${nick.toLowerCase()}`)() * 8));
+export const fallbackBorn = inventedBorn;
 
 /** O país mais comum do elenco (quem chega de fora sem ficha: substituto, reserva); sem nenhum, o seu. */
 export function usualCountryOf(roster: SceneRosterMember[], fallback: string): string {
@@ -161,7 +181,7 @@ export function usualCountryOf(roster: SceneRosterMember[], fallback: string): s
 export const memberIdOf = (orgId: string, nick: string) => `${orgId}:bench:${nick.toLowerCase()}`;
 
 /** Só os campos do banco (sem time e posição). */
-const benchOf = ({ nick, role, overall, potential, born, country, fromWorld }: BenchPlayer): BenchPlayer => ({ nick, role, overall, potential, born, country, ...(fromWorld !== undefined ? { fromWorld } : {}) });
+const benchOf = ({ nick, role, overall, potential, born, country, fromWorld, bornEstimated }: BenchPlayer): BenchPlayer => ({ nick, role, overall, potential, born, country, ...(fromWorld !== undefined ? { fromWorld } : {}), ...(bornEstimated ? { bornEstimated } : {}) });
 
 /** Os membros da sua carreira no time (o atual, por padrão) que já estão nele nesta temporada. */
 export const membersAt = (state: PlayerCareerState, orgId = state.orgId): CareerMember[] =>
@@ -176,9 +196,11 @@ export function teamOrgOf(state: PlayerCareerState): SceneOrg | undefined {
   return { ...org, roster: placeCareerMembers(world, state.careerMembers ?? [], state.seasonNumber).get(org.id) ?? org.roster };
 }
 
-/** Registra no mundo as vagas e os membros da carreira (a página chama a cada mudança do save). */
-export const registerCareerWorld = (state: PlayerCareerState) => {
-  // O banco primeiro: ele decide o mundo de onde as vagas e os membros são lidos.
+/** Registra as travas do save que decidem o mundo (cena, banco, contratos, regras, times que você subiu, quem você tirou
+ *  do mercado). A página, o Worker do circuito e o ensureSquad chamam: o mundo é o mesmo nos três. */
+export const registerWorldGates = (state: PlayerCareerState) => {
+  registerRealScene(state.seed, state.realSceneFrom);
+  registerPromotedOrgs(state.seed, state.realOrgs ?? {});
   registerBenchStart(state.seed, state.benchFrom);
   registerContractStart(state.seed, state.contractsFrom);
   registerWorldRules(state.seed, state.worldRulesFrom);
@@ -188,6 +210,12 @@ export const registerCareerWorld = (state: PlayerCareerState) => {
     ...(reserve?.fromWorld !== undefined ? [{ nick: reserve.nick, since: reserve.fromWorld }] : []),
     ...(state.careerMembers ?? []).filter((member) => member.fromWorld !== undefined).map((member) => ({ nick: member.nick, since: member.fromWorld! }))
   ]);
+};
+
+/** Registra no mundo as vagas e os membros da carreira (a página chama a cada mudança do save). */
+export const registerCareerWorld = (state: PlayerCareerState) => {
+  // As travas primeiro: elas decidem o mundo de onde as vagas e os membros são lidos.
+  registerWorldGates(state);
   registerSeats(state.seed, seatsWithSeason(state), state.careerMembers ?? []);
 };
 
@@ -500,6 +528,34 @@ export function teamFloor(roster: Player[], leaving: Player): number {
 /** Quem entra no lugar de quem saiu a seu pedido: no nível do time (não no de quem saiu), com uma variação. */
 export const replacementOverall = (leavingOverall: number, floor: number, delta: number) => clamp(Math.max(leavingOverall, floor) + delta, 40, 99);
 
+/** Até quanto o overall do real pode ficar longe do que a vaga pede. */
+const REAL_ARRIVAL_RANGE = 4;
+
+/**
+ * Um jogador real sem time no mundo para uma vaga do seu elenco: da função, perto do overall pedido (e da idade, se a vaga
+ * pede), de preferência do país mais comum do time. null: ninguém serve (ou o save ainda está na cena antiga), e quem
+ * chama gera um nome. Ele sai do mercado do mundo (fromWorld).
+ */
+export function realArrival(state: PlayerCareerState, role: PlayerRole, target: number, ages: [min: number, max: number] = [16, 40]): BenchPlayer | null {
+  if (!usesRealScene(state.seed, state.seasonNumber)) return null;
+  const mine = new Set([state.nick, state.squadPlan?.reserve?.nick ?? '', ...(state.careerMembers ?? []).map((member) => member.nick)].map((nick) => nick.toLowerCase()));
+  const country = usualCountryOf(teamOrgOf(state)?.roster ?? [], state.country);
+  const options = freeAgentsIn(state.seed, state.seasonNumber).flatMap(({ member }) => {
+    const born = memberBornFor(member);
+    const overall = member.overall ?? memberCatalogOverall(member);
+    if (isInvented(member) || born === null || overall === null || mine.has(memberNick(member).toLowerCase())) return [];
+    const age = state.year - born;
+    if (!memberRoles(member).includes(role) || Math.abs(overall - target) > REAL_ARRIVAL_RANGE || age < ages[0] || age > ages[1]) return [];
+    return [{ member, born, overall, gap: Math.abs(overall - target) + (nationOf(member) === country ? 0 : 2) }];
+  }).sort((a, b) => a.gap - b.gap || memberNick(a.member).localeCompare(memberNick(b.member)));
+  const best = options[0];
+  if (!best) return null;
+  return {
+    nick: memberNick(best.member), role, overall: best.overall, potential: best.overall, born: best.born, country: best.member.country, fromWorld: state.seasonNumber,
+    ...(isAgeEstimated(best.member) ? { bornEstimated: true } : {})
+  };
+}
+
 export function kickMate(state: PlayerCareerState, mateId: string): { state: PlayerCareerState; accepted: boolean; line: string } {
   if (!canKickMate(state)) return { state, accepted: false, line: '' };
   const mates = matesOf(state);
@@ -519,18 +575,24 @@ export function kickMate(state: PlayerCareerState, mateId: string): { state: Pla
       accepted, line: `A diretoria segurou ${nick}. Ele soube do pedido: a relação despencou.`
     };
   }
-  const replacement = randomNick(`${state.seed}:replacement:${state.seasonNumber}:${mateId}`);
   const delta = Math.round((rng() - 0.45) * 8);
   // O substituto vem no nível do time (média dos outros, 2 abaixo), não no de quem saiu.
   const raw = Number(mate.player.overall ?? 70) - synergyBump(mate.relationship);
   const others = mates.filter((other) => other.player.id !== mateId);
   const floor = others.length ? Math.round(others.reduce((sum, other) => sum + Number(other.player.overall ?? 70) - synergyBump(other.relationship), 0) / others.length - 2) : raw;
-  const arriving = replacementOverall(raw, floor, delta);
+  const target = replacementOverall(raw, floor, delta);
+  // De preferência um jogador real sem time, nesse nível e nessa função; sem nenhum, um nome gerado.
+  const role = naturalRoleOf(state, mate);
+  const real = realArrival(state, role, target);
+  const replacement = real?.nick ?? randomNick(`${state.seed}:replacement:${state.seasonNumber}:${mateId}`);
+  const arriving = real?.overall ?? target;
   const relationships = Object.fromEntries(mates.filter((other) => other.player.id !== mateId).map((other) => [other.player.id, clamp(other.relationship - 3, 0, 100)]));
   // O substituto vira membro do time na posição de quem saiu (o membro da carreira que saiu deixa o time).
   const arrival: CareerMember = {
-    nick: replacement, role: naturalRoleOf(state, mate), overall: arriving, potential: arriving, born: fallbackBorn(state.seed, replacement),
-    country: usualCountryOf(teamOrgOf(state)?.roster ?? [], state.country), orgId: state.orgId, slot, since: state.seasonNumber
+    ...(real ?? {
+      nick: replacement, role, overall: arriving, potential: arriving, born: fallbackBorn(state.seed, replacement),
+      country: usualCountryOf(teamOrgOf(state)?.roster ?? [], state.country)
+    }), orgId: state.orgId, slot, since: state.seasonNumber
   };
   const careerMembers = [...(state.careerMembers ?? []).filter((member) => !(member.orgId === state.orgId && member.slot === slot)), arrival];
   return {
@@ -678,7 +740,7 @@ export function teamBench(state: PlayerCareerState, orgId: string): BenchLine[] 
     lines.push({ nick: state.nick, role: state.role, overall: state.overall, age: state.age, me: true, note: `Você: no banco ${left === 1 ? 'no próximo campeonato' : `nos próximos ${left} campeonatos`}.` });
   }
   const reserve = own ? planOf(state).reserve : null;
-  if (reserve) lines.push({ nick: reserve.nick, role: reserve.role, overall: reserve.overall, age: state.year - reserve.born, note: 'Reserva do time: entra quando você abre a vaga.' });
+  if (reserve) lines.push({ nick: reserve.nick, role: reserve.role, overall: reserve.overall, age: reserve.bornEstimated ? null : state.year - reserve.born, note: `Reserva do time: entra quando você abre a vaga.${reserve.bornEstimated ? ` Idade estimada: cerca de ${state.year - reserve.born} anos.` : ''}` });
   const year = yearOfSeason(state.seasonNumber);
   for (const entry of benchIn(state.seed, state.seasonNumber, orgId)) {
     const born = memberBirthYear(entry.member);
@@ -708,15 +770,17 @@ export function addReserve(state: PlayerCareerState, kind: ReserveKind, role?: P
   const rng = createSeededRng(`${state.seed}:reserve:${state.seasonNumber}:${kind}:${state.calendar?.filter((entry) => entry.status === 'PLAYED').length ?? 0}`);
   const year = state.year;
   const age = kind === 'jovem' ? 17 + Math.floor(rng() * 3) : kind === 'pugs' ? 18 + Math.floor(rng() * 5) : 22 + Math.floor(rng() * 6);
-  const overall = Math.round(clamp(average - (kind === 'jovem' ? 9 : kind === 'pugs' ? 5 : 3) + (rng() - 0.5) * 4, 40, 95));
-  const potential = kind === 'stand-in' ? overall : clamp(overall + (kind === 'jovem' ? 12 + Math.floor(rng() * 10) : 5 + Math.floor(rng() * 6)), overall, 97);
+  const target = Math.round(clamp(average - (kind === 'jovem' ? 9 : kind === 'pugs' ? 5 : 3) + (rng() - 0.5) * 4, 40, 95));
+  const growth = kind === 'stand-in' ? 0 : kind === 'jovem' ? 12 + Math.floor(rng() * 10) : 5 + Math.floor(rng() * 6);
   const country = usualCountryOf(orgIn(state.seed, state.seasonNumber, state.orgId)?.roster ?? [], state.country);
-  const reserve: BenchPlayer = {
-    nick: randomNick(`${state.seed}:reserve-nick:${state.seasonNumber}:${kind}:${Math.floor(rng() * 1e6)}`),
-    role: role ?? SLOTS[Math.floor(rng() * SLOTS.length)], overall, potential, born: year - age, country
-  };
+  const nick = randomNick(`${state.seed}:reserve-nick:${state.seasonNumber}:${kind}:${Math.floor(rng() * 1e6)}`);
+  const slot = role ?? SLOTS[Math.floor(rng() * SLOTS.length)];
+  // De preferência um real sem time, na idade e no nível do que chegou; sem nenhum, um nome gerado.
+  const arrival = realArrival(state, slot, target, kind === 'jovem' ? [16, 20] : kind === 'pugs' ? [17, 24] : [20, 32]) ?? { nick, role: slot, overall: target, potential: target, born: year - age, country };
+  const reserve: BenchPlayer = { ...arrival, potential: clamp(arrival.overall + growth, arrival.overall, 97) };
+  const years = reserve.bornEstimated ? `cerca de ${year - reserve.born} anos` : `${year - reserve.born} anos`;
   const label = kind === 'jovem' ? 'jovem da base' : kind === 'pugs' ? 'veio dos pugs' : 'stand-in';
-  return { state: { ...state, squadPlan: { ...plan, reserve } }, reserve, line: `${reserve.nick} (${label}, ${age} anos, ${reserve.overall}) está no banco.` };
+  return { state: { ...state, squadPlan: { ...plan, reserve } }, reserve, line: `${reserve.nick} (${label}, ${years}, ${reserve.overall}) está no banco.` };
 }
 
 /** O reserva entra no lugar do parceiro; o parceiro vai para o banco. Ele não gosta (relação −12); se o reserva é
@@ -726,9 +790,15 @@ export function addReserve(state: PlayerCareerState, kind: ReserveKind, role?: P
 export const canRecruit = (state: PlayerCareerState): boolean =>
   state.status === 'ACTIVE' && state.orgId !== 'lan-house' && state.recruitRequestedSeason !== state.seasonNumber;
 
+/** O sem time do mundo que o seu time pode chamar. Do Tier B para cima só joga gente real: o inventado do Tier C fica fora. */
+const freeAgentFor = (state: PlayerCareerState, nick: string) => {
+  const entry = freeAgentsIn(state.seed, state.seasonNumber).find((candidate) => memberNick(candidate.member).toLowerCase() === nick.toLowerCase());
+  const realOnly = usesRealScene(state.seed, state.seasonNumber) && orgOf(state.orgId, state).level <= REAL_ONLY_LEVEL;
+  return entry && !(realOnly && isInvented(entry.member)) ? entry : null;
+};
+
 /** Ele está sem time no mundo agora (dá para chamar)? Quem saiu do seu time a seu pedido não entra aqui. */
-export const isWorldFreeAgent = (state: PlayerCareerState, nick: string): boolean =>
-  freeAgentsIn(state.seed, state.seasonNumber).some((entry) => memberNick(entry.member).toLowerCase() === nick.toLowerCase());
+export const isWorldFreeAgent = (state: PlayerCareerState, nick: string): boolean => freeAgentFor(state, nick) !== null;
 
 /**
  * Você chama um jogador sem time (free agent do mundo) para o seu time. A diretoria e ele decidem: pesa o tier do seu
@@ -738,7 +808,7 @@ export const isWorldFreeAgent = (state: PlayerCareerState, nick: string): boolea
  */
 export function recruitFreeAgent(state: PlayerCareerState, nick: string): { state: PlayerCareerState; accepted: boolean; line: string } {
   if (!canRecruit(state)) return { state, accepted: false, line: '' };
-  const entry = freeAgentsIn(state.seed, state.seasonNumber).find((candidate) => memberNick(candidate.member).toLowerCase() === nick.toLowerCase());
+  const entry = freeAgentFor(state, nick);
   if (!entry) return { state, accepted: false, line: '' };
   const member = entry.member;
   const name = memberNick(member);
@@ -751,10 +821,11 @@ export function recruitFreeAgent(state: PlayerCareerState, nick: string): { stat
   const base = { ...state, recruitRequestedSeason: state.seasonNumber };
   const org = orgOf(state.orgId, state).name;
   if (!accepted) return { state: base, accepted, line: `${name} agradeceu, mas não vem para o ${org} agora.` };
-  const born = memberBirthYear(member) ?? state.year - 25;
+  const born = memberBornFor(member) ?? state.year - 25;
+  const bornEstimated = memberBornFor(member) === null || isAgeEstimated(member);
   const reserve: BenchPlayer = {
     nick: name, role: (memberRoles(member)[0] as PlayerRole | undefined) ?? 'rifler', overall, potential: Math.max(overall, overall + (state.year - born <= 22 ? 4 : 0)),
-    born, country: member.country ?? null, fromWorld: state.seasonNumber
+    born, country: member.country ?? null, fromWorld: state.seasonNumber, ...(bornEstimated ? { bornEstimated } : {})
   };
   const plan = planOf(state);
   const out = plan.reserve ? ` ${plan.reserve.nick} sai do banco.` : '';
@@ -782,8 +853,9 @@ export function promoteReserve(state: PlayerCareerState, mateId: string): { stat
   // Quem sai vai para o banco: o membro da carreira como ele é; o titular do mundo com a força de agora.
   const benched: BenchPlayer = occupant ? benchOf(occupant) : (() => {
     const member = world[slot];
-    const born = member ? memberBirthYear(member) : null;
-    return { nick, role: naturalRoleOf(state, mate), overall: Math.round(raw), potential: Math.round(raw), born: born ?? state.year - 26, country: member?.country ?? null };
+    const born = member ? memberBornFor(member) : null;
+    const estimated = !member || born === null || isAgeEstimated(member);
+    return { nick, role: naturalRoleOf(state, mate), overall: Math.round(raw), potential: Math.round(raw), born: born ?? state.year - 26, country: member?.country ?? null, ...(estimated ? { bornEstimated: true } : {}) };
   })();
   let careerMembers = members.filter((member) => member !== occupant);
   const home = world.findIndex((other) => memberNick(other).toLowerCase() === reserve.nick.toLowerCase());

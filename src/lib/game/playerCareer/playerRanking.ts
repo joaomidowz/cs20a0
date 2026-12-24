@@ -9,7 +9,8 @@ import rawPlayers from '$lib/data/cs/players.game.json';
 import { MIN_EVENTS_RANKED } from './awards';
 import type { EventTier } from './calendar';
 import type { WorldEventResult } from './circuit';
-import { memberBirthYear, memberNick, sceneOrgs } from './data';
+import { memberBirthYear, memberNick } from './data';
+import { sceneFor } from './startScene';
 import { evpNicksOf, orgOf, type PlayerCareerState, type RankedPlayer, type RankingReasons, type TournamentResult } from './engine';
 import { formBlockOf } from './form';
 import { fiveOf } from './honors';
@@ -175,7 +176,7 @@ function activeRows(state: PlayerCareerState, baseWeight: number): Map<string, R
   const rosters = worldRosters(state.seed, season);
   const benched = new Set(state.seatsTaken.filter((seat) => seat.orgId === state.orgId).flatMap((seat) => seatedNicks(state, seat)));
   const rows = new Map<string, Row>();
-  for (const org of [...sceneOrgs].sort((a, b) => a.level - b.level || byText(a.id, b.id))) {
+  for (const org of [...sceneFor(state.seed, state.seasonNumber).orgs].sort((a, b) => a.level - b.level || byText(a.id, b.id))) {
     for (const member of rosters.get(org.id) ?? []) {
       const nick = memberNick(member);
       const key = nick.toLowerCase();

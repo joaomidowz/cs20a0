@@ -4,7 +4,8 @@
 // jogadores da cena entram pelo overall da temporada (mecânica declarada, como a força dos rivais) e pelos MVPs e
 // títulos que eles levaram nos seus campeonatos.
 import { createSeededRng } from '../simulation';
-import { memberBirthYear, memberCatalogOverall, memberDebutYear, memberNick, sceneOrgs } from './data';
+import { memberBirthYear, memberCatalogOverall, memberDebutYear, memberNick } from './data';
+import { sceneFor } from './startScene';
 import type { PlayerCareerState, RankedPlayer, TournamentResult } from './engine';
 import { rosterIn, yearOfSeason } from './world';
 import { seatedNicks } from './squad';
@@ -61,7 +62,7 @@ export function seasonAwards(state: PlayerCareerState, orgLevel: number, orgName
     const played = results.filter((result) => !result.skipped);
     return played.length ? Number((played.reduce((sum, result) => sum + result.rating, 0) / played.length).toFixed(2)) : undefined;
   })();
-  for (const org of sceneOrgs) {
+  for (const org of sceneFor(state.seed, state.seasonNumber).orgs) {
     // O nível de hoje (tiers.ts): o time que você levou à Elite pesa como Elite no Top 20.
     const level = currentLevelOf(state, org.id);
     if (level > 2) continue;

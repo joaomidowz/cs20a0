@@ -13,7 +13,8 @@ import { coachOf, matesOf, myLanguageFit, myPlayerOf, relationshipOf, TRAIN_CAP,
 import { LANGUAGE_LABEL, learn, myFluency, NON_NATIVE_MAX } from './language';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
 import { lifeOf, orgRegionOf } from './life';
-import { memberBirthYear, memberNick, memberRoles, sceneOrgs } from './data';
+import { memberBornFor, memberNick, memberRoles } from './data';
+import { sceneFor } from './startScene';
 import { orgIn } from './world';
 import { currentLevelOf } from './tiers';
 import { cutRivalStudy, rivalStudyOf, studyCardOpen } from './form';
@@ -287,14 +288,14 @@ export function contactOf(state: PlayerCareerState, action: AgendaAction): Agend
   const level = currentLevelOf(state, state.orgId);
   const region = orgRegionOf(state, (orgOf(state.orgId, state) as { region?: string }).region);
   // Amador não tem acesso a estrela: só times até um degrau acima do seu (no nível de hoje de cada um).
-  const orgs = sceneOrgs.filter((org) => {
+  const orgs = sceneFor(state.seed, state.seasonNumber).orgs.filter((org) => {
     const orgLevel = currentLevelOf(state, org.id);
     return org.id !== state.orgId && org.region === region && orgLevel >= Math.max(1, level - 1) && orgLevel <= Math.min(4, level + 1);
   });
   const people = orgs.flatMap((org) => (orgIn(state.seed, state.seasonNumber, org.id)?.roster ?? []).map((member) => ({ member, org })))
     .filter(({ member }) => !role || memberRoles(member).includes(role));
   if (!people.length) return null;
-  const aged = people.map((entry) => ({ ...entry, age: state.year - (memberBirthYear(entry.member) ?? state.year - 25) }));
+  const aged = people.map((entry) => ({ ...entry, age: state.year - (memberBornFor(entry.member) ?? state.year - 25) }));
   const pool = want === 'veterano' ? aged.filter((entry) => entry.age >= 28) : want === 'jovem' ? aged.filter((entry) => entry.age <= 21) : aged;
   if (!pool.length) return null;
   const rng = createSeededRng(`${state.seed}:contact:${trainingWindowOf(state) ?? ''}:${action.id}`);

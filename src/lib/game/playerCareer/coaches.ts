@@ -6,9 +6,10 @@
 // catálogo não tem nascimento, então ele teria 31 anos no primeiro ano em que aparece como coach.
 import rawCoaches from '$lib/data/cs/coaches.game.json';
 import { createSeededRng } from '../simulation';
-import { ORG_BASE_POWER, sceneOrgs, type SceneOrg } from './data';
+import { ORG_BASE_POWER, type SceneOrg } from './data';
+import { sceneFor } from './startScene';
 import { randomNick } from './extraTeams';
-import { worldHistory, yearOfSeason } from './world';
+import { worldHistory, worldStamp, yearOfSeason } from './world';
 
 interface CoachCard { baseId: string; name: string; teamId: string; year: number; tactics: number; discipline: number; aggression: number; development: number; overall: number }
 
@@ -77,12 +78,12 @@ const CACHE_LIMIT = 128;
 
 /** Os coaches de todos os times na temporada N (a 1 é o catálogo). */
 export function coachWorld(seed: string, season: number): CoachSeason {
-  const key = `${seed}:${season}`;
+  const key = `${seed}:${season}:${worldStamp(seed)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   let result: CoachSeason;
   if (season <= 1) {
-    result = { coaches: new Map(sceneOrgs.map((org) => [org.id, initial(seed, org)])), changes: [] };
+    result = { coaches: new Map(sceneFor(seed, 1).orgs.map((org) => [org.id, initial(seed, org)])), changes: [] };
   } else {
     const previous = coachWorld(seed, season - 1);
     const year = yearOfSeason(season);
@@ -92,9 +93,10 @@ export function coachWorld(seed: string, season: number): CoachSeason {
     const hired = new Set<string>();
     const coaches = new Map(previous.coaches);
     const changes: CoachChange[] = [];
-    for (const org of sceneOrgs) {
+    for (const org of sceneFor(seed, season).orgs) {
       const coach = coaches.get(org.id);
-      if (!coach) continue;
+      // Time que entrou com a cena nova (save antigo): começa com o coach dele.
+      if (!coach) { coaches.set(org.id, initial(seed, org)); continue; }
       const age = year - coach.born;
       if (rng() >= coachRetireChance(age)) continue;
       const retiree = retirees.find((entry) => !hired.has(entry.nick.toLowerCase()) && (entry.orgName === org.name || rng() < 0.5));

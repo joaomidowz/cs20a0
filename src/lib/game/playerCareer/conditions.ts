@@ -11,7 +11,7 @@ import { matesOf, membersAt, myLanguageFit, planOf, roleSkillOf, type SquadMate 
 import { youWereWorst } from './roleOffers';
 import { majorEntryStage } from './live';
 import { teamRankOf } from './ranking';
-import { sceneOrgs } from './data';
+import { orgIdByName } from './startScene';
 
 export type Moment = 'pre' | 'post' | 'between';
 
@@ -63,8 +63,8 @@ const gapMonths = (ctx: CareerCtx) => {
 };
 const lostByScore = (ctx: CareerCtx, scores: string[]) => (ctx.last?.opponents ?? []).some((game) => !game.won && scores.includes(game.score ?? ''));
 const rankOfName = (ctx: CareerCtx, name: string) => {
-  const org = sceneOrgs.find((candidate) => candidate.name === name);
-  return org ? teamRankOf(ctx.state, org.id) ?? 99 : 99;
+  const orgId = orgIdByName(name);
+  return orgId ? teamRankOf(ctx.state, orgId) ?? 99 : 99;
 };
 const myRank = (ctx: CareerCtx) => teamRankOf(ctx.state, ctx.state.orgId) ?? 99;
 const beatBetter = (ctx: CareerCtx) => (ctx.last?.opponents ?? []).some((game) => game.won && rankOfName(ctx, game.team) < myRank(ctx));
