@@ -1,0 +1,27 @@
+# Mapa da carreira: o que falta e o que está fraco
+
+Notas colhidas jogando e lendo o código durante a atualização da temporada 2026. Base para o mapeamento, ainda sem decisão do dono.
+
+## Prioridade 1: peso das escolhas
+1. **Clube não pesa.** Um jogador de 16 anos passou por cinco times, do Tier C ao S, em uma temporada. Quem é cortado recebe oferta do mesmo tier.
+2. **Corte cedo e sem aviso.** Pode vir depois de 2 campeonatos, sem meta para salvar a vaga.
+3. **Sem objetivo de temporada.** O que falta para subir de tier agora aparece na tela, mas não há meta do clube nem pessoal.
+4. **Evolução parada.** O overall foi 70, 71, 70 em duas temporadas, mesmo treinando.
+
+## Prioridade 2: emoção
+5. **Rounds decisivos demais.** Foram 11 em cerca de 3 séries, e o rótulo "Round que vira o mapa" aparece até em 2-4.
+6. **Retorno contraditório.** "Leitura errada" aparece ao lado de round ganho e elogio à call.
+7. **Derrota e fim de temporada sem drama.** A eliminação ocupa uma linha.
+8. **Rivalidade quase não existe.** Uma provocação, sem histórico nem revanche.
+9. **Acontecimentos genéricos.** O resultado muitas vezes não combina com a escolha.
+10. **Frase final não merecida.** Quem para aos 17, sem Major, lê "Do lan house ao Major", porque só o tier do clube conta.
+
+## Prioridade 3: ritmo e acabamento
+11. **Janelas empilhadas.** Duas ou três seguidas depois do campeonato; a temporada abre com conversa antes do calendário.
+12. **Treino semanal repetido**, com pouca consequência visível.
+13. **Ranking baixo todo empatado** (por volta de 24 a 32 pontos): subir de posição não significa nada.
+14. **Começo quieto.** Não há notícia do mundo até o primeiro campeonato.
+15. **"Números" some ao recarregar**, e a carreira só existe em português, mesmo com o seletor em EN ou ES.
+16. **Formulário de criação pisca** antes de a carreira salva carregar.
+17. **"Pendurar o mouse"** aparece aos 18 ao lado de ofertas reais.
+18. **Transmissão da partida:** contraste baixo no placar e rótulos em inglês ("Decider", "FULL BUY"); seletor de velocidade com 42 px.
