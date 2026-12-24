@@ -3,6 +3,7 @@
 // faltam (do mais antigo para o mais novo, porque a chave de cada um sai do ranking com os anteriores) e devolve um
 // por um. Sem DOM e sem localStorage: roda no Web Worker (circuit.worker.ts) e nos testes.
 import type { PlayerCareerState } from './engine';
+import { registerWorldGates } from './squad';
 import { computeWorldResult, storeWorldResult, worldEventByKey, worldResult, type WorldEventResult } from './circuit';
 
 export interface CircuitJob { id: number; state: PlayerCareerState; known: WorldEventResult[]; keys: string[] }
@@ -13,6 +14,8 @@ export type CircuitMessage =
 
 export function runCircuitJob(job: CircuitJob, emit: (message: CircuitMessage) => void): void {
   try {
+    // O Worker tem o próprio módulo: sem as travas do save ele jogaria o circuito com outro mundo (outros elencos).
+    registerWorldGates(job.state);
     for (const result of job.known) storeWorldResult(job.state.seed, result);
     for (const key of job.keys) {
       const event = worldEventByKey(job.state, key);
