@@ -4,7 +4,7 @@
   import { CAREER_RARITY_LABEL, careerRarity } from '$lib/game/playerCareer/cards';
   import type { Player } from '$lib/game/types';
   import type { CardInfo } from '$lib/game/playerCareer/scout';
-  import { licensedImageFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
+  import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
   import CareerHonors from './CareerHonors.svelte';
   import type { PlayerHonors } from '$lib/game/playerCareer/honors';
 
@@ -48,7 +48,7 @@
   // A sua carta só tem foto quando o nick tem uma registrada com consentimento (player:me:<nick>, ex.: midowz).
   $: photo = me
     ? ownPhotoFor(player.nickname)
-    : licensedImageFor('player', player.baseId ?? null) ?? licensedImageFor('player', (player.nickname ?? '').toLowerCase());
+    : careerPhotoFor(player);
 </script>
 
 <article class="ccard r-{info.rarity} size-{size}" class:me>

@@ -23,7 +23,7 @@ export interface LicensedImageLicense {
 
 export interface LicensedImageEntry {
   kind: LicensedImageKind;
-  /** `team`: team-year id (`astralis-2016`); `org`: crest key or org id (`astralis`); `player`: base id (`device`) or, for one year only, the player-year id (`device-2016`), which wins over the base id. */
+  /** `team`: team-year id (`astralis-2016`); `org`: crest key or org id (`astralis`); `player`: base id (`device`) or, for one year only, `<baseId>-<year>` (`device-2016`) or the card id, which win over the base id (see `playerPhotoFor`). */
   key: string;
   /** Path under `static/`, always inside `licensed/` (e.g. `licensed/orgs/astralis.svg`). Never a URL. */
   file: string;
@@ -44,6 +44,28 @@ const index = new Map(LICENSED_IMAGES.entries.map((entry) => [`${entry.kind}:${e
 export function licensedImageFor(kind: LicensedImageKind, key: string | null | undefined): LicensedImageEntry | null {
   if (!key) return null;
   return index.get(`${kind}:${key}`) ?? null;
+}
+
+/** Temporada em que a Carreira começa: é a foto desse ano que a carta procura primeiro. */
+export const CAREER_PHOTO_YEAR = 2026;
+
+/** Foto de uma carta: a do próprio id ("fer-luminosity-2016"), a do jogador naquele ano ("fer-2016") e só então a geral
+ *  (chave = baseId), que é de outro ano ou sem ano conhecido. O ano sai do fim do id. */
+export function playerPhotoFor(player: { id: string; baseId?: string | null }): LicensedImageEntry | null {
+  const year = /-(\d{4})$/.exec(player.id)?.[1];
+  return licensedImageFor('player', player.id)
+    ?? (year && player.baseId ? licensedImageFor('player', `${player.baseId}-${year}`) : null)
+    ?? licensedImageFor('player', player.baseId);
+}
+
+/** Foto de um jogador real na Carreira: a de 2026 pelo baseId ou pelo nick em minúsculas; sem ela, a geral. */
+export function careerPhotoFor(player: { baseId?: string | null; nickname?: string | null }): LicensedImageEntry | null {
+  const keys = [player.baseId, (player.nickname ?? '').toLowerCase()].filter((key): key is string => !!key);
+  for (const key of [...keys.map((base) => `${base}-${CAREER_PHOTO_YEAR}`), ...keys]) {
+    const photo = licensedImageFor('player', key);
+    if (photo) return photo;
+  }
+  return null;
 }
 
 /** A foto da SUA carta na Carreira (player:me:<nick>): o nick sem acento e em minúsculas, então "Bodão", "bodão" e

@@ -22,6 +22,12 @@ Mitigação adotada:
 - Cada entrada de foto em `licensed-images.json` referencia este documento como evidência (`type: "fair use editorial / figura pública, sem consentimento"`), deixando explícito no próprio dado que **não há permissão da pessoa retratada**.
 - Se qualquer jogador pedir remoção, a foto sai imediatamente (sem discussão) — essa é a mitigação mais importante desse caso específico, por ser pessoa física.
 
+## Foto de 2026 e foto de outros anos
+
+- As fotos de 2026 vêm do pacote enviado pelo dono do jogo (retratos usados na página de ranking mundial de 02/11/2026) e entram por `scripts/import-player-photos.ts`, com a mesma redação de licença: **sem permissão concedida**. "2026" quer dizer "a foto em uso naquele ranking"; a data exata do retrato não é conhecida.
+- Quem já tinha uma foto geral (sem ano comprovado) continua com ela nas cartas antigas; a de 2026 fica na chave `<baseId>-2026`, usada pelas cartas de 2026 e pela Carreira.
+- Uma carta sem foto do próprio ano mostra a foto geral. As que estão nessa situação ficam listadas em `docs/superpowers/specs/fotos-2026-12/faltando.md`.
+
 ## Não fazer
 
 Nunca registrar uma entrada dizendo `type: "permissão concedida"` ou citar o jogador como `holder` de uma licença que ele não deu. Nunca usar a foto fora do contexto da carreira competitiva real do jogador (nada de contexto ofensivo, humorístico às custas da pessoa, ou que sugira endosso).
