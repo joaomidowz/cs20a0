@@ -1,0 +1,47 @@
+/* src/lib/components/career/hub.css
+   As peças que a Central do jogador, a criação e o sorteio dividem. Tudo com o prefixo cx- e só usado na Carreira:
+   nenhum outro modo carrega este arquivo. As cores e as fontes vêm dos tokens da página (.page) e do app.css. */
+
+.cx-panel { min-width: 0; border: 1px solid var(--line); background: var(--surface); }
+
+.cx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.cx-title { margin: 0; font: 800 20px/1.1 var(--display); letter-spacing: .01em; text-transform: uppercase; }
+.cx-sub { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--body); }
+
+.cx-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 22px; border: 0; background: var(--accent); color: #0c0f04; font: 900 22px/1 var(--display); letter-spacing: .03em; text-align: center; text-transform: uppercase; cursor: pointer; transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 160ms ease; }
+:root[data-theme='light'] .cx-cta { color: #fff; }
+.cx-cta:active:not(:disabled) { transform: scale(.97); }
+.cx-cta:disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); cursor: default; }
+
+.cx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 700 13px/1.1 var(--body); cursor: pointer; transition: border-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.cx-btn:active:not(:disabled) { transform: scale(.97); }
+.cx-btn:disabled { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
+.cx-btn.leave { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
+.cx-btn.bench { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); color: var(--gold); }
+
+.cx-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 2px; border: 0; background: none; color: var(--accent); font: 700 13px/1.2 var(--body); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+
+.cx-good { color: var(--accent); }
+.cx-bad { color: var(--accent-2); }
+
+.cx-bar { position: relative; display: block; height: 5px; background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }
+.cx-bar > i { position: absolute; inset-block: 0; left: 0; display: block; background: var(--muted); }
+.cx-bar.good > i { background: var(--accent); }
+.cx-bar.bad > i { background: var(--accent-2); }
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-cta:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+  .cx-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .cx-btn.leave:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); }
+  .cx-link:hover { color: var(--text); }
+}
+
+/* Dedo: todo alvo com 44px. */
+@media (max-width: 680px), (pointer: coarse) {
+  .cx-btn, .cx-link { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-cta, .cx-btn { transition: none; }
+  .cx-cta:active:not(:disabled), .cx-btn:active:not(:disabled) { transform: none; }
+}

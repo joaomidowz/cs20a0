@@ -22,8 +22,9 @@
   /** Aviso rápido em cima da carta (conversa, vestiário); a página some com ele em 5 s. */
   export let notice: { who: string; text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
   export let onNoticeClose: (() => void) | null = null;
-  /** 'sheet' é a versão grande da modal. */
-  export let size: 'mate' | 'sheet' = 'mate';
+  /** 'sheet' é a versão grande da modal; 'hub' é a sua carta na Central; 'lineup' é o parceiro no quinteto da Central
+   *  (a carta encolhe pela própria largura: estreita, fica overall, função e nick). */
+  export let size: 'mate' | 'sheet' | 'hub' | 'lineup' = 'mate';
   /** Títulos e MVPs da carreira do jogador: símbolos discretos sob a raridade (somem quando são zero). */
   export let honors: PlayerHonors | null = null;
 
@@ -72,11 +73,11 @@
       </span>
       <span class="top-side">
         <span class="rar">{CAREER_RARITY_LABEL[info.rarity]}</span>
-        <CareerHonors {honors} size={size === 'sheet' ? 'md' : 'sm'} />
+        <CareerHonors {honors} size={size === 'sheet' || size === 'hub' ? 'md' : 'sm'} />
       </span>
     </span>
     <span class="id">
-      <b class="nick">{player.nickname ?? player.id}</b>
+      <b class="nick" style={`--len: ${(player.nickname ?? player.id).length}`}>{player.nickname ?? player.id}</b>
       {#if caption}<span class="cap">{caption}</span>{/if}
       {#if profile}
         <span class="cap meta" title={profile.detail}>
@@ -272,6 +273,49 @@
     .size-mate .stat .v { font-size: 21px; }
     .size-mate .stat .k { font-size: 11px; }
     .size-mate .rar { font-size: 11px; }
+  }
+
+  /* A sua carta na Central: retrato na coluna do computador, deitada na largura do celular. */
+  .size-hub { container-type: inline-size; }
+  .size-hub .foot { padding: 4px 14px; }
+  .size-hub .face { gap: 12px; padding: 16px; }
+  .size-hub .ovr { font-size: 88px; }
+  .size-hub .pos { font-size: 13px; }
+  .size-hub .mono { top: 56px; font-size: 150px; }
+  .size-hub .nick { font-size: clamp(22px, calc((100cqi - 34px) / var(--len) / .47), 38px); }
+  .size-hub .cap { font-size: 13px; }
+  .size-hub .stats { gap: 4px; }
+  .size-hub .stat { padding: 7px 2px; }
+  .size-hub .stat .k { font-size: 11px; }
+  .size-hub .stat .v { font-size: 24px; }
+  .size-hub .climb-line { font-size: 12px; letter-spacing: .02em; }
+  @container (min-width: 306px) {
+    .size-hub .face { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px 14px; padding: 12px; }
+    .size-hub .top { display: contents; }
+    .size-hub .ovr-block { grid-column: 1; grid-row: 1; }
+    .size-hub .id { grid-column: 2; grid-row: 1; margin-top: 0; }
+    .size-hub .top-side { grid-column: 3; grid-row: 1; }
+    .size-hub .stats { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .size-hub .climb { grid-column: 1 / -1; margin-top: 0; }
+    .size-hub .ovr { font-size: 64px; }
+    .size-hub .nick { font-size: clamp(20px, calc((100cqi - 190px) / var(--len) / .47), 32px); }
+    .size-hub .mono { top: 6px; font-size: 104px; }
+    .size-hub .stat { padding: 5px 2px; }
+    .size-hub .stat .v { font-size: 20px; }
+  }
+
+  /* Parceiro no quinteto: a carta inteira quando cabe, só o essencial na coluna estreita do celular. */
+  .size-lineup { container-type: inline-size; }
+  .size-lineup .ovr { font-size: 44px; }
+  .size-lineup .nick { font-size: 23px; }
+  @container (max-width: 135px) {
+    .size-lineup .face { gap: 5px; padding: 8px 7px; }
+    .size-lineup .ovr { font-size: 32px; }
+    .size-lineup .pos { font-size: 10px; letter-spacing: .02em; }
+    /* O nick inteiro cabe na coluna: a letra acompanha o tamanho do nome. */
+    .size-lineup .nick { font-size: clamp(11px, calc((100cqi - 16px) / var(--len) / .47), 16px); }
+    .size-lineup .mono { top: 8px; right: -4px; font-size: 46px; }
+    .size-lineup .top-side, .size-lineup .meta, .size-lineup .stats { display: none; }
   }
 
   @keyframes goat-glow { 50% { box-shadow: 0 0 34px rgb(215 239 82 / 30%); } }
