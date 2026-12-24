@@ -975,7 +975,8 @@
   "zucar": {"born":2004,"country":"United States"},
   "zuedsta": {"born":2007},
   "zuzu": {"born":2003},
-  "zzi": {"born":2003}
+  "zzi": {"born":2003},
+  "noktse": {"born":1997}
  },
  "seats": [
   {"orgId":"falcons-2026","via":"banco","player":{"nick":"kyousuke","country":"Russia","birthDate":"2008-01-30","roles":["entry"],"catalogBaseId":"kyousuke"}},

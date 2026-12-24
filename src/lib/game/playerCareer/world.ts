@@ -401,6 +401,8 @@ interface Turn {
   keeps(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[]): boolean;
   /** Quantos reais ainda podem parar nesta virada sem faltar gente para as vagas do Tier B para cima. */
   retireLeft: number;
+  /** Os times um ou dois níveis abaixo de cada nível, de onde a vaga tira gente (fillSeat). */
+  donors: Map<number, SceneOrg[]>;
 }
 
 /** O que a virada vai mudando enquanto preenche vagas. */
@@ -416,6 +418,26 @@ interface Market {
   market: boolean;
   /** Quem para nesta virada: ninguém contrata. */
   leaving: Set<SceneRosterMember>;
+  /** Os reais de cada nível no começo da virada, do mais forte ao mais fraco (rankedAt); quem mudou de time nela não
+   *  muda de novo. */
+  ranked?: Map<number, Ranked[]>;
+}
+
+interface Ranked { donor: SceneOrg; candidate: SceneRosterMember; power: number; role: string | null }
+/** Os reais dos times desse nível, do mais forte ao mais fraco. */
+function rankedAt(turn: Turn, market: Market, level: number): Ranked[] {
+  if (!market.ranked) {
+    market.ranked = new Map();
+    for (const donor of turn.scene.orgs) for (const candidate of market.rosters.get(donor.id) ?? []) {
+      if (isInvented(candidate)) continue;
+      const list = market.ranked.get(donor.level);
+      const entry = { donor, candidate, power: strength(candidate, donor), role: mainRole(candidate) };
+      if (list) list.push(entry);
+      else market.ranked.set(donor.level, [entry]);
+    }
+    for (const list of market.ranked.values()) list.sort((left, right) => right.power - left.power);
+  }
+  return market.ranked.get(level) ?? [];
 }
 
 const mainRoles = new WeakMap<SceneRosterMember, string | null>();
@@ -473,9 +495,10 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     return keeps;
   };
   const take = (donor: SceneOrg, candidate: SceneRosterMember) => (fillSeat(turn, market, donor, candidate, filler) ? put(candidate) : null);
-  const below = turn.scene.orgs.filter((donor) => donor.level > org.level || (donor.level === org.level && !turn.realOnly(donor)));
+  const gives = (donor: SceneOrg) => donor.level > org.level || (donor.level === org.level && !turn.realOnly(donor));
   // Um time sorteado um ou dois níveis abaixo, como sempre foi.
-  const near = below.filter((donor) => donor.level <= org.level + 2);
+  let near = turn.donors.get(org.level);
+  if (!near) turn.donors.set(org.level, (near = turn.scene.orgs.filter((donor) => gives(donor) && donor.level <= org.level + 2)));
   for (let tries = 0; tries < 6 && near.length; tries += 1) {
     const donor = near[Math.floor(rng() * near.length)];
     const candidate = (rosters.get(donor.id) ?? []).find((other) => can(other, true) && keepsCore(other));
@@ -483,23 +506,20 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
   }
   // O sorteio não achou: o melhor de baixo (o nível mais perto primeiro); depois sem exigir a função; por fim, a identidade.
   for (const [sameRole, sameCore] of [[true, true], [false, true], [true, false], [false, false]] as const) {
-    const options: Array<{ donor: SceneOrg; candidate: SceneRosterMember; power: number; away: number }> = [];
-    for (const donor of below) {
-      for (const candidate of rosters.get(donor.id) ?? []) {
-        if (!can(candidate, sameRole) || (sameCore && !keepsCore(candidate))) continue;
-        // Sem ninguém do país do núcleo, vem alguém da região do time antes de alguém de fora.
-        const away = sameCore || !nationOf(candidate) || regionOf(nationOf(candidate)) !== org.region ? 1 : 0;
-        options.push({ donor, candidate, power: strength(candidate, donor), away });
+    let tried = 0;
+    // Sem ninguém do país do núcleo, vem alguém da região do time antes de alguém de fora.
+    for (const fromRegion of sameCore ? [null] : [true, false]) {
+      // No Tier C (time que você subiu) quem cede a vaga é outro time do Tier C.
+      for (let level = Math.min(4, org.level + 1); level <= 4; level += 1) {
+        for (const { donor, candidate, role: own } of rankedAt(turn, market, level)) {
+          if (tried >= 12) break;
+          if ((sameRole && role && own !== role) || (sameCore && !keepsCore(candidate))) continue;
+          if (!can(candidate, false) || !gives(donor) || !rosters.get(donor.id)?.includes(candidate)) continue;
+          if (fromRegion !== null && fromRegion !== (nationOf(candidate) !== null && regionOf(nationOf(candidate)) === org.region)) continue;
+          if (take(donor, candidate)) return candidate;
+          tried += 1;
+        }
       }
-    }
-    for (let tried = 0; tried < 12 && options.length; tried += 1) {
-      let best = 0;
-      for (let index = 1; index < options.length; index += 1) {
-        const [left, right] = [options[index], options[best]];
-        if ((left.away - right.away || left.donor.level - right.donor.level || right.power - left.power) < 0) best = index;
-      }
-      const [{ donor, candidate }] = options.splice(best, 1);
-      if (take(donor, candidate)) return candidate;
     }
     const free = market.market ? market.free.filter((entry) => can(entry.member, sameRole) && (!sameCore || keepsCore(entry.member))).sort((left, right) => strength(right.member, org) - strength(left.member, org))[0] : undefined;
     if (!free) continue;
@@ -522,6 +542,7 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
     if (!turn.realOnly(org)) continue;
     for (const member of [...(rosters.get(org.id) ?? [])]) if (isInvented(member)) fillSeat(turn, market, org, member, member);
   }
+  market.ranked = undefined;
   // Depois da primeira virada ninguém mais "cobre" a vaga que a HLTV não listava: é o time dele.
   if (season === 2) for (const [id, roster] of rosters) {
     if (roster.some((member) => member.coverOf)) rosters.set(id, roster.map(({ coverOf: _coverOf, ...member }) => member));
@@ -745,7 +766,8 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     season, year, scene, real, realOnly,
     keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
     allows: (member, org) => !isInvented(member) || !realOnly(org),
-    retireLeft: Infinity
+    retireLeft: Infinity,
+    donors: new Map()
   };
   // Com a regra "só gente real", as promessas estreiam antes do mercado: quem perdeu a vaga para uma delas não some, fica
   // sem time e pode ser contratado nesta mesma virada.
@@ -1088,7 +1110,8 @@ function benchMarket(turn: Turn, seed: string, rosters: Map<string, SceneRosterM
 function placeProspects(turn: Turn, seed: string, rosters: Map<string, SceneRosterMember[]>, dev: Map<string, MemberDev>, debuts: SceneDebut[], leaveOutside?: (nick: string) => void): BenchEntry[] {
   const { season, year, scene } = turn;
   const displaced: BenchEntry[] = [];
-  const playing = (kid: CuratedProspect) => [...rosters.values()].some((roster) => roster.some((member) => member.nick.toLowerCase() === kid.nick.toLowerCase()));
+  const onRoster = turn.real ? nicksOf(rosters) : new Set<string>();
+  const playing = (kid: CuratedProspect) => onRoster.has(kid.nick.toLowerCase());
   // Primeiro quem já joga na cena (vira promessa e não perde a vaga para outra promessa), depois quem estreia.
   const kids = turn.real ? [...PROSPECTS].sort((a, b) => Number(playing(b)) - Number(playing(a))) : PROSPECTS;
   for (const kid of kids) {
@@ -1182,6 +1205,16 @@ function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, Scene
   }
   risers.sort((a, b) => (b.member.overall ?? 0) - (a.member.overall ?? 0));
   let promoted = 0;
+  // Um time que trocou sai da lista (`traded`): o mais fraco de cada função não muda enquanto ele está nela.
+  const weakestOf = new Map<string, SceneRosterMember | null>();
+  const weakestIn = (to: SceneOrg, toRoster: SceneRosterMember[], role: string | undefined) => {
+    const key = `${to.id}:${role}`;
+    const known = turn.real ? weakestOf.get(key) : undefined;
+    if (known !== undefined) return known;
+    const found = toRoster.filter((other) => memberRoles(other)[0] === role).sort((a, b) => strength(a, to) - strength(b, to))[0] ?? null;
+    weakestOf.set(key, found);
+    return found;
+  };
   for (const { org, member } of risers) {
     if (!turn.real && promoted >= RISERS_PER_SEASON) break;
     if (turn.real && (!quota[org.level] || traded.has(org.id) || moved.has(member.nick))) continue;
@@ -1193,7 +1226,7 @@ function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, Scene
     for (let index = 0; index < targets.length; index += 1) {
       const to = targets[(index + offset) % targets.length];
       const toRoster = rosters.get(to.id) ?? [];
-      const weakest = toRoster.filter((other) => memberRoles(other)[0] === role).sort((a, b) => strength(a, to) - strength(b, to))[0];
+      const weakest = weakestIn(to, toRoster, role);
       if (!weakest || strength(member, org) < strength(weakest, to) + 2) continue;
       const toAfter = swapIn(toRoster, weakest, member);
       const fromAfter = swapIn(fromRoster, member, weakest);

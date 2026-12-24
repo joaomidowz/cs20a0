@@ -627,7 +627,8 @@ export function memberBirthYear(member: SceneRosterMember): number | null {
 export const nationOf = (member: SceneRosterMember): string | null => member.country ?? member.countryGuess ?? null;
 
 /** Ano de nascimento para o mundo envelhecer o jogador: o conhecido ou, sem ele, o estimado. */
-export const memberBornFor = (member: SceneRosterMember): number | null => memberBirthYear(member) ?? member.birthGuess ?? null;
+export const memberBornFor = (member: SceneRosterMember): number | null =>
+  (member.birthDate ? null : member.birthGuess) ?? memberBirthYear(member); // a estimativa só existe quando o ano não é conhecido
 
 /** A idade do jogador é estimada? (pelo id da HLTV ou pela estreia no catálogo, sem nascimento conhecido) */
 export function isAgeEstimated(member: SceneRosterMember): boolean {
@@ -763,11 +764,18 @@ const CATALOG_ROLE: Map<string, PlayerRole> = (() => {
 })();
 
 /** As funções conhecidas de um jogador da cena: as da coleta (na ordem) ou, sem nenhuma, a do catálogo. */
+const rolesFromScene = new WeakMap<string[], PlayerRole[]>();
 export function memberRoles(member: SceneRosterMember): PlayerRole[] {
+  const known = rolesFromScene.get(member.roles);
+  if (known) return known;
   const fromScene = member.roles
     .map((listed) => ROLES.find((role) => ROLE_ALIASES[role].includes(listed.toLowerCase().trim())))
     .filter((role): role is PlayerRole => Boolean(role));
-  if (fromScene.length) return [...new Set(fromScene)];
+  if (fromScene.length) {
+    const roles = [...new Set(fromScene)];
+    rolesFromScene.set(member.roles, roles);
+    return roles;
+  }
   const fromCatalog = member.catalogBaseId ? CATALOG_ROLE.get(member.catalogBaseId.toLowerCase()) : undefined;
   return fromCatalog ? [fromCatalog] : [];
 }

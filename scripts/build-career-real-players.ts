@@ -19,7 +19,7 @@ import rawFills from '../src/lib/data/cs/career-slot-fills.game.json';
 import rawProspects from '../src/lib/data/cs/career-prospects.game.json';
 import rawCoaches from '../src/lib/data/cs/coaches.game.json';
 import {
-  academiesOf, academyParentOf, identityOf, keepsIdentity, memberBirthYear, memberCatalogOverall, memberRoles, REAL_ONLY_LEVEL, sceneBeforeRealRanking, sceneOrgById,
+  academiesOf, academyParentOf, identityOf, initialBenches, initialFreeAgents, keepsIdentity, memberBirthYear, memberCatalogOverall, memberRoles, REAL_ONLY_LEVEL, sceneBeforeRealRanking, sceneOrgById,
   sceneWithOpenSeats, type RealPlayerEntry, type RealRankingFile, type SceneOrg, type SceneRosterMember
 } from '../src/lib/game/playerCareer/data';
 import { regionOf } from '../src/lib/game/playerCareer/calendar';
@@ -132,6 +132,13 @@ for (const [key, member] of [...everyone].sort(([a], [b]) => a.localeCompare(b))
   const born = memberBirthYear(member) === null ? estimateBorn(member.nick) : undefined;
   const country = member.country ? null : estimateCountry(starters.get(key) ?? known.get(key)?.orgId ?? null);
   if (born !== undefined || country) estimates[key] = { ...(born !== undefined ? { born } : {}), ...(country ? { country } : {}) };
+}
+// Quem está no banco ou sem time pela pesquisa (career-bench) entra no jogo com a identidade da coleta: se ela não tem o
+// nascimento, vale o da planilha (ou o estimado), senão ele nunca envelheceria.
+for (const member of [...[...initialBenches().values()].flat(), ...initialFreeAgents().map((entry) => entry.member)]) {
+  const key = member.nick.toLowerCase();
+  if (memberBirthYear(member) !== null || estimates[key]?.born !== undefined) continue;
+  estimates[key] = { ...estimates[key], born: (everyone.has(key) ? memberBirthYear(everyone.get(key)!) : null) ?? estimateBorn(member.nick) };
 }
 const bornOf = (key: string, member: SceneRosterMember) => memberBirthYear(member) ?? estimates[key]?.born ?? 2003;
 const countryOf = (key: string, member: SceneRosterMember) => member.country ?? estimates[key]?.country ?? null;
