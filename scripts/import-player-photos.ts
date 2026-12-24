@@ -53,7 +53,7 @@ const decemberById = new Map(december.teams.flatMap((team) => team.hltvIds.map((
 /** Nome de arquivo seguro para a chave ("tier0 s" vira "tier0-s"). */
 const fileSlug = (key: string) => key.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'jogador';
 
-interface Photo { src: string; key: string; alias?: string; rank: number; label: string }
+interface Photo { src: string; key: string; alias?: string; rank: number; label: string; team: string }
 const photos = new Map<string, Photo>();
 const report = { matched: 0, byId: 0, kept: [] as string[], unmatched: [] as string[], duplicates: [] as string[] };
 for (const folder of readdirSync(PACK).sort()) {
@@ -84,7 +84,7 @@ for (const folder of readdirSync(PACK).sort()) {
     if (seen) report.duplicates.push(`${seen.label}: fica ${label}`);
     // Nick que a cena escreve de outro jeito ("kair0n-"): a Carreira procura por ele quando o membro não tem baseId.
     const sceneKey = member && !member.catalogBaseId ? member.nick.toLowerCase() : undefined;
-    photos.set(key, { src: path.join(PACK, folder, name), key, alias: sceneKey && sceneKey !== key && !taken.has(`player:${sceneKey}`) ? sceneKey : undefined, rank: member ? 0 : team.rank, label });
+    photos.set(key, { src: path.join(PACK, folder, name), key, alias: sceneKey && sceneKey !== key && !taken.has(`player:${sceneKey}`) ? sceneKey : undefined, rank: member ? 0 : team.rank, label, team: team.name });
   }
 }
 
@@ -110,7 +110,7 @@ for (const photo of [...photos.values()].sort((a, b) => a.key.localeCompare(b.ke
       grantedAt: '2026-11-09',
       evidence: 'player-photos-fair-use-basis.md'
     },
-    attribution: `Foto do jogador em contexto competitivo, uso editorial sem consentimento · ${SOURCE}`
+    attribution: `Foto do jogador em contexto competitivo, uso editorial sem consentimento · ${SOURCE} · no elenco de ${photo.team}`
   });
 }
 report.matched = added.length;

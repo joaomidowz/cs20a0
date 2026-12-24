@@ -7,6 +7,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { memberNick, realRanking, sceneOrgById } from '../src/lib/game/playerCareer/data';
 import players from '../src/lib/data/cs/players.game.json';
+import expansion from '../src/lib/data/cs/players.expansion.game.json';
 import { LICENSED_IMAGES, careerPhotoFor, playerPhotoFor } from '../src/lib/game/visuals/licensed';
 
 const PACK = LICENSED_IMAGES.entries.filter((entry) => entry.kind === 'player' && entry.attribution.includes('pacote do dono, ranking mundial 2026-11'));
@@ -45,6 +46,14 @@ describe('fotos dos jogadores de 2026', () => {
   it('só estas cartas de 2026 ficam sem foto de 2026 (quem não está no pacote)', () => {
     const missing = players.filter((card) => card.year === 2026 && !is2026(playerPhotoFor(card))).map((card) => card.id);
     expect(missing.sort()).toEqual([...CARDS_WITHOUT_2026].sort());
+  });
+
+  it('toda foto de um ano pertence a uma carta desse ano ou, em 2026, a alguém do pacote', () => {
+    const cards = [...players, ...expansion];
+    for (const entry of LICENSED_IMAGES.entries.filter((candidate) => candidate.kind === 'player' && /-20\d{2}$/.test(candidate.key))) {
+      const known = cards.some((card) => card.id === entry.key || `${card.baseId}-${card.year}` === entry.key);
+      expect(known || (entry.key.endsWith('-2026') && is2026(entry)), entry.key).toBe(true);
+    }
   });
 
   it('a Carreira mostra a mesma foto de 2026 que a carta de 2026', () => {

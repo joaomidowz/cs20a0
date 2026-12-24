@@ -26,7 +26,8 @@ Mitigação adotada:
 
 - As fotos de 2026 vêm do pacote enviado pelo dono do jogo (retratos usados na página de ranking mundial de 02/11/2026) e entram por `scripts/import-player-photos.ts`, com a mesma redação de licença: **sem permissão concedida**. "2026" quer dizer "a foto em uso naquele ranking"; a data exata do retrato não é conhecida.
 - Quem já tinha uma foto geral (sem ano comprovado) continua com ela nas cartas antigas; a de 2026 fica na chave `<baseId>-2026`, usada pelas cartas de 2026 e pela Carreira.
-- Uma carta sem foto do próprio ano mostra a foto geral. As que estão nessa situação ficam listadas em `docs/superpowers/specs/fotos-2026-12/faltando.md`.
+- Uma carta sem foto do próprio ano mostra a foto geral. As que estão nessa situação ficam listadas em `docs/superpowers/specs/fotos-2026-12/faltando.md` (gerado por `scripts/report-player-photos.ts`).
+- Foto nova de outros anos só entra com pessoa e ano provados pelo próprio arquivo e com licença livre que permita recortar e usar no jogo (`scripts/import-year-photos.py`), com autor, licença e origem registrados na entrada.
 
 ## Não fazer
 
