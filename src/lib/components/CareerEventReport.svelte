@@ -2,7 +2,7 @@
   // Os números do campeonato na Carreira: você em destaque, com tudo do kill feed separado por assunto (duelo, time,
   // momentos), e os parceiros em cartas menores com foto e só o essencial (rating, K-D, ADR, KAST).
   import type { Player, PlayerRunStats } from '$lib/game/types';
-  import { licensedImageFor, licensedImageSrc } from '$lib/game/visuals/licensed';
+  import { careerPhotoFor, licensedImageSrc } from '$lib/game/visuals/licensed';
 
   export let stats: PlayerRunStats[] = [];
   export let players: Player[] = [];
@@ -20,7 +20,7 @@
   const photoOf = (id: string) => {
     const player = byId.get(id);
     if (!player || id === meId) return null;
-    const found = licensedImageFor('player', player.baseId ?? null) ?? licensedImageFor('player', (player.nickname ?? '').toLowerCase());
+    const found = careerPhotoFor(player);
     return found ? licensedImageSrc(found) : null;
   };
   const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { avatarFor, avatarParts } from '$lib/game/visuals/avatar';
-  import { licensedImageFor, licensedImageSrc } from '$lib/game/visuals/licensed';
+  import { licensedImageSrc, playerPhotoFor } from '$lib/game/visuals/licensed';
 
   /** Any card: the avatar keys on `baseId` (same face in every year) and falls back to `id`. */
   export let player: { id: string; baseId?: string | null };
@@ -13,7 +13,7 @@
   // (e.g. "device-2016"), else the one for the base id (same photo in every year).
   $: avatar = avatarFor(player);
   $: parts = avatarParts(avatar);
-  $: licensed = licensedImageFor('player', player.id) ?? licensedImageFor('player', player.baseId ?? null);
+  $: licensed = playerPhotoFor(player);
 </script>
 
 <span class="player-avatar {variant === 'default' ? '' : variant}" class:avatar={!bare} class:bare aria-hidden="true">
