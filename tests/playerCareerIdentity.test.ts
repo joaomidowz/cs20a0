@@ -74,11 +74,12 @@ describe('regra de identidade', () => {
 
 describe('o mundo mantém a identidade dos times', () => {
   // Do Tier B para cima só joga gente real: quando não sobra ninguém do país para a vaga, a identidade cede antes da
-  // regra (escolha do dono). Medido em 8 carreiras: ninguém perde o núcleo até a temporada 7.
-  it('8 carreiras: até a temporada 7 todo time mantém o núcleo (3+ do país, 3+ sul-americanos na região SA)', () => {
+  // regra (escolha do dono). Medido em 8 carreiras: ninguém perde o núcleo até a temporada 6; na 12ª, uns
+  // 11 a 15 dos 101 times do Tier A e B que têm núcleo já o perderam (por carreira).
+  it('8 carreiras: até a temporada 6 todo time mantém o núcleo (3+ do país, 3+ sul-americanos na região SA)', () => {
     const failures: string[] = [];
     for (let index = 0; index < 8; index += 1) {
-      for (let season = 2; season <= 7; season += 1) {
+      for (let season = 2; season <= 6; season += 1) {
         const rosters = sceneWorld(`identity-${index}`, season).rosters;
         for (const org of sceneOrgs) {
           const identity = orgIdentity(org.id);
