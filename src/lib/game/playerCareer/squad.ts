@@ -701,7 +701,7 @@ export function trainMe(state: PlayerCareerState, meBase: Player, focus: Trainin
       nextTrained[attr] = already + apply;
     }
   }
-  // Mesma regra de overall da semana (growth.ts): de 2 a 6 sessões por +1, pela idade, até o limite do treino.
+  // Mesma regra de overall da semana (growth.ts): de 1 a 6 sessões por +1, pela idade e pela boa sequência, até o limite do treino.
   const session = countTrainingSession({ ...state, trained: nextTrained, trainedWindow: window });
   const overallUp = session.overallUp;
   const anyGain = Object.keys(gained).length > 0 || overallUp;

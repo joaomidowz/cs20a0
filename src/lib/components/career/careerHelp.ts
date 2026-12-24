@@ -51,7 +51,8 @@ export const GENERAL_TIPS = [
   'Treine um mapa por semana. Isso não gasta bloco.',
   'Quem te tira de uma semi ou final pode virar seu rival.',
   'Com pressa? Em Como jogar a temporada dá para escolher Só as finais.',
-  'Repetir a mesma atividade em semanas seguidas rende menos. Varie.'
+  'Repetir a mesma atividade em semanas seguidas rende menos. Varie.',
+  'Com 2 semis seguidas, ou melhor, o +1 do treino pede menos semanas.'
 ] as const;
 
 /** A dica mais urgente agora, na voz do coach. */

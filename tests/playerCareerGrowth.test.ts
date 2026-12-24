@@ -5,11 +5,11 @@
 // treino sem lesão fura o teto em até +4, um ponto por temporada, e nada do que o treino somou é cortado no fechamento.
 import { describe, expect, it } from 'vitest';
 import {
-  CEILING_BONUS_CAP, CEILING_SEASON_ROOM, GROWTH_LAST_AGE, VETERAN_HOLD_RATING, YOUTH_BONUS_MAX_AGE, ageDecline, careerCeiling, careerGrowth,
-  ceilingBonusOf, countTrainingSession, growthDefaults, seasonPerformance, seasonSwing, seasonTrainOf, sessionsPerOverall, trainingCeiling,
+  CEILING_BONUS_CAP, CEILING_STREAK_ROOM, GROWTH_LAST_AGE, VETERAN_HOLD_RATING, YOUTH_BONUS_MAX_AGE, ageDecline, careerCeiling, careerGrowth,
+  ceilingBonusOf, countTrainingSession, growthDefaults, onStreak, seasonPerformance, seasonSwing, seasonTrainOf, sessionsPerOverall, trainingCeiling,
   trainingOutlook, youthBonus, type CareerGrowthInput
 } from '../src/lib/game/playerCareer/growth';
-import { chooseStartingOrg, createPlayerCareer, finishSeason, recordEventResult, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
+import { chooseStartingOrg, createPlayerCareer, finishSeason, recordEventResult, startSeason, type CalendarEntry, type PlayerCareerState, type SeasonLog, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 
 const grow = (patch: Partial<CareerGrowthInput>) => careerGrowth({
   seed: 'growth', seasonNumber: 1, age: 24, overall: 80, truePotential: 80, ceilingBonus: 0, seasonRating: 1, injured: false, ...patch
@@ -104,10 +104,11 @@ describe('teto conquistado', () => {
     expect(out).toMatchObject({ ceilingGain: 0, ceilingBonus: 0, ceilingBlocked: true, overall: 86 });
   });
 
-  it('no máximo +4 na carreira e 1 por temporada; depois dos 34 não conquista mais', () => {
+  it('no máximo +4 na carreira e 2 por temporada (o segundo só o treino em boa sequência alcança); depois dos 34 não conquista mais', () => {
     expect(grow({ age: 25, overall: 90, truePotential: 85, ceilingBonus: 3 }).ceilingBonus).toBe(CEILING_BONUS_CAP);
     expect(grow({ age: 25, overall: 89, truePotential: 85, ceilingBonus: CEILING_BONUS_CAP }).ceilingGain).toBe(0);
-    expect(grow({ age: 25, overall: 88, truePotential: 85 }).ceilingGain).toBe(CEILING_SEASON_ROOM);
+    expect(grow({ age: 25, overall: 88, truePotential: 85 }).ceilingGain).toBe(CEILING_STREAK_ROOM);
+    expect(grow({ age: 25, overall: 86, truePotential: 85 }).ceilingGain).toBe(1);
     expect(grow({ age: GROWTH_LAST_AGE + 1, overall: 86, truePotential: 85, seasonRating: 1.2 }).ceilingGain).toBe(0);
   });
 
@@ -158,6 +159,82 @@ describe('treino da semana', () => {
   });
 });
 
+const placed = (placement: string, patch: Partial<TournamentResult> = {}): TournamentResult => ({ name: placement, placement, rating: 1.1, seriesWins: 1, seriesLosses: 1, ...patch });
+const played = (result: TournamentResult, kind?: 'qualifier'): CalendarEntry => ({ name: result.name, status: 'PLAYED', result, ...(kind ? { kind } : {}) }) as CalendarEntry;
+const calendar = (...places: string[]) => places.map((place) => played(placed(place)));
+const season = (...places: string[]) => ({ tournaments: places.map((place) => placed(place)) }) as SeasonLog;
+const HOT = calendar('Semis', 'Campeão');
+
+describe('boa sequência', () => {
+  it('semifinal ou melhor nos dois últimos campeonatos jogados', () => {
+    const streak = (...places: string[]) => onStreak(player({ calendar: calendar(...places), history: [] }));
+    expect(streak('Semis', 'Vice')).toBe(true);
+    expect(streak('Fase suíça', 'Campeão', 'Semis')).toBe(true);
+    expect(streak('Campeão', 'Quartas')).toBe(false);
+    expect(streak('Quartas', 'Campeão')).toBe(false);
+    expect(streak('Campeão')).toBe(false);
+    expect(streak()).toBe(false);
+  });
+
+  it('atravessa a virada do ano e ignora qualificatória, banco e campeonato por jogar', () => {
+    expect(onStreak(player({ calendar: null, history: [season('Quartas', 'Semis', 'Vice')] }))).toBe(true);
+    expect(onStreak(player({ calendar: calendar('Campeão'), history: [season('Vice')] }))).toBe(true);
+    expect(onStreak(player({ calendar: calendar('Campeão'), history: [season('Semis', 'Quartas')] }))).toBe(false);
+    const mixed = [...HOT, played(placed('Eliminado', { skipped: true }), 'qualifier'), played(placed('Quartas', { skipped: true, benched: true })), { index: 5, name: 'x', status: 'UPCOMING' } as CalendarEntry];
+    expect(onStreak(player({ calendar: mixed, history: [] }))).toBe(true);
+    expect(onStreak(player({ calendar: [played(placed('Classificado', { skipped: true }), 'qualifier'), ...calendar('Semis')], history: [] }))).toBe(false);
+  });
+
+  it('nela cada +1 pede metade das semanas; acima do teto continua o dobro', () => {
+    expect([16, 21, 22, 30, 31, 34, 35].map((age) => sessionsPerOverall(age, false, true))).toEqual([1, 1, 2, 2, 2, 2, 3]);
+    expect([19, 25, 33].map((age) => sessionsPerOverall(age, true, true))).toEqual([2, 4, 4]);
+    expect(countTrainingSession(player({ age: 19, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 0, calendar: HOT, history: [] })).state.overall).toBe(81);
+  });
+
+  it('abre o segundo ponto acima do teto na temporada, e nenhum terceiro', () => {
+    let state = player({ age: 25, overall: 85, truePotential: 85, ceilingBonus: 0, trainProgress: 0, calendar: HOT, history: [] });
+    const ups: number[] = [];
+    for (let session = 1; session <= 14; session += 1) {
+      const result = countTrainingSession(state);
+      if (result.overallUp) ups.push(session);
+      state = result.state;
+    }
+    expect(ups).toEqual([4, 8]);
+    expect(state.overall).toBe(87);
+    expect(grow({ age: 25, overall: state.overall, truePotential: 85 })).toMatchObject({ ceilingGain: 2, ceilingBonus: 2, overall: 87 });
+  });
+
+  it('o total da carreira continua +4: com +3 conquistado só cabe um', () => {
+    const state = player({ age: 25, overall: 88, truePotential: 85, ceilingBonus: 3, calendar: HOT, history: [] });
+    expect(trainingCeiling(state)).toBe(85 + CEILING_BONUS_CAP);
+    expect(trainingCeiling({ ...state, overall: 89, ceilingBonus: 4 })).toBe(85 + CEILING_BONUS_CAP);
+    expect(trainingCeiling({ ...state, age: 35 })).toBe(88);
+    expect(trainingCeiling({ ...state, truePotential: 97, ceilingBonus: 1 })).toBe(99);
+  });
+
+  it('acabou a sequência: nada volta atrás e o treino feito nela fica guardado', () => {
+    const cold = player({ age: 25, overall: 87, truePotential: 85, ceilingBonus: 0, trainProgress: 2, calendar: calendar('Campeão', 'Quartas'), history: [] });
+    expect(countTrainingSession(cold)).toMatchObject({ overallUp: false, state: { overall: 87, trainProgress: 3 } });
+    // Parado no limite do ano, o treino guarda até o que a semana normal pede e a sequência gasta de uma vez.
+    let waiting = player({ age: 25, overall: 86, truePotential: 85, ceilingBonus: 0, trainProgress: 0, calendar: calendar('Quartas'), history: [] });
+    for (let session = 0; session < 9; session += 1) waiting = countTrainingSession(waiting).state;
+    expect(waiting).toMatchObject({ overall: 86, trainProgress: 6 });
+    expect(countTrainingSession({ ...waiting, calendar: HOT }).state).toMatchObject({ overall: 87, trainProgress: 0 });
+  });
+
+  it('a tela sabe das semanas a menos e do ponto que a sequência ainda abre', () => {
+    const base = { age: 25, truePotential: 85, ceilingBonus: 0, trainProgress: 1, history: [] };
+    expect(trainingOutlook(player({ ...base, overall: 80, calendar: HOT }))).toMatchObject({ stage: 'sobe', need: 2, usual: 3, left: 1, streak: true, streakOpens: false });
+    expect(trainingOutlook(player({ ...base, overall: 86, calendar: HOT }))).toMatchObject({ stage: 'fura', need: 4, usual: 6, streak: true });
+    expect(trainingOutlook(player({ ...base, overall: 86, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streak: false, streakOpens: true });
+    expect(trainingOutlook(player({ ...base, overall: 87, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streakOpens: false, more: true });
+    expect(trainingOutlook(player({ ...base, overall: 89, ceilingBonus: 3, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streakOpens: false, more: false });
+    // Em boa sequência com +2 conquistado, o segundo ponto fecha a conta da carreira. E no 99 não há próximo +1.
+    expect(trainingOutlook(player({ ...base, overall: 89, ceilingBonus: 2, calendar: HOT }))).toMatchObject({ stage: 'espera', more: false });
+    expect(trainingOutlook(player({ ...base, overall: 99, truePotential: 97, ceilingBonus: 1, calendar: HOT }))).toMatchObject({ stage: 'maximo', more: false });
+  });
+});
+
 describe('tela', () => {
   it('a temporada mostra o começo antes do treino, o treino e o fechamento', () => {
     expect(seasonSwing({ overallBefore: 84, overallAfter: 85, trainingGain: 3 })).toEqual({ start: 81, end: 85, training: 3, close: 1 });
@@ -165,7 +242,7 @@ describe('tela', () => {
   });
 
   it('a Evolução diz se o treino sobe, fura, espera, está no máximo ou só segura', () => {
-    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0 });
+    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0, streak: false, usual: 2, streakOpens: false, more: true });
     expect(trainingOutlook(player({ age: 25, overall: 90, truePotential: 90, ceilingBonus: 0, trainProgress: 0 })).stage).toBe('fura');
     expect(trainingOutlook(player({ age: 25, overall: 91, truePotential: 90, ceilingBonus: 0 })).stage).toBe('espera');
     expect(trainingOutlook(player({ age: 25, overall: 94, truePotential: 90, ceilingBonus: 4 })).stage).toBe('maximo');

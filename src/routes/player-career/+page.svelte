@@ -59,7 +59,7 @@
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
-  import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, STREAK_EVENTS, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -1396,6 +1396,8 @@
   $: evolving = career ? (Object.entries(career.trained ?? {}) as Array<[TrainedAttribute, number]>).filter(([, bonus]) => bonus).map(([key, bonus]) => ({ label: ATTR_LABEL[key], bonus })).sort((a, b) => b.bonus - a.bonus) : [];
   /** O que o treino faz pelo overall agora (semana e Evolução). */
   $: outlook = career ? trainingOutlook(career) : null;
+  const weeksText = (weeks: number) => (weeks === 1 ? '1 semana' : `${weeks} semanas`);
+  const everyWeeks = (look: { need: number }) => (look.need === 1 ? 'A cada semana de treino' : `A cada ${look.need} semanas de treino`);
   $: goal = career ? clubGoal(career) : null;
   $: morale = career?.morale ?? 60;
   $: life = career ? lifeOf(career) : null;
@@ -2888,15 +2890,22 @@
         <p class="evo-phase"><b>{phase.label}.</b> {phase.detail}</p>
         <div class="evo-growth" class:stopped={look.stage === 'maximo' || look.stage === 'segura'}>
           {#if look.stage === 'sobe'}
-            <b>Ainda cresce com treino.</b> A cada {look.need} semanas de treino, +1 de overall: falta{look.left > 1 ? 'm' : ''} {look.left} {look.left === 1 ? 'treino' : 'treinos'}.
+            <b>Ainda cresce com treino.</b> {everyWeeks(look)}, +1 de overall: falta{look.left > 1 ? 'm' : ''} {look.left} {look.left === 1 ? 'treino' : 'treinos'}.
           {:else if look.stage === 'fura'}
-            <b>Você chegou no teto. O treino fura.</b> A cada {look.need} semanas, +1 acima dele: falta{look.left > 1 ? 'm' : ''} {look.left}. Sem lesão até o fim da temporada, vira teto novo.
+            <b>Você chegou no teto. O treino fura.</b> {everyWeeks(look)}, +1 acima dele: falta{look.left > 1 ? 'm' : ''} {look.left}. Sem lesão até o fim da temporada, vira teto novo.
           {:else if look.stage === 'espera'}
-            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.bonus < CEILING_BONUS_CAP - 1} Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{/if}
+            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.more}{' '}Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{/if}
           {:else if look.stage === 'maximo'}
-            <b>Teto conquistado no máximo (+{CEILING_BONUS_CAP}).</b> O treino agora mexe nas habilidades (até +{TRAIN_CAP} em cada) e devolve o que a temporada tirar.
+            <b>{career.overall >= 99 ? 'Overall 99, o máximo do jogo.' : `Teto conquistado no máximo (+${CEILING_BONUS_CAP}).`}</b> O treino agora mexe nas habilidades (até +{TRAIN_CAP} em cada) e devolve o que a temporada tirar.
           {:else}
             <b>Depois dos 34 o treino não passa do teto.</b> Ele devolve o que a idade tira, a cada {look.need} semanas.
+          {/if}
+          {#if look.streak && (look.stage === 'sobe' || look.stage === 'fura')}
+            <b>Boa sequência:</b> normal são {look.usual} semanas. Vale enquanto você chegar na semifinal ou melhor.
+          {:else if look.streakOpens}
+            <b>Dá para furar mais uma vez neste ano:</b> chegue na semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos.
+          {:else if look.stage === 'sobe' || look.stage === 'fura'}
+            Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>

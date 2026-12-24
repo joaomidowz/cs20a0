@@ -257,7 +257,7 @@ describe('semana de treino no celular', () => {
     // Só o máximo da carreira e a idade em que o treino só segura ficam sem eles.
     expect(week).toContain("$: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' ||");
     expect(week).toContain('{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}');
-    expect(week).toContain('<b>Próximo +1 só em {career.year + 1}, sem lesão.</b> Treino guardado: {steps.done} de {steps.need}.');
+    expect(week).toContain("<b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.");
   });
 
   it('o contato inteiro continua no title da carta', () => {

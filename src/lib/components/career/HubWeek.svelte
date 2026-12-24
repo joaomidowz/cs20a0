@@ -6,7 +6,7 @@
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
-  import { CEILING_BONUS_CAP, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
+  import { STREAK_EVENTS, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import type { MapId } from '$lib/game/types';
@@ -52,8 +52,8 @@
   $: maxedYear = seasonTrainOf(career).gained >= TRAINING_SEASON_CAP;
   /** Quadradinhos do próximo +1: aparecem sempre que o treino ainda soma, mesmo quando o +1 só sai no ano que vem
    *  (o treino feito agora fica guardado). Somem só no máximo da carreira e na idade em que o treino só segura. */
-  $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && outlook.bonus >= CEILING_BONUS_CAP - 1) ? null
-    : { need: outlook.need, done: maxedYear || outlook.stage === 'espera' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
+  $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && !outlook.more) ? null
+    : { need: outlook.need, saved: outlook.usual - outlook.need, done: maxedYear || outlook.stage === 'espera' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
   $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
@@ -168,7 +168,7 @@
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
 {/snippet}
 {#snippet squares()}
-  {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semanas de treino para +1 de overall`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}</span>{/if}
+  {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semana${steps.need > 1 ? 's' : ''} de treino para +1 de overall${steps.saved ? `. Boa sequência: normal são ${outlook?.usual}` : ''}`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}{#each Array(steps.saved) as _}<i class="off"></i>{/each}</span>{/if}
 {/snippet}
 {#snippet growth()}
   {#if outlook}
@@ -176,9 +176,9 @@
     {#if maxedYear}
       <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
-      <p><b>{outlook.left === 1 ? 'Falta 1 semana de treino' : `Faltam ${outlook.left} semanas de treino`}</b> para +1 de overall{outlook.stage === 'fura' ? ', acima do seu teto' : ''}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Nesta semana, só o treino livre conta.'}</p>
+      <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Agora só o treino livre conta.'}</p>
     {:else if outlook.stage === 'espera' && steps}
-      <p><b>Próximo +1 só em {career.year + 1}, sem lesão.</b> Treino guardado: {steps.done} de {steps.need}.</p>
+      <p><b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.</p>
     {:else}
       <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você já subiu o último ponto acima do seu teto.'}</p>
     {/if}
@@ -213,6 +213,9 @@
   .steps { display: flex; flex: none; gap: 3px; }
   .steps i { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 70%, var(--line)); }
   .steps i.on { background: var(--accent); box-shadow: none; }
+  /* Boa sequência: as semanas que o +1 deixou de pedir ficam riscadas. */
+  .steps i.off { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); opacity: .75; }
+  .climb .hot, .lead .hot { margin-right: 8px; color: var(--accent); }
 
   .free { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 12px; }
   .free-head { display: flex; align-items: baseline; gap: 10px; }

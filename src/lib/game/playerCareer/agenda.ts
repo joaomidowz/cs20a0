@@ -30,7 +30,7 @@ export interface AgendaEffects {
   fame?: number;
   /** Relação com os 4 parceiros. */
   team?: number;
-  /** Conta como sessão de treino (de 2 a 6 semanas por +1 de overall, pela idade; growth.ts). */
+  /** Conta como sessão de treino (de 1 a 6 semanas por +1 de overall, pela idade e pela boa sequência; growth.ts). */
   trainStep?: boolean;
   /** Cansaço (positivo cansa, negativo recupera). Sem valor, vale o padrão da categoria. */
   fatigue?: number;
@@ -557,7 +557,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
   const rng = createSeededRng(`${state.seed}:agenda:${window}:${action.id}`);
   const riskHit = Boolean(action.risk && rng() < action.risk.chance + busy * 0.05);
   if (riskHit && action.risk) next = applyEffects(next, action.risk.effects, chips);
-  // A sessão de treino (de 2 a 6 semanas por +1 de overall, pela idade) conta uma vez por semana.
+  // A sessão de treino (de 1 a 6 semanas por +1 de overall, pela idade e pela boa sequência) conta uma vez por semana.
   const stepped = state.week?.window === window && state.week.trainStepped;
   const trainStep = Boolean(action.effects.trainStep && !tired && !stepped);
   const session = trainStep ? countTrainingSession(next) : null;

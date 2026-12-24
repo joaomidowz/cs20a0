@@ -4,13 +4,15 @@
 // idade) e o fechamento soma o desempenho pelo rating da temporada (faixas de −2 a +3, mais +1 de jovem); não existe
 // crescimento automático rumo ao teto. O desempenho bom para no teto; antes dos 35 só o rating ruim derruba; depois dos
 // 34, temporada boa segura e o resto perde pela idade. O teto do arquétipo (truePotential) continua sorteado na criação;
-// o treino sem lesão fura esse teto em até +4 (ceilingBonus), um ponto por temporada, e nada do que o treino
-// conquistou é apagado no fim da temporada. Só vale para você: o mundo (world.ts) e os parceiros
+// o treino sem lesão fura esse teto em até +4 (ceilingBonus), um ponto por temporada (dois em boa sequência), e nada do
+// que o treino conquistou é apagado no fim da temporada. Boa sequência (onStreak): semifinal ou melhor nos dois últimos
+// campeonatos jogados; nela cada +1 pede metade das semanas. Só vale para você: o mundo (world.ts) e os parceiros
 // (advanceRosterLight em engine.ts) seguem no applyAging de career/aging.ts, sem mudança.
 import { createSeededRng } from '../simulation';
 import { retirementHazard } from '../career/aging';
 import { calibration } from './data';
-import type { PlayerCareerState, SeasonLog } from './engine';
+import type { PlayerCareerState, SeasonLog, TournamentResult } from './engine';
+import { entryKind } from './qualifiers';
 
 /** Última idade em que o overall ainda sobe no fechamento e em que o treino ainda fura o teto. */
 export const GROWTH_LAST_AGE = 34;
@@ -20,6 +22,11 @@ export const CEILING_BONUS_CAP = 4;
 export const TRAINING_SEASON_CAP = 5;
 /** Quanto o treino passa do teto numa temporada (vira teto novo no fim dela, se não houve lesão). */
 export const CEILING_SEASON_ROOM = 1;
+/** Em boa sequência cabe o segundo ponto acima do teto na mesma temporada. O total da carreira não muda (CEILING_BONUS_CAP). */
+export const CEILING_STREAK_ROOM = 2;
+/** Boa sequência: semifinal ou melhor em cada um dos últimos campeonatos jogados, este tanto deles. */
+export const STREAK_EVENTS = 2;
+const STREAK_PLACES = ['Semis', 'Vice', 'Campeão'];
 
 // ── Desempenho do fechamento (rating da temporada, 2 casas) ───────────────────────────────────────────────────────
 /** Rating abaixo disto: −2 no fechamento. */
@@ -71,17 +78,44 @@ export const ceilingBonusOf = (state: CeilingFields): number =>
 /** O teto de hoje: o do arquétipo mais o que o treino conquistou. */
 export const careerCeiling = (state: CeilingFields): number => Math.min(99, state.truePotential + ceilingBonusOf(state));
 
-/** Quanto o treino ainda pode passar do teto nesta temporada: 1 até os 34, zero depois ou com o teto conquistado no máximo. */
-export const ceilingRoom = (state: CeilingFields & Pick<PlayerCareerState, 'age'>): number =>
-  state.age > GROWTH_LAST_AGE ? 0 : Math.min(CEILING_SEASON_ROOM, CEILING_BONUS_CAP - ceilingBonusOf(state));
+type StreakFields = Pick<PlayerCareerState, 'calendar' | 'history'>;
+
+/** Os últimos campeonatos que você jogou, do mais novo para o mais antigo. Atravessa a virada do ano; qualificatória,
+ *  banco e campeonato perdido no ranking não contam (nem quebram). */
+function lastPlayed(state: StreakFields, count: number): TournamentResult[] {
+  const found: TournamentResult[] = [];
+  const add = (results: Array<TournamentResult | null | undefined>) => {
+    for (let index = results.length - 1; index >= 0 && found.length < count; index -= 1) {
+      const result = results[index];
+      if (result && !result.skipped) found.push(result);
+    }
+  };
+  add((state.calendar ?? []).map((entry) => (entryKind(entry) === 'event' ? entry.result : null)));
+  for (let index = (state.history ?? []).length - 1; index >= 0 && found.length < count; index -= 1) add(state.history[index].tournaments);
+  return found;
+}
+
+/** Você está em boa sequência: semifinal ou melhor nos últimos STREAK_EVENTS campeonatos. */
+export function onStreak(state: StreakFields): boolean {
+  const last = lastPlayed(state, STREAK_EVENTS);
+  return last.length === STREAK_EVENTS && last.every((result) => STREAK_PLACES.includes(result.placement));
+}
+
+/** Quanto o treino ainda pode passar do teto nesta temporada: 1 até os 34 (2 em boa sequência), zero depois ou com o teto
+ *  conquistado no máximo. */
+export const ceilingRoom = (state: CeilingFields & StreakFields & Pick<PlayerCareerState, 'age'>): number =>
+  state.age > GROWTH_LAST_AGE ? 0 : Math.min(onStreak(state) ? CEILING_STREAK_ROOM : CEILING_SEASON_ROOM, CEILING_BONUS_CAP - ceilingBonusOf(state));
 
 /** Até onde o treino leva o overall agora: o teto de hoje mais a folga da temporada. */
-export const trainingCeiling = (state: CeilingFields & Pick<PlayerCareerState, 'age'>): number =>
+export const trainingCeiling = (state: CeilingFields & StreakFields & Pick<PlayerCareerState, 'age'>): number =>
   Math.min(99, careerCeiling(state) + ceilingRoom(state));
 
-/** Semanas de treino para +1 de overall: 2 até os 21, 3 dos 22 aos 30, 4 até os 34, 6 depois. Acima do teto, o dobro. */
-export const sessionsPerOverall = (age: number, aboveCeiling: boolean): number =>
-  (age <= 21 ? 2 : age <= 30 ? 3 : age <= GROWTH_LAST_AGE ? 4 : 6) * (aboveCeiling ? 2 : 1);
+/** Semanas de treino para +1 de overall: 2 até os 21, 3 dos 22 aos 30, 4 até os 34, 6 depois. Em boa sequência, metade
+ *  (1, 2, 2 e 3). Acima do teto, o dobro. */
+export const sessionsPerOverall = (age: number, aboveCeiling: boolean, streak = false): number => {
+  const weeks = age <= 21 ? 2 : age <= 30 ? 3 : age <= GROWTH_LAST_AGE ? 4 : 6;
+  return (streak ? Math.ceil(weeks / 2) : weeks) * (aboveCeiling ? 2 : 1);
+};
 
 /** Sessões desde o último +1. Save antigo: o resto do contador antigo, que dava +1 a cada 3. */
 export const trainProgressOf = (state: Pick<PlayerCareerState, 'trainProgress' | 'trainCount'>): number =>
@@ -109,7 +143,7 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
   const ceilingBonus = ceilingBonusOf(state);
   const fixed = { ...state, ceilingBonus };
   const above = state.overall >= careerCeiling(fixed);
-  const need = sessionsPerOverall(state.age, above);
+  const need = sessionsPerOverall(state.age, above, onStreak(state));
   const progress = trainProgressOf(state) + 1;
   const season = seasonTrainOf(state);
   const seasonCapped = season.gained >= TRAINING_SEASON_CAP;
@@ -118,7 +152,8 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
     state: {
       ...fixed,
       trainCount: (state.trainCount ?? 0) + 1,
-      trainProgress: overallUp ? 0 : Math.min(progress, need),
+      // Guarda até o que a semana normal pede: se a boa sequência acabar, o treino feito nela não se perde.
+      trainProgress: overallUp ? 0 : Math.min(progress, sessionsPerOverall(state.age, above)),
       seasonTrain: { season: state.seasonNumber, sessions: season.sessions + 1, gained: season.gained + (overallUp ? 1 : 0) },
       ...(overallUp ? { overall: state.overall + 1 } : {})
     },
@@ -164,7 +199,8 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   // 1. Teto conquistado: o que o treino passou do teto vira teto novo, se a temporada foi sem lesão.
   const bonusBefore = clamp(input.ceilingBonus, 0, CEILING_BONUS_CAP);
   const overshoot = Math.max(0, input.overall - Math.min(99, input.truePotential + bonusBefore));
-  const room = input.age > GROWTH_LAST_AGE ? 0 : Math.min(CEILING_SEASON_ROOM, CEILING_BONUS_CAP - bonusBefore);
+  // O segundo ponto só existe se a boa sequência abriu (o treino sozinho passa 1): aqui vale tudo o que ele passou.
+  const room = input.age > GROWTH_LAST_AGE ? 0 : Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonusBefore);
   const earned = Math.min(overshoot, room);
   const ceilingGain = input.injured ? 0 : earned;
   const ceilingBonus = bonusBefore + ceilingGain;
@@ -227,18 +263,31 @@ export interface TrainingOutlook {
   /** Quantas faltam. */
   left: number;
   bonus: number;
+  /** Em boa sequência: `need` já vem com menos semanas. */
+  streak: boolean;
+  /** Semanas que o mesmo +1 pede fora da boa sequência. */
+  usual: number;
+  /** Parado no limite do ano, mas uma boa sequência abre mais um ponto acima do teto ainda nesta temporada. */
+  streakOpens: boolean;
+  /** Ainda sobra ponto acima do teto para conquistar na carreira (fora o que já subiu nesta temporada). */
+  more: boolean;
 }
 
 /** O que o treino faz pelo seu overall agora (tela de Evolução e semana). */
 export function trainingOutlook(state: PlayerCareerState): TrainingOutlook {
   const bonus = ceilingBonusOf(state);
   const ceiling = careerCeiling(state);
-  const need = sessionsPerOverall(state.age, state.overall >= ceiling);
+  const above = state.overall >= ceiling;
+  const streak = onStreak(state);
+  const usual = sessionsPerOverall(state.age, above);
+  const need = sessionsPerOverall(state.age, above, streak);
   const left = Math.max(1, need - trainProgressOf(state));
   const stage: TrainingStage = state.overall < ceiling ? 'sobe'
     : state.overall < trainingCeiling(state) ? 'fura'
     : state.age > GROWTH_LAST_AGE ? 'segura'
-    : bonus >= CEILING_BONUS_CAP ? 'maximo'
+    : bonus >= CEILING_BONUS_CAP || state.overall >= 99 ? 'maximo'
     : 'espera';
-  return { stage, need, left, bonus };
+  const streakOpens = stage === 'espera' && !streak && state.overall < Math.min(99, ceiling + Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonus));
+  const more = state.overall < Math.min(99, ceiling + CEILING_BONUS_CAP - bonus);
+  return { stage, need, left, bonus, streak, usual, streakOpens, more };
 }
