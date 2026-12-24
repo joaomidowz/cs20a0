@@ -23,6 +23,8 @@
   export let onTrain: (skills: TrainedAttribute[]) => void;
   export let onCard: (id: string) => void;
   export let onMap: (map: MapId) => void;
+  /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
+  export let desk = false;
 
   let picked: TrainedAttribute[] = [];
   let mapPick: MapId | '' = '';
@@ -69,32 +71,22 @@
   }
 </script>
 
-<section class="week cx-panel" aria-label="Semana até o próximo campeonato">
+<section class="week cx-panel" class:desk aria-label="Semana até o próximo campeonato">
   <header class="cx-head">
     <h2 class="cx-title">Semana de treino</h2>
+    {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
     <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
       <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
       <span>{#if preview > 0}{preview > left ? `Não cabe: precisa de ${preview}` : `Usa ${preview}, sobra ${left - preview}`}{:else}<b>{left}</b> de {total} blocos livres{/if}</span>
     </div>
   </header>
 
-  <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
+  {#if !desk}{@render said()}{/if}
 
-  {#if outlook}
-    <div class="climb">
-      {#if maxedYear}
-        <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada. O resto vem do seu rating no fim do ano.</p>
-      {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
-        <span class="steps" aria-hidden="true">{#each Array(outlook.need) as _, index}<i class:on={index < outlook.need - outlook.left}></i>{/each}</span>
-        <p><b>{outlook.left === 1 ? 'Falta 1 semana de treino' : `Faltam ${outlook.left} semanas de treino`}</b> para +1 de overall{outlook.stage === 'fura' ? ', acima do seu teto' : ''}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Nesta semana, só o treino livre conta.'}</p>
-      {:else}
-        <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você passou do teto nesta temporada. O próximo degrau abre na virada.'}</p>
-      {/if}
-    </div>
-  {/if}
+  {#if outlook && !desk}<div class="climb">{@render growth()}</div>{/if}
 
   <div class="free">
-    <div class="free-head"><b>Treino livre</b><span>{FREE_TRAINING_COST} blocos, até 4</span></div>
+    <div class="free-head"><b>Treino livre</b><span>{desk && tips.length ? `Coach indica ${tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}` : `${FREE_TRAINING_COST} blocos, até 4`}</span></div>
     <div class="skills" role="group" aria-label="Habilidades para treinar">
       {#each TRAINABLE as attribute}
         <button type="button" aria-pressed={picked.includes(attribute)} class:on={picked.includes(attribute)} class:tip={tips.includes(attribute)} disabled={!open} on:click={() => toggle(attribute)} title={tips.includes(attribute) ? 'O coach indicou treinar' : undefined}>
@@ -106,6 +98,8 @@
     <button type="button" class="cx-btn go" disabled={!open || freeDone || left < FREE_TRAINING_COST || !picked.length} on:click={train} on:mouseenter={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:blur={() => (preview = 0)} title={`Ocupa ${FREE_TRAINING_COST} blocos${diminishOf(career, 'treino') < 1 ? `. Muito treino seguido: rende ${Math.round(diminishOf(career, 'treino') * 100)}%` : ''}`}>{freeDone ? 'Treino feito' : picked.length ? `Treinar (${picked.length})` : 'Treinar'}</button>
   </div>
 
+  <div class="acts">
+  {#if desk}<div class="lab"><b>Atividades</b><span>Cada quadrado é 1 bloco</span></div>{/if}
   <div class="cards">
     {#each cards as card (card.id)}
       {@const cost = costOf(card)}
@@ -122,9 +116,12 @@
     {/each}
   </div>
 
-  {#if notice}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
+  </div>
+
+  {#if notice && !desk}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
   <div class="maps">
-    <div class="map-grid" role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
+    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana, não gasta bloco</span></div>{/if}
+    <div class="map-grid" style={`--maps: ${maps.length}`} role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
       {#each maps as map, index (map.mapId)}
         <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map" class:on={mapPick === map.mapId} class:top={index < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!mapOpen} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${index < 3 ? ', um dos seus 3 picks' : ''}`}>
           <b>{map.name}</b><span>{map.score}</span>
@@ -135,8 +132,25 @@
     <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
   </div>
 
-  {#if coachLine}<p class="coach"><b>Coach:</b> {coachLine}</p>{:else if tips.length}<p class="coach"><b>Coach indicou:</b> {tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}</p>{/if}
+  {#if desk && notice}<p title={`${notice.title} ${notice.detail}`} class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
+  {#if coachLine}<p class="coach"><b>Coach:</b> {coachLine}</p>{:else if tips.length && !desk}<p class="coach"><b>Coach indicou:</b> {tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}</p>{/if}
 </section>
+
+{#snippet said()}
+  <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
+{/snippet}
+{#snippet growth()}
+  {#if outlook}
+    {#if maxedYear}
+      <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada. O resto vem do seu rating no fim do ano.</p>
+    {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
+      <span class="steps" aria-hidden="true">{#each Array(outlook.need) as _, index}<i class:on={index < outlook.need - outlook.left}></i>{/each}</span>
+      <p><b>{outlook.left === 1 ? 'Falta 1 semana de treino' : `Faltam ${outlook.left} semanas de treino`}</b> para +1 de overall{outlook.stage === 'fura' ? ', acima do seu teto' : ''}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Nesta semana, só o treino livre conta.'}</p>
+    {:else}
+      <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você passou do teto nesta temporada. O próximo degrau abre na virada.'}</p>
+    {/if}
+  {/if}
+{/snippet}
 
 <style>
   .week { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
@@ -207,6 +221,81 @@
 
   .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }
   .coach b { color: var(--accent-2); }
+
+  .acts { display: contents; }
+
+  /* Central em uma tela. */
+  .week.desk { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .desk .cx-head { flex-wrap: nowrap; }
+  .desk .cx-title, .desk .meter { flex: none; }
+  .lead { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+  .lead p, .lead .message { display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; color: var(--muted); font: 500 13px/1.4 var(--body); text-overflow: ellipsis; white-space: nowrap; }
+  .lead b { color: var(--text); }
+  .lead .chips { margin-left: 10px; }
+  .desk .free, .desk .acts, .desk .maps { display: grid; grid-template-columns: 122px minmax(0, 1fr) 150px; align-items: stretch; gap: 0 10px; padding: 0 12px; }
+  .desk .free { padding-top: 10px; }
+  .desk .acts { grid-template-columns: 122px minmax(0, 1fr); padding-block: 10px; }
+  .desk .maps { padding-bottom: 10px; }
+  .desk .free-head { display: grid; align-content: start; gap: 4px; }
+  .lab { display: grid; align-content: start; gap: 4px; }
+  .lab b { font: 800 17px/1 var(--display); text-transform: uppercase; }
+  .lab span, .desk .free-head span { color: var(--muted); font: 500 12px/1.3 var(--body); white-space: normal; }
+  .desk .skills { grid-column: auto; grid-row: auto; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .desk .skills button { justify-content: center; min-height: 44px; padding: 0 4px; }
+  .desk .cards { padding: 0; }
+  .desk .wcard { min-height: 118px; }
+  .desk .go { min-width: 0; padding: 0 8px; border-color: var(--accent); }
+  .desk .go:disabled { border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
+  .desk .map-grid { grid-template-columns: repeat(var(--maps, 7), minmax(0, 1fr)); }
+  .desk .map { align-content: end; min-height: 62px; }
+  .desk .map-news, .desk .coach { margin: 0; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.4; }
+  @container (min-width: 1000px) {
+    .desk .wcard { gap: 7px; padding: 12px; }
+    .desk .wcard > b { font-size: 21px; }
+    .desk .wcard .chips { gap: 4px 10px; }
+    .desk .wcard .chips i { font-size: 14px; }
+    .desk .map b { font-size: 16px; }
+  }
+  /* Janela baixa com os dois painéis empilhados. */
+  @media (max-height: 1079px) {
+    .desk .cx-head { min-height: 38px; padding-block: 4px; }
+    .desk .free, .desk .maps { row-gap: 0; }
+    .desk .skills button { min-height: 38px; }
+    .desk .acts { padding-block: 8px; }
+    .desk .wcard { min-height: 100px; gap: 5px; padding: 9px 10px; }
+    .desk .wcard > b { font-size: 18px; }
+    .desk .wcard .chips { gap: 2px 8px; }
+    .desk .wcard .chips i { font-size: 13px; }
+    .desk .map { min-height: 54px; }
+    .desk .map-news, .desk .coach { padding-block: 4px; }
+  }
+  @container (max-width: 900px) {
+    .desk .free, .desk .maps { grid-template-columns: 84px minmax(0, 1fr) 116px; }
+    .desk .acts { grid-template-columns: 84px minmax(0, 1fr); }
+    .desk .skills button { font-size: 12px; }
+    .desk .skills button, .desk .go { letter-spacing: -.01em; }
+    .desk .lab b, .desk .free-head b { font-size: 16px; }
+    .desk .wcard { gap: 5px; padding: 8px; }
+    .desk .wtop { gap: 4px; letter-spacing: -.01em; }
+    .desk .wtop em { margin-left: 4px; }
+    .desk .cost i { width: 7px; }
+    .desk .wcard > b { font-size: 16px; }
+    /* Cartão estreito: o nome do mapa tem a linha dele. */
+    .desk .map { gap: 4px 6px; padding: 6px; }
+    .desk .map b { grid-column: 1 / -1; }
+    .desk .map > span:not(.cx-bar) { grid-column: 2; grid-row: 2; }
+    .desk .map .cx-bar { grid-column: 1; grid-row: 2; }
+  }
+  /* Notebook: a aba já diz que é o treino. */
+  @media (max-height: 899px) {
+    .desk .cx-title { display: none; }
+    .desk .cx-head { min-height: 34px; padding-block: 4px; border-bottom: 0; }
+    .lead { justify-content: flex-start; }
+    .desk .free { padding-top: 2px; }
+    .desk .acts { padding-block: 8px; }
+    .desk .skills button { min-height: 36px; }
+    .desk .map-news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
 
   @media (hover: hover) and (pointer: fine) {
     .wcard:hover:not(:disabled), .map:hover:not(:disabled), .skills button:hover:not(:disabled) { border-color: var(--accent); }

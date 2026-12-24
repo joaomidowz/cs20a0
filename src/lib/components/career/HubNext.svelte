@@ -26,6 +26,8 @@
   export let heading: 'h1' | 'h2' = 'h2';
   /** O botão preso embaixo no celular. Desligado quando o botão só leva para um lugar desta mesma página. */
   export let dock = true;
+  /** Dentro da linha da temporada (Central em uma tela): o mês já está na linha, então o canhoto some e o painel é baixo. */
+  export let desk = false;
 
   let button: HTMLElement | null = null;
   let docked = false;
@@ -37,7 +39,7 @@
   });
 </script>
 
-<section class="next cx-panel" class:prized={Boolean(trophy)} aria-label={`${mark.top}: ${title}`}>
+<section class="next cx-panel" class:prized={Boolean(trophy)} class:desk aria-label={`${mark.top}: ${title}`}>
   <div class="mark" aria-hidden="true"><span>{mark.top}</span><b class:long={mark.big.length > 4}>{mark.big}</b><small>{mark.bottom}</small></div>
 
   <div class="copy">
@@ -54,6 +56,7 @@
 
   {#if trophy}<span class="trophy" aria-hidden="true" style={`--sheet: url('/career/trophies/${trophy.art}.webp'); --fh: ${trophy.height}`}></span>{/if}
 
+  <slot name="side" />
   <div class="act" bind:this={button}>
     {#if warn}<p class="warn">{warn}</p>{/if}
     {#if cta}<button type="button" class="cx-cta main" disabled={cta.disabled} on:click={cta.run}>{cta.label}</button>{/if}
@@ -104,6 +107,28 @@
   .status { grid-column: 1 / -1; margin: 0; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font: 600 14px/1.4 var(--body); }
 
   .dock { display: none; }
+
+  .next.desk { display: flex; gap: 10px 24px; min-height: 124px; padding: 8px 18px; border: 0; background: none; flex-wrap: wrap; }
+  .next.desk .mark { display: none; }
+  .next.desk .copy { display: flex; flex: 1 1 380px; flex-wrap: wrap; align-items: center; gap: 7px 14px; }
+  .next.desk .title, .next.desk .facts { flex: 1 0 100%; }
+  .next.desk .title { font-size: clamp(32px, 2.6vw, 52px); }
+  .next.desk .trophy { --w: 58px; max-height: 92px; }
+  .next.desk .act { gap: 2px; min-width: 0; }
+  .next.desk .act .main { min-height: 56px; padding-inline: 30px; font-size: 26px; }
+  .next.desk .act .cx-btn { min-height: 28px; }
+  .next.desk .status { flex: 1 0 100%; padding: 6px 12px; }
+  /* Notebook: a mesma faixa, mais baixa. */
+  @media (max-height: 899px), (max-width: 1499px) {
+    .next.desk { gap: 6px 14px; min-height: 90px; padding: 5px 14px; }
+    .next.desk .copy { gap: 4px 12px; }
+    .next.desk .title { font-size: 32px; }
+    .next.desk .facts, .next.desk .strength { font-size: 13px; }
+    .next.desk .bars { height: 16px; }
+    .next.desk .trophy { --w: 42px; max-height: 68px; }
+    .next.desk .act .main { min-height: 44px; padding-inline: 20px; font-size: 21px; }
+    .next.desk .act .cx-btn { min-height: 24px; }
+  }
 
   @media (hover: hover) and (pointer: fine) {
     .act .cx-btn:hover { border-color: var(--line); color: var(--text); }

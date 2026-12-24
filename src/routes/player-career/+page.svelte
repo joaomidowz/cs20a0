@@ -28,8 +28,10 @@
   import HubNews from '$lib/components/career/HubNews.svelte';
   import CareerStart from '$lib/components/career/CareerStart.svelte';
   import HubGoal from '$lib/components/career/HubGoal.svelte';
+  import HubGoals from '$lib/components/career/HubGoals.svelte';
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
+  import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
@@ -52,7 +54,7 @@
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook } from '$lib/game/playerCareer/growth';
-  import {
+  import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
@@ -240,6 +242,9 @@
   let promoteOpen = false;
   /** Janela da evolução: fase da carreira, treino e se o overall ainda sobe. */
   let evoOpen = false;
+  /** A ficha (Carreira, Time, Imagem, Vida) e as metas por extenso, que na Central em uma tela abrem numa janela. */
+  let fileOpen = false;
+  let goalsOpen = false;
   /** Chamar um jogador sem time para o seu time (uma vez por temporada): topando, ele vai para o banco. */
   function recruit(nick: string) {
     if (!career) return;
@@ -729,6 +734,8 @@
     else if (opponentOrgId) closeOpponent();
     else if (eventSheet !== null) closeEventSheet();
     else if (detailsPlayer) closeSheet();
+    else if (goalsOpen) goalsOpen = false;
+    else if (fileOpen) fileOpen = false;
     else if (menuOpen) menuOpen = false;
   }
 
@@ -1239,6 +1246,17 @@
 
   /** Tela larga: o calendário da temporada cabe inteiro na coluna da direita. */
   let wide = false;
+  /** Computador, entre um campeonato e outro: a Central inteira numa tela, sem rolar. Menos altura vira aba: primeiro a
+   *  coluna do meio (Treino | Time) e a da direita (Rivais | Ranking | Mundo). Abaixo disso vale a página de sempre. */
+  let viewWidth = 0;
+  let viewHeight = 0;
+  $: desk = Boolean(viewWidth >= 1240 && viewHeight >= 580 && career?.status === 'ACTIVE' && career.calendar && !live && !career.pendingOffers && !career.pendingDraw?.length);
+  $: deskTabs = viewHeight < (viewWidth < 1700 ? 1000 : 900);
+  let deskMid: 'treino' | 'time' = 'treino';
+  let deskSide: 'rivais' | 'ranking' | 'mundo' | null = null;
+  /** Sem rival ainda, a coluna abre no ranking. */
+  $: sideView = deskSide ?? (rivalList.length ? 'rivais' : 'ranking');
+  $: midView = currentEntry ? deskMid : 'time';
   /** Celular: a Central vira quatro abas em vez de cinco telas de rolagem. No computador tudo aparece junto. */
   type HubView = 'eu' | 'time' | 'treino' | 'ano';
   let hubView: HubView = 'eu';
@@ -1465,12 +1483,26 @@
     ...sceneRetired.map((gone) => ({ key: `fim:${gone.nick}`, nick: gone.nick, detail: `Pendurou o mouse aos ${gone.age} (${gone.orgName}). Entra ${gone.replacement}` })),
     ...sceneMarket.map((move) => ({ key: `troca:${move.nick}`, nick: move.nick, detail: `${move.fromName} → ${move.toName}, troca com ${move.swappedNick}` }))
   ];
+  /** Os números da barra do topo na Central em uma tela. */
+  $: deskFacts = career ? [
+    { key: 'titulos', label: 'Títulos', value: String(trophies.total), title: 'Abrir sala de troféus', run: () => openTrophies() },
+    { key: 'valor', label: 'Valor', value: `US$ ${moneyLabel(marketValueUsd(career.overall))}`, title: 'Quanto uma org pagaria pelo seu passe hoje', run: null },
+    { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(career.money ?? 0)}`, title: 'O que você já juntou', run: null },
+    ...(contractLine ? [{ key: 'contrato', label: career.loan ? 'Emprestado' : 'Contrato', value: career.loan ? `até ${yearOfSeason(career, career.loan.until)}` : career.contract ? `até ${yearOfSeason(career, career.contract.until)}` : 'nenhum', title: [contractLine.text, contractLine.detail].filter(Boolean).join('. '), run: null }] : [])
+  ] : [];
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
   $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
   $: rivalList = career && !live ? rivalViews(career, new Set(nextField.map((team) => team.orgId))) : [];
   $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
   $: over = career && live && liveOver ? overOf(career, live, bracketPath) : null;
   $: report = career && !live && !career.pendingOffers ? reportOf(career, lastEventReport) : null;
+
+  /** Tier, formato, local e prêmio de qualquer campeonato do calendário (a linha da temporada). */
+  const entryFacts = (entry: CalendarEntry) => [
+    entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel), ...(entry.format === 'major' ? [] : [FORMAT_SHORT(entry)]), SERIES_SHORT(entry),
+    ...(entry.location ? [placePt(entry.location)] : []), ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
+  ];
+  const entryPlace = (entry: CalendarEntry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null);
 
   /** O topo da Central em cada fase: propostas na mesa, próximo campeonato, temporada fechando e entre temporadas. */
   function topOf(state: PlayerCareerState, entry: typeof currentEntry, field: typeof nextField, closing: boolean, waiting: boolean, pending: number, banner: string | null, pace: typeof nextPace, stage: MajorStageKey | null) {
@@ -1634,8 +1666,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" />
 </svelte:head>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window on:keydown={onKey} bind:innerWidth={viewWidth} bind:innerHeight={viewHeight} />
 
+{#if !desk}
 <Navbar
   language={$game.language}
   theme={$game.theme}
@@ -1643,8 +1676,9 @@
   onTheme={() => game.update((state) => ({ ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }))}
   onHome={() => { window.location.href = '/'; }}
 />
+{/if}
 
-<main class="shell page pc-page">
+<main class="shell page pc-page" class:desk>
   {#if !career}
     <CareerStart bind:nick onRoll={rollNick} onStart={start} />
   {:else if career.pendingDraw?.length}
@@ -1808,6 +1842,7 @@
   {:else}
     <div class="central">
       <header class="topline">
+        {#if desk}<a class="home" href="/" aria-label="Início do cs13a0"><img src="/brand/cs13a0-wordmark.png" alt="" /></a>{/if}
         <div class="who">
           {#if career.orgId !== 'lan-house'}<TeamBadge id={career.orgId} name={orgOf(career.orgId).name} size="lg" />{/if}
           <div>
@@ -1815,10 +1850,17 @@
             <p class="sub" title={`${agePhase(career.age).label}: ${agePhase(career.age).detail}`}>{ARCHETYPES[career.archetype].label}, {career.age} anos<span class="from">, {countryPt(career.country)}</span></p>
           </div>
         </div>
+        {#if desk}
+          <dl class="purse">
+            {#each deskFacts as fact (fact.key)}
+              <div title={fact.title}><dt>{fact.label}</dt><dd>{#if fact.run}<button type="button" on:click={fact.run}>{fact.value}</button>{:else}{fact.value}{/if}</dd></div>
+            {/each}
+          </dl>
+        {/if}
         <div class="rail-tools">
           <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-            <span>Buscar jogador ou time</span>
+            <span>{desk && viewWidth < 1500 ? 'Buscar' : 'Buscar jogador ou time'}</span>
           </button>
           <button class="rail-world" on:click={openWorld} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
@@ -1831,6 +1873,15 @@
             {#if menuOpen}
               <div class="menu-pop" role="menu">
                 <button role="menuitem" on:click={() => { menuOpen = false; openMySheet(); }}>Ver minha carta</button>
+                {#if desk}
+                  <label class="menu-row"><span>Idioma</span>
+                    <select value={$game.language} on:change={(event) => { const language = event.currentTarget.value as typeof $game.language; game.update((state) => ({ ...state, language })); }}>
+                      <option value="pt-BR">PT-BR</option><option value="es">ES</option><option value="en">EN</option>
+                    </select>
+                  </label>
+                  <button role="menuitem" on:click={() => game.update((state) => ({ ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }))}>{$game.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}</button>
+                  <a role="menuitem" href="/changelog">O que mudou no jogo</a>
+                {/if}
                 <button role="menuitem" class="danger" on:click={askReset}>Apagar e começar outra carreira</button>
               </div>
             {/if}
@@ -1846,17 +1897,23 @@
         </div>
       {/if}
 
-      {#if top}
+      {#snippet arc()}
+        {#if arcNow && currentEntry && (arcNow.phase !== 'normal' || arcNow.study > 0)}
+          <button type="button" class="arc-line" aria-expanded={arcHelp} on:click={() => (arcHelp = !arcHelp)}>
+            {#if arcNow.phase !== 'normal'}<span class="phase-{arcNow.phase}">Fase {arcNow.phase} do time</span>{/if}
+            {#if arcNow.study > 0}<span class="study">Rivais estudando vocês: +{arcNow.study.toLocaleString('pt-BR')}</span>{/if}
+          </button>
+          {#if arcHelp}<p class="arc-help">{phaseTip(arcNow)}{#if arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>{/if}
+        {/if}
+      {/snippet}
+      {#if top && desk && career.calendar}
+        <HubSeason {top} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} nameOf={eventName} placeOf={entryPlace} factsOf={entryFacts} onRival={openOpponent} onOpen={openEvent} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode}>
+          <svelte:fragment slot="extra">{@render arc()}</svelte:fragment>
+          <svelte:fragment slot="report">{#if report && lastEventReport}<HubReport {...report} desk />{/if}</svelte:fragment>
+        </HubSeason>
+      {:else if top}
         <HubNext {...top} onRival={openOpponent}>
-          <svelte:fragment slot="extra">
-            {#if arcNow && currentEntry && (arcNow.phase !== 'normal' || arcNow.study > 0)}
-              <button type="button" class="arc-line" aria-expanded={arcHelp} on:click={() => (arcHelp = !arcHelp)}>
-                {#if arcNow.phase !== 'normal'}<span class="phase-{arcNow.phase}">Fase {arcNow.phase} do time</span>{/if}
-                {#if arcNow.study > 0}<span class="study">Rivais estudando vocês: +{arcNow.study.toLocaleString('pt-BR')}</span>{/if}
-              </button>
-              {#if arcHelp}<p class="arc-help">{phaseTip(arcNow)}{#if arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>{/if}
-            {/if}
-          </svelte:fragment>
+          <svelte:fragment slot="extra">{@render arc()}</svelte:fragment>
           <svelte:fragment slot="report">
             {#if report}<HubReport {...report} />{/if}
           </svelte:fragment>
@@ -1866,9 +1923,13 @@
       {#snippet you()}
         {#if myPlayer && career}
           <div class="self">
-            <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} />
+            <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} {desk} onFile={() => (fileOpen = true)} />
+            {#if desk}
+              <HubGoals state={career} {goal} teamName={orgOf(career.orgId).name} tight={viewHeight < (canPickGoal(career) ? 990 : 925)} onPick={(aim) => career && (career = pickGoal(career, aim))} onOpen={() => (goalsOpen = true)} />
+            {:else}
             {#if goal && !live && !career.pendingOffers}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
             {#if !live && !career.pendingOffers}<HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />{/if}
+            {/if}
             {#if live || career.pendingOffers}{@render file()}{/if}
           </div>
         {/if}
@@ -1879,6 +1940,65 @@
         {/if}
       {/snippet}
 
+      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} />{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} {desk} />{/if}{/snippet}
+      {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} {desk} />{/if}{/snippet}
+      {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} {desk} />{/snippet}
+      {#snippet world()}{#if career}<HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
+
+      {#if desk}
+        <div class="desk-floor" class:tabbed={deskTabs}>
+          {@render you()}
+          <div class="desk-mid">
+            {#if deskTabs && currentEntry}
+              <nav class="desk-tabs" aria-label="Treino ou time">
+                <button type="button" aria-pressed={midView === 'treino'} on:click={() => (deskMid = 'treino')}>Treino</button>
+                <button type="button" aria-pressed={midView === 'time'} on:click={() => (deskMid = 'time')}>Time{#if midView !== 'time' && cardNotice && cardNotice.id !== myPlayer?.id}<i title="Alguém do time falou com você">!</i>{/if}</button>
+              </nav>
+            {/if}
+            {#if !deskTabs || midView === 'time'}{@render team()}{/if}
+            {#if currentEntry && myPlayer && (!deskTabs || midView === 'treino')}{@render week()}{/if}
+          </div>
+          <aside class="desk-side" aria-label="Rivais, ranking e mundo">
+            {#if deskTabs}
+              <nav class="desk-tabs" aria-label="Rivais, ranking ou mundo">
+                <button type="button" aria-pressed={sideView === 'rivais'} on:click={() => (deskSide = 'rivais')}>Rivais</button>
+                <button type="button" aria-pressed={sideView === 'ranking'} on:click={() => (deskSide = 'ranking')}>Ranking</button>
+                <button type="button" aria-pressed={sideView === 'mundo'} on:click={() => (deskSide = 'mundo')}>Mundo</button>
+              </nav>
+            {/if}
+            {#if !deskTabs || sideView === 'rivais'}{@render rivals()}{/if}
+            {#if !deskTabs || sideView === 'ranking'}{@render ranks()}{/if}
+            {#if !deskTabs || sideView === 'mundo'}{@render world()}{/if}
+          </aside>
+        </div>
+
+        {#if fileOpen}
+          <div class="modal-backdrop" role="presentation" on:click|self={() => (fileOpen = false)}>
+            <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="file-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="file-title">Ficha completa de {career.nick}</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (fileOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              {#if coachLine}<p class="modal-note" role="status"><b>Coach:</b> {coachLine}</p>{/if}
+              {@render file()}
+            </div>
+          </div>
+        {/if}
+
+        {#if goalsOpen}
+          <div class="modal-backdrop" role="presentation" on:click|self={() => (goalsOpen = false)}>
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goals-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="goals-title">Suas metas em {career.year}</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (goalsOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              {#if goal}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+              <HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />
+            </div>
+          </div>
+        {/if}
+      {:else}
       {#if hubTabbed}
         <nav class="hub-nav" aria-label="Partes da Central" bind:this={hubNav}>
           {#each hubViews as view (view.key)}
@@ -2174,9 +2294,9 @@
               </div>
             </section>
           {/if}
-          <div class="part-time"><HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} /></div>
+          <div class="part-time">{@render team()}</div>
           {#if career.calendar && currentEntry && myPlayer}
-            <div class="part-treino"><HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} /></div>
+            <div class="part-treino">{@render week()}</div>
           {/if}
           <div class="part-eu">{@render file()}</div>
 
@@ -2192,16 +2312,17 @@
       {#if live || career.pendingOffers}{@render you()}{/if}
 
       {#if !live}
-        <div class="standing"><HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} /></div>
+        <div class="standing">{@render ranks()}</div>
         <aside class="flank" aria-label="Temporada e mundo">
           {#if career.calendar}
-            <HubCalendar paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => (entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel))} nameOf={eventName} placeOf={(entry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null)} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
+            <HubCalendar paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => entryFacts(entry)[0]} nameOf={eventName} placeOf={entryPlace} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
           {/if}
-          <HubRivals rivals={rivalList} onTeam={openOpponent} />
-          <HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} />
+          {@render rivals()}
+          {@render world()}
         </aside>
       {/if}
       </div>
+      {/if}
     </div>
   {/if}
 
@@ -3142,6 +3263,68 @@
     .season-summary { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   }
 
+  /* Central em uma tela (computador, entre campeonatos): a barra do site e a do jogador viram uma, a temporada é uma
+     linha e embaixo ficam você, o time com o treino e o mundo. O que não couber na janela empurra a página, nunca some. */
+  .page.desk { width: min(2000px, calc(100% - 48px)); padding-block: 10px 14px; }
+  .desk .central { display: flex; flex-direction: column; gap: 10px; min-height: min(1240px, calc(100dvh - 24px)); }
+  .desk .topline { min-height: 48px; align-items: center; }
+  .home { display: block; flex: none; padding-right: 18px; border-right: 1px solid var(--line); line-height: 0; }
+  .home img { width: 132px; height: auto; }
+  .desk .who { gap: 12px; }
+  .desk .who > div { display: flex; align-items: center; gap: 16px; }
+  .desk .who :global(.team-badge) { width: 40px; height: 40px; }
+  .desk .sub { margin: 0; }
+  .desk .arc-line { min-height: 20px; }
+  .desk .from { display: none; }
+  .purse { display: flex; flex: 1; justify-content: center; gap: 28px; min-width: 0; margin: 0; }
+  .purse > div { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .purse dt { color: var(--muted); font: 500 13px/1.3 var(--body); }
+  .purse dd, .purse button { margin: 0; font: 800 22px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .purse button { min-height: 30px; padding: 0 2px; border: 0; background: none; color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+  .desk .rail-search, .desk .rail-world, .desk .rail-tools .icon-btn { min-height: 36px; height: 36px; font-size: 13px; }
+  .desk .rail-tools .icon-btn { width: 40px; }
+  .menu-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--text); font: 600 14px/1.2 var(--body); }
+  .menu-row select { min-height: 30px; padding: 0 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 13px/1 var(--body); }
+
+  .desk-floor { display: grid; flex: 1 0 auto; grid-template-columns: 300px minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .desk-floor .self { display: flex; flex-direction: column; gap: 10px; }
+  .desk-floor .self > :global(.you) { flex: 1 0 auto; }
+  .desk-mid { display: grid; grid-template-rows: minmax(clamp(280px, 54dvh - 203px, 420px), auto) minmax(0, 1fr); gap: 10px; min-width: 0; }
+  .desk-mid > :global(:only-child) { grid-row: 1 / -1; }
+  /* A coluna da direita não manda na altura da página: ela acompanha as outras e o mundo rola por dentro. */
+  .desk-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 420px; contain: size; }
+  .desk-side > :global(.cx-panel) { flex: none; }
+  .desk-side > :global(.cx-panel:last-child) { flex: 1 1 0; }
+  .desk-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--line); border-bottom: 0; background: var(--surface); }
+  .desk-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 6px; border: 0; border-bottom: 3px solid var(--line); background: none; color: var(--muted); font: 800 19px/1 var(--display); text-transform: uppercase; cursor: pointer; }
+  .desk-tabs button[aria-pressed='true'] { border-bottom-color: var(--accent); color: var(--text); }
+  .desk-tabs i { display: grid; place-items: center; min-width: 18px; height: 18px; background: var(--accent); color: #0c0f04; font: 800 12px/1 var(--body); font-style: normal; }
+  .desk-floor.tabbed .desk-mid { grid-template-rows: auto minmax(0, 1fr); gap: 0; }
+  .desk-floor.tabbed .desk-side { gap: 0; }
+  .desk-floor.tabbed .desk-tabs + :global(.cx-panel) { border-top: 0; }
+  @media (max-width: 1499px) {
+    .page.desk { width: calc(100% - 24px); }
+    .desk-floor { grid-template-columns: 236px minmax(0, 1fr) 280px; gap: 8px; }
+    .home { padding-right: 12px; }
+    .home img { width: 106px; }
+    .desk .topline { gap: 12px; }
+    .desk .nick { font-size: 30px; }
+    .desk .who > div { gap: 12px; }
+    .desk .sub { font-size: 12.5px; }
+    .desk .rail-world { display: none; }
+    .purse { gap: 18px; }
+    .purse dt { font-size: 12.5px; }
+    .purse dd, .purse button { font-size: 19px; }
+  }
+  @media (max-height: 899px) {
+    .page.desk { padding-block: 6px 8px; }
+    .desk .central { gap: 8px; min-height: calc(100dvh - 14px); }
+    .desk .topline { min-height: 42px; }
+    .desk .who :global(.team-badge) { width: 32px; height: 32px; }
+    .desk-floor .self { gap: 8px; }
+    .desk-side { min-height: 340px; }
+  }
+
   /* Formulários */
   label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 13px; }
   input { min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 500 15px/1.2 var(--body); }
@@ -3149,7 +3332,9 @@
   /* Menu */
   .menu { position: relative; flex: none; }
   .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; min-width: 260px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
-  .menu-pop button { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: 600 14px/1.2 var(--body); text-align: left; cursor: pointer; }
+  .menu-pop a { display: flex; align-items: center; color: var(--text); text-decoration: none; }
+  .menu-pop a:hover { background: var(--surface-2); }
+  .menu-pop button, .menu-pop a { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: 600 14px/1.2 var(--body); text-align: left; cursor: pointer; }
   .menu-pop button:last-child { border-bottom: 0; }
   .menu-pop button:hover { background: var(--surface-2); }
   .menu-pop button.danger { color: var(--danger); }

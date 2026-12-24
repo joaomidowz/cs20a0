@@ -13,9 +13,11 @@
   export let mvp: { text: string; you: boolean } | null = null;
   export let onBracket: (() => void) | null = null;
   export let onStats: (() => void) | null = null;
+  /** No painel da temporada (Central em uma tela): um bloco baixo ao lado do próximo campeonato. */
+  export let desk = false;
 </script>
 
-<div class="report place-{placeKey}" aria-label="Último campeonato">
+<div class="report place-{placeKey}" class:desk aria-label="Último campeonato">
   <b class="badge">{place}</b>
   <p><span class="name">{name}</span><span class="nums">{line}{#if rating}, rating <b>{rating}</b>{/if}</span>{#if mvp}<span class:gold={mvp.you}>{mvp.text}</span>{/if}{#if goal}<span class="gold">Meta batida: {goal}</span>{/if}{#if rival}<span class="cx-bad">{rival}</span>{/if}</p>
   {#if onBracket || onStats}
@@ -37,6 +39,12 @@
   .links { display: flex; gap: 16px; }
   /* No celular os links ocupam a linha deles: a área de toque de 44px invade a folga do painel em vez de abrir um vão. */
   @media (max-width: 760px) { .links { flex: 1 0 100%; gap: 24px; margin-block: -8px -12px; } }
+  .report.desk { flex: 0 1 330px; gap: 2px 12px; padding: 2px 0 2px 16px; border-top: 0; border-left: 1px dashed color-mix(in srgb, var(--muted) 55%, var(--line)); }
+  .desk .badge { font-size: 20px; }
+  .desk p { display: block; flex: 1 0 100%; order: 1; overflow: hidden; font-size: 13px; line-height: 1.35; }
+  .desk p > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk p > .cx-bad { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .desk .cx-link { min-height: 24px; }
   .place-Campeão { --place: var(--gold); }
   .place-Vice { --place: var(--vice); }
   .place-Semis { --place: var(--semi); }

@@ -148,6 +148,15 @@ export function calendarWindow(total: number, current: number, size = 7): { from
   return { from, to: from + size };
 }
 
+/** O que encurta um campeonato para caber na linha da temporada (o nome inteiro abre embaixo e fica no title). */
+const SHORT_EVENT: Array<[RegExp, string]> = [
+  [/\s+\d{4}(?=\s|$)/g, ''], [/Intel Extreme Masters/, 'IEM'], [/Thunderpick World Championship/, 'Thunderpick Worlds'], [/CS Asia Championships/, 'CS Asia'],
+  [/Perfect World/, 'PW'], [/StarLadder StarSeries/, 'StarSeries'], [/Esports World Cup/, 'EWC'], [/FiReSPORTS Major/, 'Major'], [/^(IEM|PGL|BLAST) (.+) Major$/, '$2 Major'],
+  [/Gamers Club/, 'GC'], [/Qualificatória aberta(?: do)?/, 'Qualify'], [/Seletiva aberta(?: do)?/, 'Seletiva'], [/ESL Challenger/, 'ESL Ch.'],
+  [/^Circuito amador da lan house · /, ''], [/Copa Sul-Americana de CS/, 'Copa Sul-Americana'], [/América do (Norte|Sul)|Europa|Ásia e Oceania/, ''], [/^(.+?) · qualificatória\s*$/, 'Qualify $1'], [/ · /g, ', ']
+];
+export const shortEvent = (name: string): string => SHORT_EVENT.reduce((text, [from, to]) => text.replace(from, to).trim(), name).replace(/[,·\s]+$/, '');
+
 export interface ClimbGoal { text: string; titles: number; finals: number; played: number }
 
 /** O que o seu time precisa para subir na virada (engine.ts orgLevelChange) e o que ele já fez na temporada. */

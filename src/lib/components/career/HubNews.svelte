@@ -14,6 +14,9 @@
   export let prospects: Array<{ key: string; nick: string; detail: string; note: string }> = [];
   export let market: Array<{ key: string; nick: string; detail: string }> = [];
 
+  /** Central em uma tela: enche o que sobrar da coluna e rola por dentro quando tem assunto demais. */
+  export let desk = false;
+
   let news: NewsLine[] = [];
   let headlines: HeadlineLine[] = [];
   let recap: MajorRecap | null = null;
@@ -31,7 +34,7 @@
   $: turning = prospects.length > 0 || market.length > 0;
 </script>
 
-<section class="cx-panel" aria-label="Notícias do mundo">
+<section class="cx-panel" class:desk aria-label="Notícias do mundo">
   <header class="cx-head"><h2 class="cx-title">{turning ? 'Virada do ano' : 'No mundo'}</h2><button type="button" class="cx-link" on:click={onWorld}>Abrir o Mundo</button></header>
   {#if recap}
     <div class="recap">
@@ -74,6 +77,10 @@
 
 <style>
   section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .desk { display: block; min-height: 0; overflow-y: auto; }
+  .desk .cx-head { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+  .desk .news li { grid-template-columns: 40px minmax(0, 1fr); padding: 7px 12px; }
+  .desk .news .tag { overflow: hidden; text-overflow: ellipsis; }
   .news, .lines { margin: 0; padding: 0; list-style: none; }
   .news li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 9px 12px; }
   .news li + li, .lines li + li { border-top: 1px solid var(--line); }

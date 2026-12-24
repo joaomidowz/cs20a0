@@ -23,19 +23,29 @@
   export let gains: string[] = [];
   export let onEvolution: () => void;
   export let indicators: Indicator[];
+  /** Central em uma tela: a carta ocupa a sobra da coluna, os indicadores ficam só com número, estado e barra. */
+  export let desk = false;
+  export let onFile: () => void = () => {};
 </script>
 
-<div class="you">
+<div class="you" class:desk>
   <CareerCard {player} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {onOpen} {notice} {onNoticeClose}>
+    {#if desk}
+      <div class="doors">
+        <button type="button" class="cx-btn" title={[phase, ...gains].join(', ')} on:click={onEvolution}>Evolução</button>
+        <button type="button" class="cx-btn" title="Carreira, time, imagem e vida" on:click={onFile}>Ficha completa</button>
+      </div>
+    {:else}
     <button type="button" class="evo" on:click={onEvolution}>
       <span>Evolução</span><b>{phase}{#if gains.length}<em>{gains.slice(0, 2).join(', ')}{gains.length > 2 ? ` e mais ${gains.length - 2}` : ''}</em>{/if}</b>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
     </button>
+    {/if}
   </CareerCard>
 
   <dl class="now cx-panel" aria-label="Como você chega no próximo jogo">
     {#each indicators as item (item.key)}
-      <div class="ind {item.tone}">
+      <div class="ind {item.tone}" title={desk ? item.meaning : undefined}>
         <dt>{item.label}</dt>
         <dd class="val">{item.value}</dd>
         <dd class="state">{item.state}</dd>
@@ -46,7 +56,7 @@
             <span class="cx-bar {item.tone}"><i style={`width: ${item.fill}%`}></i></span>
           {/if}
         </dd>
-        <dd class="why">{item.meaning}</dd>
+        {#if !desk}<dd class="why">{item.meaning}</dd>{/if}
       </div>
     {/each}
   </dl>
@@ -77,6 +87,63 @@
 
   @media (hover: hover) and (pointer: fine) { .evo:hover b, .evo:hover svg { color: var(--accent); } }
   @media (max-width: 960px), (pointer: coarse) { .evo { min-height: 44px; } }
+
+  /* Central em uma tela: a carta estica até onde a coluna deixar, com os atributos sempre no pé. */
+  .you.desk { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 0 8px; }
+  .doors .cx-btn { padding: 0 6px; }
+  .desk :global(.size-hub .face) { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; padding: 14px 14px 10px; }
+  .desk :global(.size-hub .id) { align-self: end; }
+  .desk :global(.size-hub .ovr) { font-size: 78px; }
+  .desk :global(.size-hub .stat) { padding: 5px 2px; }
+  .desk .ind { grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; padding: 7px 12px 9px; }
+  .desk .ind .state { grid-column: 2; justify-self: start; }
+  .desk .ind .val { grid-column: 3; }
+  .desk .ind .val { font-size: 26px; }
+  @media (max-height: 1079px) {
+    .desk :global(.size-hub .face) { gap: 7px; padding: 10px 12px 8px; }
+    .desk :global(.size-hub .ovr) { font-size: 56px; }
+    .desk :global(.size-hub .mono) { top: 34px; font-size: 104px; }
+    .desk :global(.size-hub .nick) { font-size: clamp(20px, calc((100cqi - 34px) / var(--len) / .47), 30px); }
+    .desk :global(.size-hub .stat) { gap: 1px; padding: 4px 2px; }
+    .desk :global(.size-hub .stat .v) { font-size: 20px; }
+    .desk :global(.size-hub .foot) { padding: 4px 10px; }
+    .doors { padding: 2px 0; }
+    .doors .cx-btn { min-height: 32px; }
+    .desk .ind { padding: 5px 12px 7px; }
+    .desk .ind .val { font-size: 23px; }
+  }
+  @media (max-height: 899px), (max-width: 1499px) {
+    .you.desk { gap: 8px; }
+    .desk :global(.size-hub .foot) { padding-inline: 8px; }
+    .doors .cx-btn { padding: 0 2px; font-size: 12px; }
+  }
+  /* Notebook: os quatro em duas colunas. */
+  @media (max-height: 899px) {
+    .desk :global(.size-hub .face) { gap: 6px; padding: 8px 10px 6px; }
+    .desk :global(.size-hub .ovr) { font-size: 50px; }
+    .desk :global(.size-hub .nick) { font-size: clamp(18px, calc((100cqi - 34px) / var(--len) / .47), 26px); }
+    .desk :global(.size-hub .stats) { gap: 3px; }
+    .desk :global(.size-hub .stat) { padding: 3px 2px; }
+    .desk :global(.size-hub .stat .v) { font-size: 19px; }
+    .desk .now { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .desk .ind { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; padding: 5px 9px 8px; }
+    .desk .ind .val { grid-column: 2; min-width: 0; }
+    .desk .ind + .ind { border-top: 0; }
+    .desk .ind:nth-child(even) { border-left: 1px solid var(--line); }
+    .desk .ind:nth-child(n + 3) { border-top: 1px solid var(--line); }
+    .desk .ind .state { display: none; }
+    .desk .ind .val { font-size: 22px; }
+    .desk .ind dt { font-size: 13px; }
+  }
+
+  /* Altura curta para a coluna: nome e valor do atributo na mesma linha. */
+  @media (max-height: 719px), (min-height: 925px) and (max-height: 975px) {
+    .desk :global(.size-hub .stat) { display: flex; align-items: center; justify-content: space-between; padding: 2px 7px; }
+    .desk :global(.size-hub .stat .v small) { display: none; }
+  }
+
+  @media (max-height: 719px) { .desk .ind { padding: 4px 9px 6px; } }
 
   /* Tablet: carta e indicadores lado a lado. Celular: carta em cima e os 4 em duas colunas. */
   @media (max-width: 960px) {

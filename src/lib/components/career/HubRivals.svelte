@@ -6,19 +6,24 @@
 
   export let rivals: RivalView[];
   export let onTeam: (orgId: string) => void;
+  /** Central em uma tela: uma linha por rival, e o lugar dele existe mesmo sem nenhum. */
+  export let desk = false;
+
+  $: ahead = rivals.filter((rival) => rival.next).length;
 </script>
 
-{#if rivals.length}
-  <section class="cx-panel" aria-label="Seus rivais">
-    <header class="cx-head"><h2 class="cx-title">Seus rivais</h2></header>
+{#if rivals.length || desk}
+  <section class="cx-panel" class:desk aria-label="Seus rivais">
+    <header class="cx-head"><h2 class="cx-title">Seus rivais</h2>{#if desk && ahead}<p class="cx-sub">{ahead === rivals.length ? (ahead === 1 ? 'Está na próxima chave' : `Os ${ahead} estão na próxima chave`) : `${ahead} na próxima chave`}</p>{/if}</header>
+    {#if !rivals.length}<p class="none"><b>Ninguém ainda.</b> Quem te tirar de uma semi ou final pode virar o primeiro.</p>{/if}
     <ul>
       {#each rivals as rival (rival.nick)}
-        <li class:next={rival.next}>
+        <li class:next={rival.next} title={desk ? rival.note : undefined}>
           <TeamBadge orgId={rival.org?.id ?? null} name={rival.org?.name ?? ''} size="sm" />
           <p>
             <b>{rival.nick}</b><small class:hot={rival.stage !== 'Provocação'}>{rival.stage}</small>
             {#if rival.org}<button type="button" class="cx-link" on:click={() => rival.org && onTeam(rival.org.id)}>{rival.org.name}</button>{/if}
-            <span class:cx-bad={rival.next}>{rival.note}</span>
+            {#if !desk || !rival.org}<span class:cx-bad={rival.next}>{rival.note}</span>{/if}
           </p>
           <span class="score" title="Séries entre os times: suas vitórias e as do rival" aria-label={`${rival.score[0]} vitórias suas, ${rival.score[1]} do rival`}>{rival.score[0]}<i>x</i>{rival.score[1]}</span>
         </li>
@@ -28,6 +33,15 @@
 {/if}
 
 <style>
+  .none { display: block; padding: 12px; color: var(--muted); font: 500 14px/1.45 var(--body); }
+  .none b { color: var(--text); font: 700 14px/1.45 var(--body); }
+  .desk li { padding: 7px 12px; }
+  .desk li.next { box-shadow: inset 3px 0 0 var(--accent-2); }
+  .desk li p { gap: 0 6px; }
+  .desk li b { flex: 1 0 100%; }
+  /* Notebook: a aba já diz que são os rivais. */
+  @media (max-height: 899px) { .desk .cx-title { display: none; } .desk .cx-head { min-height: 32px; } .desk .cx-head:not(:has(.cx-sub)) { display: none; } }
+  .desk .cx-link { min-height: 20px; color: var(--muted); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
   ul { margin: 0; padding: 0; list-style: none; }
   li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; }
   li + li { border-top: 1px solid var(--line); }

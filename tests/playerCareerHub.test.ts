@@ -1,8 +1,9 @@
 // tests/playerCareerHub.test.ts
 // A Central do jogador (src/lib/components/career/hubView.ts): o texto de cada indicador tem de dizer o mesmo efeito que
 // o motor aplica, e a meta de acesso tem de bater com orgLevelChange.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, headlinesOf, majorRecapOf, newsOf, rankNeighbours } from '../src/lib/components/career/hubView';
+import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, headlinesOf, majorRecapOf, newsOf, rankNeighbours, shortEvent } from '../src/lib/components/career/hubView';
 import { orgLevelChange, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { fatiguePenalty, moraleBump } from '../src/lib/game/playerCareer/squad';
 import type { RankedTeam } from '../src/lib/game/playerCareer/ranking';
@@ -153,5 +154,27 @@ describe('país em português', () => {
     expect(placePt('Atlanta, United States')).toBe('Atlanta, EUA');
     expect(placePt('Colônia, Alemanha')).toBe('Colônia, Alemanha');
     expect(placePt('Online / LAN rotativa')).toBe('Online / LAN rotativa');
+  });
+});
+
+describe('a Central em uma tela', () => {
+  it('encurta o nome do campeonato para a linha da temporada, sem perder de qual ele é', () => {
+    expect(shortEvent('Intel Extreme Masters Kraków 2026')).toBe('IEM Kraków');
+    expect(shortEvent('IEM Cologne Major 2026')).toBe('Cologne Major');
+    expect(shortEvent('PGL Major Singapore 2026')).toBe('PGL Major Singapore');
+    expect(shortEvent('Intel Extreme Masters Atlanta 2027 · qualificatória América do Norte')).toBe('Qualify IEM Atlanta');
+    expect(shortEvent('Liga Gamers Club Série A · Copa 2026')).toBe('Liga GC Série A, Copa');
+    expect(shortEvent('Circuito amador da lan house · Etapa 1 2026')).toBe('Etapa 1');
+  });
+
+  it('só vale no computador e entre campeonatos; o resto da página continua como era', () => {
+    const page = readFileSync('src/routes/player-career/+page.svelte', 'utf8');
+    expect(page).toContain("viewWidth >= 1240 && viewHeight >= 580 && career?.status === 'ACTIVE' && career.calendar && !live && !career.pendingOffers");
+    // A barra do site some só nela, e o que morava nela (idioma, tema, histórico) vai para o menu.
+    expect(page).toMatch(/\{#if !desk\}\s*<Navbar/);
+    for (const part of ['<span>Idioma</span>', "'Usar tema claro'", 'href="/changelog"']) expect(page).toContain(part);
+    // A ficha e as metas por extenso continuam a um clique.
+    expect(page).toContain('onFile={() => (fileOpen = true)}');
+    expect(page).toContain('onOpen={() => (goalsOpen = true)}');
   });
 });

@@ -15,6 +15,7 @@
   export let tierLabel: string;
   export let climb: ClimbGoal | null = null;
   export let onTeam: (orgId: string) => void;
+  export let desk = false;
 
   let table: RankedTeam[] = [];
   let rank: RankedTeam | null = null;
@@ -27,7 +28,7 @@
   $: refresh($circuitProgress.tick, state);
 </script>
 
-<section class="cx-panel" aria-label="Seu time no ranking">
+<section class="cx-panel" class:desk aria-label="Seu time no ranking">
   <header class="cx-head"><h2 class="cx-title">{rank ? `${rank.rank}º do mundo` : 'Fora do ranking'}</h2><p class="cx-sub">{teamName}, {tierLabel}</p></header>
   <ol class="rank">
     {#each table as team (team.orgId)}
@@ -64,6 +65,10 @@
   .climb { margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--muted); font: 500 13px/1.45 var(--body); }
   .climb b { color: var(--text); }
   .climb span { display: block; margin-top: 3px; }
+
+  .desk .rank button { min-height: 36px; padding-block: 3px; }
+  .desk .climb { padding-block: 7px; line-height: 1.35; }
+  @media (max-height: 1079px) { .desk .rank button { min-height: 32px; } }
 
   @media (hover: hover) and (pointer: fine) { .rank button:hover { background: var(--surface-2); } }
   @media (max-width: 680px), (pointer: coarse) { .rank button { min-height: 44px; } }
