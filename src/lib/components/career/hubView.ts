@@ -17,6 +17,17 @@ export function countryPt(country: string): string {
   return flag ? countryName(flag, 'pt-BR') : country;
 }
 
+/** Cidades e regiões que a coleta grava em inglês e têm nome próprio em português. */
+const PLACE_PT: Record<string, string> = {
+  Cologne: 'Colônia', Shanghai: 'Xangai', Riyadh: 'Riad', Rotterdam: 'Roterdã', Moscow: 'Moscou', Copenhagen: 'Copenhague', Bucharest: 'Bucareste',
+  Marseille: 'Marselha', London: 'Londres', Istanbul: 'Istambul', Budapest: 'Budapeste', Belgrade: 'Belgrado', 'New York': 'Nova York', Beijing: 'Pequim',
+  Singapore: 'Singapura', Europe: 'Europa', 'United States': 'EUA', USA: 'EUA', 'United Arab Emirates': 'Emirados Árabes', 'United Kingdom': 'Reino Unido', 'Saudi Arabia': 'Arábia Saudita'
+};
+
+/** O local do campeonato em português ("Rotterdam, Netherlands" vira "Roterdã, Países Baixos"). */
+export const placePt = (location: string): string =>
+  location.split(', ').map((part) => PLACE_PT[part] ?? countryPt(part)).join(', ');
+
 const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}`;
 
 export type IndicatorKey = 'forma' | 'mental' | 'cansaco' | 'moral';

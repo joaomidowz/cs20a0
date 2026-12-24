@@ -4,12 +4,14 @@
   import './hub.css';
   import type { CalendarEntry } from '$lib/game/playerCareer/engine';
   import { MONTH_LABEL } from '$lib/game/playerCareer/calendar';
-  import { calendarWindow } from './hubView';
+  import { calendarWindow, placePt } from './hubView';
 
   export let entries: CalendarEntry[];
   export let current: number;
   export let title: string;
   export let count: string;
+  /** O campeonato da vez parou no meio (dá para continuar). */
+  export let paused = false;
   export let tierOf: (entry: CalendarEntry) => string;
   export let nameOf: (name: string) => string;
   /** Colocação curta ("Semi") e a chave de cor dela. */
@@ -36,9 +38,9 @@
       <li>
         <button type="button" class="ev" class:now class:played={Boolean(entry.result)} aria-current={now ? 'step' : undefined} on:click={() => onOpen(index)} aria-label={`${entry.name}${place ? `, ${place.label}` : now ? ', o próximo' : ''}: ver detalhes`}>
           <span class="month">{entry.month ? MONTH_LABEL[entry.month - 1] : index + 1}</span>
-          <span class="name"><b>{nameOf(entry.name)}</b><small class:major={entry.tier === 'Major'}>{tierOf(entry)}{entry.location ? `, ${entry.location}` : ''}</small></span>
+          <span class="name"><b>{nameOf(entry.name)}</b><small class:major={entry.tier === 'Major'}>{tierOf(entry)}{entry.location ? `, ${placePt(entry.location)}` : ''}</small></span>
           {#if place}<span class="place place-{place.key}">{place.label}{#if entry.result && !entry.result.benched && !entry.result.skipped}<small>{entry.result.rating.toFixed(2)}</small>{/if}</span>
-          {:else if now}<span class="place next">Próximo</span>{/if}
+          {:else if now}<span class="place next">{paused ? 'Em andamento' : 'Próximo'}</span>{/if}
         </button>
       </li>
     {/each}
@@ -55,7 +57,7 @@
 </section>
 
 <style>
-  .cal { display: grid; align-content: start; }
+  .cal { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
   ol { margin: 0; padding: 0; list-style: none; }
   li + li { border-top: 1px solid var(--line); }
   .ev { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
@@ -89,5 +91,6 @@
     .ev.now:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
     .pace button:hover { color: var(--text); }
   }
+  :global(:root[data-theme='light']) .pace button[aria-pressed='true'] { color: var(--text); }
   @media (max-width: 680px), (pointer: coarse) { .pace button { min-height: 44px; } }
 </style>

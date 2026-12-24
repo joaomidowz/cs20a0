@@ -2,7 +2,7 @@
 // A Central do jogador (src/lib/components/career/hubView.ts): o texto de cada indicador tem de dizer o mesmo efeito que
 // o motor aplica, e a meta de acesso tem de bater com orgLevelChange.
 import { describe, expect, it } from 'vitest';
-import { calendarWindow, climbGoal, countryPt, fieldStrength, indicatorsOf, newsOf, rankNeighbours } from '../src/lib/components/career/hubView';
+import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, newsOf, rankNeighbours } from '../src/lib/components/career/hubView';
 import { orgLevelChange, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { fatiguePenalty, moraleBump } from '../src/lib/game/playerCareer/squad';
 import type { RankedTeam } from '../src/lib/game/playerCareer/ranking';
@@ -129,5 +129,9 @@ describe('país em português', () => {
   it('traduz o nome da coleta só na tela', () => {
     expect(countryPt('Brazil')).toBe('Brasil');
     expect(countryPt('Terra do Nunca')).toBe('Terra do Nunca');
+    expect(placePt('Rotterdam, Netherlands')).toBe('Roterdã, Países Baixos');
+    expect(placePt('Atlanta, United States')).toBe('Atlanta, EUA');
+    expect(placePt('Colônia, Alemanha')).toBe('Colônia, Alemanha');
+    expect(placePt('Online / LAN rotativa')).toBe('Online / LAN rotativa');
   });
 });
