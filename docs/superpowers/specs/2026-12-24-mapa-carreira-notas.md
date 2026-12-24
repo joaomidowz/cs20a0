@@ -36,3 +36,10 @@ Notas colhidas jogando e lendo o código durante a atualização da temporada 20
 25. **Sob contrato, o fim de temporada quase não traz escolha.**
 26. **Conversas com parceiros repetem logo**, e o final da carreira tem só quatro frases.
 27. **A lan house tem sempre parceiros inventados**, sem história.
+
+## Mapas e manchetes (24/12/2026)
+- O competitivo da carreira tem sempre 7 mapas (`mapRotation.ts`). 2026 é o real: Cache no lugar da Overpass depois do Major de junho. Dali em diante, sai da seed: um Major por ano sempre troca um mapa, o outro tem 35% de chance.
+- A troca é anunciada até 3 meses antes. O treino no mapa que sai se perde; no mapa novo, sem treino, ninguém passa de 54.
+- Save de antes: `mapsFrom` liga o rodízio na temporada seguinte.
+- Manchete só para Tier S, overall 88+, rival que já te provocou ou o seu time. O resto fica na lista. Resumo do Major por 2 meses.
+- As trocas de elenco do mundo acontecem só na virada do ano, então as manchetes saem de janeiro a março.

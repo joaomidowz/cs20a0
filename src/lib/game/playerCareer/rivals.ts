@@ -47,7 +47,7 @@ export function rollRival(state: PlayerCareerState, eventIndex: number): PlayerC
   const nick = memberNick(member);
   const role = memberRoles(member)[0] ?? 'rifler';
   const line = TRASH_TALK[Math.floor(rng() * TRASH_TALK.length)](nick, state.nick);
-  return { ...state, pendingRival: { nick, role: ROLE_NAME[role] ?? role, orgId: team.orgId, orgName: team.name, eventIndex, line } };
+  return { ...state, rivalNicks: [...(state.rivalNicks ?? []).filter((known) => known !== nick), nick].slice(-8), pendingRival: { nick, role: ROLE_NAME[role] ?? role, orgId: team.orgId, orgName: team.name, eventIndex, line } };
 }
 
 export const RIVAL_CHOICES: Array<{ key: NonNullable<Rival['response']>; text: string; hint: string }> = [

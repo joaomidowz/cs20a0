@@ -4,12 +4,12 @@
 // parcial. O componente CareerWorld.svelte só desenha o que sai daqui. Nada aqui simula: só lê o cache do circuito.
 import { MONTH_LABEL, TIER_LABEL, type EventTier, type Region } from './calendar';
 import { circuitClock, worldEventsOf, worldResult, type CircuitClock, type WorldEvent, type WorldEventResult } from './circuit';
-import { sceneOrgById } from './data';
+import { memberNick, sceneOrgById, sceneOrgs } from './data';
 import { orgIdByName } from './startScene';
 import { evpsOf, orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import { teamRanking, type RankedTeam } from './ranking';
 import { teamTierTitle, type TeamTier } from './tiers';
-import { seatMovesOf, worldHistory, yearOfSeason } from './world';
+import { orgIn, seatMovesOf, worldHistory, yearOfSeason } from './world';
 
 export type CareerClock = CircuitClock;
 
@@ -291,6 +291,15 @@ export function rankingView(ranked: RankedTeam[], userOrgId: string, limit = 30)
   return { rows, total: sorted.length, mineRank: mine?.rank ?? null };
 }
 
+/** O overall de quem está num time na temporada, por nick. */
+function overallsIn(seed: string, season: number): Map<string, number> {
+  const overalls = new Map<string, number>();
+  for (const org of sceneOrgs) for (const member of orgIn(seed, season, org.id)?.roster ?? []) {
+    if (member.overall !== undefined) overalls.set(memberNick(member).toLowerCase(), member.overall);
+  }
+  return overalls;
+}
+
 export type WorldMoveKind = 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
 export interface WorldMoveLine {
   key: string;
@@ -302,18 +311,37 @@ export interface WorldMoveLine {
   note: string;
   /** Melhor posição no ranking entre os times da linha: o topo vem primeiro. */
   rank: number;
+  /** Manchete: só quando envolve Tier S, um craque, um rival seu ou o seu time. */
+  headline?: string;
+  /** Peso da manchete (maior primeiro). */
+  weight?: number;
 }
 export interface WorldMoveGroup { kind: WorldMoveKind; label: string; lines: WorldMoveLine[] }
 
 const MOVE_LABEL: Record<WorldMoveKind, string> = { vaga: 'Sua vaga', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
 const UNRANKED = 999;
+/** Overall de craque: a mudança dele é notícia em qualquer tier. */
+export const STAR_OVERALL = 88;
 
 /** O mercado da temporada: quem abriu a vaga para você, as trocas, as aposentadorias e as estreias da base. */
 export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
   const season = state.seasonNumber;
-  const rankOf = new Map(teamRanking(state, careerClock(state)).map((team) => [team.orgId, team.rank] as const));
+  const ranking = teamRanking(state, careerClock(state));
+  const rankOf = new Map(ranking.map((team) => [team.orgId, team.rank] as const));
   const best = (...ids: Array<string | null>) => Math.min(...ids.map((id) => (id ? rankOf.get(id) ?? UNRANKED : UNRANKED)));
   const history = worldHistory(state.seed, season);
+  const tierS = new Set(ranking.filter((team) => team.tier === 'S').map((team) => team.orgId));
+  const rivals = new Set((state.rivalNicks ?? []).map((nick) => nick.toLowerCase()));
+  const overallOf = overallsIn(state.seed, season);
+  /** Só o que aconteceu nesta carreira e é grande vira manchete; o resto fica na lista. */
+  const news = (nick: string, headline: string, ...ids: Array<string | null | undefined>): Pick<WorldMoveLine, 'headline' | 'weight'> => {
+    const overall = overallOf.get(nick.toLowerCase()) ?? 0;
+    const rival = rivals.has(nick.toLowerCase());
+    const mine = ids.includes(state.orgId);
+    const top = ids.some((id) => id && tierS.has(id));
+    if (!rival && !mine && !top && overall < STAR_OVERALL) return {};
+    return { headline, weight: (rival ? 200 : 0) + (mine ? 100 : 0) + (top ? 40 : 0) + overall };
+  };
   const groups: Array<[WorldMoveKind, WorldMoveLine[]]> = [
     ['vaga', seatMovesOf(state.seed).filter((move) => move.season === season).map((move) => ({
       key: `vaga:${move.nick}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
@@ -321,7 +349,8 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
     }))],
     ['troca', history.transfers.map((move) => ({
       key: `troca:${move.nick}:${move.fromId}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
-      detail: `${move.fromName} → ${move.toName}`, note: `Troca com ${move.swappedNick}.`, rank: best(move.fromId, move.toId)
+      detail: `${move.fromName} → ${move.toName}`, note: `Troca com ${move.swappedNick}.`, rank: best(move.fromId, move.toId),
+      ...news(move.nick, `${move.nick} troca ${move.fromName} por ${move.toName}`, move.fromId, move.toId)
     }))],
     ['banco', history.benchMoves.map((move) => {
       const detail: Record<typeof move.kind, string> = {
@@ -342,16 +371,22 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
         retired: 'Pendurou o mouse fora dos titulares.',
         contractEnd: `O contrato acabou e não renovaram${move.swappedNick ? `; entra ${move.swappedNick}` : ''}.`
       };
+      const title: Record<typeof move.kind, string | null> = {
+        promoted: null, benched: `${move.nick} vai para o banco`, signed: `${move.nick} fecha com ${move.orgName}`, released: `${move.nick} fica sem time`,
+        faSigned: `${move.nick} fecha com ${move.orgName}`, retired: `${move.nick} se aposenta`, contractEnd: `${move.nick} fica sem time`
+      };
       return {
         key: `banco:${move.kind}:${move.nick}:${move.orgId ?? move.fromId ?? ''}`, nick: move.nick, orgId: move.orgId ?? move.fromId ?? null, orgName: move.orgName ?? move.fromName ?? 'Sem time',
-        detail: detail[move.kind], note: note[move.kind], rank: best(move.orgId, move.fromId ?? null)
+        detail: detail[move.kind], note: note[move.kind], rank: best(move.orgId, move.fromId ?? null),
+        ...(title[move.kind] ? news(move.nick, title[move.kind]!, move.orgId, move.fromId) : {})
       };
     })],
     ['aposentadoria', history.retirements.map((move) => {
       const orgId = orgIdOfName(move.orgName);
       return {
         key: `aposentadoria:${move.nick}:${move.orgName}`, nick: move.nick, orgId, orgName: move.orgName,
-        detail: move.ageEstimated ? move.orgName : `${move.orgName} · ${move.age} anos`, note: `Pendurou o mouse. Entra ${move.replacement}.`, rank: best(orgId)
+        detail: move.ageEstimated ? move.orgName : `${move.orgName} · ${move.age} anos`, note: `Pendurou o mouse. Entra ${move.replacement}.`, rank: best(orgId),
+        ...news(move.nick, `${move.nick} se aposenta`, orgId)
       };
     })],
     ['estreia', history.debuts.map((move) => ({

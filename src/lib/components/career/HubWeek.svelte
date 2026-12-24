@@ -4,6 +4,7 @@
   import './hub.css';
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
+  import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
   import { TRAINING_SEASON_CAP, seasonTrainOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
@@ -13,6 +14,8 @@
   /** O que o treino faz pelo overall agora (growth.ts): quantos já contaram e quantos faltam para o próximo +1. */
   export let outlook: TrainingOutlook | null = null;
   export let maps: MapRating[];
+  /** Troca de mapa que vem aí ou que acabou de valer (mapRotation.ts). */
+  export let notice: MapNotice | null = null;
   /** O que a última escolha deu, e o último recado do coach. */
   export let line: string | null = null;
   export let chips: AgendaChip[] = [];
@@ -40,7 +43,8 @@
   $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
-  $: if (!mapPick && maps.length) mapPick = maps[maps.length - 1].mapId;
+  // Sem escolha, ou o mapa escolhido saiu: sugere o seu mais fraco, menos o que está de saída.
+  $: if (maps.length && !maps.some((map) => map.mapId === mapPick)) mapPick = (maps.filter((map) => map.mapId !== notice?.leaving).at(-1) ?? maps[0]).mapId;
   // Virou a semana: o que estava marcado não vale mais.
   let seenWindow: string | null = null;
   $: if (trainingWindow !== seenWindow) { seenWindow = trainingWindow; picked = []; preview = 0; }
@@ -118,6 +122,7 @@
     {/each}
   </div>
 
+  {#if notice}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
   <div class="maps">
     <div class="map-grid" role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
       {#each maps as map, index (map.mapId)}
@@ -135,6 +140,9 @@
 
 <style>
   .week { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+  .map-news { margin: 10px 0 0; padding: 9px 12px; border-top: 1px solid var(--line); color: var(--muted); font: 500 14px/1.45 var(--body); }
+  .map-news b { color: var(--text); font-weight: 700; }
+  .map-news.soon b { color: var(--accent); }
   .meter { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 600 13px/1.2 var(--body); }
   .meter b { color: var(--text); font-weight: 800; }
   .pips { display: flex; gap: 3px; }

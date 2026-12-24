@@ -16,7 +16,8 @@ import { mapProfile } from './careerMaps';
 import { sceneOrgById } from './data';
 import { orgIdByName } from './startScene';
 import type { CalendarEntry, EventLine, PlayerCareerState, TournamentResult } from './engine';
-import { careerMapPool, ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
+import { careerPool } from './mapRotation';
+import { ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
 import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
 import { qualifierWinners } from './qualifiers';
@@ -329,7 +330,8 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const field = buildField(state, event, false);
   const seed = `${state.seed}:world:${event.season}:${event.index}`;
   const year = yearOfSeason(event.season);
-  const pool = careerMapPool(year);
+  // Os mapas do mês em que o campeonato acontece.
+  const { maps: pool, fresh } = careerPool(state, year, event.month);
   const orgs = field.map((slot) => worldOrgIn(state.seed, event.season, slot.orgId) ?? sceneOrgById.get(slot.orgId)!);
   const rosters = new Map<string, Player[]>(orgs.map((org) => [org.id, sceneOrgEnginePlayers(org, seed)]));
   const allPlayers = orgs.flatMap((org) => rosters.get(org.id) ?? []);
@@ -349,7 +351,7 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const strategies: MapSimulationContext['strategies'] = new Map();
   for (const org of organizations) {
     const strategy = createNeutralMapStrategy(org.id, pool, true);
-    const profile = mapProfile(org.id, year, pool);
+    const profile = mapProfile(org.id, year, pool, {}, fresh);
     strategy.selectedMaps = [profile[0].mapId, profile[1].mapId, profile[2].mapId];
     for (const rating of profile) strategy.affinities[rating.mapId] = rating.affinity;
     strategies.set(org.id, strategy);

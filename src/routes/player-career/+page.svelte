@@ -31,6 +31,7 @@
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
+  import { careerPool, mapNotice } from '$lib/game/playerCareer/mapRotation';
   import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
@@ -54,7 +55,7 @@
     marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
-  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, careerMapPool, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, roundContextOf, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
+  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, roundContextOf, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
   import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
@@ -1261,7 +1262,7 @@
     ? (liveUserSeries.config.teamA.id === live.userTeamId ? liveUserSeries.config.teamB : liveUserSeries.config.teamA)
     : null;
   $: opponentOrg = opponentOrgId ? sceneOrgById.get(opponentOrgId) ?? null : null;
-  $: oppMaps = career && opponentOrg ? (viewingOwn ? myMaps : mapProfile(opponentOrg.id, career.year, careerMapPool(career.year))) : [];
+  $: oppMaps = career && opponentOrg ? (viewingOwn ? myMaps : mapProfile(opponentOrg.id, career.year, pool.maps, {}, pool.fresh)) : [];
   $: viewingOwn = Boolean(career && opponentOrgId === career.orgId);
   // O seu time: você e os 4 parceiros (com sinergia); adversário: o elenco da temporada no mundo da carreira.
   $: opponentRoster = career && opponentOrg
@@ -1350,7 +1351,8 @@
     if (!career || orgId === career.orgId) return null;
     const org = orgIn(career.seed, career.seasonNumber, orgId);
     if (!org) return null;
-    return { language: orgLanguage(org), map: mapProfile(orgId, career.year, careerMapPool(career.year))[0]?.name ?? null };
+    const { maps, fresh } = careerPool(career, career.year, sheetEntry?.month);
+    return { language: orgLanguage(org), map: mapProfile(orgId, career.year, maps, {}, fresh)[0]?.name ?? null };
   }
   $: sheetMyRank = sheetField.findIndex((team) => team.isUser) + 1;
   $: sheetTop = sheetField[0]?.overall ?? 1;
@@ -1395,7 +1397,10 @@
     .slice(0, 6);
   $: scoutTeams = career && scoutOpen && scoutQuery.trim().length >= 2 ? teamsMatching(career, scoutQuery) : [];
   $: seatMove = career && currentSeat ? seatMovesOf(career.seed).find((move) => move.fromId === currentSeat?.orgId && move.nick.toLowerCase() === currentSeat?.nick.toLowerCase()) ?? null : null;
-  $: myMaps = career ? mapProfile(career.orgId, career.year, careerMapPool(career.year), career.mapTraining ?? {}) : [];
+  /** Os mapas do competitivo agora e o recado de troca (mapRotation.ts). */
+  $: pool = career ? careerPool(career) : { maps: [], fresh: null };
+  $: mapNews = career ? mapNotice(career) : null;
+  $: myMaps = career ? mapProfile(career.orgId, career.year, pool.maps, career.mapTraining ?? {}, pool.fresh) : [];
   $: trophies = career ? trophyCase(career) : { byTier: { Major: 0, S: 0, A: 0, B: 0, C: 0 }, runnerUpByTier: { Major: 0, S: 0, A: 0, B: 0, C: 0 }, runnerUps: 0, mvps: 0, majorMvps: 0, evps: 0, aces: 0, total: 0, clutches: 0, hltvBest: null, hltvTop1: 0, hltvTop20: 0, rookie: false };
   // Índice das honras (títulos, MVPs e Majors) de todo mundo: remonta só quando o mundo visível muda.
   $: honorIndex = career?.status === 'ACTIVE' ? honorsIndex(career) : null;
@@ -2156,7 +2161,7 @@
           {/if}
           <div class="part-time"><HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} /></div>
           {#if career.calendar && currentEntry && myPlayer}
-            <div class="part-treino"><HubWeek {career} {outlook} maps={myMaps} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} /></div>
+            <div class="part-treino"><HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} /></div>
           {/if}
           <div class="part-eu">{@render file()}</div>
 

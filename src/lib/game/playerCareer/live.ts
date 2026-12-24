@@ -20,7 +20,7 @@ import type { LiveSeriesState } from '../online/live-series';
 import { armClutchCall, getCurrentSideA, setCareerLift } from '../rounds';
 import type { ClutchProfile, ClutchSituation } from './decisions';
 import { drawClutchSituation, readOf, resolveClutchEdge, type ReadQuality, type RoundContext } from './decisions';
-import { ACTIVE_DUTY_POOLS_BY_YEAR, getActiveDutyMapsForYear, MAP_NAMES } from '../maps';
+import { MAP_NAMES } from '../maps';
 import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
@@ -38,16 +38,11 @@ import { applyCareerMapProfiles } from './careerMaps';
 import { memberCatalogOverall, memberNick, ORG_BASE_POWER, orgLanguage, rosterBySlot, sceneOrgById, type SceneOrg } from './data';
 import type { BracketLine, CalendarEntry, EventMvp, EventPlays, PlayerCareerState, PlayerRole, PlayHighlight, TournamentResult } from './engine';
 import { levelIn, orgOf } from './engine';
+import { careerMonth, careerPool } from './mapRotation';
 import { arcPowerOf, eventArcOf, type EventArc } from './form';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
 import { matesOf, myPlayerOf, realArrival } from './squad';
-
-const LATEST_POOL_YEAR = Math.max(...Object.keys(ACTIVE_DUTY_POOLS_BY_YEAR).map(Number));
-
-/** O pool de mapas do ano da carreira. A carreira anda além da tabela de active duty (2027, 2028…): sem
- *  pool o veto quebra, então o futuro herda o último pool conhecido. */
-export const careerMapPool = (year: number) => getActiveDutyMapsForYear(Math.min(year, LATEST_POOL_YEAR));
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
 export const SCENE_EVENT_FORMAT = { quarterfinal: 3, semifinal: 3, final: 3 } as const;
@@ -391,6 +386,7 @@ export function startSceneEvent(state: PlayerCareerState, eventIndex: number, pl
     return major ? { ...team, tier: major.tierAt(rank) } : team;
   });
   const allPlayers = [...userPlayers, ...picked.flatMap((org) => rosters.get(org.id) ?? [])];
+  const pool = careerPool(state, state.year, entry?.month ?? careerMonth(state));
   const campaign = createCampaignMajor(userPlayers, 'balanced', opponents, allPlayers, seed, lineupOf(userPlayers), {
     // Suíça de 16 (mata-mata depois, final MD5) ou direto no mata-mata de 8 com a final do evento.
     // Qualificatória: quartas em MD1, semi e final em MD3.
@@ -398,12 +394,12 @@ export function startSceneEvent(state: PlayerCareerState, eventIndex: number, pl
     ...(isMajor ? { dynastyEntryStage: setup.stage! } : {}),
     dynastyRules: 2,
     dynastyPlan: { style: 'balanced', tactic: 'standard', study: false },
-    // O pool atual do CS2 do ano da carreira — mapas de verdade na chave, sem veto amador.
-    neutralMapPool: careerMapPool(state.year),
+    // Os 7 mapas do competitivo no mês do campeonato (mapRotation.ts).
+    neutralMapPool: pool.maps,
     ...(played ? { played: played as never } : {})
   });
   // Cada time com o seu perfil de mapas (o seu com o treino): veto e bônus de força no mapa jogado.
-  applyCareerMapProfiles(campaign, state.orgId, state.year, careerMapPool(state.year), state.mapTraining ?? {});
+  applyCareerMapProfiles(campaign, state.orgId, state.year, pool.maps, state.mapTraining ?? {}, pool.fresh);
   // O SeriesViewer pinta "seu time" pelo isUser: marca a org no engine (vale pra TODAS as séries futuras,
   // que copiam o time da org) e a série que já abriu na criação da chave.
   const organization = campaign.engine.byId.get(campaign.userTeamId);

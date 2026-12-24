@@ -10,6 +10,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Mesmo padrão de `src/lib/game/visuals/flags.ts`: ISO 3166-1 alpha-2 minúsculo, com subdivisão opcional (`gb-eng`). */
 export const FLAG_CODE_PATTERN = /^[a-z]{2}(-[a-z]{3})?$/;
 
+/** Países que a criação da carreira oferece (cena) e que nenhuma identidade usa. */
+export const CAREER_FLAGS = ['co', 'lb', 'pe'];
+
 /**
  * @typedef {{ country?: string | null }} IdentityWithCountry
  * @typedef {{ players?: Record<string, IdentityWithCountry>; orgs?: Record<string, IdentityWithCountry> }} IdentitiesLike
@@ -66,7 +69,7 @@ function main() {
     .map((code) => code.trim())
     .filter(Boolean);
   const identities = JSON.parse(readFileSync(join(root, 'src/lib/data/cs/identities.game.json'), 'utf8'));
-  const codes = collectFlagCodes({ identities, extraCodes: extra });
+  const codes = collectFlagCodes({ identities, extraCodes: [...CAREER_FLAGS, ...extra] });
   const result = syncFlags({
     codes,
     sourceDir: join(root, 'node_modules/flag-icons/flags/4x3'),

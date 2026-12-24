@@ -3,7 +3,8 @@
 // quadra e história do clutch que conta kills do time como suas.
 import { describe, expect, it } from 'vitest';
 import { chooseStartingOrg, createPlayerCareer, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
-import { careerMapPool, runSceneEvent, startSceneEvent } from '../src/lib/game/playerCareer/live';
+import { rotationAt } from '../src/lib/game/playerCareer/mapRotation';
+import { runSceneEvent, startSceneEvent } from '../src/lib/game/playerCareer/live';
 import { clutchStory, DECISION_MATRIX, SHARED_SITUATIONS } from '../src/lib/game/playerCareer/decisions';
 import { matesOf } from '../src/lib/game/playerCareer/squad';
 
@@ -15,8 +16,7 @@ function careerAtRealOrg(seed: string): PlayerCareerState {
 
 describe('pool de mapas da carreira', () => {
   it('um ano depois da tabela de active duty ainda tem 7+ mapas (o último pool conhecido)', () => {
-    expect(careerMapPool(2026).length).toBeGreaterThanOrEqual(7);
-    expect(careerMapPool(2031)).toEqual(careerMapPool(2026));
+    for (const year of [2026, 2031]) expect(rotationAt('qualquer', year, 1).maps).toHaveLength(7);
   });
 
   it('o campeonato da temporada de 2031 abre sem quebrar o veto', () => {

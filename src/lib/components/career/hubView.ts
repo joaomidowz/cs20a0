@@ -6,7 +6,9 @@ import { TIRED_AT } from '$lib/game/playerCareer/agenda';
 import type { TournamentResult } from '$lib/game/playerCareer/engine';
 import { flagOf } from '$lib/game/playerCareer/language';
 import type { RankedTeam } from '$lib/game/playerCareer/ranking';
-import type { WorldEventsView, WorldMoveGroup } from '$lib/game/playerCareer/worldView';
+import { MAP_NAMES } from '$lib/game/maps';
+import type { MapId } from '$lib/game/types';
+import type { WorldEventRow, WorldEventsView, WorldMoveGroup } from '$lib/game/playerCareer/worldView';
 import { countryName } from '$lib/game/visuals/flags';
 
 export type Tone = 'good' | 'bad' | 'neutral';
@@ -170,15 +172,15 @@ export function climbGoal(level: number, results: readonly TournamentResult[], t
 export interface NewsLine { key: string; tag: string; title: string; detail: string; orgId: string | null; orgName: string; mine: boolean }
 
 /** O mundo em poucas linhas: os últimos campeões, as trocas da temporada e o que vem aí, sem spoiler (worldView.ts). */
-export function newsOf(events: WorldEventsView, moves: readonly WorldMoveGroup[], limit = 5): NewsLine[] {
+export function newsOf(events: WorldEventsView, moves: readonly WorldMoveGroup[], limit = 5, shown: ReadonlySet<string> = new Set()): NewsLine[] {
   const champions = events.done.flatMap((row): NewsLine[] => (row.champion && row.mine !== 'event'
     ? [{
         key: `campeao:${row.key}`, tag: row.monthLabel, title: row.champion.name,
         detail: `Campeão do ${row.name}${row.mvp ? `. MVP ${row.mvp.nick}, ${row.mvp.rating.toFixed(2)}` : ''}`,
         orgId: row.champion.orgId, orgName: row.champion.name, mine: row.champion.mine
       }]
-    : []));
-  const lines = (kind: WorldMoveGroup['kind']) => moves.find((group) => group.kind === kind)?.lines ?? [];
+    : [])).filter((line) => !shown.has(line.key));
+  const lines = (kind: WorldMoveGroup['kind']) => (moves.find((group) => group.kind === kind)?.lines ?? []).filter((line) => !shown.has(line.key));
   const market = [...lines('troca').slice(0, 2), ...lines('aposentadoria').slice(0, 1), ...lines('estreia').slice(0, 1)]
     .map((line): NewsLine => ({ key: line.key, tag: 'Mercado', title: line.nick, detail: line.detail, orgId: line.orgId, orgName: line.orgName, mine: false }));
   const next = events.upcoming.filter((row) => row.mine !== 'event')
@@ -186,4 +188,32 @@ export function newsOf(events: WorldEventsView, moves: readonly WorldMoveGroup[]
   // Resultado primeiro; o mercado e o que vem aí completam as linhas.
   const head = champions.slice(0, market.length ? Math.max(2, limit - market.length) : limit);
   return [...head, ...market, ...next].slice(0, limit);
+}
+
+export interface HeadlineLine { key: string; title: string; detail: string; orgId: string | null; orgName: string }
+
+/** As manchetes de elenco da temporada: Tier S, craque, rival seu ou o seu time (worldView.ts). Um nick, uma manchete. */
+export function headlinesOf(moves: readonly WorldMoveGroup[], limit = 3): HeadlineLine[] {
+  const seen = new Set<string>();
+  return moves.flatMap((group) => group.lines).filter((line) => line.headline)
+    .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || a.rank - b.rank)
+    .filter((line) => !seen.has(line.nick) && Boolean(seen.add(line.nick)))
+    .slice(0, limit)
+    .map((line) => ({ key: line.key, title: line.headline!, detail: line.note, orgId: line.orgId, orgName: line.orgName }));
+}
+
+export interface MajorRecap { key: string; name: string; champion: NonNullable<WorldEventRow['champion']>; runnerUp: string | null; mvp: string | null; mine: string | null; maps: string | null }
+
+/** O resumo do último Major, por até 2 meses: campeão, vice, MVP, a sua campanha e o mapa que entrou e saiu.
+ *  `change` lê o rodízio (mapRotation.ts changeAfterMajor): null, os mapas ficaram; undefined, não havia rodízio. */
+export function majorRecapOf(events: WorldEventsView, change: (year: number, month: number) => { out: MapId; in: MapId } | null | undefined): MajorRecap | null {
+  const row = events.done.find((item) => item.tier === 'Major' && item.champion);
+  if (!row?.champion || events.month - row.month > 2) return null;
+  const swap = change(events.year, row.month);
+  return {
+    key: `campeao:${row.key}`, name: `${row.name} ${events.year}`, champion: row.champion, runnerUp: row.runnerUp?.name ?? null,
+    mvp: row.mvp ? `${row.mvp.nick}, ${row.mvp.rating.toFixed(2)}` : null,
+    mine: row.myPlacement,
+    maps: swap === undefined ? null : swap ? `Sai ${MAP_NAMES[swap.out]}, entra ${MAP_NAMES[swap.in]}` : 'Os 7 mapas continuam'
+  };
 }

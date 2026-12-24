@@ -2,7 +2,7 @@
 // A Central do jogador (src/lib/components/career/hubView.ts): o texto de cada indicador tem de dizer o mesmo efeito que
 // o motor aplica, e a meta de acesso tem de bater com orgLevelChange.
 import { describe, expect, it } from 'vitest';
-import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, newsOf, rankNeighbours } from '../src/lib/components/career/hubView';
+import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, headlinesOf, majorRecapOf, newsOf, rankNeighbours } from '../src/lib/components/career/hubView';
 import { orgLevelChange, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { fatiguePenalty, moraleBump } from '../src/lib/game/playerCareer/squad';
 import type { RankedTeam } from '../src/lib/game/playerCareer/ranking';
@@ -122,6 +122,26 @@ describe('notícias do mundo', () => {
   });
   it('sem resultado ainda, mostra o que vem aí', () => {
     expect(newsOf(view([], [row({ status: 'upcoming' })]), [])[0].detail).toBe('Tier S, ainda vai rolar');
+  });
+});
+
+describe('manchetes e resumo do Major', () => {
+  const line = (nick: string, patch = {}) => ({ key: nick, nick, orgId: null, orgName: 'X', detail: '', note: '', rank: 1, ...patch });
+  it('só o que tem manchete, o mais pesado primeiro, um por nick', () => {
+    const moves: WorldMoveGroup[] = [
+      { kind: 'troca', label: '', lines: [line('comum'), line('donk', { headline: 'donk troca Spirit por Vitality', weight: 137 })] },
+      { kind: 'banco', label: '', lines: [line('rival', { headline: 'rival fica sem time', weight: 280 }), line('donk', { key: 'donk2', headline: 'outra', weight: 90 })] }
+    ];
+    expect(headlinesOf(moves).map((item) => item.title)).toEqual(['rival fica sem time', 'donk troca Spirit por Vitality']);
+  });
+  const major = { key: 'm', name: 'IEM Cologne Major', tier: 'Major', tierLabel: 'Major', month: 6, monthLabel: 'Jun', status: 'done', field: '', mine: null, myPlacement: null, champion: { orgId: 'furia', name: 'FURIA', mine: false }, runnerUp: null, mvp: null, evps: [] } as WorldEventRow;
+  const seen = (month: number, row = major): WorldEventsView => ({ season: 1, year: 2026, month, done: [row], upcoming: [], computing: 0 });
+  it('sai por 2 meses, com o mapa da troca, e espera o campeão', () => {
+    expect(majorRecapOf(seen(7), () => ({ out: 'overpass', in: 'cache' }))).toMatchObject({ name: 'IEM Cologne Major 2026', maps: 'Sai Overpass, entra Cache' });
+    expect(majorRecapOf(seen(7), () => null)?.maps).toBe('Os 7 mapas continuam');
+    expect(majorRecapOf(seen(7), () => undefined)?.maps).toBeNull();
+    expect(majorRecapOf(seen(9), () => null)).toBeNull();
+    expect(majorRecapOf(seen(7, { ...major, champion: null }), () => null)).toBeNull();
   });
 });
 

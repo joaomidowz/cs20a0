@@ -88,7 +88,9 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     // Save de antes dos contratos do mundo: eles só tiram gente dos times a partir da próxima temporada.
     contractsFrom: state.contractsFrom ?? state.seasonNumber + 1,
     // Save de antes das regras v2 do mundo: elas valem a partir da próxima temporada.
-    worldRulesFrom: state.worldRulesFrom ?? state.seasonNumber + 1
+    worldRulesFrom: state.worldRulesFrom ?? state.seasonNumber + 1,
+    // Save de antes do rodízio de mapas: os 7 do competitivo valem a partir da próxima temporada.
+    mapsFrom: state.mapsFrom ?? state.seasonNumber + 1
   }));
 }
 

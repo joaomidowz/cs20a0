@@ -18,6 +18,7 @@ import { myFluency, type Language } from './language';
 import { pickOffers, rememberOffers, type OfferGroup, type RecentOffer } from './offers';
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
 import type { Rival } from './rivals';
+import { forgetOldMaps } from './mapRotation';
 import type { DecisionLog } from './decisions';
 import type { CareerLife } from './life';
 import type { Talk, TalkMemory } from './talks';
@@ -519,6 +520,8 @@ export interface PlayerCareerState {
   contractsFrom?: number;
   /** Temporada a partir da qual valem as regras v2 do mundo (world.ts, registerWorldRules). */
   worldRulesFrom?: number;
+  /** Temporada a partir da qual o competitivo tem 7 mapas com troca depois do Major (mapRotation.ts). */
+  mapsFrom?: number;
   /** Temporada a partir da qual o mundo parte da cena de 21/12/2026 e, do Tier B para cima, só joga gente real (world.ts,
    *  registerRealScene): carreira nova, desde a 1; save de antes, a seguinte à em que abriu esta versão (as temporadas já
    *  jogadas continuam na cena de novembro). */
@@ -530,6 +533,8 @@ export interface PlayerCareerState {
   /** Provocação de rival esperando a sua resposta, e o rival do campeonato em curso (depois de responder). */
   pendingRival?: Rival | null;
   rival?: Rival | null;
+  /** Quem já te provocou (os últimos 8): a troca de time dele vira manchete. */
+  rivalNicks?: string[];
   /** Campeonato que já sorteou o acontecimento de antes do jogo (não sorteia de novo ao continuar). */
   preRolled?: string | null;
   /** Relacionamento (0-100) com cada parceiro, por id estável (org:função) — sinergia do elenco. */
@@ -682,6 +687,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     benchFrom: 2,
     contractsFrom: 2,
     worldRulesFrom: 2,
+    mapsFrom: 1,
     realSceneFrom: 1,
     year: 2026,
     history: [],
@@ -790,7 +796,7 @@ export function startSeason(state: PlayerCareerState): PlayerCareerState {
   const seed = `${state.seed}:season:${state.seasonNumber}:${state.orgId}`;
   const count = eventCount(orgOf(state.orgId, state).level, seed);
   // Os campeonatos do mundo acima do seu nível viram qualificatória (qualifiers.ts), e o seu nível ganha as a mais.
-  return { ...state, calendar: withQualifiers(state, calendarFor(state, state.orgId, seed, count)) };
+  return forgetOldMaps({ ...state, calendar: withQualifiers(state, calendarFor(state, state.orgId, seed, count)) });
 }
 
 /** Registra o resultado de um campeonato jogado no motor (rating vem do kill feed real). */
@@ -817,7 +823,8 @@ export function recordEventResult(state: PlayerCareerState, index: number, resul
   // A forma da semana valia só para este campeonato. A premiação cai no caixa.
   const prize = result.skipped ? 0 : prizeShare(entry, result.placement, state.orgId);
   const benchedEvents = result.benched ? Math.max(0, (state.benchedEvents ?? 0) - 1) : state.benchedEvents;
-  return { ...state, calendar, liveEvent: null, talks: {}, form: 0, knock: null, money: (state.money ?? 0) + prize, ...(benchedEvents !== undefined ? { benchedEvents } : {}) };
+  // Passou o Major que tirou um mapa: o treino nele se perde.
+  return forgetOldMaps({ ...state, calendar, liveEvent: null, talks: {}, form: 0, knock: null, money: (state.money ?? 0) + prize, ...(benchedEvents !== undefined ? { benchedEvents } : {}) });
 }
 
 /** Fecha a temporada: lesão, aging calibrado e janela de mercado. */

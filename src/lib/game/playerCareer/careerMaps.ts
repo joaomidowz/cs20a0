@@ -25,11 +25,15 @@ export const affinityOf = (score: number): MapAffinity => (score >= 80 ? '+++' :
 export const MAP_TRAIN_CAP = 30;
 export const MAP_TRAIN_STEP = 8;
 
+/** Mapa que acabou de entrar: ninguém tem vantagem nele (30 a 54) até alguém treinar. */
+export const newMapScore = (base: number): number => 30 + Math.round((base - 30) * 0.4);
+
 /** O perfil de mapas de um time no ano (do melhor para o pior). `training` soma o treino do seu time. */
-export function mapProfile(orgId: string, year: number, pool: readonly MapId[], training: Partial<Record<MapId, number>> = {}): MapRating[] {
+export function mapProfile(orgId: string, year: number, pool: readonly MapId[], training: Partial<Record<MapId, number>> = {}, fresh: MapId | null = null): MapRating[] {
   return pool
     .map((mapId) => {
-      const score = Math.min(99, baseScore(orgId, year, mapId) + (training[mapId] ?? 0));
+      const base = baseScore(orgId, year, mapId);
+      const score = Math.min(99, (mapId === fresh ? newMapScore(base) : base) + (training[mapId] ?? 0));
       return { mapId, name: MAP_NAMES[mapId] ?? mapId, score, affinity: affinityOf(score) };
     })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
@@ -37,12 +41,12 @@ export function mapProfile(orgId: string, year: number, pool: readonly MapId[], 
 
 /** Dá a cada time do campeonato o seu perfil de mapas (o seu com o treino). O veto e o bônus de força passam a
  *  ler isso; a primeira série já aberta mantém o veto, mas o bônus vale nos mapas dela também. */
-export function applyCareerMapProfiles(campaign: CampaignMajorState, userOrgId: string, year: number, pool: readonly MapId[], training: Partial<Record<MapId, number>>) {
+export function applyCareerMapProfiles(campaign: CampaignMajorState, userOrgId: string, year: number, pool: readonly MapId[], training: Partial<Record<MapId, number>>, fresh: MapId | null = null) {
   const strategies = campaign.engine.options.mapContext?.strategies;
   if (!strategies) return;
   for (const [teamId, strategy] of strategies) {
     const isUser = teamId === campaign.userTeamId || teamId === 'user';
-    const profile = mapProfile(isUser ? userOrgId : teamId, year, pool, isUser ? training : {});
+    const profile = mapProfile(isUser ? userOrgId : teamId, year, pool, isUser ? training : {}, fresh);
     strategy.selectedMaps = [profile[0].mapId, profile[1].mapId, profile[2].mapId];
     for (const rating of profile) strategy.affinities[rating.mapId] = rating.affinity;
   }

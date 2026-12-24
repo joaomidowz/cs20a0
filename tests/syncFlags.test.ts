@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectFlagCodes, FLAG_CODE_PATTERN, syncFlags } from '../scripts/sync-flags.mjs';
+import { CAREER_FLAGS, collectFlagCodes, FLAG_CODE_PATTERN, syncFlags } from '../scripts/sync-flags.mjs';
 import { FLAG_CODE_PATTERN as COMPONENT_FLAG_CODE_PATTERN } from '../src/lib/game/visuals/flags';
 
 describe('collectFlagCodes', () => {
@@ -75,13 +75,13 @@ describe('syncFlags', () => {
 });
 
 describe('static/flags no repositório', () => {
-  it('contém a LICENSE do flag-icons, o README e apenas as bandeiras das identidades atuais', () => {
+  it('contém a LICENSE do flag-icons, o README e apenas as bandeiras das identidades atuais e da criação da carreira', () => {
     const files = readdirSync('static/flags').sort();
     expect(files).toContain('LICENSE');
     expect(files).toContain('README.md');
     expect(readFileSync('static/flags/LICENSE', 'utf8')).toContain('MIT License');
     const identities = JSON.parse(readFileSync('src/lib/data/cs/identities.game.json', 'utf8'));
-    const expected = collectFlagCodes({ identities }).map((code) => `${code}.svg`);
+    const expected = collectFlagCodes({ identities, extraCodes: CAREER_FLAGS }).map((code) => `${code}.svg`);
     expect(files.filter((file) => file.endsWith('.svg'))).toEqual(expected);
   });
 });
