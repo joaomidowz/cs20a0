@@ -332,8 +332,7 @@
     .size-lineup .nick { font-size: 22px; line-height: 1.1; }
     .size-lineup .cap { font-size: 13px; }
     /* A bandeira já diz de onde ele é; o idioma fica na ficha. */
-    .size-lineup .meta .lang, .size-lineup .meta .dot { display: none; }
-    .size-lineup .meta .call { margin-left: 2px; }
+    .size-lineup .meta .lang, .size-lineup .meta .dot, .size-lineup .meta .call { display: none; }
     .size-lineup .photo { width: 42%; height: 100%; opacity: .3; }
     .size-lineup .foot { grid-template-columns: minmax(0, 1fr) 68px; align-items: center; gap: 10px; padding: 8px 10px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--r) 30%, var(--line)); }
     .size-lineup .notice { position: relative; inset: auto; grid-column: 1 / -1; padding: 10px 44px 10px 12px; border-width: 1px 0 0 3px; box-shadow: none; }

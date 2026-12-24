@@ -120,7 +120,6 @@ describe('sala de troféus e tabela de temporadas no celular', () => {
 describe('nick longo, modais e grades em 320px', () => {
   it('nick longo quebra no sorteio e na aposentadoria; o título do confirmar cabe', () => {
     const page = source(PAGE);
-    expect(page).toMatch(/\.intro h1 \{[^}]*overflow-wrap: anywhere; \}/);
     // O sorteio usa o topo da Central: o nick entra no título dele.
     expect(hub('HubNext.svelte')).toMatch(/\.title \{[^}]*overflow-wrap: anywhere; \}/);
     expect(page).toContain('.retired-head { min-width: 0; }');
@@ -158,9 +157,13 @@ describe('ranking de jogadores da tela Mundo no celular', () => {
   });
 });
 
-describe('tela inicial em 320px', () => {
-  it('a linha do nick (campo e "Sortear") não alarga o rótulo além da coluna', () => {
-    expect(source(PAGE)).toContain('.nick-row { display: flex; align-items: center; gap: 12px; min-width: 0; }');
+describe('criação em páginas', () => {
+  it('primeiro o jogador, por último as propostas; uma decisão por página, com o botão preso embaixo no celular', () => {
+    const start = hub('CareerStart.svelte');
+    const labels = [...start.matchAll(/\{ key: '\w+', label: '([^']+)'/g)].map((match) => match[1]);
+    expect(labels).toEqual(['Nick', 'País', 'Função', 'Idade', 'Origem', 'Propostas']);
+    expect(start).toContain('footer { position: fixed; inset: auto 0 0;');
+    expect(source(PAGE)).toContain('<CareerStart bind:nick onRoll={rollNick} onStart={start} />');
   });
 });
 

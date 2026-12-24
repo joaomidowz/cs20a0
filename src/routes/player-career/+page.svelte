@@ -26,6 +26,7 @@
   import HubRanking from '$lib/components/career/HubRanking.svelte';
   import HubReport from '$lib/components/career/HubReport.svelte';
   import HubNews from '$lib/components/career/HubNews.svelte';
+  import CareerStart from '$lib/components/career/CareerStart.svelte';
   import HubGoal from '$lib/components/career/HubGoal.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
@@ -144,9 +145,6 @@
   let career: PlayerCareerState | null = null;
   // Vazio no servidor; no navegador já vem um nick sorteado (dá para sortear de novo ou apagar e digitar).
   let nick = '';
-  let country = 'Brazil';
-  let role: PlayerRole = 'awper';
-  let archetype: PlayerArchetype = 'prodigio';
 
   let live: CampaignMajorState | null = null;
   let liveIndex = -1;
@@ -221,14 +219,6 @@
     if (noticeTimer) clearTimeout(noticeTimer);
     cardNotice = null;
   }
-  // Criação: as opções na ordem das regras e o país em português (o save guarda o nome da coleta).
-  const ARCHETYPE_KEYS = Object.keys(ARCHETYPES) as PlayerArchetype[];
-  const ROLE_KEYS = Object.keys(ROLE_META) as PlayerRole[];
-  const COUNTRY_OPTIONS = sceneCountries.map((value) => ({ value, label: countryPt(value) })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
-  const entryAgeLabel = (key: PlayerArchetype) => {
-    const [from, to] = ARCHETYPES[key].entryAge;
-    return from === to ? `entra aos ${from}` : `entra aos ${from} a ${to}`;
-  };
   const ROLE_CHOICES: PlayerRole[] = ['igl', 'awper', 'entry', 'lurker', 'support'];
   function roleChance(state: PlayerCareerState, role: PlayerRole): number {
     const me = myPlayerOf(state);
@@ -796,7 +786,11 @@
   const studyTip = (study: number) => `Depois de uma fase dominante, os rivais estudaram as demos de vocês: ${signed(study)} de força para eles em cada série contra vocês. Some quando vocês param de ganhar. Na semana, Mudar o playbook ou Estudar as demos deles cortam o estudo deste bloco.`;
   const chipText = (chip: AgendaChip) => `${chip.value > 0 ? '+' : '−'}${Math.abs(chip.value).toLocaleString('pt-BR')} ${chip.label}`;
 
-  function start() { career = createPlayerCareer({ nick, country, role, archetype }); }
+  /** A criação já traz o time escolhido: assina na hora, sem a tela de sorteio (ela segue para saves antigos). */
+  function start(pick: Parameters<typeof createPlayerCareer>[0] & { orgId: string }) {
+    career = chooseStartingOrg(createPlayerCareer(pick), pick.orgId);
+    hubView = 'eu';
+  }
   function sign(orgId: string) { if (career) career = chooseStartingOrg(career, orgId); }
   function choose(orgId: string) { if (career) career = acceptOffer(career, orgId); }
   function stay() { if (career) career = stayAtOrg(career); }
@@ -1637,52 +1631,7 @@
 
 <main class="shell page pc-page">
   {#if !career}
-    <section class="intro cx-panel">
-      <div class="intro-lead">
-        <h1 class="display">Do Lan House<br />ao Major</h1>
-        <p class="lede">Crie seu jogador e sorteie o começo: três times reais de acesso ou a lan house. Os campeonatos rodam round a round, e o round decisivo é seu.</p>
-        <div class="grid2">
-          <label>Nick
-            <span class="nick-row">
-              <input bind:value={nick} maxlength="16" placeholder="Seu nick" />
-              <button type="button" class="cx-link" on:click={rollNick}>Sortear</button>
-            </span>
-          </label>
-          <label>País
-            <select bind:value={country}>
-              {#each COUNTRY_OPTIONS as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-            </select>
-          </label>
-        </div>
-        <div class="intro-go">
-          <p><b>{nick.trim() || 'Seu nick'}</b><span>{ROLE_META[role].label}, {ARCHETYPES[archetype].label.toLowerCase()}, {entryAgeLabel(archetype)}</span></p>
-          <button type="button" class="cx-cta" on:click={start}>Sortear começo de carreira</button>
-        </div>
-      </div>
-      <div class="intro-picks">
-        <fieldset>
-          <legend class="cx-title">Origem</legend>
-          <div class="choices">
-            {#each ARCHETYPE_KEYS as key (key)}
-              <button type="button" class="choice" class:on={archetype === key} aria-pressed={archetype === key} on:click={() => (archetype = key)}>
-                <b>{ARCHETYPES[key].label}</b><span>{entryAgeLabel(key)}</span>
-                <em>{ARCHETYPES[key].blurb}</em>
-              </button>
-            {/each}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend class="cx-title">Função</legend>
-          <div class="choices three">
-            {#each ROLE_KEYS as key (key)}
-              <button type="button" class="choice" class:on={role === key} aria-pressed={role === key} on:click={() => (role = key)}>
-                <b>{ROLE_META[key].label}</b><em>{ROLE_META[key].blurb}</em>
-              </button>
-            {/each}
-          </div>
-        </fieldset>
-      </div>
-    </section>
+    <CareerStart bind:nick onRoll={rollNick} onStart={start} />
   {:else if career.pendingDraw?.length}
     <div class="draw">
       <HubNext heading="h1" mark={{ top: 'Sorteio', big: String(career.year), bottom: 'temporada 1' }} title={`O sorteio de ${career.nick}`} facts={[ROLE_META[career.role].label, ARCHETYPES[career.archetype].label, `${career.age} anos`, countryPt(career.country)]}>
@@ -3054,28 +3003,6 @@
   .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
   .page :global(button:focus-visible), .page :global(a:focus-visible), .page :global(input:focus-visible), .page :global(select:focus-visible), .page :global(summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* Criação e sorteio: as mesmas peças da Central (hub.css). À esquerda você e o botão; à direita as escolhas. */
-  .intro { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); gap: 0; }
-  .intro h1 { font-size: clamp(44px, 5.4vw, 78px); margin-bottom: 2px; overflow-wrap: anywhere; }
-  .intro-lead { display: grid; align-content: start; gap: 16px; min-width: 0; padding: clamp(16px, 2.6vw, 32px); border-right: 1px solid var(--line); }
-  .intro-picks { display: grid; align-content: start; gap: 22px; min-width: 0; padding: clamp(16px, 2.6vw, 32px); }
-  .intro-go { display: grid; gap: 12px; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
-  .intro-go p { display: grid; gap: 3px; min-width: 0; margin: 0; }
-  .intro-go b { overflow: hidden; font: 900 30px/1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .intro-go span { color: var(--muted); font-size: 14px; line-height: 1.4; }
-  .lede { max-width: 58ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
-  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .nick-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .nick-row input { flex: 1; min-width: 0; }
-  legend { margin-bottom: 10px; padding: 0; }
-  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 6px 10px; min-width: 0; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
-  .choice.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
-  .choice b { font: 800 20px/1 var(--display); text-transform: uppercase; }
-  .choice.on b { color: var(--accent); }
-  .choice span { color: var(--muted); font: 600 13px/1.3 var(--body); }
-  .choice em { grid-column: 1 / -1; color: var(--muted); font-size: 14px; font-style: normal; line-height: 1.4; }
 
   .draw { display: grid; gap: 12px; }
   .hint { margin: 0; font-size: 15px; line-height: 1.45; }
@@ -3125,7 +3052,6 @@
   .retire-zone { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
 
   @media (hover: hover) and (pointer: fine) {
-    .choice:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
     .card:hover { border-color: var(--accent); }
     .rail-search:hover, .rail-world:hover { border-color: var(--accent); color: var(--accent); }
   }
@@ -3159,15 +3085,12 @@
   }
   @media (max-width: 1239px) {
     .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .choices.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .hub-nav { display: none; }
   .part-time, .part-treino, .part-eu { min-width: 0; }
   /* Tablet em pé: uma coluna; o mundo em duas. */
   @media (max-width: 960px) {
     .flank { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-    .intro { grid-template-columns: minmax(0, 1fr); }
-    .intro-lead { border-right: 0; border-bottom: 1px solid var(--line); }
   }
   @media (max-width: 760px) {
     /* As abas ficam presas sob a barra do site; cada uma mostra só a sua parte. */
@@ -3181,12 +3104,6 @@
     .floor[data-view='treino'] :is(.self, .part-time, .part-eu, .standing, .flank),
     .floor[data-view='ano'] :is(.self, .stage, .standing) { display: none; }
     .flank { grid-template-columns: minmax(0, 1fr); }
-    /* O botão da criação fica preso embaixo: a escolha acontece com ele sempre à vista. */
-    .intro { margin-bottom: 104px; }
-    .intro-go { position: fixed; inset: auto 0 0; z-index: 40; gap: 8px; margin: 0; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
-    .intro-go p { display: flex; align-items: baseline; gap: 10px; }
-    .intro-go b { flex: none; max-width: 45%; font-size: 20px; }
-    .intro-go span { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
   }
   @media (max-width: 680px) {
     .central, .floor, .self, .stage, .flank { gap: 8px; }
@@ -3198,20 +3115,14 @@
     .from { display: none; }
     .rail-search span, .rail-world span { display: none; }
     .rail-search, .rail-world { width: 44px; padding: 0; }
-    .intro h1 { font-size: clamp(44px, 15vw, 64px); }
-    .grid2, .cards { grid-template-columns: minmax(0, 1fr); }
-    .choices, .choices.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-    .choice { grid-template-columns: minmax(0, 1fr); padding: 10px; }
-    .choice em { font-size: 13px; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
     .card { grid-template-rows: none; gap: 7px; padding: 12px; }
     .season-summary { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   }
-  @media (max-width: 340px) { .choices, .choices.three { grid-template-columns: minmax(0, 1fr); } }
 
   /* Formulários */
-  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 13px; }
-  input, select { min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 500 15px/1.2 var(--body); }
+  input { min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 500 15px/1.2 var(--body); }
 
   /* Menu */
   .menu { position: relative; flex: none; }

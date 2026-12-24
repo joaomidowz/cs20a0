@@ -33,7 +33,10 @@ export type PlayerArchetype = 'prodigio' | 'talento-bruto' | 'solido' | 'tardio'
 export interface ArchetypeMeta {
   label: string;
   blurb: string;
+  /** Idade sorteada quando ninguém escolhe. */
   entryAge: [number, number];
+  /** Idades em que a criação oferece esta origem (toda idade tem pelo menos duas). */
+  pickAge: [number, number];
   startOverall: [number, number];
   potential: [number, number];
   devRate: [number, number];
@@ -42,25 +45,31 @@ export interface ArchetypeMeta {
 export const ARCHETYPES: Record<PlayerArchetype, ArchetypeMeta> = {
   prodigio: {
     label: 'Prodígio',
-    blurb: 'Entra aos 16 chamando atenção. Teto de estrela, mas é quem mais trava se não entregar.',
-    entryAge: [16, 16], startOverall: [65, 70], potential: [86, 97], devRate: [0.85, 1.3]
+    blurb: 'Chama atenção cedo. Teto de estrela, mas é quem mais trava se não entregar.',
+    entryAge: [16, 16], pickAge: [16, 17], startOverall: [65, 70], potential: [86, 97], devRate: [0.85, 1.3]
   },
   'talento-bruto': {
     label: 'Talento bruto',
     blurb: 'Chega cru e longe do topo. Pode explodir mais tarde.',
-    entryAge: [16, 17], startOverall: [57, 62], potential: [80, 94], devRate: [0.85, 1.25]
+    entryAge: [16, 17], pickAge: [16, 18], startOverall: [57, 62], potential: [80, 94], devRate: [0.85, 1.25]
   },
   solido: {
     label: 'Player sólido',
     blurb: 'Carreira estável no circuito. Chegar ao Tier S é raro.',
-    entryAge: [17, 18], startOverall: [64, 69], potential: [70, 82], devRate: [0.9, 1.05]
+    entryAge: [17, 18], pickAge: [17, 20], startOverall: [64, 69], potential: [70, 82], devRate: [0.9, 1.05]
   },
   tardio: {
     label: 'Estreia tardia',
     blurb: 'Chega mais velho e pronto. Janela curta: sobe logo ou fica no Tier B.',
-    entryAge: [19, 20], startOverall: [68, 73], potential: [76, 90], devRate: [1.0, 1.15]
+    entryAge: [19, 20], pickAge: [19, 20], startOverall: [68, 73], potential: [76, 90], devRate: [1.0, 1.15]
   }
 };
+
+/** As idades que a criação deixa escolher. */
+export const START_AGES = [16, 17, 18, 19, 20] as const;
+/** As origens possíveis para quem começa com esta idade. */
+export const originsFor = (age: number): PlayerArchetype[] =>
+  (Object.keys(ARCHETYPES) as PlayerArchetype[]).filter((key) => age >= ARCHETYPES[key].pickAge[0] && age <= ARCHETYPES[key].pickAge[1]);
 
 /** Trade-offs de função: viés de rating, oscilação e o quanto carrega o time (filosofia do artifact + ROLE_WEIGHTS). */
 export const ROLE_META: Record<PlayerRole, { label: string; ratingBias: number; variance: number; teamImpact: number; blurb: string }> = {
@@ -645,7 +654,7 @@ export function drawStartingOptions(seed: string, country: string, role: PlayerR
   return options;
 }
 
-export function createPlayerCareer(input: { nick: string; country: string; role: PlayerRole; archetype?: PlayerArchetype; seed?: string }): PlayerCareerState {
+export function createPlayerCareer(input: { nick: string; country: string; role: PlayerRole; archetype?: PlayerArchetype; age?: number; seed?: string }): PlayerCareerState {
   const seed = input.seed ?? `pc-${Date.now().toString(36)}`;
   const rng = createSeededRng(`${seed}:create`);
   const archetype = input.archetype ?? 'prodigio';
@@ -653,7 +662,9 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
   const roll = ([min, max]: [number, number]) => min + Math.floor(rng() * (max - min + 1));
   const rollFraction = ([min, max]: [number, number]) => min + rng() * (max - min);
   // A idade sai primeiro (a mesma ordem de sorteio de antes): o sorteio do começo precisa dela para a base.
-  const age = roll(meta.entryAge);
+  const rolledAge = roll(meta.entryAge);
+  // A idade escolhida vale se a origem existe nela; o sorteio acima continua saindo para o resto não mudar.
+  const age = input.age !== undefined && originsFor(input.age).includes(archetype) ? input.age : rolledAge;
   return {
     version: 1,
     seed,

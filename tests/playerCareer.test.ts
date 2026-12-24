@@ -4,7 +4,7 @@
 // momentos decisivos (o bot não decide por você no close), aging calibrado, mercado e veredito.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCHETYPES, ROLE_META, chooseStartingOrg, createPlayerCareer, drawStartingOptions, ensureDraw, eventsFor, finishSeason,
+  ACADEMY_MAX_START_AGE, ARCHETYPES, ROLE_META, START_AGES, originsFor, chooseStartingOrg, createPlayerCareer, drawStartingOptions, ensureDraw, eventsFor, finishSeason,
   marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, acceptOffer,
   type PlayerCareerState
 } from '../src/lib/game/playerCareer/engine';
@@ -196,5 +196,40 @@ describe('fechamento de temporada, mercado e veredito', () => {
     expect(marketValueUsd(60)).toBe(50_000);
     expect(marketValueUsd(40)).toBe(30_000);
     expect(orgOf('lan-house').level).toBe(5);
+  });
+});
+
+describe('criação: a idade escolhida abre as origens', () => {
+  it('toda idade tem pelo menos duas origens, e a carreira começa com a idade escolhida', () => {
+    for (const age of START_AGES) {
+      const origins = originsFor(age);
+      expect(origins.length).toBeGreaterThanOrEqual(2);
+      for (const archetype of origins) {
+        const input = { nick: 'tester', country: 'Brazil', role: 'awper' as const, archetype, seed: `idade-${age}` };
+        const chosen = createPlayerCareer({ ...input, age });
+        expect(chosen.age).toBe(age);
+        // Escolher a idade não muda o resto do sorteio.
+        expect(chosen.overall).toBe(createPlayerCareer(input).overall);
+      }
+    }
+  });
+
+  it('idade que não combina com a origem volta para o sorteio dela', () => {
+    expect(createPlayerCareer({ nick: 't', country: 'Brazil', role: 'awper', archetype: 'prodigio', age: 20, seed: 'x' }).age).toBe(16);
+  });
+
+  it('assina com qualquer proposta da idade escolhida; base de time só chama até os 18', () => {
+    for (let index = 0; index < 20; index += 1) {
+      const seed = `time-${index}`;
+      for (const age of START_AGES) {
+        const offers = drawStartingOptions(seed, 'Brazil', 'awper', age);
+        expect(offers.some((option) => option.academyOf)).toBe(age <= ACADEMY_MAX_START_AGE);
+        for (const option of offers) {
+          const career = chooseStartingOrg(createPlayerCareer({ nick: 't', country: 'Brazil', role: 'awper', archetype: originsFor(age)[0], age, seed }), option.orgId);
+          expect(career.pendingDraw).toBeNull();
+          expect(career.orgId).toBe(option.orgId);
+        }
+      }
+    }
   });
 });
