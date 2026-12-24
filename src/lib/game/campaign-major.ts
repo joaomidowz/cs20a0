@@ -175,6 +175,15 @@ function settle(state: CampaignMajorState, played: Record<string, SeriesResult> 
   return syncFromEngine(state);
 }
 
+/**
+ * Puts the finished series of a save back into a campaign that has just been created. Same as the `played` option, for
+ * whoever tunes the teams after creating the campaign: the other matches of the restored rounds must be played with the
+ * tuned teams, as they were the first time, or the bracket changes and the saved series no longer fit in it.
+ */
+export function restoreCampaignSeries(state: CampaignMajorState, played: Record<string, SeriesResult>): CampaignMajorState {
+  return settle({ ...state, confirmedSeriesIds: Object.keys(played) }, played);
+}
+
 function syncFromEngine(state: CampaignMajorState): CampaignMajorState {
   const live = currentCampaignSeries(state);
   return {

@@ -10,7 +10,7 @@ import {
   advanceCampaignMajor,
   autoDecideCampaign,
   campaignPlayedSeries,
-  createCampaignMajor,
+  createCampaignMajor, restoreCampaignSeries,
   currentCampaignSeries,
   pendingCampaignDecision,
   stepCampaignSeries,
@@ -382,6 +382,16 @@ export const SUPERTEAM_EDGE = 1.5;
 export const SUPERTEAM_DAMPING = 0.35;
 
 export function startSceneEvent(state: PlayerCareerState, eventIndex: number, played?: Record<string, unknown>, stage: MajorStageKey | null = null, arc: EventArc = eventArcOf(state, eventIndex)): SceneEventField {
+  const field = buildSceneEvent(state, eventIndex, played, stage, arc, false);
+  const saved = played ? Object.keys(played).length : 0;
+  if (field.campaign.restoredSeriesIds.length >= saved) return field;
+  // Save de antes da correção: ao retomar, os jogos dos outros eram refeitos com a força crua dos times e a chave podia
+  // mudar no meio. Se a chave de hoje não encaixa todas as séries, vale a que guardar mais.
+  const old = buildSceneEvent(state, eventIndex, played, stage, arc, true);
+  return old.campaign.restoredSeriesIds.length > field.campaign.restoredSeriesIds.length ? old : field;
+}
+
+function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: Record<string, unknown> | undefined, stage: MajorStageKey | null, arc: EventArc, oldRestore: boolean): SceneEventField {
   const setup = eventSetup(state, eventIndex, stage);
   const entry = state.calendar?.[eventIndex];
   const isMajor = entry?.format === 'major' && Boolean(setup.stage);
@@ -406,7 +416,7 @@ export function startSceneEvent(state: PlayerCareerState, eventIndex: number, pl
     dynastyPlan: { style: 'balanced', tactic: 'standard', study: false },
     // Os 7 mapas do competitivo no mês do campeonato (mapRotation.ts).
     neutralMapPool: pool.maps,
-    ...(played ? { played: played as never } : {})
+    ...(played && oldRestore ? { played: played as never } : {})
   });
   // Cada time com o seu perfil de mapas (o seu com o treino): veto e bônus de força no mapa jogado.
   applyCareerMapProfiles(campaign, state.orgId, state.year, pool.maps, state.mapTraining ?? {}, pool.fresh);
@@ -453,7 +463,8 @@ export function startSceneEvent(state: PlayerCareerState, eventIndex: number, pl
     openSeries.config.teamA = synced(openSeries.config.teamA);
     openSeries.config.teamB = synced(openSeries.config.teamB);
   }
-  return { campaign, userPlayers };
+  // As séries já jogadas voltam depois do ajuste das forças: os jogos dos outros saem iguais aos da primeira vez.
+  return { campaign: played && !oldRestore ? restoreCampaignSeries(campaign, played as never) : campaign, userPlayers };
 }
 
 /** Quão crítico é o round que vai rolar: 3 fecha o mapa; 2 é sequência de 3+ em andamento (virada/ataque);
