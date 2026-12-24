@@ -156,7 +156,7 @@
   .message.alarm > span:first-child { color: var(--accent-2); font-weight: 700; }
 
   .chips { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
-  .chips i { color: var(--accent); font: 700 12px/1.3 var(--body); font-style: normal; white-space: nowrap; }
+  .chips i { color: var(--accent); font: 700 12px/1.3 var(--body); font-style: normal; }
   .chips i.neg { color: var(--accent-2); }
   .chips i.counts { padding: 0 5px; box-shadow: inset 0 0 0 1px var(--accent); }
 
