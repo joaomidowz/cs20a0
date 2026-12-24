@@ -5,14 +5,14 @@ Notas colhidas jogando e lendo o código durante a atualização da temporada 20
 ## Prioridade 1: peso das escolhas
 1. **Clube não pesa.** Um jogador de 16 anos passou por cinco times, do Tier C ao S, em uma temporada. Quem é cortado recebe oferta do mesmo tier. **Feito:** uma troca por temporada; cortado só recebe oferta de nível abaixo (no Tier C, do mesmo).
 2. **Corte cedo e sem aviso.** Pode vir depois de 2 campeonatos, sem meta para salvar a vaga. **Feito:** o clube avisa e dá 2 campeonatos com uma média para cumprir; quem reage fica.
-3. **Sem objetivo de temporada.** O que falta para subir de tier agora aparece na tela, mas não há meta do clube nem pessoal. **Feito:** meta do clube na Central, com a mesma régua da renovação e da dispensa. Falta a meta pessoal.
+3. **Sem objetivo de temporada.** O que falta para subir de tier agora aparece na tela, mas não há meta do clube nem pessoal. **Feito:** meta do clube na Central, com a mesma régua da renovação e da dispensa. Meta pessoal feita (`personalGoals.ts`).
 4. **Evolução parada.** O overall foi 70, 71, 70 em duas temporadas, mesmo treinando. **Medido:** com treino toda semana o prodígio vai a 89 aos 19 anos, sem treino a 73. O motor anda; a tela não mostrava. Agora mostra quantas semanas faltam para +1 e quais cartas contam.
 
 ## Prioridade 2: emoção
 5. **Rounds decisivos demais.** Foram 11 em cerca de 3 séries, e o rótulo "Round que vira o mapa" aparece até em 2-4.
 6. **Retorno contraditório.** "Leitura errada" aparece ao lado de round ganho e elogio à call.
 7. **Derrota e fim de temporada sem drama.** A eliminação ocupa uma linha.
-8. **Rivalidade quase não existe.** Uma provocação, sem histórico nem revanche.
+8. **Rivalidade quase não existe.** Uma provocação, sem histórico nem revanche. **Feito:** placar por rival, revanche e rival novo ao cair em semi ou final.
 9. **Acontecimentos genéricos.** O resultado muitas vezes não combina com a escolha.
 10. **Frase final não merecida.** Quem para aos 17, sem Major, lê "Do lan house ao Major", porque só o tier do clube conta.
 
@@ -43,3 +43,10 @@ Notas colhidas jogando e lendo o código durante a atualização da temporada 20
 - Save de antes: `mapsFrom` liga o rodízio na temporada seguinte.
 - Manchete só para Tier S, overall 88+, rival que já te provocou ou o seu time. O resto fica na lista. Resumo do Major por 2 meses.
 - As trocas de elenco do mundo acontecem só na virada do ano, então as manchetes saem de janeiro a março.
+
+## Metas pessoais e rivalidades (24/12/2026)
+- Meta pessoal: três opções por temporada (segura, puxada, ousada), escolha até a metade do ano. Título, MVP, jogadas, Major e rival pagam na hora; média, Top do mundo e evolução fecham com o ano. Não bater custa 4 de moral.
+- Medido no motor (14 temporadas por tier, calls sempre certas): segura costuma vir, puxada cerca de metade nos times fortes, ousada a menor. No Tier S fraco quase nada vem além da segura.
+- Rival: calor de 0 a 100, cai 20 por temporada sem confronto. Rivalidade a partir de 40; clássico a partir de 75 e 3 séries. O mesmo rival só provoca de novo depois de 4 campeonatos.
+- Rival do mesmo nível entra na chave sorteada em metade das vezes. Chave de circuito mundial, Major e qualificatória não muda.
+- Cobblestone no competitivo real ainda é especulação (dezembro de 2026): os 7 mapas ficam como estão.

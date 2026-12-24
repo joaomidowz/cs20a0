@@ -8,6 +8,8 @@
   export let line: string;
   export let rating: string | null = null;
   export let rival: string | null = null;
+  /** A meta pessoal batida neste campeonato. */
+  export let goal: string | null = null;
   export let mvp: { text: string; you: boolean } | null = null;
   export let onBracket: (() => void) | null = null;
   export let onStats: (() => void) | null = null;
@@ -15,7 +17,7 @@
 
 <div class="report place-{placeKey}" aria-label="Último campeonato">
   <b class="badge">{place}</b>
-  <p><span class="name">{name}</span><span class="nums">{line}{#if rating}, rating <b>{rating}</b>{/if}</span>{#if mvp}<span class:gold={mvp.you}>{mvp.text}</span>{/if}{#if rival}<span class="cx-bad">{rival}</span>{/if}</p>
+  <p><span class="name">{name}</span><span class="nums">{line}{#if rating}, rating <b>{rating}</b>{/if}</span>{#if mvp}<span class:gold={mvp.you}>{mvp.text}</span>{/if}{#if goal}<span class="gold">Meta batida: {goal}</span>{/if}{#if rival}<span class="cx-bad">{rival}</span>{/if}</p>
   {#if onBracket || onStats}
     <span class="links">
       {#if onBracket}<button type="button" class="cx-link" on:click={onBracket}>Chave</button>{/if}

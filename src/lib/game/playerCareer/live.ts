@@ -43,6 +43,7 @@ import { arcPowerOf, eventArcOf, type EventArc } from './form';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
 import { matesOf, myPlayerOf, realArrival } from './squad';
+import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
 export const SCENE_EVENT_FORMAT = { quarterfinal: 3, semifinal: 3, final: 3 } as const;
@@ -226,6 +227,15 @@ export function sceneEventOpponents(state: PlayerCareerState, eventIndex: number
   // O resto vem de fora da região (ou de qualquer lugar, se a região não fechar a chave).
   if (share < 1) draw(widen(share > 0 ? false : null, setup.opponents - picked.length), setup.opponents);
   draw(widen(null, setup.opponents), setup.opponents);
+  // Rival com placar aberto e no nível do campeonato: metade das vezes ele entra no lugar de outro. O sorteio é à parte
+  // (sem rival, a chave é a de sempre) e só olha quem já te enfrentou: uma provocação de última hora não muda a chave.
+  const rivalRng = createSeededRng(`${seed}:rival-draw`);
+  const [low, high] = setup.levels;
+  const rivals = rivalOrgsMet(state).filter((org) => org.id !== state.orgId && !picked.some((team) => team.id === org.id)
+    && levelIn(state, org) >= low && levelIn(state, org) <= high && (share < 1 || org.region === home));
+  if (rivals.length && picked.length && rivalRng() < RIVAL_DRAW_CHANCE) {
+    picked[Math.floor(rivalRng() * picked.length)] = rivals[Math.floor(rivalRng() * rivals.length)];
+  }
   // Elencos da temporada (o mundo troca jogadores entre temporadas).
   return { seed, picked, rosters: rostersOf() };
 }

@@ -17,7 +17,8 @@ import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
 import { pickOffers, rememberOffers, type OfferGroup, type RecentOffer } from './offers';
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
-import type { Rival } from './rivals';
+import type { Rival, Rivalry } from './rivals';
+import { closePersonalGoal, type PersonalGoal } from './personalGoals';
 import { forgetOldMaps } from './mapRotation';
 import type { DecisionLog } from './decisions';
 import type { CareerLife } from './life';
@@ -279,6 +280,8 @@ export interface PendingMove {
 export interface SeasonLog {
   /** Cumpriu a meta do clube (clubGoal)? Sem o campo: lan house ou temporada de antes da meta. */
   goalMet?: boolean;
+  /** A meta pessoal que você escolheu e se bateu. */
+  personalGoal?: { text: string; met: boolean };
   seasonNumber: number;
   year: number;
   orgId: string;
@@ -535,6 +538,10 @@ export interface PlayerCareerState {
   rival?: Rival | null;
   /** Quem já te provocou (os últimos 8): a troca de time dele vira manchete. */
   rivalNicks?: string[];
+  /** O placar com cada rival (rivals.ts). Save antigo: sem, sai de `rivalNicks`. */
+  rivalries?: Rivalry[];
+  /** A meta pessoal da temporada (personalGoals.ts); null ou de outra temporada, você ainda não escolheu. */
+  personalGoal?: PersonalGoal | null;
   /** Campeonato que já sorteou o acontecimento de antes do jogo (não sorteia de novo ao continuar). */
   preRolled?: string | null;
   /** Relacionamento (0-100) com cada parceiro, por id estável (org:função) — sinergia do elenco. */
@@ -973,6 +980,15 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
     money: (promotedState.money ?? 0) + market.salaryPaid,
     contract: market.contract
   };
+  // A meta pessoal fecha com a temporada: a média, o Top 20 e a evolução só dão para saber agora.
+  const closed = closePersonalGoal(state, log);
+  if (closed) {
+    log.personalGoal = { text: closed.goal.text, met: closed.goal.status === 'cumprida' };
+    next.morale = Math.max(0, Math.min(100, (next.morale ?? 60) + closed.morale));
+    next.fame = (next.fame ?? 0) + closed.fame;
+    next.reputation = Math.max(0, Math.min(100, (next.reputation ?? 50) + closed.reputation));
+  }
+  next.personalGoal = null;
   // Aos 40 a carreira de jogador acaba: pendura o mouse e vira coach.
   return next.age >= MAX_CAREER_AGE ? retire(next, { coach: true }) : next;
 }

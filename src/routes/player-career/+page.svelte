@@ -28,6 +28,8 @@
   import HubNews from '$lib/components/career/HubNews.svelte';
   import CareerStart from '$lib/components/career/CareerStart.svelte';
   import HubGoal from '$lib/components/career/HubGoal.svelte';
+  import HubAim from '$lib/components/career/HubAim.svelte';
+  import HubRivals from '$lib/components/career/HubRivals.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
@@ -63,7 +65,8 @@
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
   import { mapProfile } from '$lib/game/playerCareer/careerMaps';
   import type { MapId } from '$lib/game/types';
-  import { RIVAL_CHOICES, answerRival, rollRival, settleRival } from '$lib/game/playerCareer/rivals';
+  import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival, settleRival, trackRivalries } from '$lib/game/playerCareer/rivals';
+  import { GOAL_MISS_MORALE, canPickGoal, checkPersonalGoal, pickGoal } from '$lib/game/playerCareer/personalGoals';
   import { SEVERITY_LABEL, pendingHappeningView, TRIGGER_LABEL, happeningSuccessChance, resolveHappening, rollHappening, type HappeningChip } from '$lib/game/playerCareer/happenings';
   import { headlineRetirements, headlineTransfers, orgIn, risingProspects, seatMovesOf } from '$lib/game/playerCareer/world';
   import { eventStarsOf } from '$lib/game/playerCareer/worldView';
@@ -281,7 +284,7 @@
   let weekLine: string | null = null;
   let weekChips: AgendaChip[] = [];
   let coachLine: string | null = null;
-  let lastEventReport: { index: number; name: string; placement: string; rating: number; wins: number; losses: number; stats: PlayerRunStats[]; players: Player[]; result: TournamentResult; rivalLine?: string | null } | null = null;
+  let lastEventReport: { index: number; name: string; placement: string; rating: number; wins: number; losses: number; stats: PlayerRunStats[]; players: Player[]; result: TournamentResult; rivalLine?: string | null; goalLine?: string | null } | null = null;
 
   // Quem cedeu a vaga para você vai para outro time no mundo e os jogadores criados na sua carreira ficam nos times
   // deles (antes de qualquer leitura de elenco).
@@ -532,6 +535,8 @@
   }
 
   let rivalResult: { title: string; line: string } | null = null;
+
+  $: rivalPast = career?.pendingRival ? rivalriesOf(career).find((item) => item.nick === career?.pendingRival?.nick && item.last) ?? null : null;
 
   function chooseRival(response: (typeof RIVAL_CHOICES)[number]['key']) {
     if (!career?.pendingRival) return;
@@ -1063,10 +1068,13 @@
     // O rival do campeonato: enfrentou? ganhou ou perdeu dele?
     const settled = settleRival(celebrated, index, result);
     // A vida fora do servidor anda com o campeonato: Mental, pressão, saudade e adaptação (morando fora).
-    const lifeTick = tickLife(settled.state, result.benched ? null : result);
+    // O placar com cada rival, e a meta pessoal que se prova em quadra.
+    const tracked = trackRivalries(settled.state, result, celebrated.rival?.eventIndex === index ? celebrated.rival.nick : null);
+    const aimed = checkPersonalGoal(tracked.state);
+    const lifeTick = tickLife(aimed.state, result.benched ? null : result);
     const recorded = lifeTick.state;
     if (lifeTick.notes.length) notify(`${recorded.seed}:me`, 'Fora do servidor:', lifeTick.notes.join(' '), 'neutral');
-    if (lastEventReport) lastEventReport = { ...lastEventReport, rivalLine: settled.line };
+    if (lastEventReport) lastEventReport = { ...lastEventReport, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line };
     live = null;
     liveArc = null;
     clutch = null;
@@ -1444,7 +1452,7 @@
   /** Sem semana aberta não há aba Treino: volta para Você. */
   $: shownView = hubView === 'treino' && !(career?.calendar && currentEntry) ? 'eu' : hubView;
   $: hubViews = [
-    { key: 'eu' as const, label: 'Você', mark: '', markTitle: '' },
+    { key: 'eu' as const, label: 'Você', mark: career && hubView !== 'eu' && canPickGoal(career) ? '!' : '', markTitle: 'Falta escolher a sua meta do ano' },
     { key: 'time' as const, label: 'Time', mark: cardNotice && cardNotice.id !== myPlayer?.id && hubView !== 'time' ? '!' : '', markTitle: 'Alguém do time falou com você' },
     ...(career?.calendar && currentEntry ? [{ key: 'treino' as const, label: 'Treino', mark: freeBlocks ? String(freeBlocks) : '', markTitle: 'Blocos livres nesta semana' }] : []),
     { key: 'ano' as const, label: 'Ano', mark: '', markTitle: '' }
@@ -1459,6 +1467,7 @@
   ];
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
   $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
+  $: rivalList = career && !live ? rivalViews(career, new Set(nextField.map((team) => team.orgId))) : [];
   $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
   $: over = career && live && liveOver ? overOf(career, live, bracketPath) : null;
   $: report = career && !live && !career.pendingOffers ? reportOf(career, lastEventReport) : null;
@@ -1551,6 +1560,7 @@
       line: result.benched ? 'Você ficou no banco' : placement === 'Não classificado' ? 'Sem vaga no Major pelo ranking' : out ? 'Você não jogou' : `${result.seriesWins} vitória${result.seriesWins === 1 ? '' : 's'}, ${result.seriesLosses} derrota${result.seriesLosses === 1 ? '' : 's'}`,
       rating: result.benched || out ? null : result.rating.toFixed(2),
       rival: fresh?.rivalLine ?? null,
+      goal: fresh?.goalLine ?? null,
       mvp: result.mvp ? { you: Boolean(result.mvp.you), text: `${result.mvp.you ? 'Você foi o MVP' : `MVP ${result.mvp.nick} (${result.mvp.team})`}, ${result.mvp.rating.toFixed(2)}${result.plays?.aces ? `, ${result.plays.aces} ace${result.plays.aces > 1 ? 's' : ''} seu${result.plays.aces > 1 ? 's' : ''}` : ''}` } : null,
       onBracket: state.calendar && result.bracket?.length ? () => openEvent(index) : null,
       onStats: fresh?.stats.length ? openStats : null
@@ -1858,6 +1868,7 @@
           <div class="self">
             <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} />
             {#if goal && !live && !career.pendingOffers}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+            {#if !live && !career.pendingOffers}<HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />{/if}
             {#if live || career.pendingOffers}{@render file()}{/if}
           </div>
         {/if}
@@ -1901,6 +1912,9 @@
               </ol>
               {#if lastLog.goalMet !== undefined}
                 <div class="note" class:warn={!lastLog.goalMet}><b>Meta do clube: {lastLog.goalMet ? 'cumprida' : 'não veio'}</b><span>Moral {lastLog.goalMet ? '+' : '−'}{GOAL_MORALE} para a próxima temporada.</span></div>
+              {/if}
+              {#if lastLog.personalGoal}
+                <div class="note" class:warn={!lastLog.personalGoal.met}><b>Sua meta: {lastLog.personalGoal.met ? 'batida' : 'não veio'}</b><span>{lastLog.personalGoal.text}.{lastLog.personalGoal.met ? '' : ` Moral −${GOAL_MISS_MORALE}.`}</span></div>
               {/if}
               {#if lastLog.ceilingGain}
                 <div class="note"><b>Teto conquistado: +{lastLog.ceilingGain}</b><span>Muito treino e nenhuma lesão: o que passou do teto ficou. Total +{career.ceilingBonus ?? 0} de {CEILING_BONUS_CAP}.</span></div>
@@ -2149,13 +2163,14 @@
                   <p class:up-note={lastLog.orgChange.to < lastLog.orgChange.from} class:warn={lastLog.orgChange.to > lastLog.orgChange.from}><b>{lastLog.orgName} {lastLog.orgChange.to < lastLog.orgChange.from ? 'subiu' : 'caiu'} para o {teamTierLabel(lastLog.orgChange.to)}.</b> {lastLog.orgChange.to < lastLog.orgChange.from ? 'Você carregou o time: o circuito agora é outro.' : 'Nenhuma semifinal na temporada.'}</p>
                 {/if}
                 {#if lastLog.goalMet !== undefined}<p class={lastLog.goalMet ? 'up-note' : 'warn'}><b>Meta do clube:</b> {lastLog.goalMet ? 'cumprida' : 'não veio'}, moral {lastLog.goalMet ? '+' : '−'}{GOAL_MORALE}.</p>{/if}
+                {#if lastLog.personalGoal}<p class={lastLog.personalGoal.met ? 'up-note' : 'warn'}><b>Sua meta:</b> {lastLog.personalGoal.text}, {lastLog.personalGoal.met ? 'batida' : 'não veio'}.</p>{/if}
                 {#if lastLog.trainingGain}<p class="up-note"><b>Treino:</b> +{lastLog.trainingGain} de overall em {lastLog.trainingSessions ?? lastLog.trainingGain} semanas.{lastLog.ceilingGain ? ` Teto conquistado +${lastLog.ceilingGain}.` : ''}</p>{/if}
                 {#if lastLog.ceilingBlocked}<p class="warn"><b>Teto:</b> a lesão segurou. Ele só sobe numa temporada sem lesão.</p>{/if}
                 {#if lastLog.ageDecline}<p><b>Idade:</b> −{lastLog.ageDecline} de overall aos {lastLog.age ?? career.age} anos.</p>{/if}
                 {#if lastLog.injury}<p class="warn"><b>Lesão:</b> {lastLog.injury}.</p>{/if}
                 {#if lastLog.moves?.length}<p><b>Trocas:</b> {lastLog.moves.join(' · ')}</p>{/if}
                 {#if lastLog.retireHint}<p class="warn"><b>O corpo pede para parar.</b> Dá para seguir até os 40.</p>{/if}
-                {#if !lastLog.ageDecline && !lastLog.injury && !lastLog.moves?.length && !lastLog.retireHint && !lastLog.orgChange && !lastLog.hltvRank && !lastLog.rookieEligible && !lastLog.trainingGain && !lastLog.ceilingBlocked && lastLog.goalMet === undefined}<p>{lastLog.agingNote ?? 'Temporada fechada.'}</p>{/if}
+                {#if !lastLog.ageDecline && !lastLog.injury && !lastLog.moves?.length && !lastLog.retireHint && !lastLog.orgChange && !lastLog.hltvRank && !lastLog.rookieEligible && !lastLog.trainingGain && !lastLog.ceilingBlocked && lastLog.goalMet === undefined && !lastLog.personalGoal}<p>{lastLog.agingNote ?? 'Temporada fechada.'}</p>{/if}
               </div>
             </section>
           {/if}
@@ -2182,6 +2197,7 @@
           {#if career.calendar}
             <HubCalendar paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => (entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel))} nameOf={eventName} placeOf={(entry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null)} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
           {/if}
+          <HubRivals rivals={rivalList} onTeam={openOpponent} />
           <HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} />
         </aside>
       {/if}
@@ -2797,6 +2813,7 @@
           <span class="eyebrow">Provocação · antes do {career.calendar?.[career.pendingRival.eventIndex]?.name ?? 'campeonato'}</span>
           <h2 class="display" id="rival-title">{career.pendingRival.nick} ({career.pendingRival.role} da {career.pendingRival.orgName}) falou de você</h2>
           <blockquote class="rival-quote">{career.pendingRival.line}</blockquote>
+          {#if rivalPast}<p class="happening-odds">Placar entre vocês: {rivalPast.wins} a {rivalPast.losses}.</p>{/if}
           <div class="happening-choices">
             {#each RIVAL_CHOICES as choice, choiceIndex (choice.key)}
               <button class="happening-choice" data-autofocus={choiceIndex === 0 ? '' : undefined} on:click={() => chooseRival(choice.key)}><span>{choice.text}</span><small>{choice.hint}</small></button>
