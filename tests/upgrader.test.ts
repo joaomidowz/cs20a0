@@ -292,6 +292,15 @@ describe.skipIf(!url)('upgrader (Postgres)', () => {
     await db.query('DELETE FROM collection WHERE user_id = $1 AND player_id = $2', [userId, target]);
   });
 
+  it('carta aposentada: o dono mantém, vende e aposta, mas ninguém mais a ganha', async () => {
+    const { upgradeCards } = await import('../server/collection/upgrader');
+    const { sellPlayer } = await import('../server/collection/service');
+    await db.query("INSERT INTO collection (user_id, player_id, source) VALUES ($1, 'maj3r-2026', 'pack'), ($1, 'hooxi-2026', 'pack') ON CONFLICT (user_id, player_id) DO NOTHING", [userId]);
+    await expect(upgradeCards(db, userId, ['hooxi-2026'], 'maj3r-2026', 'seed')).rejects.toMatchObject({ code: 'BAD_TARGET' });
+    expect((await sellPlayer(db, userId, 'maj3r-2026')).coins).toBeGreaterThan(0);
+    await db.query("DELETE FROM collection WHERE user_id = $1 AND player_id = 'hooxi-2026'", [userId]);
+  });
+
   it('recusa carta escalada, carta que não é sua, alvo barato e alvo que já tem', async () => {
     const { upgradeCards } = await import('../server/collection/upgrader');
     const [a, b] = cheap.slice(5, 7);

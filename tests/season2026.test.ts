@@ -9,6 +9,7 @@ import { collectionOrganizations, collectionPlayerById, obtainableCoaches, obtai
 import { getEligibleDraftTeams } from '../src/lib/game/online/draft-pool';
 import { getEligibleSlotRoles } from '../src/lib/game/roleRules';
 import { rollSnakePool } from '../server/snake-pool';
+import { validateLineup } from '../src/lib/game/online/collection-lineup';
 import { labBot, winRate } from './helpers/balanceLab';
 
 const rosterOf = (id: string) => (teamById.get(id)?.players ?? []).map((playerId) => playerById.get(playerId)!);
@@ -53,6 +54,12 @@ describe('cartas de quem perdeu a vaga', () => {
     expect(obtainablePlayers.some((player) => player.retired)).toBe(false);
     expect(obtainableCoaches.some((coach) => coach.retired)).toBe(false);
     for (let seed = 0; seed < 40; seed += 1) expect(rollSnakePool(`aposentados-${seed}`, 4).some((player) => player.retired)).toBe(false);
+  });
+
+  it('escalação salva com carta aposentada, free agent e carta que mudou de time continua válida', () => {
+    const cards = ['maj3r-2026', 'jabbi-2026', 'xfl0ud-2026', 'sunpayus-2026', 'afro-2026'].map((id) => collectionPlayerById.get(id)!);
+    const roles = ['igl', 'rifler', 'support', 'awper', 'awper'] as never;
+    expect(validateLineup({ players: cards, roles, starPlayerId: null }, (id) => collectionPlayerById.get(id))).toMatchObject({ ok: true });
   });
 
   it('o free agent continua saindo em pacote, e a carta diz a situação dele', () => {
