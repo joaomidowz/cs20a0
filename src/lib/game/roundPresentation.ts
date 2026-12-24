@@ -1,4 +1,5 @@
-import type { BuyType, Language, MapResult, MapSide, RoundDetail, RoundEnding, RoundHighlight, RoundTag, TeamSide, Weapon } from './types';
+import type { BuyType, Language, MapResult, MapSide, RoundDetail, RoundEnding, RoundHighlight, RoundTag, TeamSide } from './types';
+import type { ShownWeapon } from './shownWeapon';
 
 export const BUY_LABELS: Record<Language, Record<BuyType, string>> = {
   'pt-BR': { pistol: 'PISTOL', eco: 'ECO', force: 'FORÇADO', full: 'FULL BUY' },
@@ -18,10 +19,13 @@ export const ENDING_LABELS: Record<Language, Record<RoundEnding, string>> = {
   en: { elimination: 'Elimination', bomb: 'Bomb exploded', defuse: 'Bomb defused', time: 'Time ran out' }
 };
 
-export const WEAPON_LABELS: Record<Weapon, string> = {
+export const WEAPON_LABELS: Record<ShownWeapon, string> = {
   ak47: 'AK-47', m4a1: 'M4A1-S', awp: 'AWP', usp: 'USP-S', glock: 'Glock-18', deagle: 'Desert Eagle',
   famas: 'FAMAS', galil: 'Galil AR', mac10: 'MAC-10', mp9: 'MP9', fiveseven: 'Five-SeveN', p250: 'P250',
-  tec9: 'Tec-9', knife: 'Faca'
+  tec9: 'Tec-9', knife: 'Faca',
+  m4a4: 'M4A4', ssg08: 'SSG 08', aug: 'AUG', sg553: 'SG 553', mp7: 'MP7', mp5: 'MP5-SD', ump45: 'UMP-45', p90: 'P90',
+  bizon: 'PP-Bizon', p2000: 'P2000', dualies: 'Dual Berettas', cz75: 'CZ75-Auto', r8: 'R8 Revolver', xm1014: 'XM1014',
+  mag7: 'MAG-7', nova: 'Nova', sawedoff: 'Sawed-Off', zeus: 'Zeus x27', he: 'Granada HE', molotov: 'Molotov', incendiary: 'Incendiária'
 };
 
 /** Short badges shown next to a round; only the tags worth a viewer's attention get one. */

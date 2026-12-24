@@ -4,6 +4,7 @@
   import { translate } from '$lib/game/i18n';
   import { BUY_LABELS, ENDING_LABELS, SIDE_LABELS, WEAPON_LABELS, getRoundTagLabel, getVisibleRoundTag } from '$lib/game/roundPresentation';
   import { KILL_FLAG_ICONS, KILL_FLAG_LABELS, killFlags } from '$lib/game/killfeedIcons';
+  import { shownWeapon } from '$lib/game/shownWeapon';
   import { WEAPON_ICONS } from '$lib/game/sandbox/weaponIcons';
   import type { Language, RoundDetail, RoundScore } from '$lib/game/types';
   import type { RoundInspection } from './round-inspection';
@@ -132,13 +133,14 @@
     {#if currentDetail.kills.length && !simple}
       <ul class="kill-feed" aria-label="Kill feed">
         {#each visibleKills as kill, index (`${currentDetail.number}-${index}`)}
+          {@const gun = shownWeapon(kill, currentDetail)}
           <li class:user={isMine(kill.killerSide)} class:enemy={userIsA !== null && !isMine(kill.killerSide)}>
             <b class="killer">{kill.killerName}</b>
-            {#if kill.assistName}<span class="assist" title={flagLabels.assist}><i class="flag" role="img" aria-label={flagLabels.assist}>{@html KILL_FLAG_ICONS.assist}</i>{kill.assistName}</span>{/if}
+            {#if kill.assistName}<span class="assist" title={flagLabels.assist}><i class="flag plus" role="img" aria-label={flagLabels.assist}>{@html KILL_FLAG_ICONS.assist}</i>{kill.assistName}</span>{/if}
             {#if kill.flashAssistName}<span class="assist" title={flagLabels.flashAssist}><i class="flag" role="img" aria-label={flagLabels.flashAssist}>{@html KILL_FLAG_ICONS.flashAssist}</i>{kill.flashAssistName}</span>{/if}
             {#each killFlags(kill).filter((flag) => flag === 'airborne' || flag === 'noscope') as flag (flag)}<i class="flag" role="img" aria-label={flagLabels[flag]} title={flagLabels[flag]}>{@html KILL_FLAG_ICONS[flag]}</i>{/each}
-            <span class="weapon" role="img" aria-label={WEAPON_LABELS[kill.weapon]} title={WEAPON_LABELS[kill.weapon]}>{@html WEAPON_ICONS[kill.weapon]}</span>
-            {#each killFlags(kill).filter((flag) => flag !== 'airborne' && flag !== 'noscope') as flag (flag)}<i class="flag" class:hs={flag === 'headshot'} role="img" aria-label={flagLabels[flag]} title={flagLabels[flag]}>{@html KILL_FLAG_ICONS[flag]}</i>{/each}
+            <span class="weapon" role="img" aria-label={WEAPON_LABELS[gun]} title={WEAPON_LABELS[gun]}>{@html WEAPON_ICONS[gun]}</span>
+            {#each killFlags(kill).filter((flag) => flag !== 'airborne' && flag !== 'noscope') as flag (flag)}<i class="flag" role="img" aria-label={flagLabels[flag]} title={flagLabels[flag]}>{@html KILL_FLAG_ICONS[flag]}</i>{/each}
             <b class="victim">{kill.victimName}</b>
             <time>{kill.second}s</time>
           </li>
@@ -180,8 +182,8 @@
   .kill-feed .killer{overflow:hidden;color:var(--text);text-overflow:ellipsis;white-space:nowrap}.kill-feed li.user .killer{color:var(--accent)}
   .kill-feed .victim{overflow:hidden;color:var(--muted);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
   .kill-feed .weapon{display:inline-flex;flex:none;width:46px;height:16px;color:var(--text)}.kill-feed .weapon :global(svg){width:100%;height:100%}
-  .kill-feed .flag{display:inline-flex;flex:none;width:16px;height:16px;color:var(--text);opacity:.85}.kill-feed .flag :global(svg){width:100%;height:100%}.kill-feed .flag.hs{color:var(--accent-2);opacity:1}
-  .kill-feed .assist{display:inline-flex;align-items:center;gap:3px;min-width:0;color:var(--muted);font-size:.68rem;white-space:nowrap}.kill-feed .assist .flag{width:13px;height:13px;opacity:.7}
+  .kill-feed .flag{display:inline-flex;flex:none;width:19px;height:19px;color:var(--text)}.kill-feed .flag :global(svg){width:100%;height:100%}
+  .kill-feed .assist{display:inline-flex;align-items:center;gap:3px;min-width:0;color:var(--muted);font-size:.68rem;white-space:nowrap}.kill-feed .assist .flag{width:17px;height:17px}.kill-feed .assist .flag.plus{width:8px;height:8px;color:inherit}
   .kill-feed time{flex:none;margin-left:auto;color:var(--muted);font-size:.6rem;font-variant-numeric:tabular-nums}
   .kill-feed li.bomb-event{gap:8px;color:var(--text);font-weight:700;border-left-style:dashed}
   .kill-feed li.bomb-event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

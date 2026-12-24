@@ -209,7 +209,7 @@ describe('round decisivo cabe na tela do celular', () => {
   it('a dica de cada call fica atrás de um toque no celular (e no title da call); no computador o botão some', () => {
     const page = source(PAGE);
     expect(page).toContain('let callHints = false;');
-    expect(page).toContain('<p class="clutch-ctx" class:hints-only={!clutchCtx}>');
+    expect(page).toContain('<p class="clutch-ctx" class:hints-only={!clutchCtx || liveFixed}>');
     expect(page).toContain('<button type="button" class="hints-btn" aria-expanded={callHints} aria-controls="clutch-calls" on:click={() => (callHints = !callHints)}>');
     expect(page).toContain('<div class="calls" class:hints-open={callHints} id="clutch-calls">');
     expect(page).toContain('title={RISK[alternative.profile].hint}');

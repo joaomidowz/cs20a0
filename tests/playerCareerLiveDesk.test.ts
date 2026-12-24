@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = source('src/routes/player-career/+page.svelte');
-const viewer = source('src/lib/components/SeriesViewer.svelte');
+const cast = source('src/lib/components/career/LiveCast.svelte');
+const over = source('src/lib/components/career/EventOver.svelte');
 const between = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 
 describe('a partida em uma tela', () => {
@@ -13,7 +14,9 @@ describe('a partida em uma tela', () => {
     const size = "viewWidth >= 1240 && viewHeight >= 580 && career?.status === 'ACTIVE'";
     expect(page).toContain(`$: desk = Boolean(${size} && !live &&`);
     expect(page).toContain(`$: liveDesk = Boolean(${size} && career.calendar && live &&`);
-    expect(page).toContain('fixed={liveFixed}');
+    // Computador e celular em pé: a transmissão. Tablet e celular deitado seguem com o visualizador da série.
+    expect(page.match(/<div class="live-mid">\{@render cast\(\)\}<\/div>/g)).toHaveLength(2);
+    expect(page.match(/<SeriesViewer/g)).toHaveLength(1);
   });
 
   it('no celular em pé a partida também tem tamanho fixo, com os controles embaixo', () => {
@@ -26,9 +29,9 @@ describe('a partida em uma tela', () => {
     expect(page).toContain('.phone.in-match .central { display: flex; flex-direction: column; gap: 6px; height: 100dvh; }');
   });
 
-  it('as colunas dos lados têm a mesma largura: a partida fica no centro da janela', () => {
-    const columns = [...page.matchAll(/\.live-cols \{[^}]*grid-template-columns: (\d+)px minmax\(0, 1fr\) (\d+)px/g)];
-    expect(columns).toHaveLength(2);
+  it('os dois elencos têm a mesma largura: o mapa fica no centro da janela', () => {
+    const columns = [...cast.matchAll(/grid-template-columns: (clamp\([^)]*\)|\d+px) minmax\(0, 1fr\) (clamp\([^)]*\)|\d+px)/g)];
+    expect(columns.length).toBeGreaterThan(0);
     for (const [, left, right] of columns) expect(left).toBe(right);
   });
 
@@ -41,28 +44,32 @@ describe('a partida em uma tela', () => {
   });
 
   it('Pausar e Continuar dividem o mesmo lugar, e o fim do campeonato entra no palco', () => {
-    const bar = between(page, '<div class="live-bar">', '<div class="live-cols">');
+    const bar = between(page, '<div class="live-bar">', '<div class="live-mid">');
     expect(bar.match(/live-go"/g)).toHaveLength(2);
     expect(bar).toContain('disabled={!running}');
-    expect(page).toContain('(callOutcome && !outcomeOutside) || overInside)}');
-    expect(page).toContain('<div class="live-end"><HubNext {...over} cta={livePhone ? null : over.cta} alt={livePhone ? null : over.alt} dock={false} /></div>');
+    expect(page).toContain('<EventOver {...ending.view} cta={livePhone ? null : over.cta} />');
+    // O resto do campeonato roda numa cópia montada do save: olhar o fim não muda a carreira.
+    expect(page).toContain('finishSceneEvent(startSceneEvent(career, liveIndex, serializeSceneEvent(live), liveStage, liveArc ?? undefined).campaign)');
+    expect(page).toContain('if (ending?.outcome) { finalizeEvent(liveIndex, ending.outcome); return; }');
   });
 });
 
-describe('SeriesViewer de tamanho fixo', () => {
-  it('é opção de quem usa: online, sandbox e Dinastia seguem com o layout de sempre', () => {
-    expect(viewer).toContain('export let fixed = false;');
-    for (const user of ['src/lib/components/DynastyCircuit.svelte', 'src/routes/online/+page.svelte', 'src/routes/+page.svelte', 'src/routes/sandbox/+page.svelte']) {
-      const text = source(user);
-      for (const tag of text.match(/<SeriesViewer[\s\S]*?>/g) ?? []) expect(tag, user).not.toMatch(/\bfixed\b/);
-    }
-    expect(viewer).toContain('.moment-slot,.strip-slot,.stage-slot{display:contents}');
+describe('a transmissão', () => {
+  it('na call o round ainda não rolou: os dez de pé e nenhum feed do round passado', () => {
+    expect(cast).toContain('castLines(details, committed, board ? null : shown, shownKills)');
+    expect(cast).toContain('{#if shown && !feedOff && !board}');
   });
 
-  it('o mapa não some quando a série acaba e cada parte tem a altura marcada', () => {
-    expect(viewer).toContain('{#if fixed || (displayStarted && !displayFinished && currentMap && currentMapScore)}');
-    expect(viewer).toContain('grid-template-rows:var(--fx-score) 18px var(--fx-moment) minmax(0,1fr)');
-    expect(viewer).toContain('overflow:hidden auto;container:lance / size');
-    expect(viewer).toMatch(/\.fixed \.strip-slot :global\(\.round-card\)\{position:absolute/);
+  it('o feed usa os ícones do CS2 e a arma que a tela mostra, igual nos três lugares', () => {
+    for (const path of ['src/lib/components/career/LiveCast.svelte', 'src/lib/components/RoundFeed.svelte', 'src/lib/components/RoundDetailContent.svelte']) {
+      const text = source(path);
+      expect(text, path).toMatch(/\{@const gun = shownWeapon\(kill, \w+\)\}/);
+      expect(text, path).toContain('{@html WEAPON_ICONS[gun]}');
+      expect(text, path).toContain('KILL_FLAG_ICONS');
+    }
+  });
+
+  it('cantos retos, sem borda redonda nem sombra colorida', () => {
+    for (const text of [cast, over]) expect(text).not.toMatch(/border-radius: (?!0)/);
   });
 });

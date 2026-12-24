@@ -1,4 +1,5 @@
-import type { Language, RoundDetail, SeriesResult, TeamSide, Weapon } from './types';
+import { shownWeapon, type ShownWeapon } from './shownWeapon';
+import type { Language, RoundDetail, SeriesResult, TeamSide } from './types';
 
 /** What a player actually did across the run, counted from the rounds that were played. */
 export interface PlayerHighlight {
@@ -13,7 +14,7 @@ export interface PlayerHighlight {
   fourKills: number;
   aces: number;
   clutches: number;
-  bestWeapon: Weapon | null;
+  bestWeapon: ShownWeapon | null;
   bestWeaponKills: number;
   roundsPlayed: number;
 }
@@ -62,7 +63,7 @@ export function collectRunHighlights(matches: SeriesResult[], userTeamId: string
   const players = new Map<string, PlayerHighlight>();
   const moments: RunMoment[] = [];
   const totals = { rounds: 0, clutches: 0, aces: 0, openingKills: 0, headshots: 0, kills: 0 };
-  const weapons = new Map<string, Map<Weapon, number>>();
+  const weapons = new Map<string, Map<ShownWeapon, number>>();
 
   const entry = (id: string, name: string) => {
     let player = players.get(id);
@@ -93,8 +94,10 @@ export function collectRunHighlights(matches: SeriesResult[], userTeamId: string
             killer.kills += 1;
             totals.kills += 1;
             if (kill.headshot) { killer.headshots += 1; totals.headshots += 1; }
-            const byWeapon = weapons.get(kill.killerId) ?? new Map<Weapon, number>();
-            byWeapon.set(kill.weapon, (byWeapon.get(kill.weapon) ?? 0) + 1);
+            const byWeapon = weapons.get(kill.killerId) ?? new Map<ShownWeapon, number>();
+            // The gun the feed showed, so the recap says the same.
+            const gun = shownWeapon(kill, round);
+            byWeapon.set(gun, (byWeapon.get(gun) ?? 0) + 1);
             weapons.set(kill.killerId, byWeapon);
           } else {
             entry(kill.victimId, kill.victimName).deaths += 1;

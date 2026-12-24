@@ -1,0 +1,68 @@
+// src/lib/game/playerCareer/eventClose.ts
+// O que um campeonato fechado muda na carreira, numa conta só: o caixa, a moral, os fãs, o rival, a meta e a vida fora do
+// servidor. Quem fecha o campeonato e a tela que mostra "o que você leva" usam esta mesma função.
+import { entryKind, applyQualifierResult } from './qualifiers';
+import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
+import { tickLife } from './tick';
+import { checkPersonalGoal } from './personalGoals';
+import { rivalriesOf, settleRival, trackRivalries } from './rivals';
+import { celebrateResult } from './squad';
+
+export interface SettledEvent { state: PlayerCareerState; rivalLine: string | null; goalLine: string | null; notes: string[]; qualifier: boolean }
+
+export function settleEvent(career: PlayerCareerState, index: number, result: TournamentResult): SettledEvent {
+  // Passou na qualificatória: o campeonato grande entra logo depois dela no calendário.
+  const recordedOnly = applyQualifierResult(recordEventResult(career, index, result), index);
+  const entry = career.calendar?.[index];
+  const qualifier = Boolean(entry && entryKind(entry) === 'qualifier');
+  // No banco: nada de moral de título, fãs ou cansaço do jogo para você; só a frustração e o descanso.
+  const celebrated = result.benched
+    ? { ...recordedOnly, morale: Math.max(0, (recordedOnly.morale ?? 60) - 3), fatigue: Math.max(0, (recordedOnly.fatigue ?? 0) - 10) }
+    : celebrateResult(recordedOnly, qualifier ? (result.placement === 'Classificado' ? 'Semis' : 'Quartas') : result.placement, orgOf(career.orgId, career).level, {
+        mvp: Boolean(result.mvp?.you), aces: result.plays?.aces, quads: result.plays?.quads, clutches: result.plays?.clutches
+      });
+  // O rival do campeonato: enfrentou? ganhou ou perdeu dele?
+  const settled = settleRival(celebrated, index, result);
+  // O placar com cada rival, e a meta pessoal que se prova em quadra.
+  const tracked = trackRivalries(settled.state, result, celebrated.rival?.eventIndex === index ? celebrated.rival.nick : null);
+  const aimed = checkPersonalGoal(tracked.state);
+  // A vida fora do servidor anda com o campeonato: Mental, pressão, saudade e adaptação (morando fora).
+  const lifeTick = tickLife(aimed.state, result.benched ? null : result);
+  return { state: lifeTick.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: lifeTick.notes, qualifier };
+}
+
+export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }
+
+const usd = (value: number) => (value >= 1_000_000 ? `US$ ${(value / 1_000_000).toFixed(1).replace('.', ',')} mi` : value >= 10_000 ? `US$ ${Math.round(value / 1000)} mil` : `US$ ${value.toLocaleString('pt-BR')}`);
+const rating = (value: number) => value.toFixed(2).replace('.', ',');
+
+/** O que você leva deste campeonato, comparando a carreira antes e depois de fechar. */
+export function eventGains(career: PlayerCareerState, index: number, result: TournamentResult): EventGain[] {
+  const { state: after, qualifier } = settleEvent(career, index, result);
+  const gains: EventGain[] = [];
+  const add = (key: EventGain['key'], label: string, value: string, tone: EventGain['tone'] = 'plain') => gains.push({ key, label, value, tone });
+  if (qualifier) add('vaga', 'Vaga no campeonato', result.placement === 'Classificado' ? 'Conquistada' : 'Não veio', result.placement === 'Classificado' ? 'good' : 'bad');
+  else {
+    const prize = result.skipped ? 0 : prizeShare(career.calendar?.[index], result.placement, career.orgId);
+    add('premio', 'Prêmio no seu bolso', usd(prize), prize ? 'good' : 'plain');
+    const titles = [trophyCase(career).total, trophyCase(after).total];
+    add('titulos', 'Títulos na carreira', titles[1] > titles[0] ? `${titles[0]} → ${titles[1]}` : String(titles[1]), titles[1] > titles[0] ? 'good' : 'plain');
+  }
+  if (!result.benched) add('nota', 'Seu rating no campeonato', rating(result.rating), result.rating >= 1.1 ? 'good' : result.rating < 0.9 ? 'bad' : 'plain');
+  if (result.mvp && !qualifier) {
+    const mvps = result.mvp.you ? trophyCase(after).mvps : 0;
+    add('mvp', result.mvp.you ? 'MVP do campeonato' : `MVP (${result.mvp.team})`, result.mvp.you ? (mvps > 1 ? `Você, ${mvps}º da carreira` : 'Você, o primeiro') : result.mvp.nick, result.mvp.you ? 'gold' : 'plain');
+  }
+  const before = new Map(rivalriesOf(career).map((rivalry) => [rivalry.nick.toLowerCase(), rivalry]));
+  const met = rivalriesOf(after).find((rivalry) => {
+    const old = before.get(rivalry.nick.toLowerCase());
+    return rivalry.wins + rivalry.losses > (old ? old.wins + old.losses : 0);
+  });
+  if (met) {
+    const old = before.get(met.nick.toLowerCase());
+    add('rival', old ? `Contra ${met.nick}, seu rival` : `${met.nick}, novo rival`, old ? `${old.wins} a ${old.losses} → ${met.wins} a ${met.losses}` : `${met.wins} a ${met.losses}`, met.last === 'won' ? 'good' : 'bad');
+  }
+  const fans = (after.fame ?? 0) - (career.fame ?? 0);
+  if (fans) add('fas', 'Fãs', `${fans > 0 ? '+' : '−'}${Math.abs(fans).toLocaleString('pt-BR')}`, fans > 0 ? 'good' : 'bad');
+  return gains;
+}

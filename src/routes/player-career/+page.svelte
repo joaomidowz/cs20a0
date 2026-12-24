@@ -45,46 +45,50 @@
   import { careerPool, mapNotice } from '$lib/game/playerCareer/mapRotation';
   import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
-  import { LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
+  import { getDecidedMaps, LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
   import { ATTR_LABEL, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
-  import type { Player, PlayerRunStats } from '$lib/game/types';
+  import type { Player, PlayerRunStats, SeriesResult, TeamSide } from '$lib/game/types';
   import type { CampaignMajorState } from '$lib/game/campaign-major';
   import type { LiveSeriesState } from '$lib/game/online/live-series';
   import { getCurrentSideA } from '$lib/game/rounds';
-  import { MAP_NAMES } from '$lib/game/maps';
+  import { MAP_NAMES, getMapName } from '$lib/game/maps';
   import { toSeriesResult } from '$lib/game/online/live-series';
   import { createRunStats } from '$lib/game/runStats';
   import { clutchStory, logDecision, mapTarget, situationBomb, type ClutchProfile, type ReadQuality } from '$lib/game/playerCareer/decisions';
   import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
-  import { tickLife } from '$lib/game/playerCareer/tick';
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
-    marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
+    marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
   import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, roundContextOf, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
-  import { TRAIN_CAP, trainingWindowOf, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
+  import { TRAIN_CAP, trainingWindowOf, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
   import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
-  import { mapProfile } from '$lib/game/playerCareer/careerMaps';
+  import { MAP_TRAIN_CAP, mapProfile } from '$lib/game/playerCareer/careerMaps';
   import type { MapId } from '$lib/game/types';
-  import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival, settleRival, trackRivalries } from '$lib/game/playerCareer/rivals';
-  import { GOAL_MISS_MORALE, canPickGoal, checkPersonalGoal, pickGoal } from '$lib/game/playerCareer/personalGoals';
+  import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival } from '$lib/game/playerCareer/rivals';
+  import { castPlayer, coachCastLine, coachOverLine, comebackOf, mapFacts, mySideOf } from '$lib/game/playerCareer/broadcast';
+  import { eventGains, settleEvent } from '$lib/game/playerCareer/eventClose';
+  import { aggregatePlayerLines } from '$lib/game/majorAwards';
+  import LiveCast from '$lib/components/career/LiveCast.svelte';
+  import EventOver from '$lib/components/career/EventOver.svelte';
+  import { GOAL_MISS_MORALE, canPickGoal, pickGoal } from '$lib/game/playerCareer/personalGoals';
   import { SEVERITY_LABEL, pendingHappeningView, TRIGGER_LABEL, happeningSuccessChance, resolveHappening, rollHappening, type HappeningChip } from '$lib/game/playerCareer/happenings';
   import { headlineRetirements, headlineTransfers, orgIn, risingProspects, seatMovesOf } from '$lib/game/playerCareer/world';
   import { eventStarsOf } from '$lib/game/playerCareer/worldView';
-  import { orgLogoFor } from '$lib/game/visuals/licensed';
+  import { careerPhotoFor, licensedImageSrc, orgLogoFor, ownPhotoFor } from '$lib/game/visuals/licensed';
   import CareerEventStars from '$lib/components/CareerEventStars.svelte';
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { circuitReady } from '$lib/game/playerCareer/circuit';
-  import { applyQualifierResult, entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
+  import { entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
   import { freezeRanking, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking } from '$lib/game/playerCareer/playerRanking';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
@@ -97,6 +101,8 @@
   const PLACEMENT: Record<string, string> = { quarter: 'Quartas', semi: 'Semis', runnerUp: 'Vice', champion: 'Campeão' };
   /** O mesmo controle de velocidade do resto do jogo (sandbox): mesmos rótulos, mesmos delays. Padrão ULTRA. */
   const SPEED_DELAYS = { normal: 1500, fast: 650, ultra: 180, insta: 0 } as const;
+  /** O tempo a mais que o placar do mapa fica na tela quando ele acaba. */
+  const MAP_HOLD = { normal: 1600, fast: 900, ultra: 350, insta: 0 } as const;
   const SPEED_OPTIONS = [
     { value: 'normal', label: 'Normal' },
     { value: 'fast', label: 'Rápido' },
@@ -172,7 +178,7 @@
   let stageBanner: string | null = null;
   let clutch: SceneClutchMoment | null = null;
   /** O que a call deu: o round, a história e se a leitura foi a certa (e qual era). */
-  type CallResult = { text: string; won: boolean; story: string; quality?: ReadQuality; reason?: string; bestText?: string; quote?: { who: string; text: string } };
+  type CallResult = { text: string; won: boolean; story: string; quality?: ReadQuality; reason?: string; bestText?: string; quote?: { who: string; text: string }; /** O mapa e o round da call. */ at?: { map: number; round: number } };
   let lastCall: CallResult | null = null;
   let callOutcome: CallResult | null = null;
   /** O round decisivo acabou de rodar: o kill feed ainda está contando a história. */
@@ -904,6 +910,7 @@
     resolving = false;
     frozenView = null;
     pendingOutcome = null;
+    ending = null;
     lastEventReport = null;
     const mates = field.userPlayers.filter((player) => player.id !== `${me.seed}:me`);
     matesOverall = mates.length ? Math.round(mates.reduce((sum, player) => sum + (player.overall ?? 70), 0) / mates.length) : 70;
@@ -917,14 +924,24 @@
     void run();
   }
 
-  /** O campeonato corre round a round (o SeriesViewer anima cada um); para no round decisivo ou no fim. */
-  async function run() {
+  /** Quanto o round de agora fica na tela. No último do mapa o feed anda mais devagar e o placar final ainda segura. */
+  function roundPause(campaign: NonNullable<typeof live>) {
+    const series = liveUserSeriesOf(campaign);
+    const mapEnded = Boolean(series && !series.current && series.maps.length);
+    return mapEnded ? Math.round(SPEED_DELAYS[speed] * LAST_ROUND_FEED_FACTOR) + MAP_HOLD[speed] : SPEED_DELAYS[speed];
+  }
+
+  /** O campeonato corre round a round (a tela anima cada um); para no round decisivo ou no fim. */
+  async function run(wait = 0) {
     if (!live || !career || running) return;
     const token = ++runToken;
     running = true;
+    // A call automática acabou de jogar um round: ele aparece inteiro antes do próximo.
+    if (wait) await sleep(wait);
     const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: usedIds };
     while (live && !eventDone(live, liveSetup) && token === runToken) {
       const userLive = liveUserSeriesOf(live);
+      const playing = Boolean(userLive && userLive.phase !== 'finished');
       const step = stepSceneEvent(live, ctx);
       live = step.campaign;
       if (step.clutch) {
@@ -938,11 +955,14 @@
         return;
       }
       // O feed da série do usuário anda no ritmo escolhido; o resto do evento sempre corre.
-      await sleep(userLive ? SPEED_DELAYS[speed] : 25);
+      await sleep(playing && live ? roundPause(live) : 25);
     }
-    if (token === runToken) { clutch = null; persistLive(); }
+    // Pausou e voltou no meio da espera: quem manda é a corrida nova.
+    if (token !== runToken) return;
+    clutch = null;
+    persistLive();
     running = false;
-    if (token === runToken && live && liveSetup.swissOnly && eventDone(live, liveSetup)) advanceStage();
+    if (live && liveSetup.swissOnly && eventDone(live, liveSetup)) advanceStage();
   }
 
   /** Stage 1/2 do Major acabou: 3 vitórias leva ao próximo stage; 3 derrotas encerra o Major. */
@@ -993,16 +1013,17 @@
     const story = clutchStory(outcome.profile, alternative, outcome.won, outcome.kills, outcome);
     usedIds = [...usedIds, clutch.situation.id];
     persistUsedIds();
+    const at = { map: clutch.mapIndex, round: clutch.roundNumber };
     clutch = null;
     persistLive();
     if (auto) {
       // Call no seu estilo: o resultado vira o chip da última call e o campeonato segue sem parar.
-      lastCall = { text: alternative, won: outcome.won, story, ...read };
-      void run();
+      lastCall = { text: alternative, won: outcome.won, story, ...read, at };
+      void run(roundPause(live));
       return;
     }
     resolving = true;
-    pendingOutcome = { text: alternative, won: outcome.won, story, ...read };
+    pendingOutcome = { text: alternative, won: outcome.won, story, ...read, at };
     // O viewer avisa quando o kill feed do round terminou (onRoundResolved); isto é só a rede de segurança.
     resolveFallback = window.setTimeout(showOutcome, Math.round(SPEED_DELAYS.normal * LAST_ROUND_FEED_FACTOR) + 2500);
   }
@@ -1082,28 +1103,14 @@
       stats: outcome.stats,
       players: outcome.players
     };
-    // Passou na qualificatória: o campeonato grande entra logo depois dela no calendário.
-    const recordedOnly = applyQualifierResult(recordEventResult(career, index, result), index);
+    // Caixa, moral, fãs, rival, meta e vida: a mesma conta que a tela do fim mostrou (eventClose.ts).
     const entry = career.calendar?.[index];
-    const qualifier = Boolean(entry && entryKind(entry) === 'qualifier');
+    const { state: recorded, rivalLine, goalLine, notes, qualifier } = settleEvent(career, index, result);
     if (entry && qualifier) stageBanner = result.placement === 'Classificado' ? `Classificado: o ${qualifierTargetName(career, entry)} entrou no seu calendário.` : `Ficou na qualificatória do ${qualifierTargetName(career, entry)}.`;
-    // No banco: nada de moral de título, fãs ou cansaço do jogo para você; só a frustração e o descanso.
-    const celebrated = result.benched
-      ? { ...recordedOnly, morale: Math.max(0, (recordedOnly.morale ?? 60) - 3), fatigue: Math.max(0, (recordedOnly.fatigue ?? 0) - 10) }
-      : celebrateResult(recordedOnly, qualifier ? (result.placement === 'Classificado' ? 'Semis' : 'Quartas') : result.placement, orgOf(career.orgId, career).level, {
-          mvp: Boolean(result.mvp?.you), aces: result.plays?.aces, quads: result.plays?.quads, clutches: result.plays?.clutches
-        });
-    // O rival do campeonato: enfrentou? ganhou ou perdeu dele?
-    const settled = settleRival(celebrated, index, result);
-    // A vida fora do servidor anda com o campeonato: Mental, pressão, saudade e adaptação (morando fora).
-    // O placar com cada rival, e a meta pessoal que se prova em quadra.
-    const tracked = trackRivalries(settled.state, result, celebrated.rival?.eventIndex === index ? celebrated.rival.nick : null);
-    const aimed = checkPersonalGoal(tracked.state);
-    const lifeTick = tickLife(aimed.state, result.benched ? null : result);
-    const recorded = lifeTick.state;
-    if (lifeTick.notes.length) notify(`${recorded.seed}:me`, 'Fora do servidor:', lifeTick.notes.join(' '), 'neutral');
-    if (lastEventReport) lastEventReport = { ...lastEventReport, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line };
+    if (notes.length) notify(`${recorded.seed}:me`, 'Fora do servidor:', notes.join(' '), 'neutral');
+    lastEventReport = { ...lastEventReport, rivalLine, goalLine };
     live = null;
+    ending = null;
     liveArc = null;
     clutch = null;
     callOutcome = null;
@@ -1145,6 +1152,8 @@
 
   function closeEvent() {
     if (!career || !live || !liveOver) return;
+    // A tela do fim já fez a conta: fecha com ela, para o que você leu ser o que entra na carreira.
+    if (ending?.outcome) { finalizeEvent(liveIndex, ending.outcome); return; }
     // Você saiu (ou o campeonato acabou): o resto roda sem tela para fechar campeão, MVP e chave.
     const done = live.finished ? live : finishSceneEvent(live);
     finalizeEvent(liveIndex, sceneEventResult(career, liveIndex, done, liveStage, stageCarry));
@@ -1219,6 +1228,8 @@
     const sideB = (sideA ? (sideA === 'ct' ? 't' : 'ct') : null) as 'ct' | 't' | null;
     // Na ordem do SeriesViewer (time A à esquerda), pra tudo ficar alinhado com o placar dele.
     return {
+      /** Round que decide alguma coisa agora: prorrogação ou alguém a um round do mapa. */
+      pressing: overtime || myScore === 12 || theirScore === 12,
       left: { side: sideA, money: state.teams.a.money },
       right: { side: sideB, money: state.teams.b.money },
       mySide,
@@ -1474,13 +1485,111 @@
   $: viewerActiveMap = frozenView ? frozenView.map : liveUserSeries ? (liveUserSeries.current ? liveUserSeries.current.index : Math.max(0, liveUserSeries.maps.length - 1)) : 0;
   $: viewerRounds = frozenView ? frozenView.round : liveUserSeries?.current ? liveUserSeries.current.state.rounds.length : liveUserSeries?.maps.at(-1)?.rounds.length ?? 0;
   $: viewerFinished = frozenView ? false : liveUserSeries?.phase === 'finished';
-  /** O resultado da call só cabe dentro do viewer enquanto o mapa está ao vivo; fora disso vai embaixo dele. Na partida
-   *  em uma tela o mapa não sai do lugar quando a série acaba, então o resultado continua dentro. */
-  $: outcomeOutside = Boolean(callOutcome && ((viewerFinished && !liveFixed) || !viewerSeries));
-  /** O fim do campeonato na partida em uma tela: entra no palco, depois que você leu a sua última call. */
-  /** Celular: a fase de agora numa linha. A caminhada inteira fica em Tabela e chave. */
+  /** O resultado da call só cabe dentro do viewer enquanto o mapa está ao vivo; fora disso vai embaixo dele. */
+  $: outcomeOutside = Boolean(callOutcome && (viewerFinished || !viewerSeries));
+  /** A fase de agora numa linha. A caminhada inteira fica em Tabela e chave. */
   $: stepNow = bracketPath.find((step) => step.status === 'live') ?? bracketPath.filter((step) => step.status === 'won' || step.status === 'lost').at(-1) ?? null;
+  /** O fim do campeonato na partida em uma tela: entra depois que você leu a sua última call. */
   $: overInside = Boolean(liveFixed && over && !callOutcome && !resolving && !clutch);
+
+  // A partida em uma tela é uma transmissão (LiveCast): quem joga dos dois lados, o dinheiro na hora da call e o recado
+  // da linha debaixo do mapa.
+  $: castTeams = career && live && liveFixed && liveUserSeries ? castTeamsOf(career, liveUserSeries, live.userTeamId) : null;
+  $: castBoard = board && castTeams ? { side: board.mySide, ours: board[castTeams.mine === 'a' ? 'left' : 'right'].money, theirs: board[castTeams.mine === 'a' ? 'right' : 'left'].money } : null;
+  $: castLine = castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
+  function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string) {
+    const mine: TeamSide = series.config.teamA.id === userTeamId ? 'a' : 'b';
+    const faces = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).slice(0, 5).map((player) => {
+      const me = player.id === `${state.seed}:me`;
+      const photo = me ? ownPhotoFor(player.nickname) : careerPhotoFor(player);
+      return castPlayer(player, photo ? licensedImageSrc(photo) : null, me);
+    });
+    const foe = mine === 'a' ? series.config.teamB : series.config.teamA;
+    return {
+      mine,
+      us: { id: userTeamId, crest: state.orgId, name: orgOf(state.orgId).name, players: faces(mine) },
+      them: { id: foe.id, crest: foe.id, name: foe.name, players: faces(mine === 'a' ? 'b' : 'a') }
+    };
+  }
+  /** Um recado por vez, do que acabou de acontecer para o que é só leitura do jogo. */
+  function castLineOf(mine: TeamSide, series: SeriesResult, mapIndex: number, round: number, money: typeof castBoard, call: typeof lastCall, rolling: boolean, banner: string | null): { who: string | null; text: string; tone?: 'good' | 'bad' } | null {
+    if (rolling) return { who: null, text: 'Round decisivo rodando em velocidade normal.' };
+    if (!money && call?.at && call.at.map === mapIndex && round - call.at.round <= 3) return { who: null, text: `Sua call: ${call.text}. Round ${call.won ? 'ganho' : 'perdido'}${call.quality ? `, ${QUALITY_LABEL[call.quality].toLowerCase()}` : ''}.`, tone: call.won ? 'good' : 'bad' };
+    if (!money && banner && (live?.engine.rounds.length ?? 0) <= 1 && round <= 6) return { who: null, text: banner, tone: 'good' };
+    if (!help.tips || !coachView) return null;
+    const details = (series.maps[mapIndex]?.details ?? []).filter(Boolean);
+    const now = details.find((detail) => detail.number === round);
+    const over = Boolean(series.maps[mapIndex]?.winnerId);
+    const text = coachCastLine({ details, committed: money || over ? round : Math.max(0, round - 1), mine, side: money?.side ?? (now ? mySideOf(now, mine) : null), money, over });
+    return text ? { who: coachView.name, text } : null;
+  }
+
+  /** O fim do campeonato (EventOver). A conta do que você leva é a mesma do fechamento, e o fechamento usa este resultado. */
+  let ending: { outcome: SceneEventOutcome | null; view: ReturnType<typeof endingOf> } | null = null;
+  let endingDue = false;
+  $: if (overInside && !running && !ending && !endingDue) {
+    endingDue = true;
+    window.setTimeout(() => {
+      endingDue = false;
+      if (!career || !live || !overInside || running || ending) return;
+      let outcome: SceneEventOutcome | null = null;
+      try {
+        // Você saiu antes do fim: o resto roda numa cópia montada do save, o campeonato da tela não muda.
+        const done = live.finished ? live : finishSceneEvent(startSceneEvent(career, liveIndex, serializeSceneEvent(live), liveStage, liveArc ?? undefined).campaign);
+        outcome = sceneEventResult(career, liveIndex, done, liveStage, stageCarry);
+      } catch (error) {
+        console.error('[carreira] não fechou o campeonato para a tela do fim', error);
+      }
+      ending = { outcome, view: endingOf(career, live, outcome) };
+    }, 30);
+  }
+  const STOPPED: Record<string, string> = { Vice: 'Vocês pararam na final', Semis: 'Vocês pararam na semifinal', Quartas: 'Vocês pararam nas quartas', 'Fase suíça': 'Vocês pararam na fase suíça', 'Stage 1': 'Vocês pararam no Stage 1', 'Stage 2': 'Vocês pararam no Stage 2' };
+  function endingOf(state: PlayerCareerState, event: NonNullable<typeof live>, outcome: SceneEventOutcome | null) {
+    const entry = state.calendar?.[liveIndex];
+    const result = outcome?.result ?? null;
+    const qualifier = Boolean(entry && entryKind(entry) === 'qualifier');
+    const champion = Boolean(event.finished && event.run.champion);
+    const mood: 'title' | 'pass' | 'out' = qualifier ? (result ? result.placement === 'Classificado' : champion) ? 'pass' : 'out' : champion ? 'title' : 'out';
+    const last = lastUserSeriesOf(event);
+    const teams = last ? castTeamsOf(state, last, event.userTeamId) : null;
+    const series = last ? toSeriesResult(last) : null;
+    const mine = teams?.mine ?? 'a';
+    const other: TeamSide = mine === 'a' ? 'b' : 'a';
+    const lines = series ? aggregatePlayerLines([series]) : [];
+    const statsOf = (teamId: string, players: ReturnType<typeof castPlayer>[]) => lines.filter((line) => line.teamId === teamId).map((line) => {
+      const face = players.find((player) => player.id === line.playerId);
+      return { id: line.playerId, nick: line.name, photo: face?.photo ?? null, me: Boolean(face?.me), kills: line.kills, deaths: line.deaths, assists: line.assists ?? 0, adr: line.adr ?? 0, kast: line.kast ?? 0, rating: line.rating };
+    }).sort((a, b) => b.rating - a.rating);
+    const steps = getDecidedMaps(series ?? { maps: [], veto: [] });
+    const maps = (series?.maps ?? []).map((map) => {
+      const step = steps.find((item) => item.mapId === map.mapId);
+      const pick = !series?.veto?.length || !step ? '' : step.action === 'decider' ? 'Decisivo' : step.teamId === event.userTeamId ? 'Pick de vocês' : 'Pick deles';
+      return { mapId: map.mapId, us: mine === 'a' ? map.scoreA : map.scoreB, them: mine === 'a' ? map.scoreB : map.scoreA, note: [pick, map.rounds.length > 24 ? 'prorrogação' : ''].filter(Boolean).join(', ') };
+    });
+    const turned = (series?.maps ?? []).map((map) => ({ map, from: comebackOf(map.rounds, mine) })).find((item) => item.from);
+    const facts = (series?.maps ?? []).map((map) => mapFacts((map.details ?? []).filter(Boolean), map.rounds.length, mine));
+    const sum = (key: 'pistols' | 'opening'): [number, number] => [facts.reduce((total, fact) => total + fact[key][0], 0), facts.reduce((total, fact) => total + fact[key][1], 0)];
+    const more = Boolean(state.calendar?.some((item) => item.index > liveIndex && item.status === 'UPCOMING'));
+    const advice = help.tips && coachView ? coachOverLine({
+      maps: maps.map((map) => ({ name: getMapName(map.mapId), us: map.us, them: map.them, trainable: Boolean(more && map.mapId && pool.maps.includes(map.mapId) && (state.mapTraining?.[map.mapId] ?? 0) < MAP_TRAIN_CAP) })),
+      pistols: sum('pistols'), opening: sum('opening')
+    }) : null;
+    return {
+      mood,
+      headline: mood === 'title' ? 'Título de vocês' : mood === 'pass' ? 'Vaga conquistada' : qualifier ? 'A vaga não veio' : STOPPED[result?.placement ?? placementLabel(event.run.placement)] ?? 'Fim de campeonato',
+      title: eventName(entry?.name ?? 'Campeonato'),
+      story: turned?.from ? `${getMapName(turned.map.mapId)}: de ${turned.from[0]}-${turned.from[1]} para ${turned.map[mine === 'a' ? 'scoreA' : 'scoreB']}-${turned.map[other === 'a' ? 'scoreA' : 'scoreB']}` : null,
+      trophy: mood === 'title' && entry?.tier ? trophyArt('title', entry.tier, entry.name) : null,
+      us: { crest: state.orgId, name: orgOf(state.orgId).name, score: series ? (mine === 'a' ? series.scoreA : series.scoreB) : 0, stats: series ? statsOf(event.userTeamId, teams?.us.players ?? []) : [] },
+      them: { crest: teams?.them.crest ?? '', name: teams?.them.name ?? '', score: series ? (mine === 'a' ? series.scoreB : series.scoreA) : 0, stats: series && teams ? statsOf(teams.them.id, teams.them.players) : [] },
+      players: teams?.us.players ?? [],
+      mvpNick: result?.mvp && (result.mvp.you || result.mvp.team === orgOf(state.orgId).name) ? result.mvp.nick : null,
+      seriesLabel: `${stepNow?.label ?? 'Última série'}${series ? ` MD${series.bestOf}` : ''}`,
+      maps,
+      gains: result ? eventGains(state, liveIndex, result) : [],
+      coach: advice && coachView ? { name: coachView.name, text: advice } : null
+    };
+  }
   $: totalTitles = career?.history.reduce((sum, logEntry) => sum + logEntry.titles, 0) ?? 0;
   $: langFit = career ? myLanguageFit(career) : null;
   $: clutchCtx = live && clutch ? roundContextOf(live, clutch.series) : null;
@@ -2185,10 +2294,89 @@
           {#if !livePhone}<button class="outcome-btn" on:click={continueAfterCall}>Continuar</button>{/if}
         </section>
       {/if}{/snippet}
+      {#snippet callPanel()}{#if clutch && board}
+          <section class="clutch" use:scrollToPanel aria-label="Round decisivo">
+            {#if !liveFixed}
+            <div class="board" aria-label="Situação do round">
+              <span class="side-cell left"><b class="side side-{board.left.side}">{sideLabel(board.left.side)}</b><span class="money">{money(board.left.money)}</span></span>
+              <span class="label">R{clutch.roundNumber} · {board.mapName} · {board.stakes}</span>
+              <span class="side-cell right"><span class="money">{money(board.right.money)}</span><b class="side side-{board.right.side}">{sideLabel(board.right.side)}</b></span>
+            </div>
+            {/if}
+            <div class="clutch-q">
+              <p class="eyebrow">Sua call{#if liveFixed && board.pressing}{` · ${board.stakes}`}{/if}{#if clutchMoment}{' · '} <span class="moment" class:planted={clutchMoment.planted}>{clutchMoment.text}</span>{/if}</p>
+              <h2 class="display">{clutch.situation.text}</h2>
+              <p class="clutch-ctx" class:hints-only={!clutchCtx || liveFixed}>
+                {#if clutchCtx && !liveFixed}
+                  <span>Placar <b>{clutchCtx.us}-{clutchCtx.them}</b></span>
+                  {#if clutchCtx.winStreak >= 2}<span class="up">{clutchCtx.winStreak} rounds seguidos a favor</span>{:else if clutchCtx.lossStreak >= 2}<span class="down">{clutchCtx.lossStreak} rounds seguidos perdidos</span>{/if}
+                  {#if clutchCtx.money !== null && clutchCtx.money < 2400}<span class="down">vocês no eco</span>{/if}
+                  {#if clutchCtx.theirMoney !== null && clutchCtx.theirMoney < 2400}<span class="up">eles no eco</span>{/if}
+                {/if}
+                <button type="button" class="hints-btn" aria-expanded={callHints} aria-controls="clutch-calls" on:click={() => (callHints = !callHints)}>{callHints ? 'Esconder dicas' : livePhone ? 'Ver dicas' : 'Quando cada uma é certa'}</button>
+              </p>
+            </div>
+            <div class="calls" class:hints-open={callHints} id="clutch-calls">
+              {#each clutch.situation.alternatives as alternative, index}
+                <button class="call" on:click={() => pick(index as 0 | 1 | 2)} title={RISK[alternative.profile].hint}>
+                  <span class="risk risk-{alternative.profile}">{RISK[alternative.profile].label}</span>
+                  <b>{alternative.text}</b>
+                  <span class="risk-hint">{RISK[alternative.profile].hint}</span>
+                </button>
+              {/each}
+            </div>
+            {#if !livePhone}
+            <div class="clutch-foot">
+              {#if !liveFixed}
+                <label class="auto">
+                  <input type="checkbox" bind:checked={autoCall} />
+                  <span>Nas próximas, decidir no meu estilo <b>({RISK[autoProfile].label})</b></span>
+                </label>
+              {/if}
+              <button class="link-btn" on:click={skipClutch}>Pular e deixar o time decidir</button>
+            </div>
+            {/if}
+          </section>
+      {/if}{/snippet}
+      {#snippet cast()}
+        {#if ending && over}
+          <EventOver {...ending.view} cta={livePhone ? null : over.cta} />
+        {:else if castTeams && viewerSeries}
+          {#key viewerSeries.id}
+            <LiveCast
+              series={viewerSeries}
+              mine={castTeams.mine}
+              us={castTeams.us}
+              them={castTeams.them}
+              activeMap={viewerActiveMap}
+              visibleRounds={viewerRounds}
+              finished={viewerFinished}
+              delay={resolving ? SPEED_DELAYS.normal : SPEED_DELAYS[speed]}
+              board={castBoard}
+              decisionOpen={Boolean((clutch && board) || callOutcome)}
+              feedOff={Boolean(callOutcome)}
+              line={castLine}
+              onTeam={(side) => openOpponent(side === 'us' ? career?.orgId ?? '' : castTeams?.them.crest ?? '')}
+              onRoundResolved={onViewerRoundResolved}
+            >
+              {#snippet decision()}{#if clutch && board}{@render callPanel()}{:else}{@render callResult()}{/if}{/snippet}
+              {#snippet controls()}
+                <label class="auto cast-auto">
+                  <input type="checkbox" bind:checked={autoCall} />
+                  <span>Nas próximas, decidir no meu estilo <b>({RISK[autoProfile].label})</b></span>
+                </label>
+                {#if castLine?.who}<button type="button" class="link-btn cast-tips" on:click={toggleTips}>Desligar dicas</button>{/if}
+              {/snippet}
+            </LiveCast>
+          {/key}
+        {:else}
+          <section class="cx-panel live-wait"><p class="chip-note">Chave correndo…</p></section>
+        {/if}
+      {/snippet}
       {#snippet match()}
         {#if career && live && viewerSeries && liveUserSeries}
           <div class="fire-frame" class:hot={hardGame} class:champion={liveChampion}>
-          {#if liveChampion && !liveFixed}<span class="fire-banner">Campeão · {career.calendar?.[liveIndex]?.name}</span>{/if}
+          {#if liveChampion}<span class="fire-banner">Campeão · {career.calendar?.[liveIndex]?.name}</span>{/if}
           {#key liveUserSeries.config.id}
             <SeriesViewer
               series={viewerSeries}
@@ -2205,66 +2393,19 @@
               phaseLabel={`${career.calendar?.[liveIndex]?.name ?? 'Campeonato'} · MD${viewerSeries.bestOf}`}
               labels={VIEWER_LABELS}
               onRoundResolved={onViewerRoundResolved}
-              decisionOpen={Boolean((clutch && board) || (callOutcome && !outcomeOutside) || overInside)}
+              decisionOpen={Boolean((clutch && board) || (callOutcome && !outcomeOutside))}
               language="pt-BR"
-              fixed={liveFixed}
             >
               <svelte:fragment slot="decision">
                 {#if clutch && board}
-                  <section class="clutch" use:scrollToPanel aria-label="Round decisivo">
-                    <div class="board" aria-label="Situação do round">
-                      <span class="side-cell left"><b class="side side-{board.left.side}">{sideLabel(board.left.side)}</b><span class="money">{money(board.left.money)}</span></span>
-                      <span class="label">R{clutch.roundNumber} · {board.mapName} · {board.stakes}</span>
-                      <span class="side-cell right"><span class="money">{money(board.right.money)}</span><b class="side side-{board.right.side}">{sideLabel(board.right.side)}</b></span>
-                    </div>
-                    <div class="clutch-q">
-                      <p class="eyebrow">Sua call {#if clutchMoment}· <span class="moment" class:planted={clutchMoment.planted}>{clutchMoment.text}</span>{/if}</p>
-                      <h2 class="display">{clutch.situation.text}</h2>
-                      <p class="clutch-ctx" class:hints-only={!clutchCtx}>
-                        {#if clutchCtx}
-                          <span>Placar <b>{clutchCtx.us}-{clutchCtx.them}</b></span>
-                          {#if clutchCtx.winStreak >= 2}<span class="up">{clutchCtx.winStreak} rounds seguidos a favor</span>{:else if clutchCtx.lossStreak >= 2}<span class="down">{clutchCtx.lossStreak} rounds seguidos perdidos</span>{/if}
-                          {#if clutchCtx.money !== null && clutchCtx.money < 2400}<span class="down">vocês no eco</span>{/if}
-                          {#if clutchCtx.theirMoney !== null && clutchCtx.theirMoney < 2400}<span class="up">eles no eco</span>{/if}
-                        {/if}
-                        <button type="button" class="hints-btn" aria-expanded={callHints} aria-controls="clutch-calls" on:click={() => (callHints = !callHints)}>{callHints ? 'Esconder dicas' : livePhone ? 'Ver dicas' : 'Quando cada uma é certa'}</button>
-                      </p>
-                    </div>
-                    <div class="calls" class:hints-open={callHints} id="clutch-calls">
-                      {#each clutch.situation.alternatives as alternative, index}
-                        <button class="call" on:click={() => pick(index as 0 | 1 | 2)} title={RISK[alternative.profile].hint}>
-                          <span class="risk risk-{alternative.profile}">{RISK[alternative.profile].label}</span>
-                          <b>{alternative.text}</b>
-                          <span class="risk-hint">{RISK[alternative.profile].hint}</span>
-                        </button>
-                      {/each}
-                    </div>
-                    {#if !livePhone}
-                    <div class="clutch-foot">
-                      {#if !liveDesk}
-                        <label class="auto">
-                          <input type="checkbox" bind:checked={autoCall} />
-                          <span>Nas próximas, decidir no meu estilo <b>({RISK[autoProfile].label})</b></span>
-                        </label>
-                      {/if}
-                      <button class="link-btn" on:click={skipClutch}>Pular e deixar o time decidir</button>
-                    </div>
-                    {/if}
-                  </section>
+                  {@render callPanel()}
                 {:else if callOutcome && !outcomeOutside}
                   {@render callResult()}
-                {:else if overInside && over}
-                  <div class="live-end"><HubNext {...over} cta={livePhone ? null : over.cta} alt={livePhone ? null : over.alt} dock={false} /></div>
                 {/if}
               </svelte:fragment>
             </SeriesViewer>
           {/key}
           </div>
-        {:else if liveFixed}
-          <!-- Entre uma série e outra o painel continua do mesmo tamanho. -->
-          <section class="cx-panel live-wait">
-            {#if callOutcome}{@render callResult()}{:else if overInside && over}<div class="live-end"><HubNext {...over} cta={livePhone ? null : over.cta} alt={livePhone ? null : over.alt} dock={false} /></div>{:else}<p class="chip-note">Chave correndo…</p>{/if}
-          </section>
         {:else if !liveOver}
           <p class="chip-note">Chave correndo…</p>
         {/if}
@@ -2313,63 +2454,43 @@
       {:else if liveDesk && live}
         <div class="live-desk">
           <div class="live-bar">
-            <span class="live-badge" class:over={Boolean(over)}>{#if over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
+            <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
             <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
+            {#if stepNow}<span class="live-step">{stepNow.label}{viewerSeries ? ` MD${viewerSeries.bestOf}` : ''}</span>{/if}
             <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
             {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
             {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
-            {#if !over}
+            {#if !ending}
               <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
               <!-- Um lugar só para Pausar e Continuar: na decisão ele fica apagado, os vizinhos não andam. -->
-              {#if !running && !clutch && !callOutcome && !resolving}
+              {#if !running && !clutch && !callOutcome && !resolving && !over}
                 <button class="cta inline live-go" on:click={() => void run()}>{lastCall ? 'Continuar' : 'Jogar'}</button>
               {:else}
                 <button class="secondary-btn live-go" disabled={!running} on:click={pauseRun}>Pausar</button>
               {/if}
-              <button class="secondary-btn" on:click={simulateRest}>Simular o resto</button>
+              <button class="secondary-btn" disabled={Boolean(over)} on:click={simulateRest}>Simular o resto</button>
             {/if}
           </div>
-          <div class="live-cols">
-            {@render you()}
-            <div class="live-mid">{@render match()}</div>
-            <aside class="live-side" aria-label="Sua caminhada e sua call">
-              <section class="cx-panel live-walk">
-                {@render walk()}
-                {#if stageBanner}<p class="stage-banner" role="status">{stageBanner}</p>{/if}
-              </section>
-              <section class="cx-panel live-call" aria-label="Sua call">
-                {#if resolving}
-                  <p class="last-call resolving" role="status">Round decisivo rodando em velocidade normal…</p>
-                {:else if lastCall}
-                  <p class="last-call" class:won={lastCall.won}>Sua call: {lastCall.text} · round {lastCall.won ? 'ganho' : 'perdido'}{lastCall.quality ? ` · ${QUALITY_LABEL[lastCall.quality].toLowerCase()}` : ''}</p>
-                {/if}
-                <label class="auto">
-                  <input type="checkbox" bind:checked={autoCall} />
-                  <span>Nas próximas, decidir no meu estilo <b>({RISK[autoProfile].label})</b></span>
-                </label>
-              </section>
-            </aside>
-          </div>
+          <div class="live-mid">{@render cast()}</div>
         </div>
         {@render deskDialogs()}
       {:else if livePhone && live}
         <div class="fone-live">
           <div class="fone-bar">
-            <span class="live-badge" class:over={Boolean(over)}>{#if over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
+            <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
             <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
             {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>Chave</button>{/if}
           </div>
           <!-- Uma linha de altura marcada para tudo o que é recado: nada empurra a partida. -->
-          <p class="fone-now" class:good={Boolean(stageBanner)} role="status">
-            {#if stageBanner}{stageBanner}
-            {:else if resolving}Round decisivo rodando em velocidade normal…
-            {:else if !over && !running && !clutch && !callOutcome}Partida parada. Toque no play para seguir.
+          <p class="fone-now" class:good={!ending && castLine?.tone === 'good'} class:lost={!ending && castLine?.tone === 'bad'} role="status">
+            {#if !over && !running && !clutch && !callOutcome && !resolving}<span class="said">Partida parada. Toque no play para seguir.</span>
+            {:else if castLine && !ending}<span class="said">{#if castLine.who}<b>{castLine.who}:</b>{' '}{/if}{castLine.text}</span>
             {:else if stepNow}<span><b>{stepNow.label}</b> {stepNow.opponent ? `vs ${stepNow.opponent}` : ''}</span><span class:good={stepNow.status === 'won'} class:bad={stepNow.status === 'lost'}>{stepNow.status === 'won' ? `Venceu ${stepNow.score}` : stepNow.status === 'lost' ? `Perdeu ${stepNow.score}` : `Agora ${stepNow.score}`}</span>
             {/if}
           </p>
-          <div class="live-mid">{@render match()}</div>
+          <div class="live-mid">{@render cast()}</div>
           <div class="fone-foot">
-            {#if over && overInside && over.cta}
+            {#if ending && over?.cta}
               <button class="cta" on:click={over.cta.run}>{over.cta.label}</button>
               {#if over.alt}<button class="secondary-btn" on:click={over.alt.run}>{over.alt.label}</button>{/if}
             {:else if callOutcome}
@@ -2382,12 +2503,12 @@
               <button class="secondary-btn fone-skip" on:click={skipClutch}>Deixar o time decidir</button>
             {:else}
               <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
-              {#if !running && !resolving}
+              {#if !running && !resolving && !over}
                 <button class="cta fone-go" aria-label={lastCall ? 'Continuar' : 'Jogar'} on:click={() => void run()}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg></button>
               {:else}
                 <button class="secondary-btn fone-go" aria-label="Pausar" disabled={!running} on:click={pauseRun}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg></button>
               {/if}
-              <button class="secondary-btn fone-sim" on:click={simulateRest}>Simular o resto</button>
+              <button class="secondary-btn fone-sim" disabled={Boolean(over)} on:click={simulateRest}>Simular o resto</button>
             {/if}
           </div>
         </div>
@@ -3545,44 +3666,33 @@
   .live-bar .live-go { width: 124px; padding: 0; font-size: 14px; letter-spacing: .04em; }
   .live-bar :global(.segmented-control) { padding: 1px; }
   .live-bar :global(.segmented-control button) { min-width: 66px; min-height: 32px; padding: 0 8px; }
-  .live-cols { display: grid; flex: 1 1 0; grid-template-columns: 300px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 12px; min-height: 0; }
-  .live-cols .self { display: flex; flex-direction: column; min-height: 0; }
-  .live-cols .self > :global(.you) { flex: 0 1 720px; min-height: 0; }
-  .live-mid { min-width: 0; min-height: 0; }
-  .live-mid .fire-frame { height: 100%; grid-template-rows: minmax(0, 1fr); }
+  .live-mid { flex: 1 1 0; min-width: 0; min-height: 0; }
+  .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }
+  /* Linha do coach: a escolha automática e o desligar ficam sempre no mesmo canto. */
+  .cast-auto { flex: none; min-height: 32px; margin-left: auto; font-size: 13px; white-space: nowrap; }
+  .cast-auto input { width: 18px; height: 18px; }
+  .cast-tips { flex: none; min-height: 32px; padding: 0 4px; font-size: 12px; }
   .live-wait { display: grid; align-items: center; justify-items: center; height: 100%; padding: 16px; }
   .live-wait > * { width: 100%; }
   .live-wait > .chip-note { width: auto; }
-  .live-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
-  .live-walk { display: flex; flex: 0 1 auto; flex-direction: column; gap: 8px; min-height: 0; padding: 8px; overflow-y: auto; }
-  .live-walk .path { grid-auto-flow: row; }
-  .live-walk .step { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 10px; }
-  .live-walk .step-opp { grid-column: 1 / -1; grid-row: 2; }
-  .live-walk .step-state { font-size: 12px; line-height: 1; }
-  .live-walk .stage-banner { padding: 8px 10px; font-size: 13px; line-height: 1.35; }
-  .live-call { display: grid; flex: none; margin-top: auto; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; height: 132px; padding: 10px 12px 6px; }
-  .live-call .last-call { grid-row: 1; overflow-y: auto; font-size: 13px; letter-spacing: .02em; }
-  .live-call .last-call.won { color: var(--accent); }
-  .live-call .auto { grid-row: 2; min-height: 36px; font-size: 13px; line-height: 1.25; }
 
-  /* O palco (SeriesViewer) mede a si mesmo: a decisão e o resultado enchem a altura que existir. */
+  /* O mapa (LiveCast) mede a si mesmo: a decisão e o resultado enchem a altura que existir. */
   @keyframes lance-in { from { opacity: 0; } }
-  .in-match .clutch { animation: lance-in 200ms ease-out; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: clamp(6px, 2.4cqh, 14px); min-height: 100%; margin: 0; padding: clamp(8px, 3cqh, 18px) clamp(10px, 3cqh, 18px); }
-  .in-match .board { padding-bottom: clamp(5px, 2cqh, 12px); }
+  .in-match .clutch { animation: lance-in 200ms ease-out; grid-template-rows: minmax(0, 1fr) auto auto; gap: clamp(6px, 2.4cqh, 14px); min-height: 100%; margin: 0; padding: clamp(8px, 3cqh, 18px) clamp(10px, 3cqh, 18px); border: 0; background: none; }
   .in-match .clutch-q { align-self: center; text-align: center; }
   .in-match .clutch-q .eyebrow { margin-bottom: clamp(2px, 1.4cqh, 8px); }
   .in-match .clutch-q h2 { font-size: clamp(22px, 9cqh, 56px); }
   .in-match .clutch-ctx { justify-content: center; margin-top: clamp(3px, 1.4cqh, 8px); }
-  .in-match .call { min-height: clamp(0px, 26cqh, 168px); gap: clamp(4px, 1.6cqh, 10px); padding: clamp(7px, 2.6cqh, 16px); }
+  .in-match .clutch, .in-match .outcome { --muted: #b3bdc4; --text: #edf2f3; --surface: #101418; --surface-2: #161b20; color: #edf2f3; }
+  .in-match .call { background: rgb(16 20 24 / .94); min-height: clamp(0px, 24cqh, 150px); gap: clamp(4px, 1.6cqh, 10px); padding: clamp(7px, 2.6cqh, 16px); }
   .in-match .call b { font-size: clamp(18px, 4.6cqh, 28px); }
   .in-match .call:hover { transform: none; }
   .in-match .clutch-foot { justify-content: flex-end; }
   .in-match .clutch-foot .link-btn { min-height: clamp(24px, 6cqh, 36px); }
-  .in-match .outcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: clamp(5px, 2cqh, 12px); min-height: 100%; margin: 0; padding: clamp(8px, 3.4cqh, 22px) clamp(12px, 3.4cqh, 24px); }
+  .in-match .outcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: clamp(5px, 2cqh, 12px); justify-content: center; min-height: 100%; margin: 0; padding: clamp(8px, 3.4cqh, 22px) clamp(12px, 3.4cqh, 24px); border: 0; background: none; }
   .in-match .outcome-line { font-size: clamp(30px, 12cqh, 72px); }
   .in-match .outcome-quote { margin: 0; }
-  .in-match .outcome-btn { flex: none; margin-top: auto; min-height: clamp(34px, 9cqh, 48px); }
-  .live-end { display: grid; align-items: center; height: 100%; }
+  .in-match .outcome-btn { flex: none; margin-top: clamp(4px, 5cqh, 34px); background: #101418; min-height: clamp(34px, 9cqh, 48px); }
   @container lance (max-height: 339px) {
     .in-match .risk { padding: 3px 7px; font-size: 11px; }
     .in-match .risk-hint { font-size: 12px; line-height: 1.25; }
@@ -3595,7 +3705,6 @@
     .in-match .clutch-ctx.hints-only { display: flex; }
   }
   @media (max-width: 1499px) {
-    .live-cols { grid-template-columns: 236px minmax(0, 1fr) 236px; gap: 8px; }
     .live-bar { gap: 10px; }
     .live-bar strong { font-size: 18px; }
     .live-bar .secondary-btn { padding-inline: 12px; }
@@ -3606,14 +3715,6 @@
     .in-match .central { height: calc(100dvh - 14px); }
     .live-desk { gap: 8px; }
     .live-bar { height: 44px; }
-    .live-side { gap: 8px; }
-    .live-walk { padding: 6px; }
-    .live-walk .path { gap: 4px; }
-    .live-walk .step { gap: 2px 8px; padding: 5px 8px; }
-    .live-walk .step-opp { font-size: 16px; }
-    .live-call { height: 118px; padding: 8px 10px 4px; }
-    .live-call .last-call { font-size: 12px; }
-    .live-call .auto { font-size: 12px; }
   }
 
   /* A mesma partida no celular em pé: barra, recado, jogo e controles somam a altura da tela. */
@@ -3628,6 +3729,8 @@
   .fone-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin: 0; padding: 0 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 600 13px/1.15 var(--body); }
   .fone-now b { color: var(--text); font-weight: 700; }
   .fone-now > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fone-now > .said { display: -webkit-box; font-size: 12.5px; line-height: 1.2; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .fone-now.lost { color: var(--danger); }
   .fone-now > span + span { flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
   .fone-now.good, .fone-now > .good { color: var(--accent); }
   .fone-now > .bad { color: var(--danger); }
@@ -3641,7 +3744,6 @@
   .fone-foot .fone-sim { flex: 0 0 78px; font-size: 12px; line-height: 1.15; letter-spacing: 0; white-space: normal; }
   .fone-foot :global(.segmented-control) { display: grid; flex: 1 1 0; grid-template-columns: repeat(4, minmax(0, 1fr)); width: auto; height: 50px; padding: 2px; }
   .fone-foot :global(.segmented-control button) { min-width: 0; min-height: 0; height: 100%; padding: 0; font-size: 12.5px; letter-spacing: 0; text-transform: none; }
-  .phone .live-end :global(.next) { border: 0; background: none; }
   /* Celular baixo (barra do navegador aberta): a partida fica com o lugar da barra do jogador. */
   @media (max-width: 679px) and (max-height: 599px) {
     .phone.in-match .topline { display: none; }
