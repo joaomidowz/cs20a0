@@ -25,3 +25,14 @@ Notas colhidas jogando e lendo o código durante a atualização da temporada 20
 16. **Formulário de criação pisca** antes de a carreira salva carregar.
 17. **"Pendurar o mouse"** aparece aos 18 ao lado de ofertas reais.
 18. **Transmissão da partida:** contraste baixo no placar e rótulos em inglês ("Decider", "FULL BUY"); seletor de velocidade com 42 px.
+
+## Do motor (lido no código)
+19. **Faltam jogadores reais em carreira longa.** Do Tier B para cima só há reais, mas a partir da temporada 13 eles envelhecem: Tier S com média de 35 anos na 16ª, 39 na 20ª e 43 na 24ª. Decisão do dono: somar nomes reais todo ano, deixar o inventado do Tier C subir a partir da 13ª, ou manter.
+20. **O topo enfraquece depois da temporada 8**, e o jogador do usuário domina mais.
+21. **Dinheiro não compra nada.**
+22. **O tier do time ignora o ranking:** um 1º do mundo pode estar no Tier B.
+23. **Lesão só pesa no fechamento do ano**; ninguém perde campeonato por ela.
+24. **Pouco controle do elenco:** um pedido de saída e uma contratação por temporada, com resultado sorteado sem mostrar a chance.
+25. **Sob contrato, o fim de temporada quase não traz escolha.**
+26. **Conversas com parceiros repetem logo**, e o final da carreira tem só quatro frases.
+27. **A lan house tem sempre parceiros inventados**, sem história.
