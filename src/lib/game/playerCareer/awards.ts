@@ -7,7 +7,7 @@ import { createSeededRng } from '../simulation';
 import { memberBirthYear, memberCatalogOverall, memberDebutYear, memberNick } from './data';
 import { sceneFor } from './startScene';
 import type { PlayerCareerState, RankedPlayer, TournamentResult } from './engine';
-import { rosterIn, yearOfSeason } from './world';
+import { inventedRises, rosterIn, yearOfSeason } from './world';
 import { seatedNicks } from './squad';
 import { currentLevelOf } from './tiers';
 
@@ -69,7 +69,7 @@ export function seasonAwards(state: PlayerCareerState, orgLevel: number, orgName
     for (const member of rosterIn(state.seed, state.seasonNumber, org.id)) {
       const nick = memberNick(member);
       const key = nick.toLowerCase();
-      if (member.generated || (org.id === state.orgId && replaced.has(key))) continue;
+      if ((member.generated && !inventedRises(state.seasonNumber)) || (org.id === state.orgId && replaced.has(key))) continue;
       const overall = member.overall ?? memberCatalogOverall(member) ?? org.power ?? 80;
       const noise = (createSeededRng(`${state.seed}:hltv:${state.seasonNumber}:${key}`)() - 0.5) * 0.1;
       const rating = Number((0.95 + (overall - 60) * 0.006 + noise * 0.6).toFixed(2));

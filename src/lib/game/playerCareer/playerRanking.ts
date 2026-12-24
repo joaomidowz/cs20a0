@@ -9,13 +9,13 @@ import rawPlayers from '$lib/data/cs/players.game.json';
 import { MIN_EVENTS_RANKED } from './awards';
 import type { EventTier } from './calendar';
 import type { WorldEventResult } from './circuit';
-import { memberBirthYear, memberNick } from './data';
+import { memberBirthYear, memberNick, REAL_ONLY_LEVEL } from './data';
 import { sceneFor } from './startScene';
 import { evpNicksOf, orgOf, type PlayerCareerState, type RankedPlayer, type RankingReasons, type TournamentResult } from './engine';
 import { formBlockOf } from './form';
 import { fiveOf } from './honors';
 import { seatedNicks } from './squad';
-import { worldRosters, yearOfSeason } from './world';
+import { inventedRises, worldRosters, yearOfSeason } from './world';
 import { careerClock, circuitSource, coveredEventKeys, eventKey, orgIdOfName, type WorldSource } from './worldView';
 
 export interface RealRank { key: string; nick: string; rank: number; year: number }
@@ -180,7 +180,7 @@ function activeRows(state: PlayerCareerState, baseWeight: number): Map<string, R
     for (const member of rosters.get(org.id) ?? []) {
       const nick = memberNick(member);
       const key = nick.toLowerCase();
-      if (member.generated || rows.has(key) || (org.id === state.orgId && benched.has(key))) continue;
+      if ((member.generated && !(inventedRises(season) && org.level <= REAL_ONLY_LEVEL)) || rows.has(key) || (org.id === state.orgId && benched.has(key))) continue;
       const reasons = emptyReasons();
       const real = REAL_BY_KEY.get((member.catalogBaseId ?? nick).toLowerCase()) ?? REAL_BY_KEY.get(key);
       if (real) reasons.base = basePointsOf(real.rank) * baseWeight;

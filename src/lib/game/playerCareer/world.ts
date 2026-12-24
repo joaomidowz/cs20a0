@@ -174,10 +174,15 @@ export const ANNOUNCED_RETIRE_CHANCE = 0.7;
 /** Chance de pendurar na virada da temporada: nada antes dos 33, sobe 12 pontos por ano, certo aos 38. */
 export const npcRetireChance = (age: number): number => (age >= 38 ? 1 : age >= 33 ? 0.15 + (age - 33) * 0.12 : 0);
 
-/** Teto do jogador inventado com a regra "só gente real" ligada: ele nunca sai do Tier C, então não vira craque lá. */
+/** Teto do jogador inventado enquanto ele não pode sair do Tier C (até INVENTED_RISE_SEASON): não vira craque lá. */
 export const INVENTED_CEILING = 76;
 
-/** Jogador inventado (vaga sem jogador real ou jovem criado pelo mundo): do Tier B para cima ele não joga. */
+/** Desta temporada em diante o inventado, que segue nascendo só no Tier C, pode subir (decisão do dono, 2026-12-24): os
+ *  reais que o jogo conhece já envelheceram, e o topo não pode virar um time de quarentões. */
+export const INVENTED_RISE_SEASON = 13;
+export const inventedRises = (season: number): boolean => season >= INVENTED_RISE_SEASON;
+
+/** Jogador inventado (vaga sem jogador real ou jovem criado pelo mundo): do Tier B para cima ele não joga até INVENTED_RISE_SEASON. */
 export const isInvented = (member: SceneRosterMember): boolean => Boolean(member.generated);
 
 /** Nascimento de quem é inventado e não tem data: fixo pelo nick (17 a 24 anos em 2026). */
@@ -195,6 +200,13 @@ const rollNick = (rng: () => number) => {
   return Array.from({ length: parts }, () => SYLLABLES[Math.floor(rng() * SYLLABLES.length)]).join('') + (rng() < 0.3 ? String(Math.floor(rng() * 9) + 1) : '');
 };
 
+/** Idade com que o jovem gerado estreia. */
+const DEBUT_AGE = 18;
+/** Quando o inventado pode subir, um em cada RAISED_TALENT_ODDS jovens do Tier C é talento de verdade: sem isso o topo não
+ *  se renova quando os craques reais param. */
+const RAISED_TALENT_ODDS = 3;
+const raisedTalent = (rng: () => number): number => (rng() < 1 / RAISED_TALENT_ODDS ? 10 + Math.round(rng() * 12) : 0);
+
 /** Jovem da base que sobe para fechar o elenco (nick gerado; jogador fictício do mundo da carreira). O nick nunca
  *  repete o de alguém em `taken` (todos os elencos da virada): a busca e as vagas acham o jogador pelo nick. */
 function prospect(rng: () => number, country: string | null, role: string | null, year: number, level: number, dev: Map<string, MemberDev>, taken: Set<string>, real = false): SceneRosterMember {
@@ -202,10 +214,12 @@ function prospect(rng: () => number, country: string | null, role: string | null
   for (let tries = 0; tries < 8 && taken.has(nick.toLowerCase()); tries += 1) nick = rollNick(rng);
   while (taken.has(nick.toLowerCase())) nick += String(Math.floor(rng() * 9) + 1);
   taken.add(nick.toLowerCase());
-  const member: SceneRosterMember = { nick, country, birthDate: `${year - 18}-06-01`, roles: role ? [role] : [], catalogBaseId: null, prospect: true, ...(real ? { generated: true } : {}) };
+  const member: SceneRosterMember = { nick, country, birthDate: `${year - DEBUT_AGE}-06-01`, roles: role ? [role] : [], catalogBaseId: null, prospect: true, ...(real ? { generated: true } : {}) };
   // Começa abaixo da faixa do time que o subiu; o teto é sorteado (pode estourar ou travar).
   const overall = Math.max(45, (ORG_BASE_POWER[Math.min(4, level)] ?? 66) - 4 - Math.round(rng() * 6));
-  dev.set(memberKey(member), { overall, potential: Math.min(real ? INVENTED_CEILING : 97, overall + headroom(18, rng)), rate: 0.9 + rng() * 0.3 });
+  const rises = real && inventedRises(year - yearOfSeason(1) + 1);
+  const growth = headroom(18, rng) + (rises ? raisedTalent(rng) : 0);
+  dev.set(memberKey(member), { overall, potential: Math.min(real && !rises ? INVENTED_CEILING : 97, overall + growth), rate: 0.9 + rng() * 0.3 });
   return { ...member, overall };
 }
 
@@ -269,11 +283,18 @@ export function registerRealScene(seed: string, from: number | undefined) {
   if (setRealSceneStart(seed, from ?? 1)) forgetWorld(seed);
 }
 
-/** Em que times só joga gente real nesta temporada (nenhum, antes de a regra valer). */
-function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
+/** Em que times não nasce inventado nesta temporada (nenhum, antes de a regra valer): a vaga vem do banco, dos sem time ou
+ *  de um time de baixo. */
+function bornBelowIn(seed: string, season: number): (org: SceneOrg) => boolean {
   if (!usesRealScene(seed, season)) return () => false;
   const promoted = promotedIn(seed, season);
   return (org) => org.level <= REAL_ONLY_LEVEL || promoted.has(org.id);
+}
+
+/** Em que times só joga gente real nesta temporada (nenhum, antes de a regra valer e depois de o inventado poder subir). */
+function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
+  if (inventedRises(season) || !usesRealScene(seed, season)) return () => false;
+  return bornBelowIn(seed, season);
 }
 
 /** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
@@ -366,6 +387,19 @@ function startingDev(seed: string, scene: StartScene, rosters: Map<string, Scene
   return dev;
 }
 
+/** Na temporada em que o inventado pode subir, quem ainda é jovem troca o teto do Tier C por um de verdade. */
+function liftCeilings(seed: string, year: number, members: SceneRosterMember[], dev: Map<string, MemberDev>) {
+  for (const member of members) {
+    const born = memberBornFor(member);
+    const key = memberKey(member);
+    const current = dev.get(key);
+    if (!isInvented(member) || born === null || !current) continue;
+    const rng = createSeededRng(`${seed}:dev:${key}:sobe`);
+    const potential = Math.min(97, current.overall + headroom(year - born, rng) + (year - born <= 22 ? raisedTalent(rng) : 0));
+    if (potential > current.potential) dev.set(key, { ...current, potential });
+  }
+}
+
 /** O mundo da temporada 1: a cena coletada, com o teto oculto de cada um sorteado pela seed da carreira. */
 function baseWorld(seed: string): WorldSeason {
   const real = usesRealScene(seed, 1);
@@ -393,9 +427,11 @@ interface Turn {
   scene: StartScene;
   /** A regra "do Tier B para cima só gente real" já vale nesta temporada desta carreira. */
   real: boolean;
-  /** Time em que só joga gente real: Tier S, A e B, e o Tier C que a sua carreira subiu. */
+  /** Time em que não nasce inventado: Tier S, A e B, e o Tier C que a sua carreira subiu. */
+  bornBelow(org: SceneOrg): boolean;
+  /** Dos times de `bornBelow`, os que também não aceitam inventado vindo de baixo (até INVENTED_RISE_SEASON). */
   realOnly(org: SceneOrg): boolean;
-  /** Esse jogador pode jogar nesse time? (inventado, só no Tier C) */
+  /** Esse jogador pode jogar nesse time? (inventado, só no Tier C; depois de INVENTED_RISE_SEASON sobe quem já jogou um ano lá) */
   allows(member: SceneRosterMember, org: SceneOrg): boolean;
   /** O time mantém a cara dele (identidade da cena da temporada)? */
   keeps(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[]): boolean;
@@ -424,12 +460,12 @@ interface Market {
 }
 
 interface Ranked { donor: SceneOrg; candidate: SceneRosterMember; power: number; role: string | null }
-/** Os reais dos times desse nível, do mais forte ao mais fraco. */
+/** Os reais (e, desde INVENTED_RISE_SEASON, os inventados) dos times desse nível, do mais forte ao mais fraco. */
 function rankedAt(turn: Turn, market: Market, level: number): Ranked[] {
   if (!market.ranked) {
     market.ranked = new Map();
     for (const donor of turn.scene.orgs) for (const candidate of market.rosters.get(donor.id) ?? []) {
-      if (isInvented(candidate)) continue;
+      if (isInvented(candidate) && !inventedRises(turn.season)) continue;
       const list = market.ranked.get(donor.level);
       const entry = { donor, candidate, power: strength(candidate, donor), role: mainRole(candidate) };
       if (list) list.push(entry);
@@ -451,6 +487,11 @@ function mainRole(member: SceneRosterMember): string | null {
 /** Quantos reais na ativa o mundo guarda para cada vaga do Tier B para cima: abaixo disso o veterano segue mais um ano
  *  (o jogo não conhece todo jovem real que ainda vai aparecer, e a vaga dele não pode ir para um inventado). */
 export const REAL_RESERVE = 1.25;
+
+/** Na troca de geração (de INVENTED_RISE_SEASON em diante): quantos reais param por virada, no máximo, e a idade em que o
+ *  real para de qualquer jeito. Sem o limite, a geração inteira de 2026 sai em três temporadas e o topo despenca. */
+const HANDOVER_RETIREMENTS = 110;
+const HANDOVER_LAST_AGE = 41;
 
 /** O real pode parar agora? Conta a parada. */
 function mayRetire(turn: Turn, member: SceneRosterMember): boolean {
@@ -479,13 +520,13 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     market.free = market.free.filter((entry) => entry.member !== outside);
     return put(outside);
   }
-  if (!turn.realOnly(org)) {
+  if (!turn.bornBelow(org)) {
     // O inventado que estava acima do Tier C desce para esta vaga; senão nasce um jovem do país do núcleo do time.
     if (filler && turn.keeps(org.id, roster, swapIn(roster, leaving, filler))) return put(filler);
     return put(prospect(rng, coreCountryOf(org.id, roster, leaving.country, turn.scene.identity(org.id)), role, turn.year, org.level, market.dev, market.taken, true));
   }
   const can = (other: SceneRosterMember, sameRole: boolean) =>
-    !isInvented(other) && (!sameRole || !role || mainRole(other) === role) && !market.leaving.has(other) && !roster.includes(other);
+    turn.allows(other, org) && (!sameRole || !role || mainRole(other) === role) && !market.leaving.has(other) && !roster.includes(other);
   // A identidade só olha o país de quem entra: uma conta por país basta para o mundo inteiro.
   const byCountry = new Map<string | null, boolean>();
   const keepsCore = (other: SceneRosterMember) => {
@@ -495,7 +536,7 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     return keeps;
   };
   const take = (donor: SceneOrg, candidate: SceneRosterMember) => (fillSeat(turn, market, donor, candidate, filler) ? put(candidate) : null);
-  const gives = (donor: SceneOrg) => donor.level > org.level || (donor.level === org.level && !turn.realOnly(donor));
+  const gives = (donor: SceneOrg) => donor.level > org.level || (donor.level === org.level && !turn.bornBelow(donor));
   // Um time sorteado um ou dois níveis abaixo, como sempre foi.
   let near = turn.donors.get(org.level);
   if (!near) turn.donors.set(org.level, (near = turn.scene.orgs.filter((donor) => gives(donor) && donor.level <= org.level + 2)));
@@ -548,8 +589,9 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
     if (roster.some((member) => member.coverOf)) rosters.set(id, roster.map(({ coverOf: _coverOf, ...member }) => member));
   }
   const people = [...[...rosters.values()].flat(), ...[...market.benches.values()].flat().map((entry) => entry.member), ...market.free.map((entry) => entry.member)];
-  const seats = scene.orgs.filter((org) => turn.realOnly(org)).length * 5;
-  turn.retireLeft = Math.max(0, people.filter((member) => !isInvented(member)).length - Math.ceil(seats * REAL_RESERVE));
+  const seats = scene.orgs.filter((org) => turn.bornBelow(org)).length * 5;
+  // Depois que o inventado pode subir, a geração de 2026 para aos poucos, os mais velhos primeiro.
+  turn.retireLeft = inventedRises(season) ? HANDOVER_RETIREMENTS : Math.max(0, people.filter((member) => !isInvented(member)).length - Math.ceil(seats * REAL_RESERVE));
   const wants: Array<{ org: SceneOrg; member: SceneRosterMember; age: number; announced: boolean }> = [];
   for (const org of scene.orgs) for (const member of rosters.get(org.id) ?? []) {
     const born = memberBornFor(member);
@@ -560,7 +602,7 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
     const chance = isInvented(member) ? npcRetireChance(age) : realRetireChance(age, org.level);
     if (rng() < (announced ? Math.max(ANNOUNCED_RETIRE_CHANCE, chance) : chance)) wants.push({ org, member, age, announced });
   }
-  const stopping = wants.sort((a, b) => Number(b.announced) - Number(a.announced) || b.age - a.age).filter(({ member }) => mayRetire(turn, member));
+  const stopping = wants.sort((a, b) => Number(b.announced) - Number(a.announced) || b.age - a.age).filter(({ member, age }) => (inventedRises(season) && age >= HANDOVER_LAST_AGE) || mayRetire(turn, member));
   for (const { member } of stopping) market.leaving.add(member);
   for (const { org, member, age } of stopping) {
     const replacement = fillSeat(turn, market, org, member);
@@ -615,7 +657,7 @@ function adoptRealScene(seed: string, season: number, old: WorldSeason): WorldSe
     const key = memberKey(member);
     const current = dev.get(key);
     if (isInvented(member) || !known.has(member.nick.toLowerCase())) {
-      if (current) dev.set(key, { ...current, potential: Math.max(current.overall, Math.min(INVENTED_CEILING, current.potential)) });
+      if (current) dev.set(key, { ...current, potential: Math.max(current.overall, Math.min(inventedRises(season) ? 99 : INVENTED_CEILING, current.potential)) });
       return { ...rest, generated: true, ...(memberBornFor(rest) === null ? { birthGuess: inventedBorn(seed, rest.nick) } : {}) };
     }
     const next = withEstimates(rest);
@@ -755,6 +797,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   // 0) Todo mundo fica um ano mais velho (cresce ou cai) antes do mercado.
   const outside = [...[...benches.values()].flat(), ...freeAgents].map((entry) => entry.member);
   const dev = ageWorld(seed, season, rosters, previous.dev, outside);
+  if (real && season === INVENTED_RISE_SEASON) liftCeilings(seed, year, [...[...rosters.values()].flat(), ...outside], dev);
   for (const [id, roster] of withOverall(rosters, dev)) rosters.set(id, roster);
   const refresh = (entry: BenchEntry): BenchEntry => {
     const overall = dev.get(memberKey(entry.member))?.overall;
@@ -763,10 +806,11 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   for (const [id, entries] of benches) benches.set(id, entries.map(refresh));
   freeAgents = freeAgents.map(refresh);
   const realOnly = realOnlyIn(seed, season);
+  const bornBelow = bornBelowIn(seed, season);
   const turn: Turn = {
-    season, year, scene, real, realOnly,
+    season, year, scene, real, realOnly, bornBelow,
     keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
-    allows: (member, org) => !isInvented(member) || !realOnly(org),
+    allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
     retireLeft: Infinity,
     donors: new Map()
   };
@@ -944,7 +988,7 @@ function contractMarket(turn: Turn, seed: string, rosters: Map<string, SceneRost
       let incoming: SceneRosterMember | null = freeOne?.member ?? benchOne?.member ?? null;
       if (freeOne) free = free.filter((entry) => entry !== freeOne);
       else if (benchOne) benches.set(org.id, (benches.get(org.id) ?? []).filter((entry) => entry !== benchOne));
-      else if (!turn.realOnly(org)) {
+      else if (!turn.bornBelow(org)) {
         const kid = prospect(rng, coreCountryOf(org.id, current, member.country, turn.scene.identity(org.id)), role, year, org.level, dev, taken, turn.real);
         incoming = fits(kid) ? kid : null;
       }
@@ -1201,8 +1245,8 @@ function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, Scene
     if (!org || org.level === 0) continue;
     for (const member of roster) {
       const born = memberBornFor(member);
-      // Inventado não sobe do Tier C.
-      if (born !== null && year - born <= (turn.real ? REAL_RISER_AGE : RISER_AGE) && member.overall !== undefined && !(turn.real && isInvented(member))) risers.push({ org, member });
+      // Inventado não sobe do Tier C até INVENTED_RISE_SEASON.
+      if (born !== null && year - born <= (turn.real ? REAL_RISER_AGE : RISER_AGE) && member.overall !== undefined && !(turn.real && isInvented(member) && (!inventedRises(season) || year - born <= DEBUT_AGE))) risers.push({ org, member });
     }
   }
   risers.sort((a, b) => (b.member.overall ?? 0) - (a.member.overall ?? 0));

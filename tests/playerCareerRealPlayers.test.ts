@@ -1,6 +1,7 @@
 // tests/playerCareerRealPlayers.test.ts
 // "Reais + inventado só no Tier C" (escolha do dono, 2026-12): do Tier B para cima (níveis 0 a 3) só joga gente real, em
-// toda temporada. Inventado nasce no Tier C e não sobe, não é trocado nem contratado para cima. Idade e país que não se
+// toda temporada até a 12. Inventado nasce no Tier C e até lá não sobe, não é trocado nem contratado para cima; da 13 em
+// diante pode subir (dono, 2026-12-24). Idade e país que não se
 // conhecem ficam marcados como estimativa. Save antigo termina a temporada dele no mundo em que começou.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import {
 import { createPlayerCareer, seatToTake, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
 import {
   benchIn, freeAgentsIn, headlineRetirements, isInvented, registerBenchStart, registerContractStart, registerPromotedOrgs, registerRealScene, registerWorldRules,
-  risingProspects, sceneWorld, seatMovesOf
+  INVENTED_RISE_SEASON, risingProspects, yearOfSeason, sceneWorld, seatMovesOf
 } from '../src/lib/game/playerCareer/world';
 import { legacyScene, sceneFor } from '../src/lib/game/playerCareer/startScene';
 import { addReserve, ensureSquad, isWorldFreeAgent, kickMate, matesOf, realArrival, recruitFreeAgent, registerCareerWorld } from '../src/lib/game/playerCareer/squad';
@@ -82,6 +83,37 @@ describe('só gente real do Tier B para cima', () => {
         for (const kid of risingProspects(seed, season, 40)) expect(made.has(kid.nick), kid.nick).toBe(false);
       }
     }
+  }, 60_000);
+
+  it('da temporada 13 em diante o inventado do Tier C sobe aos poucos, e o topo não envelhece nem despenca', () => {
+    expect(INVENTED_RISE_SEASON).toBe(SEASONS + 1);
+    const top = sceneOrgs.filter((org) => org.level === 0);
+    const share = new Map<number, number[]>();
+    for (const seed of SEEDS.slice(0, 4)) {
+      newCareer(seed);
+      const bornAbove = new Set<string>();
+      for (let season = SEASONS; season <= 24; season += 1) {
+        const { rosters } = sceneWorld(seed, season);
+        const before = new Set([...sceneWorld(seed, season - 1).rosters.values()].flat().map((member) => member.nick));
+        const known = new Set([...before, ...freeAgentsIn(seed, season - 1).map((entry) => entry.member.nick), ...sceneOrgs.flatMap((org) => benchIn(seed, season - 1, org.id).map((entry) => entry.member.nick))]);
+        for (const org of sceneOrgs) {
+          expect(rosters.get(org.id), `${org.name} ${season}`).toHaveLength(5);
+          if (org.level <= 1) for (const member of rosters.get(org.id)!) if (isInvented(member) && !known.has(member.nick)) bornAbove.add(member.nick);
+        }
+        const nicks = [...rosters.values()].flat().map((member) => member.nick.toLowerCase());
+        expect(new Set(nicks).size, `${seed} ${season}`).toBe(nicks.length);
+        const elite = top.flatMap((org) => rosters.get(org.id)!);
+        share.set(season, [...(share.get(season) ?? []), elite.filter(isInvented).length / elite.length]);
+        expect(elite.reduce((sum, member) => sum + (yearOfSeason(season) - memberBornFor(member)!), 0) / elite.length, `idade ${seed} ${season}`).toBeLessThan(36);
+        expect(elite.reduce((sum, member) => sum + member.overall!, 0) / elite.length, `força ${seed} ${season}`).toBeGreaterThan(77);
+      }
+      // Nasce no Tier C e sobe: ninguém inventado estreia no Tier S ou A (a corrente de uma virada passa por baixo).
+      expect(bornAbove.size, `${seed}: ${[...bornAbove].join(', ')}`).toBe(0);
+    }
+    const mean = (season: number) => share.get(season)!.reduce((sum, value) => sum + value, 0) / share.get(season)!.length;
+    expect(mean(12)).toBe(0);
+    expect(mean(14)).toBeLessThan(0.25);
+    expect(mean(20)).toBeGreaterThan(0.25);
   }, 60_000);
 
   it('a vaga que você toma não empurra inventado para cima', () => {

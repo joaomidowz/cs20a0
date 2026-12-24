@@ -8,7 +8,7 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldOrgOfNick, worldRosterIn } from './world';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { randomNick } from './extraTeams';
 import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
@@ -790,10 +790,10 @@ export function addReserve(state: PlayerCareerState, kind: ReserveKind, role?: P
 export const canRecruit = (state: PlayerCareerState): boolean =>
   state.status === 'ACTIVE' && state.orgId !== 'lan-house' && state.recruitRequestedSeason !== state.seasonNumber;
 
-/** O sem time do mundo que o seu time pode chamar. Do Tier B para cima só joga gente real: o inventado do Tier C fica fora. */
+/** O sem time do mundo que o seu time pode chamar. Do Tier B para cima só joga gente real até a temporada 12: o inventado do Tier C fica fora. */
 const freeAgentFor = (state: PlayerCareerState, nick: string) => {
   const entry = freeAgentsIn(state.seed, state.seasonNumber).find((candidate) => memberNick(candidate.member).toLowerCase() === nick.toLowerCase());
-  const realOnly = usesRealScene(state.seed, state.seasonNumber) && orgOf(state.orgId, state).level <= REAL_ONLY_LEVEL;
+  const realOnly = usesRealScene(state.seed, state.seasonNumber) && !inventedRises(state.seasonNumber) && orgOf(state.orgId, state).level <= REAL_ONLY_LEVEL;
   return entry && !(realOnly && isInvented(entry.member)) ? entry : null;
 };
 
