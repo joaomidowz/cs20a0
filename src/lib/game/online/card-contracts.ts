@@ -1,4 +1,4 @@
-import { collectionPlayerById, collectionPlayers } from './collection-pool';
+import { collectionPlayerById, obtainablePlayers } from './collection-pool';
 import { playerCountryOf } from './collection-countries';
 import { CHAMPION_TEAM_IDS } from './major-champions';
 import { RARITIES, rarityOf, type Rarity } from './collection-rules';
@@ -154,7 +154,7 @@ let orgBuckets: Map<string, Player[]> | null = null;
 const orgPoolOf = (org: string): readonly Player[] =>
   (orgBuckets ??= (() => {
     const map = new Map<string, Player[]>();
-    for (const player of collectionPlayers) {
+    for (const player of obtainablePlayers) {
       const key = orgOf(player);
       const bucket = map.get(key);
       if (bucket) bucket.push(player);
@@ -167,7 +167,7 @@ let countryBuckets: Map<string, Player[]> | null = null;
 const countryPoolOf = (country: string): readonly Player[] =>
   (countryBuckets ??= (() => {
     const map = new Map<string, Player[]>();
-    for (const player of collectionPlayers) {
+    for (const player of obtainablePlayers) {
       const key = countryOf(player);
       const bucket = map.get(key);
       if (bucket) bucket.push(player);
@@ -178,7 +178,7 @@ const countryPoolOf = (country: string): readonly Player[] =>
 
 let byRarityAll: Record<Rarity, Player[]> | null = null;
 const rarityPoolOf = (tier: Rarity): readonly Player[] =>
-  (byRarityAll ??= Object.fromEntries(RARITIES.map((rarity) => [rarity, collectionPlayers.filter((player) => rarityOf(player) === rarity)])) as Record<Rarity, Player[]>)[tier];
+  (byRarityAll ??= Object.fromEntries(RARITIES.map((rarity) => [rarity, obtainablePlayers.filter((player) => rarityOf(player) === rarity)])) as Record<Rarity, Player[]>)[tier];
 
 /** Uma carta da entrega com os pools que ela alimenta. */
 export interface TradeSource {

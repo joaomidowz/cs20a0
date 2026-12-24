@@ -35,7 +35,7 @@ describe('MAJOR_CHAMPIONS', () => {
       'DreamHack Winter 2013', 'EMS One Katowice 2014', 'ESL One Cologne 2014', 'DreamHack Winter 2014',
       'ESL One Katowice 2015', 'ESL One Cologne 2015', 'DreamHack Open Cluj-Napoca 2015'
     ]);
-    expect(CHAMPION_TEAM_IDS.size).toBe(15);
+    expect(CHAMPION_TEAM_IDS.size).toBe(16);
   });
 
   it("a sala solo com field 'champions' monta o campo só com campeões e marca o evento", () => {

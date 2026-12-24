@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { AccountError } from '$lib/game/online/account';
   import { cardCoinValue, cardLabel, cardUpgradeChance } from '$lib/game/online/card-value';
-  import { collectionCoachById, collectionCoaches, collectionOrganizationKeyByTeamId, collectionOrganizations, collectionPlayerById, collectionPlayers } from '$lib/game/online/collection-pool';
+  import { collectionCoachById, obtainableCoaches, collectionOrganizationKeyByTeamId, collectionOrganizations, collectionPlayerById, obtainablePlayers } from '$lib/game/online/collection-pool';
   import { RARITIES, UPGRADER_MAX_STAKE, rarityOf, type Rarity } from '$lib/game/online/collection-rules';
   import { fetchUpgraderFair, upgradeCards, type UpgradeOutcome, type UpgraderFair } from '$lib/game/online/collection';
   import { FAIR_CLIENT_SEED_MAX, isValidClientSeed, rollDegrees, verifyFair } from '$lib/game/online/fair';
@@ -39,7 +39,7 @@
     if (!coach && !player) return null;
     return { id, value: cardCoinValue(id), rarity: rarityOf((coach ?? player)!), player, coach, quantity: ownedCounts[id] ?? 1 };
   };
-  const ALL: Card[] = [...collectionPlayers.map((player) => player.id), ...collectionCoaches.map((coach) => coach.id)].map(cardOf).filter((card): card is Card => Boolean(card)).sort((a, b) => a.value - b.value);
+  const ALL: Card[] = [...obtainablePlayers.map((player) => player.id), ...obtainableCoaches.map((coach) => coach.id)].map(cardOf).filter((card): card is Card => Boolean(card)).sort((a, b) => a.value - b.value);
   const TARGETS_SHOWN = 30;
   // Wheel geometry: the chance arc starts at the top and runs clockwise; the needle angle is measured the same way.
   const SIZE = 320;

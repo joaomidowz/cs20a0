@@ -24,14 +24,17 @@ import { ONLINE_DATA_HASH } from '../src/lib/game/online/dataset';
  * o /health do Railway responde este mesmo hash — mas os congelados não tinham sido remedidos.
  * Atualizado em 2026-10-05 (meio-termo BR): TACO 2016 96→93 e fnx 2016 96→95 (o 96 tinha entrado escondido no
  * commit 34f0d9f e derrubado Vitality/Astralis do 99,9); deploy coordenado com o front na mesma hora.
+ * Atualizado em 2026-12-24: temporada 2026 (scripts/apply-season-2026.mjs): elencos finais do PGL Major Singapore, dez
+ * times e 56 cartas novas, overalls pelo ano inteiro, cartas de quem mudou de time ou parou. NÃO publicado: o hash
+ * difere do servidor em produção (a2f116196f0b4081), então cliente e servidor precisam subir juntos.
  */
-const FROZEN_ONLINE_DATA_HASH = 'a2f116196f0b4081';
+const FROZEN_ONLINE_DATA_HASH = 'ae4084324b7315f6';
 
 /** SHA-256 dos bytes crus dos arquivos v1. Só mudam no deploy coordenado do online v2. */
 const FROZEN_V1_FILES: Record<string, string> = {
-  'src/lib/data/cs/players.game.json': '81f6bb0c76578d07fc976ed8fff80fb0a233d9c9431052f98830af4d6ff78993',
-  'src/lib/data/cs/teams.game.json': 'df9f5863139e702a16d10943ca2e5178e002de7c2d65889344cb23fcc4d34aa8',
-  'src/lib/data/cs/coaches.game.json': 'cdcddae7c1653d2faf5d606c8f7b833a2e7da84faeee1e90a6d128ffd64afa8a'
+  'src/lib/data/cs/players.game.json': '481478d3ffe1f5280a1425eab2df77c33fe50faba957758e47a6eb9a0807c3cb',
+  'src/lib/data/cs/teams.game.json': 'cd7ec94cd410ddc0d34ccaf86f301df3e379be5f0ee75588d631f67c70139b6d',
+  'src/lib/data/cs/coaches.game.json': 'eefeb8f230352a9d20f0d42b585cec330368ad483acc268dd6cc2815bede14f1'
 };
 
 /** Diretórios cujo grafo de imports define o que o online (cliente + servidor) enxerga. */

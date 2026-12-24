@@ -1,5 +1,5 @@
 import { CARDS_PER_PACK, DAILY_BASIC_PACKS, FREE_PACK_TIERS, LINEUP_SLOTS_FREE, LINEUP_SLOTS_MAX, LINEUP_SLOT_PRICE, MAJOR_PACK_BY_PLACEMENT, MAJOR_PACK_CUTOFF, PACK_PRICES, type FreePackTier, type PromoTier, coachSellValue, sellValue, type PackTier } from '../../src/lib/game/online/collection-rules';
-import { collectionCoachById, collectionCoaches, collectionOrganizationByKey, collectionPlayerById as playerById, collectionPlayers as players, collectionTeams } from '../../src/lib/game/online/collection-pool';
+import { collectionCoachById, obtainableCoaches, collectionOrganizationByKey, collectionPlayerById as playerById, obtainablePlayers as players, collectionTeams } from '../../src/lib/game/online/collection-pool';
 import { dailyPromos, promoSeed, type PromoCard } from '../../src/lib/game/online/promos';
 import { validateLineup, type CollectionSlotRole } from '../../src/lib/game/online/collection-lineup';
 import { isValidLineupMapSelection } from '../../src/lib/game/maps';
@@ -152,7 +152,7 @@ export async function openDailyPack(db: Db, userId: string, now: number): Promis
     const [grant] = await tx.query<{ granted: number; opened: number }>('SELECT granted, opened FROM pack_grants WHERE user_id = $1 AND day = $2 FOR UPDATE', [userId, day]);
     if (grant.opened >= grant.granted) throw new CollectionError(409, 'NO_PACKS_LEFT', 'Sem pacotes hoje');
     const seed = `${userId}:${day}:${grant.opened + 1}`;
-    const cards = rollPackWithCoaches('basic', seed, players, collectionCoaches);
+    const cards = rollPackWithCoaches('basic', seed, players, obtainableCoaches);
     await tx.query('UPDATE pack_grants SET opened = opened + 1 WHERE user_id = $1 AND day = $2', [userId, day]);
     await tx.query('INSERT INTO pack_opens (user_id, tier, seed, player_ids) VALUES ($1, $2, $3, $4)', [userId, 'basic', seed, cards.map(cardId)]);
     await tx.query('INSERT INTO wallets (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
@@ -173,7 +173,7 @@ export async function openFreePack(db: Db, userId: string, tier: FreePackTier, n
   return db.tx(async (tx) => {
     const claimed = await tx.query('INSERT INTO free_pack_claims (user_id, tier, period_key, seed) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING tier', [userId, tier, period, seed]);
     if (!claimed.length) throw new CollectionError(409, 'FREE_PACK_USED', tier === 'prata' ? 'O Prata grátis desta semana já foi aberto' : 'O Ouro grátis deste mês já foi aberto');
-    const cards = rollPackWithCoaches(tier, seed, players, collectionCoaches);
+    const cards = rollPackWithCoaches(tier, seed, players, obtainableCoaches);
     await tx.query('INSERT INTO pack_opens (user_id, tier, seed, player_ids) VALUES ($1, $2, $3, $4)', [userId, tier, seed, cards.map(cardId)]);
     await tx.query('INSERT INTO wallets (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
     const added = await addCards(tx, userId, cards, seed, now);
@@ -214,7 +214,7 @@ export async function openMajorPack(db: Db, userId: string): Promise<PackResult 
     const seed = `${userId}:major:${next.room_code}:${next.seed}`;
     const claimed = await tx.query('INSERT INTO major_pack_claims (user_id, room_code, seed, tier) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING tier', [userId, next.room_code, next.seed, tier]);
     if (!claimed.length) throw new CollectionError(409, 'NO_MAJOR_PACK', 'Nenhuma caixa de Major para abrir');
-    const cards = rollPackWithCoaches(tier, seed, players, collectionCoaches);
+    const cards = rollPackWithCoaches(tier, seed, players, obtainableCoaches);
     await tx.query('INSERT INTO pack_opens (user_id, tier, seed, player_ids) VALUES ($1, $2, $3, $4)', [userId, tier, seed, cards.map(cardId)]);
     await tx.query('INSERT INTO wallets (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
     const added = await addCards(tx, userId, cards, seed);
@@ -234,7 +234,7 @@ export async function buyPack(db: Db, userId: string, tier: PackTier, now: numbe
     await applyLedger(tx, userId, -price, 'buy_pack', tier);
     const [{ id }] = await tx.query<{ id: string }>('SELECT max(id)::text AS id FROM ledger WHERE user_id = $1', [userId]);
     const seed = `${userId}:${new Date(now).toISOString()}:${id}`;
-    const cards = rollPackWithCoaches(tier, seed, players, collectionCoaches,
+    const cards = rollPackWithCoaches(tier, seed, players, obtainableCoaches,
       tier === 'era' ? { year } : tier === 'funcao' ? { role } : tier === 'time' ? { teamIds: selectedOrganization!.teamIds, distinctYears: false } : {});
     await tx.query('INSERT INTO pack_opens (user_id, tier, seed, player_ids) VALUES ($1, $2, $3, $4)', [userId, tier, seed, cards.map(cardId)]);
     const added = await addCards(tx, userId, cards, seed, now);

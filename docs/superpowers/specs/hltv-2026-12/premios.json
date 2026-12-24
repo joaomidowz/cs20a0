@@ -1,0 +1,29 @@
+{
+ "source": "Artigos 'The EVPs and All-Stars of ...' da HLTV, lidos em 2026-12-24. O primeiro nome de cada lista e o MVP; os outros sao EVPs, na ordem da HLTV. Peso dos eventos: https://www.hltv.org/news/46291/top-20-players-of-2026-introduction",
+ "weights": {"major": 10, "super-elite": 7, "elite": 5, "big": 3, "medium": 1.5},
+ "events": [
+  {"name": "IEM Cologne Major", "tier": "major", "news": 44989, "players": ["m0nesy#19230","kyousuke#24177","niko#3741","donk#21167","zywoo#11893","molodoy#24144","yekindar#13915","heavygod#20447","sh1ro#16920","yuurih#12553","wicadia#21243"]},
+  {"name": "PGL Major Singapore", "tier": "major", "news": 46252, "players": ["molodoy#24144","kscerato#15631","w0nderful#20127","heavygod#20447","zywoo#11893","b1t#18987","makazze#22673","xfl0ud#19187","donk#21167","krimbo#19899"]},
+  {"name": "IEM Krakow", "tier": "super-elite", "news": 43853, "players": ["zywoo#11893","donk#21167","kscerato#15631","flamez#16693","molodoy#24144","sh1ro#16920","spinx#18221"]},
+  {"name": "Esports World Cup", "tier": "elite", "news": 45425, "players": ["donk#21167","try#19869","m0nesy#19230","molodoy#24144","kscerato#15631","dem0n#20584","xfl0ud#19187","sh1ro#16920","latto#19045","zywoo#11893","tenzy#24173"]},
+  {"name": "BLAST Open Porto", "tier": "elite", "news": 45474, "players": ["donk#21167","sh1ro#16920","xelex#24457","m0nesy#19230","zywoo#11893","tn1r#19808","spinx#18221"]},
+  {"name": "ESL Pro League S24", "tier": "elite", "news": 45751, "players": ["zywoo#11893","flamez#16693","ropz#11816","spinx#18221","wicadia#21243","m0nesy#19230","donk#21167"]},
+  {"name": "BLAST Open Rotterdam", "tier": "elite", "news": 44217, "players": ["ropz#11816","zywoo#11893","flamez#16693","makazze#22673","donk#21167","wicadia#21243"]},
+  {"name": "PGL Cluj-Napoca", "tier": "elite", "news": 43957, "players": ["zywoo#11893","flamez#16693","ropz#11816","torzsi#18072","m0nesy#19230","niko#3741","xertion#20312","910#21809","zweih#23685"]},
+  {"name": "BLAST Rivals S2", "tier": "elite", "news": 45998, "players": ["kscerato#15631","molodoy#24144","donk#21167","ropz#11816","m0nesy#19230"]},
+  {"name": "PGL Masters Bucharest", "tier": "big", "news": 45920, "players": ["yekindar#13915","molodoy#24144","zywoo#11893","pr#22279","zorte#15662","syph0#23319"]},
+  {"name": "IEM Rio", "tier": "big", "news": 44442, "players": ["zywoo#11893","m0nesy#19230","tn1r#19808","ropz#11816","yuurih#12553","donk#21167","kscerato#15631"]},
+  {"name": "IEM Beijing", "tier": "big", "news": 45948, "players": ["xertion#20312","w0nderful#20127","torzsi#18072","spinx#18221","b1t#18987","techno#20275","pr#22279","xelex#24457"]},
+  {"name": "BLAST Rivals S1", "tier": "big", "news": 44521, "players": ["zywoo#11893","flamez#16693","ropz#11816","w0nderful#20127","makazze#22673"]},
+  {"name": "BLAST Bounty S1", "tier": "big", "news": 43729, "players": ["niko#3741","nota#22929"]},
+  {"name": "PGL Astana", "tier": "big", "news": 44653, "players": ["donk#21167","m0nesy#19230","xertion#20312","kyousuke#24177","molodoy#24144","sh1ro#16920","tn1r#19808","luchov#20394","dgt#14736"]},
+  {"name": "IEM Atlanta", "tier": "big", "news": 44656, "players": ["w0nderful#20127","b1t#18987","rez#9278","hypex#23766","latto#19045","zywoo#11893","tauson#20301"]},
+  {"name": "StarSeries Fall", "tier": "big", "news": 45564, "players": ["zywoo#11893","kscerato#15631","jimpphat#18850","ropz#11816"]},
+  {"name": "ESL Pro League S23", "tier": "big", "news": 44111, "players": ["makazze#22673","w0nderful#20127","wicadia#21243","phzy#16726"]},
+  {"name": "FISSURE Playground 3", "tier": "medium", "news": 45563, "players": ["latto#19045","nertz#9436","n1ssim#19686","nqz#19694","heavygod#20447","insani#21037"]},
+  {"name": "CS Asia Championships", "tier": "medium", "news": 44725, "players": ["latto#19045","kyousuke#24177","insani#21037","dumau#15698","xertion#20312","910#21809","m0nesy#19230"]},
+  {"name": "BLAST Bounty S2", "tier": "medium", "news": 45242, "players": ["spinx#18221","torzsi#18072"]},
+  {"name": "PGL Bucharest", "tier": "medium", "news": 44393, "players": ["cmtry#22674","dziugss#23553","jabbi#17956","dem0n#20584","launx#20761","staehr#20304","phzy#16726","zweih#23685","esenthial#23643"]},
+  {"name": "XSE Pro League", "tier": "medium", "news": 45136, "players": ["huasopeek#22613","dgt#14736","luchov#20394","frozen#9960","zweih#23685","magnojez#21667"]}
+ ]
+}

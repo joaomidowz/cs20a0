@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { cardCoinValue, cardUpgradeChance, isKnownCard } from '../../src/lib/game/online/card-value';
 import { UPGRADER_MAX_STAKE } from '../../src/lib/game/online/collection-rules';
 import { consolationCard, fairMessage, isValidClientSeed, rollFromHex, FAIR_CLIENT_SEED_MAX, type ConsolationKind, type FairSuffix } from '../../src/lib/game/online/fair';
+import { collectionCoachById, collectionPlayerById } from '../../src/lib/game/online/collection-pool';
 import type { Db, Tx } from '../db/client';
 import { applyLedger, CollectionError } from './service';
 
@@ -71,6 +72,7 @@ export async function upgradeCards(db: Db, userId: string, stake: string[], targ
   if (!stake.length || stake.length > UPGRADER_MAX_STAKE) throw new CollectionError(400, 'BAD_STAKE', `Aposte de 1 a ${UPGRADER_MAX_STAKE} cartas`);
   if (!isValidClientSeed(clientSeed)) throw new CollectionError(400, 'BAD_CLIENT_SEED', `A client seed precisa ter de 1 a ${FAIR_CLIENT_SEED_MAX} caracteres`);
   if (!isKnownCard(target) || stake.some((id) => !isKnownCard(id))) throw new CollectionError(404, 'UNKNOWN_PLAYER', 'Carta desconhecida');
+  if ((collectionPlayerById.get(target) ?? collectionCoachById.get(target))?.retired) throw new CollectionError(400, 'BAD_TARGET', 'Esta carta saiu de circulação');
   if (stake.includes(target)) throw new CollectionError(400, 'BAD_TARGET', 'O alvo não pode estar na aposta');
   const stakeValue = stake.reduce((sum, id) => sum + cardCoinValue(id), 0);
   const targetValue = cardCoinValue(target);

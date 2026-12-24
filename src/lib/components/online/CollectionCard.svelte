@@ -3,6 +3,7 @@
   import PlayerAvatar from '../PlayerAvatar.svelte';
   import TeamBadge from '../TeamBadge.svelte';
   import { playerCountryOf } from '$lib/game/online/collection-countries';
+  import { cardAffiliation } from '$lib/game/online/card-affiliation';
   import { rarityOf } from '$lib/game/online/collection-rules';
   import { primaryRoleOf } from '$lib/game/online/collection-lineup';
   import { getRoleLabel } from '$lib/game/roleRules';
@@ -35,6 +36,7 @@
   export let detailed = false;
 
   $: rarity = rarityOf(player);
+  $: affiliation = cardAffiliation(player, teamName, language);
   $: country = playerCountryOf(player);
   const STATS: Array<[keyof Player, string]> = [['firepower', 'FIRE'], ['entry', 'ENTRY'], ['awp', 'AWP'], ['igl', 'IGL'], ['support', 'SUP'], ['clutch', 'CLUTCH'], ['consistency', 'CONS'], ['mental', 'MENTAL'], ['experience', 'EXP']];
   /** Why the card is rated like this: the season's awards, shortest label that still says what it was. */
@@ -55,7 +57,7 @@
     <span class="rarity">{rarity}{#if star} · ★ STAR{/if}</span>
     <strong class="name"><CountryFlag code={country} {language} /> <span>{player.nickname ?? player.id}</span></strong>
     <span class="role">{getRoleLabel(primaryRoleOf(player))} · {player.year ?? '—'}{#if showcase && country} · {countryName(country, language)}{/if}</span>
-    <span class="team"><TeamBadge id={player.teamId ?? ''} name={teamName} size="sm" /><em>{teamName || '—'}</em></span>
+    <span class="team"><TeamBadge id={player.teamId ?? ''} name={teamName} size="sm" /><em>{affiliation || '—'}</em></span>
     {#if showcase && player.title}<span class="epithet">“{player.title}”</span>{/if}
     {#if showcase && bestStats.length}
       <span class="stats">{#each bestStats as stat}<span class="stat"><small>{stat.label}</small><b>{stat.value}</b><i><u style={`width:${stat.value}%`}></u></i></span>{/each}</span>

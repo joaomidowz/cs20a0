@@ -1,4 +1,4 @@
-import { collectionCoaches, collectionPlayers } from '../src/lib/game/online/collection-pool';
+import { obtainableCoaches, obtainablePlayers } from '../src/lib/game/online/collection-pool';
 import { RARITIES, rarityOf, type Rarity } from '../src/lib/game/online/collection-rules';
 import { SNAKE_COACH_TIERS, SNAKE_POOL_PER_PARTICIPANT, SNAKE_POOL_QUOTA, SNAKE_ROLE_MIN_PER_PARTICIPANT, snakeBaseOf, snakeCoachPoolSize } from '../src/lib/game/online/snake-draft';
 import { createSeededRng } from '../src/lib/game/simulation';
@@ -26,7 +26,7 @@ export function rollSnakePool(seed: string, participants: number): Player[] {
   const rng = createSeededRng(`${seed}:snake`);
   const roleMin = participants * SNAKE_ROLE_MIN_PER_PARTICIPANT;
   const byRarity = new Map<Rarity, Player[]>();
-  for (const player of [...collectionPlayers].sort((left, right) => left.id.localeCompare(right.id))) {
+  for (const player of [...obtainablePlayers].sort((left, right) => left.id.localeCompare(right.id))) {
     byRarity.set(rarityOf(player), [...(byRarity.get(rarityOf(player)) ?? []), player]);
   }
   for (const [rarity, list] of byRarity) byRarity.set(rarity, shuffle(list, rng));
@@ -87,7 +87,7 @@ export function rollSnakeCoachPool(seed: string, participants: number): Coach[] 
   const rng = createSeededRng(`${seed}:snake-coaches`);
   const size = snakeCoachPoolSize(participants);
   const perTier = Math.ceil(size / SNAKE_COACH_TIERS.length);
-  const sorted = collectionCoaches.filter(isDraftableCoach).sort((left, right) => left.id.localeCompare(right.id));
+  const sorted = obtainableCoaches.filter(isDraftableCoach).sort((left, right) => left.id.localeCompare(right.id));
   const people = new Set<string>();
   const personOf = (coach: Coach) => (coach.baseId ?? coach.id.replace(/-\d{4}$/, '')).toLowerCase();
   const chosen: Coach[] = [];

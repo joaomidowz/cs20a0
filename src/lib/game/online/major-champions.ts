@@ -34,7 +34,8 @@ export const MAJOR_CHAMPIONS: readonly MajorChampion[] = [
   { event: 'Perfect World Shanghai Major 2024', year: 2024, teamId: 'spirit-2024' },
   { event: 'BLAST.tv Austin Major 2025', year: 2025, teamId: 'vitality-2025' },
   { event: 'StarLadder Budapest Major 2025', year: 2025, teamId: 'vitality-2025' },
-  { event: 'IEM Cologne Major 2026', year: 2026, teamId: 'falcons-2026' }
+  { event: 'IEM Cologne Major 2026', year: 2026, teamId: 'falcons-2026' },
+  { event: 'PGL Major Singapore 2026', year: 2026, teamId: 'furia-2026' }
 ];
 
 /** Ids distintos que entram no campo (um time campeão duas vezes no mesmo ano aparece uma vez só). */

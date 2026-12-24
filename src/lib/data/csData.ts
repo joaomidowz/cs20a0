@@ -33,7 +33,7 @@ export function getTeamById(id: string) {
 }
 
 const allCoaches = coaches as Coach[];
-const coachByTeamId = new Map(allCoaches.map((coach) => [coach.teamId, coach]));
+const coachByTeamId = new Map(allCoaches.filter((coach) => !coach.retired).map((coach) => [coach.teamId, coach]));
 
 export function getAllCoaches() {
   return allCoaches;

@@ -3,7 +3,7 @@
 // Aqui ficam só as partes puras e a verificação com crypto.subtle (navegador e Node); o servidor calcula com node:crypto.
 
 import { cardCoinValue } from './card-value';
-import { collectionCoaches, collectionPlayers } from './collection-pool';
+import { obtainableCoaches, obtainablePlayers } from './collection-pool';
 import { DUPLICATE_RATIO, rarityOf } from './collection-rules';
 
 /** Hex digits of the HMAC that make the roll: 13 hex = 52 bits, exact in a double. */
@@ -48,7 +48,7 @@ type PoolCard = { id: string; value: number; common: boolean };
 let poolCache: PoolCard[] | null = null;
 /** Every collection card (players and coaches), sorted by id: the same order in the browser and on the server. */
 const consolationPool = (): PoolCard[] =>
-  (poolCache ??= [...collectionPlayers, ...collectionCoaches]
+  (poolCache ??= [...obtainablePlayers, ...obtainableCoaches]
     .map((card) => ({ id: card.id, value: cardCoinValue(card.id), common: rarityOf(card) === 'common' }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
 

@@ -28,13 +28,13 @@ describe('integridade do dataset', () => {
     expect(problems).toEqual([]);
   });
 
-  it('todo jogador pertence ao próprio time, no mesmo ano', () => {
+  it('todo jogador pertence ao próprio time, no mesmo ano, ou diz onde está', () => {
     const problems = players.flatMap((player) => {
       const team = player.teamId ? teamById.get(player.teamId) : undefined;
       if (!team) return [`${player.id} sem time ${player.teamId}`];
       return [
         ...(team.year === player.year ? [] : [`${player.id} ano ${player.year} ≠ time ${team.year}`]),
-        ...((team.players ?? []).includes(player.id) ? [] : [`${player.id} fora da lista de ${team.id}`])
+        ...((team.players ?? []).includes(player.id) || player.club || player.status ? [] : [`${player.id} fora da lista de ${team.id}`])
       ];
     });
     expect(problems).toEqual([]);
@@ -55,12 +55,15 @@ describe('integridade do dataset', () => {
     expect(problems).toEqual([]);
   });
 
-  it('todo time tem exatamente um coach com atributos em 40..99', () => {
-    expect(coaches).toHaveLength(teams.length);
-    expect(new Set(coaches.map((coach) => coach.teamId)).size).toBe(teams.length);
+  it('todo time tem exatamente um coach ativo com atributos em 40..99', () => {
+    // O time desfeito perde o coach quando a pessoa seguiu para outro; quem foi trocado no ano continua só como carta.
+    const active = coaches.filter((coach) => !coach.retired);
+    const withCoach = new Set(active.map((coach) => coach.teamId));
+    expect(withCoach.size).toBe(active.length);
+    expect(teams.filter((team) => !team.retired && !withCoach.has(team.id)).map((team) => team.id)).toEqual([]);
     const problems = coaches.flatMap((coach) => [
       ...(teamById.has(coach.teamId) ? [] : [`${coach.id} → time inexistente`]),
-      ...(coach.id === `coach-${coach.teamId}` ? [] : [`${coach.id} id fora do padrão`]),
+      ...(coach.id === `coach-${coach.teamId}` || coach.year === 2026 ? [] : [`${coach.id} id fora do padrão`]),
       ...COACH_ATTRIBUTES.filter((key) => !inRange(coach[key], 40, 99)).map((key) => `${coach.id}.${key}=${coach[key]}`),
       ...(coach.overall === Math.round((coach.tactics + coach.discipline + coach.aggression + coach.development) / 4) ? [] : [`${coach.id} overall incoerente`]),
       ...(coach.year === teamById.get(coach.teamId)?.year ? [] : [`${coach.id} ano ≠ time`]),

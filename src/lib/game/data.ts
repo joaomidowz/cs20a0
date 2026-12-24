@@ -10,7 +10,7 @@ export const playerById = new Map([...players, ...secretPlayers].map((player) =>
 export const teamById = new Map(teams.map((team) => [team.id, team]));
 export const coaches = getAllCoaches();
 export const coachById = new Map(coaches.map((coach) => [coach.id, coach]));
-export const coachByTeamId = new Map(coaches.map((coach) => [coach.teamId, coach]));
+export const coachByTeamId = new Map(coaches.filter((coach) => !coach.retired).map((coach) => [coach.teamId, coach]));
 
 export const getTeamPlayers = (team: HistoricalTeam | null) =>
   team ? getPlayersByTeam(team.id).filter((player): player is Player => Boolean(player)) : [];

@@ -32,9 +32,10 @@ export function getEligibleDraftTeams(
   teams: HistoricalTeam[],
   players: Player[]
 ): HistoricalTeam[] {
-  if (mode !== 'fun' && mode !== 'max_fun') return teams;
+  const active = teams.filter((team) => !team.retired);
+  if (mode !== 'fun' && mode !== 'max_fun') return active;
   const playerById = new Map(players.map((player) => [player.id, player]));
-  return teams.filter((team) => {
+  return active.filter((team) => {
     const average = historicalTeamOverallFromLookup(team, playerById);
     if (average === null) return false;
     if (mode === 'fun') return average >= FUN_MINIMUM_AVERAGE;

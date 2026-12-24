@@ -4,6 +4,8 @@
   import { primaryRoleOf } from '$lib/game/online/collection-lineup';
   import { rarityOf } from '$lib/game/online/collection-rules';
   import { getRoleLabel } from '$lib/game/roleRules';
+  import { cardAffiliation } from '$lib/game/online/card-affiliation';
+  import type { Language } from '$lib/game/types';
 
   /**
    * Small collection card (player or coach by id): photo, OVR, nick, rarity and year. Built to sit two side by side
@@ -16,6 +18,7 @@
   /** `row`: photo, text and OVR on one line (lineup on a phone). */
   export let layout: 'stack' | 'row' = 'stack';
   export let star = false;
+  export let language: Language = 'pt-BR';
 
   $: player = collectionPlayerById.get(id);
   $: coach = player ? undefined : collectionCoachById.get(id);
@@ -23,7 +26,8 @@
   $: rarity = card ? rarityOf(card) : 'common';
   $: name = player ? player.nickname ?? player.id : coach?.name ?? id;
   $: meta = player ? `${getRoleLabel(primaryRoleOf(player))} · ${player.year ?? '—'}` : coach ? `COACH · ${coach.year}` : '';
-  $: team = collectionTeamById.get(player?.teamId ?? coach?.teamId ?? '')?.name ?? '';
+  $: teamName = collectionTeamById.get(player?.teamId ?? coach?.teamId ?? '')?.name ?? '';
+  $: team = player ? cardAffiliation(player, teamName, language) : teamName;
 </script>
 
 <button type="button" class="mini rarity-{rarity}" class:row={layout === 'row'} class:star class:selected disabled={!onClick} aria-pressed={onClick ? selected : undefined} aria-label={label ? `${label}: ${name}` : name} on:click={() => onClick?.()}>

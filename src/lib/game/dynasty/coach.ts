@@ -3,7 +3,7 @@ import type { Coach, CombatTeam, HistoricalTeam, Player } from '../types';
 
 export const COACH_REROLLS = 1;
 
-export const isDraftableCoach = (coach: Coach) => coach.confidence !== 'placeholder';
+export const isDraftableCoach = (coach: Coach) => coach.confidence !== 'placeholder' && !coach.retired;
 
 const orgOf = (name: string | null | undefined) => (name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 

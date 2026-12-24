@@ -69974,7 +69974,8 @@
     "sourceEvent": "IEM Cologne Major 2026",
     "sourceEvents": [
       "IEM Cologne Major 2026"
-    ]
+    ],
+    "status": "free-agent"
   },
   {
     "id": "jabbi-2026",
@@ -70039,7 +70040,8 @@
         "lurker"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "phzy-2026",
@@ -70053,18 +70055,18 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 77,
-    "firepower": 76,
-    "clutch": 76,
+    "overall": 83,
+    "firepower": 86,
+    "clutch": 83,
     "entry": 76,
-    "awp": 82,
-    "support": 76,
+    "awp": 85,
+    "support": 71,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 81,
+    "consistency": 83,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -70117,18 +70119,18 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
+    "overall": 79,
+    "firepower": 76,
+    "clutch": 79,
     "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "awp": 66,
+    "support": 87,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 77,
+    "consistency": 79,
+    "mental": 79,
     "badges": [
       "major-participant"
     ],
@@ -70183,18 +70185,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 76,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 81,
-    "awp": 76,
-    "support": 76,
+    "overall": 82,
+    "firepower": 83,
+    "clutch": 81,
+    "entry": 90,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 81,
+    "consistency": 81,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -70284,31 +70286,33 @@
     "sourceEvent": "IEM Cologne Major 2026",
     "sourceEvents": [
       "IEM Cologne Major 2026"
-    ]
+    ],
+    "status": "retired",
+    "retired": true
   },
   {
     "id": "soulfly-2026",
     "baseId": "soulfly",
     "nickname": "soulfly",
     "title": null,
-    "teamId": "aurora-2026",
+    "teamId": "eternal-fire-2026",
     "year": 2026,
     "game": "CS2",
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "support"
+      "lurker"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 81,
-    "firepower": 82,
+    "overall": 82,
+    "firepower": 85,
     "clutch": 82,
     "entry": 82,
-    "awp": 82,
-    "support": 82,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 82,
+    "experience": 81,
     "consistency": 82,
     "mental": 82,
     "badges": [
@@ -70364,18 +70368,18 @@
       "rifler",
       "entry"
     ],
-    "rarity": "superstar",
+    "rarity": "legend",
     "traits": [],
-    "overall": 89,
-    "firepower": 89,
-    "clutch": 89,
-    "entry": 89,
-    "awp": 82,
-    "support": 88,
+    "overall": 90,
+    "firepower": 93,
+    "clutch": 90,
+    "entry": 90,
+    "awp": 78,
+    "support": 86,
     "igl": 30,
     "experience": 89,
-    "consistency": 89,
-    "mental": 89,
+    "consistency": 90,
+    "mental": 90,
     "badges": [
       "major-participant",
       "major-evp-cologne-2026"
@@ -70431,18 +70435,18 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 85,
-    "firepower": 84,
-    "clutch": 84,
-    "entry": 84,
-    "awp": 90,
-    "support": 82,
+    "overall": 86,
+    "firepower": 89,
+    "clutch": 86,
+    "entry": 79,
+    "awp": 88,
+    "support": 74,
     "igl": 30,
     "experience": 84,
-    "consistency": 84,
-    "mental": 84,
+    "consistency": 86,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -70495,18 +70499,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 86,
-    "firepower": 87,
+    "overall": 88,
+    "firepower": 89,
     "clutch": 87,
-    "entry": 92,
-    "awp": 82,
-    "support": 87,
+    "entry": 96,
+    "awp": 76,
+    "support": 84,
     "igl": 30,
     "experience": 87,
     "consistency": 87,
-    "mental": 87,
+    "mental": 88,
     "badges": [
       "major-participant"
     ],
@@ -70870,20 +70874,20 @@
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "rifler"
+      "entry"
     ],
-    "rarity": "rare",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 81,
-    "firepower": 81,
-    "clutch": 81,
+    "overall": 85,
+    "firepower": 80,
+    "clutch": 82,
     "entry": 81,
-    "awp": 81,
-    "support": 81,
-    "igl": 87,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "awp": 73,
+    "support": 86,
+    "igl": 95,
+    "experience": 87,
+    "consistency": 83,
+    "mental": 88,
     "badges": [
       "major-participant"
     ],
@@ -70918,23 +70922,23 @@
     "teamId": "betboom-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "lurker",
     "eligibleSlotRoles": [
-      "rifler",
-      "support"
+      "lurker",
+      "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 79,
-    "firepower": 80,
-    "clutch": 80,
-    "entry": 80,
-    "awp": 80,
-    "support": 80,
+    "overall": 82,
+    "firepower": 84,
+    "clutch": 88,
+    "entry": 78,
+    "awp": 68,
+    "support": 76,
     "igl": 30,
     "experience": 80,
-    "consistency": 80,
-    "mental": 80,
+    "consistency": 82,
+    "mental": 83,
     "badges": [
       "major-participant"
     ],
@@ -70980,7 +70984,7 @@
     "baseId": "fl4mus",
     "nickname": "FL4MUS",
     "title": null,
-    "teamId": "betboom-2026",
+    "teamId": "gamerlegion-2026",
     "year": 2026,
     "game": "CS2",
     "role": "entry",
@@ -70992,14 +70996,14 @@
     "traits": [],
     "overall": 80,
     "firepower": 81,
-    "clutch": 81,
-    "entry": 86,
-    "awp": 81,
-    "support": 81,
+    "clutch": 79,
+    "entry": 88,
+    "awp": 68,
+    "support": 76,
     "igl": 30,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "experience": 79,
+    "consistency": 79,
+    "mental": 80,
     "badges": [
       "major-participant"
     ],
@@ -71051,20 +71055,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "lurker"
+      "entry"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 79,
-    "firepower": 80,
-    "clutch": 80,
-    "entry": 80,
-    "awp": 80,
+    "overall": 84,
+    "firepower": 87,
+    "clutch": 84,
+    "entry": 84,
+    "awp": 72,
     "support": 80,
     "igl": 30,
-    "experience": 80,
-    "consistency": 80,
-    "mental": 80,
+    "experience": 83,
+    "consistency": 84,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -71117,18 +71121,18 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 83,
-    "firepower": 82,
-    "clutch": 82,
-    "entry": 82,
-    "awp": 88,
-    "support": 82,
+    "overall": 87,
+    "firepower": 88,
+    "clutch": 90,
+    "entry": 80,
+    "awp": 89,
+    "support": 75,
     "igl": 30,
-    "experience": 82,
-    "consistency": 82,
-    "mental": 82,
+    "experience": 85,
+    "consistency": 87,
+    "mental": 88,
     "badges": [
       "major-participant"
     ],
@@ -71177,20 +71181,20 @@
     "year": 2026,
     "game": "CS2",
     "role": "igl",
-    "overall": 84,
-    "rarity": "elite",
+    "overall": 90,
+    "rarity": "legend",
     "traits": [
       "IGL Meister"
     ],
-    "firepower": 84,
-    "clutch": 84,
-    "entry": 84,
-    "awp": 84,
-    "support": 84,
-    "igl": 90,
-    "experience": 84,
-    "consistency": 84,
-    "mental": 84,
+    "firepower": 85,
+    "clutch": 87,
+    "entry": 86,
+    "awp": 78,
+    "support": 91,
+    "igl": 99,
+    "experience": 92,
+    "consistency": 88,
+    "mental": 93,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -71212,7 +71216,6 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "igl",
-      "rifler",
       "support"
     ],
     "roleConfidence": "medium",
@@ -71234,15 +71237,15 @@
     "game": "CS2",
     "role": "rifler",
     "overall": 91,
-    "rarity": "superstar",
+    "rarity": "legend",
     "traits": [],
-    "firepower": 91,
+    "firepower": 94,
     "clutch": 91,
     "entry": 91,
-    "awp": 82,
-    "support": 88,
+    "awp": 79,
+    "support": 87,
     "igl": 30,
-    "experience": 91,
+    "experience": 90,
     "consistency": 91,
     "mental": 91,
     "source": {
@@ -71273,7 +71276,7 @@
     ],
     "eligibleSlotRoles": [
       "rifler",
-      "entry"
+      "lurker"
     ],
     "roleConfidence": "medium",
     "needsReview": false,
@@ -71302,18 +71305,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "awper",
-    "overall": 98,
-    "rarity": "goat",
+    "overall": 96,
+    "rarity": "legend",
     "traits": [],
     "firepower": 98,
     "clutch": 96,
-    "entry": 88,
-    "awp": 99,
-    "support": 82,
+    "entry": 89,
+    "awp": 98,
+    "support": 84,
     "igl": 30,
     "experience": 94,
     "consistency": 96,
-    "mental": 94,
+    "mental": 95,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -71371,15 +71374,15 @@
     "game": "CS2",
     "role": "rifler",
     "overall": 92,
-    "rarity": "superstar",
+    "rarity": "legend",
     "traits": [],
-    "firepower": 92,
+    "firepower": 95,
     "clutch": 92,
     "entry": 92,
-    "awp": 82,
+    "awp": 80,
     "support": 88,
     "igl": 30,
-    "experience": 92,
+    "experience": 91,
     "consistency": 92,
     "mental": 92,
     "source": {
@@ -71439,17 +71442,17 @@
     "year": 2026,
     "game": "CS2",
     "role": "entry",
-    "overall": 85,
-    "rarity": "elite",
+    "overall": 86,
+    "rarity": "superstar",
     "traits": [],
-    "firepower": 86,
-    "clutch": 86,
-    "entry": 91,
-    "awp": 82,
-    "support": 86,
+    "firepower": 87,
+    "clutch": 85,
+    "entry": 94,
+    "awp": 74,
+    "support": 82,
     "igl": 30,
-    "experience": 86,
-    "consistency": 86,
+    "experience": 85,
+    "consistency": 85,
     "mental": 86,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
@@ -71476,7 +71479,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "entry",
-      "rifler"
+      "support"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -71507,21 +71510,20 @@
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "rifler",
-      "entry"
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 76,
-    "firepower": 76,
+    "overall": 79,
+    "firepower": 74,
     "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 76,
-    "igl": 82,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "entry": 75,
+    "awp": 67,
+    "support": 80,
+    "igl": 89,
+    "experience": 81,
+    "consistency": 77,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -71559,21 +71561,20 @@
     "role": "support",
     "eligibleSlotRoles": [
       "support",
-      "rifler",
-      "lurker"
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 76,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 81,
+    "overall": 80,
+    "firepower": 77,
+    "clutch": 83,
+    "entry": 75,
+    "awp": 67,
+    "support": 85,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 78,
+    "consistency": 80,
+    "mental": 80,
     "badges": [
       "major-participant"
     ],
@@ -71630,16 +71631,16 @@
     ],
     "rarity": "common",
     "traits": [],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 77,
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -71742,7 +71743,8 @@
         "awper"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "SAW"
   },
   {
     "id": "vexite-2026",
@@ -71757,18 +71759,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 75,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 80,
-    "awp": 75,
-    "support": 75,
+    "overall": 78,
+    "firepower": 79,
+    "clutch": 77,
+    "entry": 86,
+    "awp": 66,
+    "support": 74,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 77,
+    "consistency": 77,
+    "mental": 78,
     "badges": [
       "major-participant"
     ],
@@ -71818,23 +71820,23 @@
     "year": 2026,
     "game": "CS2",
     "role": "igl",
-    "overall": 86,
-    "rarity": "rare",
+    "overall": 95,
+    "rarity": "legend",
     "traits": [
       "lastDance",
       "professor",
       "brazilianLegend",
       "eliteCaller"
     ],
-    "firepower": 83,
-    "clutch": 83,
-    "entry": 83,
-    "awp": 89,
-    "support": 87,
+    "firepower": 90,
+    "clutch": 92,
+    "entry": 91,
+    "awp": 91,
+    "support": 98,
     "igl": 99,
-    "experience": 83,
-    "consistency": 83,
-    "mental": 83,
+    "experience": 97,
+    "consistency": 93,
+    "mental": 98,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -71866,7 +71868,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "igl",
-      "support"
+      "awper"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -71885,22 +71887,22 @@
     "year": 2026,
     "game": "CS2",
     "role": "lurker",
-    "overall": 87,
-    "rarity": "elite",
+    "overall": 94,
+    "rarity": "legend",
     "traits": [
       "lurker",
       "supportRifler",
       "consistentRifler"
     ],
-    "firepower": 87,
-    "clutch": 91,
-    "entry": 87,
-    "awp": 82,
-    "support": 87,
+    "firepower": 96,
+    "clutch": 98,
+    "entry": 90,
+    "awp": 80,
+    "support": 88,
     "igl": 30,
-    "experience": 87,
-    "consistency": 87,
-    "mental": 87,
+    "experience": 92,
+    "consistency": 94,
+    "mental": 97,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -71921,9 +71923,12 @@
     },
     "baseId": "kscerato",
     "badges": [
-      "major-participant"
+      "major-participant",
+      "major-evp-singapore-2026"
     ],
-    "awardBadges": [],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
     "eligibleSlotRoles": [
       "lurker",
       "rifler"
@@ -71955,18 +71960,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "awper",
-    "overall": 90,
-    "rarity": "superstar",
+    "overall": 97,
+    "rarity": "goat",
     "traits": [],
-    "firepower": 90,
-    "clutch": 90,
+    "firepower": 98,
+    "clutch": 97,
     "entry": 90,
-    "awp": 82,
-    "support": 90,
+    "awp": 98,
+    "support": 85,
     "igl": 30,
-    "experience": 90,
-    "consistency": 90,
-    "mental": 90,
+    "experience": 95,
+    "consistency": 97,
+    "mental": 96,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -71988,10 +71993,13 @@
     "baseId": "molodoy",
     "badges": [
       "major-participant",
-      "major-evp-cologne-2026"
+      "major-evp-cologne-2026",
+      "major-mvp-singapore-2026",
+      "major-mvp"
     ],
     "awardBadges": [
-      "IEM Cologne 2026 EVP"
+      "IEM Cologne 2026 EVP",
+      "PGL Singapore 2026 MVP"
     ],
     "eligibleSlotRoles": [
       "awper"
@@ -72023,18 +72031,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "entry",
-    "overall": 90,
-    "rarity": "superstar",
+    "overall": 91,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 90,
+    "firepower": 92,
     "clutch": 90,
-    "entry": 95,
-    "awp": 82,
-    "support": 88,
+    "entry": 98,
+    "awp": 79,
+    "support": 87,
     "igl": 30,
     "experience": 90,
     "consistency": 90,
-    "mental": 90,
+    "mental": 91,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -72093,18 +72101,18 @@
     "game": "CS2",
     "role": "rifler",
     "overall": 91,
-    "rarity": "superstar",
+    "rarity": "legend",
     "traits": [
       "supportRifler",
       "teamPlayer"
     ],
-    "firepower": 91,
-    "clutch": 91,
+    "firepower": 92,
+    "clutch": 94,
     "entry": 91,
-    "awp": 82,
-    "support": 88,
+    "awp": 79,
+    "support": 87,
     "igl": 30,
-    "experience": 91,
+    "experience": 90,
     "consistency": 91,
     "mental": 91,
     "source": {
@@ -72135,7 +72143,7 @@
     ],
     "eligibleSlotRoles": [
       "rifler",
-      "lurker"
+      "support"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -72168,24 +72176,26 @@
       "rifler",
       "support"
     ],
-    "rarity": "superstar",
+    "rarity": "legend",
     "traits": [],
-    "overall": 90,
-    "firepower": 90,
-    "clutch": 90,
-    "entry": 90,
-    "awp": 82,
-    "support": 90,
+    "overall": 91,
+    "firepower": 92,
+    "clutch": 94,
+    "entry": 91,
+    "awp": 79,
+    "support": 87,
     "igl": 30,
     "experience": 90,
-    "consistency": 90,
-    "mental": 90,
+    "consistency": 91,
+    "mental": 91,
     "badges": [
       "major-participant",
-      "major-evp-cologne-2026"
+      "major-evp-cologne-2026",
+      "major-evp-singapore-2026"
     ],
     "awardBadges": [
-      "IEM Cologne 2026 EVP"
+      "IEM Cologne 2026 EVP",
+      "PGL Singapore 2026 EVP"
     ],
     "needsReview": false,
     "roleConfidence": "medium",
@@ -72231,24 +72241,23 @@
     "teamId": "g2-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "lurker",
+    "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "lurker",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 83,
-    "firepower": 83,
-    "clutch": 87,
-    "entry": 83,
-    "awp": 83,
-    "support": 83,
-    "igl": 83,
-    "experience": 83,
-    "consistency": 83,
-    "mental": 83,
+    "overall": 86,
+    "firepower": 81,
+    "clutch": 83,
+    "entry": 82,
+    "awp": 74,
+    "support": 87,
+    "igl": 96,
+    "experience": 88,
+    "consistency": 84,
+    "mental": 89,
     "badges": [
       "major-participant"
     ],
@@ -72288,18 +72297,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 80,
-    "firepower": 81,
-    "clutch": 81,
-    "entry": 86,
-    "awp": 81,
-    "support": 81,
+    "overall": 84,
+    "firepower": 85,
+    "clutch": 83,
+    "entry": 92,
+    "awp": 72,
+    "support": 80,
     "igl": 30,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "experience": 83,
+    "consistency": 83,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -72353,18 +72362,18 @@
       "rifler",
       "lurker"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 84,
-    "firepower": 85,
-    "clutch": 85,
-    "entry": 85,
-    "awp": 82,
-    "support": 85,
+    "overall": 87,
+    "firepower": 90,
+    "clutch": 87,
+    "entry": 87,
+    "awp": 75,
+    "support": 83,
     "igl": 30,
-    "experience": 85,
-    "consistency": 85,
-    "mental": 85,
+    "experience": 86,
+    "consistency": 87,
+    "mental": 87,
     "badges": [
       "major-participant"
     ],
@@ -72410,25 +72419,25 @@
     "baseId": "sunpayus",
     "nickname": "SunPayus",
     "title": null,
-    "teamId": "g2-2026",
+    "teamId": "fut-2026",
     "year": 2026,
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 86,
-    "firepower": 85,
-    "clutch": 85,
-    "entry": 85,
-    "awp": 91,
-    "support": 82,
+    "overall": 87,
+    "firepower": 88,
+    "clutch": 90,
+    "entry": 80,
+    "awp": 89,
+    "support": 75,
     "igl": 30,
     "experience": 85,
-    "consistency": 85,
-    "mental": 85,
+    "consistency": 87,
+    "mental": 88,
     "badges": [
       "major-participant"
     ],
@@ -72487,21 +72496,20 @@
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
-      "awper",
-      "rifler"
+      "awper"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 75,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
+    "overall": 78,
+    "firepower": 81,
+    "clutch": 78,
+    "entry": 71,
     "awp": 80,
-    "support": 74,
+    "support": 66,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 78,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -72548,7 +72556,7 @@
     "baseId": "pr",
     "nickname": "PR",
     "title": null,
-    "teamId": "gamerlegion-2026",
+    "teamId": "mouz-2026",
     "year": 2026,
     "game": "CS2",
     "role": "support",
@@ -72556,18 +72564,18 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "overall": 84,
+    "firepower": 81,
+    "clutch": 84,
+    "entry": 79,
+    "awp": 71,
+    "support": 92,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 82,
+    "consistency": 84,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -72620,20 +72628,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "entry"
+      "lurker"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 75,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 76,
+    "overall": 78,
+    "firepower": 79,
+    "clutch": 81,
+    "entry": 78,
+    "awp": 66,
+    "support": 74,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 77,
+    "consistency": 78,
+    "mental": 78,
     "badges": [
       "major-participant"
     ],
@@ -72724,7 +72732,8 @@
     "sourceEvent": "IEM Cologne Major 2026",
     "sourceEvents": [
       "IEM Cologne Major 2026"
-    ]
+    ],
+    "status": "free-agent"
   },
   {
     "id": "tauson-2026",
@@ -72737,20 +72746,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "lurker"
+      "support"
     ],
     "rarity": "common",
     "traits": [],
-    "overall": 74,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
-    "awp": 75,
-    "support": 75,
+    "overall": 77,
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -72804,18 +72813,18 @@
       "igl",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
-    "igl": 80,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "overall": 80,
+    "firepower": 75,
+    "clutch": 77,
+    "entry": 76,
+    "awp": 68,
+    "support": 81,
+    "igl": 90,
+    "experience": 82,
+    "consistency": 78,
+    "mental": 83,
     "badges": [
       "major-participant"
     ],
@@ -72865,18 +72874,18 @@
       "rifler",
       "lurker"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 74,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
-    "awp": 75,
+    "overall": 79,
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 79,
+    "awp": 67,
     "support": 75,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 78,
+    "consistency": 79,
+    "mental": 79,
     "badges": [
       "major-participant"
     ],
@@ -72925,23 +72934,23 @@
     "teamId": "heroic-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "support",
     "eligibleSlotRoles": [
-      "rifler",
-      "entry"
+      "support",
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 78,
+    "firepower": 75,
+    "clutch": 78,
+    "entry": 73,
+    "awp": 65,
+    "support": 86,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 78,
+    "mental": 78,
     "badges": [
       "major-participant"
     ],
@@ -72987,7 +72996,7 @@
     "baseId": "xfl0ud",
     "nickname": "xfl0ud",
     "title": null,
-    "teamId": "heroic-2026",
+    "teamId": "fut-2026",
     "year": 2026,
     "game": "CS2",
     "role": "support",
@@ -72995,22 +73004,25 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "legend",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "overall": 90,
+    "firepower": 87,
+    "clutch": 90,
+    "entry": 85,
+    "awp": 77,
+    "support": 98,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 88,
+    "consistency": 90,
+    "mental": 90,
     "badges": [
-      "major-participant"
+      "major-participant",
+      "major-evp-singapore-2026"
     ],
-    "awardBadges": [],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
     "needsReview": false,
     "roleConfidence": "medium",
     "source": {
@@ -73113,7 +73125,8 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "Luminosity"
   },
   {
     "id": "art-2026",
@@ -73126,22 +73139,20 @@
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "entry",
-      "rifler",
-      "support"
+      "entry"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 77,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 77,
-    "awp": 77,
-    "support": 77,
-    "igl": 83,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
+    "overall": 84,
+    "firepower": 80,
+    "clutch": 81,
+    "entry": 82,
+    "awp": 72,
+    "support": 85,
+    "igl": 92,
+    "experience": 86,
+    "consistency": 82,
+    "mental": 86,
     "badges": [
       "major-participant"
     ],
@@ -73180,20 +73191,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "lurker"
+      "support"
     ],
-    "rarity": "common",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 78,
-    "firepower": 79,
-    "clutch": 79,
-    "entry": 79,
-    "awp": 79,
-    "support": 79,
+    "overall": 85,
+    "firepower": 86,
+    "clutch": 88,
+    "entry": 85,
+    "awp": 73,
+    "support": 81,
     "igl": 30,
-    "experience": 79,
-    "consistency": 79,
-    "mental": 79,
+    "experience": 84,
+    "consistency": 85,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -73245,20 +73256,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "awper"
+      "lurker"
     ],
     "rarity": "superstar",
     "traits": [],
-    "overall": 85,
-    "firepower": 76,
-    "clutch": 83,
-    "entry": 76,
-    "awp": 76,
-    "support": 81,
+    "overall": 89,
+    "firepower": 92,
+    "clutch": 89,
+    "entry": 89,
+    "awp": 77,
+    "support": 85,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 85,
+    "experience": 88,
+    "consistency": 89,
+    "mental": 89,
     "badges": [
       "major-participant",
       "big-event-mvp"
@@ -73366,33 +73377,33 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "saadzin-2026",
     "baseId": "saadzin",
     "nickname": "saadzin",
     "title": null,
-    "teamId": "legacy-2026",
+    "teamId": "imperial-2026",
     "year": 2026,
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
-      "awper",
-      "rifler"
+      "awper"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 77,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 82,
-    "support": 76,
+    "overall": 79,
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 72,
+    "awp": 81,
+    "support": 67,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 77,
+    "consistency": 79,
+    "mental": 78,
     "badges": [
       "major-participant"
     ],
@@ -73442,23 +73453,23 @@
     "teamId": "liquid-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "entry",
+    "role": "rifler",
     "eligibleSlotRoles": [
-      "entry",
-      "rifler"
+      "rifler",
+      "entry"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 77,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 82,
-    "awp": 77,
-    "support": 77,
+    "overall": 83,
+    "firepower": 86,
+    "clutch": 83,
+    "entry": 83,
+    "awp": 71,
+    "support": 79,
     "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
+    "experience": 82,
+    "consistency": 83,
+    "mental": 83,
     "badges": [
       "major-participant"
     ],
@@ -73507,23 +73518,23 @@
     "teamId": "liquid-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "rifler",
-      "entry"
+      "entry",
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 75,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 76,
+    "overall": 82,
+    "firepower": 83,
+    "clutch": 81,
+    "entry": 90,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 81,
+    "consistency": 81,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -73575,21 +73586,20 @@
     "role": "lurker",
     "eligibleSlotRoles": [
       "lurker",
-      "rifler",
-      "support"
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 76,
-    "firepower": 76,
-    "clutch": 80,
-    "entry": 76,
-    "awp": 76,
+    "overall": 82,
+    "firepower": 84,
+    "clutch": 88,
+    "entry": 78,
+    "awp": 68,
     "support": 76,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -73636,26 +73646,26 @@
     "baseId": "siuhy",
     "nickname": "siuhy",
     "title": null,
-    "teamId": "liquid-2026",
+    "teamId": "astralis-2026",
     "year": 2026,
     "game": "CS2",
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "rifler"
+      "entry"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 75,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
-    "awp": 75,
-    "support": 75,
-    "igl": 81,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "overall": 81,
+    "firepower": 76,
+    "clutch": 78,
+    "entry": 77,
+    "awp": 69,
+    "support": 82,
+    "igl": 91,
+    "experience": 83,
+    "consistency": 79,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -73743,7 +73753,8 @@
         "awper"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "c4llm3su3-2026",
@@ -73760,16 +73771,16 @@
     ],
     "rarity": "common",
     "traits": [],
-    "overall": 74,
+    "overall": 77,
     "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "clutch": 77,
+    "entry": 72,
+    "awp": 64,
+    "support": 85,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 75,
+    "consistency": 77,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -73821,21 +73832,20 @@
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
-      "awper",
-      "rifler"
+      "awper"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 75,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
+    "overall": 78,
+    "firepower": 81,
+    "clutch": 78,
+    "entry": 71,
     "awp": 80,
-    "support": 74,
+    "support": 66,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 78,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -73890,18 +73900,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 75,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 80,
-    "awp": 75,
-    "support": 75,
+    "overall": 78,
+    "firepower": 79,
+    "clutch": 77,
+    "entry": 86,
+    "awp": 66,
+    "support": 74,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 77,
+    "consistency": 77,
+    "mental": 78,
     "badges": [
       "major-participant"
     ],
@@ -73955,18 +73965,18 @@
       "igl",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
+    "overall": 78,
+    "firepower": 73,
+    "clutch": 75,
     "entry": 74,
-    "awp": 74,
-    "support": 74,
-    "igl": 80,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "awp": 66,
+    "support": 79,
+    "igl": 88,
+    "experience": 80,
+    "consistency": 76,
+    "mental": 81,
     "badges": [
       "major-participant"
     ],
@@ -74004,20 +74014,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "support"
+      "lurker"
     ],
     "rarity": "common",
     "traits": [],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 77,
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77,
     "badges": [
       "major-participant"
     ],
@@ -74121,7 +74131,8 @@
         "lurker"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "insani-2026",
@@ -74136,18 +74147,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 77,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 82,
-    "awp": 77,
-    "support": 77,
+    "overall": 85,
+    "firepower": 86,
+    "clutch": 84,
+    "entry": 93,
+    "awp": 73,
+    "support": 81,
     "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
+    "experience": 84,
+    "consistency": 84,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -74252,7 +74263,8 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "lnz-2026",
@@ -74267,18 +74279,18 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 75,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
-    "awp": 75,
-    "support": 80,
+    "overall": 81,
+    "firepower": 78,
+    "clutch": 81,
+    "entry": 76,
+    "awp": 68,
+    "support": 89,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 79,
+    "consistency": 81,
+    "mental": 81,
     "badges": [
       "major-participant"
     ],
@@ -74333,18 +74345,18 @@
       "igl",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
-    "igl": 80,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "overall": 81,
+    "firepower": 76,
+    "clutch": 78,
+    "entry": 77,
+    "awp": 69,
+    "support": 82,
+    "igl": 91,
+    "experience": 83,
+    "consistency": 79,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -74377,27 +74389,26 @@
     "baseId": "brollan",
     "nickname": "Brollan",
     "title": null,
-    "teamId": "mouz-2026",
+    "teamId": "heroic-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "igl",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "igl",
       "entry",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 80,
-    "firepower": 80,
-    "clutch": 80,
-    "entry": 85,
-    "awp": 80,
-    "support": 80,
-    "igl": 86,
-    "experience": 80,
-    "consistency": 80,
-    "mental": 80,
+    "overall": 83,
+    "firepower": 84,
+    "clutch": 82,
+    "entry": 91,
+    "awp": 71,
+    "support": 79,
+    "igl": 30,
+    "experience": 82,
+    "consistency": 82,
+    "mental": 83,
     "badges": [
       "major-participant"
     ],
@@ -74449,18 +74460,18 @@
       "lurker",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "legend",
     "traits": [],
-    "overall": 82,
-    "firepower": 82,
-    "clutch": 86,
-    "entry": 82,
-    "awp": 82,
-    "support": 82,
+    "overall": 90,
+    "firepower": 92,
+    "clutch": 96,
+    "entry": 86,
+    "awp": 76,
+    "support": 84,
     "igl": 30,
-    "experience": 82,
-    "consistency": 82,
-    "mental": 82,
+    "experience": 88,
+    "consistency": 90,
+    "mental": 93,
     "badges": [
       "major-participant"
     ],
@@ -74513,18 +74524,18 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "rare",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 82,
-    "firepower": 81,
-    "clutch": 81,
-    "entry": 81,
-    "awp": 87,
-    "support": 81,
+    "overall": 89,
+    "firepower": 92,
+    "clutch": 89,
+    "entry": 82,
+    "awp": 91,
+    "support": 77,
     "igl": 30,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "experience": 87,
+    "consistency": 89,
+    "mental": 88,
     "badges": [
       "major-participant"
     ],
@@ -74575,20 +74586,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "support"
+      "entry"
     ],
-    "rarity": "common",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 75,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 76,
+    "overall": 86,
+    "firepower": 89,
+    "clutch": 86,
+    "entry": 86,
+    "awp": 74,
+    "support": 82,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 85,
+    "consistency": 86,
+    "mental": 86,
     "badges": [
       "major-participant"
     ],
@@ -74638,23 +74649,23 @@
     "teamId": "mouz-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "entry",
+    "role": "igl",
     "eligibleSlotRoles": [
-      "entry",
-      "rifler"
+      "igl",
+      "entry"
     ],
-    "rarity": "rare",
+    "rarity": "legend",
     "traits": [],
-    "overall": 79,
-    "firepower": 80,
-    "clutch": 80,
-    "entry": 85,
-    "awp": 80,
-    "support": 80,
-    "igl": 30,
-    "experience": 80,
-    "consistency": 80,
-    "mental": 80,
+    "overall": 90,
+    "firepower": 86,
+    "clutch": 87,
+    "entry": 88,
+    "awp": 78,
+    "support": 91,
+    "igl": 98,
+    "experience": 92,
+    "consistency": 88,
+    "mental": 92,
     "badges": [
       "major-participant"
     ],
@@ -74704,18 +74715,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "igl",
-    "overall": 81,
-    "rarity": "rare",
+    "overall": 89,
+    "rarity": "superstar",
     "traits": [],
-    "firepower": 81,
-    "clutch": 81,
-    "entry": 81,
-    "awp": 81,
-    "support": 81,
-    "igl": 87,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "firepower": 84,
+    "clutch": 86,
+    "entry": 85,
+    "awp": 77,
+    "support": 90,
+    "igl": 98,
+    "experience": 91,
+    "consistency": 87,
+    "mental": 92,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -74737,7 +74748,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "igl",
-      "rifler"
+      "support"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -74756,18 +74767,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "rifler",
-    "overall": 82,
-    "rarity": "rare",
+    "overall": 90,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 83,
-    "clutch": 83,
-    "entry": 83,
-    "awp": 82,
-    "support": 83,
+    "firepower": 91,
+    "clutch": 93,
+    "entry": 90,
+    "awp": 78,
+    "support": 86,
     "igl": 30,
-    "experience": 83,
-    "consistency": 83,
-    "mental": 83,
+    "experience": 89,
+    "consistency": 90,
+    "mental": 90,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -74788,9 +74799,12 @@
     },
     "baseId": "b1t",
     "badges": [
-      "major-participant"
+      "major-participant",
+      "major-evp-singapore-2026"
     ],
-    "awardBadges": [],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
     "eligibleSlotRoles": [
       "rifler",
       "support"
@@ -74822,18 +74836,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "entry",
-    "overall": 82,
-    "rarity": "rare",
+    "overall": 85,
+    "rarity": "superstar",
     "traits": [],
-    "firepower": 83,
-    "clutch": 83,
-    "entry": 88,
-    "awp": 82,
-    "support": 83,
+    "firepower": 86,
+    "clutch": 84,
+    "entry": 93,
+    "awp": 73,
+    "support": 81,
     "igl": 30,
-    "experience": 83,
-    "consistency": 83,
-    "mental": 83,
+    "experience": 84,
+    "consistency": 84,
+    "mental": 85,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -74888,18 +74902,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "rifler",
-    "overall": 77,
-    "rarity": "common",
+    "overall": 91,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 78,
-    "clutch": 78,
-    "entry": 78,
-    "awp": 78,
-    "support": 78,
+    "firepower": 94,
+    "clutch": 91,
+    "entry": 91,
+    "awp": 79,
+    "support": 87,
     "igl": 30,
-    "experience": 78,
-    "consistency": 78,
-    "mental": 78,
+    "experience": 90,
+    "consistency": 91,
+    "mental": 91,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -74920,12 +74934,15 @@
     },
     "baseId": "makazze",
     "badges": [
-      "major-participant"
+      "major-participant",
+      "major-evp-singapore-2026"
     ],
-    "awardBadges": [],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
     "eligibleSlotRoles": [
       "rifler",
-      "support"
+      "lurker"
     ],
     "roleConfidence": "low",
     "needsReview": true,
@@ -74955,18 +74972,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "awper",
-    "overall": 85,
-    "rarity": "elite",
+    "overall": 93,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 84,
-    "clutch": 84,
-    "entry": 84,
-    "awp": 90,
-    "support": 82,
+    "firepower": 94,
+    "clutch": 96,
+    "entry": 86,
+    "awp": 95,
+    "support": 81,
     "igl": 30,
-    "experience": 84,
-    "consistency": 84,
-    "mental": 84,
+    "experience": 91,
+    "consistency": 93,
+    "mental": 94,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -74987,9 +75004,12 @@
     },
     "baseId": "w0nderful",
     "badges": [
-      "major-participant"
+      "major-participant",
+      "major-evp-singapore-2026"
     ],
-    "awardBadges": [],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
     "eligibleSlotRoles": [
       "awper"
     ],
@@ -75047,33 +75067,33 @@
       "url": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "rosterUrl": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "notes": "2026-specific Major roster not found in available open table; Budapest 2025 Major roster used as last confirmed Major lineup."
-    }
+    },
+    "club": "SAW"
   },
   {
     "id": "r1nkle-2026",
     "baseId": "r1nkle",
     "nickname": "r1nkle",
     "title": null,
-    "teamId": "ninjas-in-pyjamas-2026",
+    "teamId": "g2-2026",
     "year": 2026,
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
-      "awper",
-      "rifler"
+      "awper"
     ],
-    "rarity": "rare",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 81,
-    "firepower": 83,
-    "clutch": 80,
-    "entry": 76,
-    "awp": 89,
-    "support": 78,
+    "overall": 85,
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 78,
+    "awp": 87,
+    "support": 73,
     "igl": 30,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "experience": 83,
+    "consistency": 85,
+    "mental": 84,
     "badges": [
       "major-participant"
     ],
@@ -75101,18 +75121,18 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 79,
-    "firepower": 81,
-    "clutch": 78,
-    "entry": 74,
-    "awp": 20,
-    "support": 85,
+    "overall": 83,
+    "firepower": 80,
+    "clutch": 83,
+    "entry": 78,
+    "awp": 70,
+    "support": 91,
     "igl": 30,
-    "experience": 79,
-    "consistency": 79,
-    "mental": 79,
+    "experience": 81,
+    "consistency": 83,
+    "mental": 83,
     "badges": [
       "major-participant"
     ],
@@ -75164,7 +75184,9 @@
       "url": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "rosterUrl": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "notes": "2026-specific Major roster not found in available open table; Budapest 2025 Major roster used as last confirmed Major lineup."
-    }
+    },
+    "status": "retired",
+    "retired": true
   },
   {
     "id": "xkacpersky-2026",
@@ -75179,18 +75201,18 @@
       "rifler",
       "lurker"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 76,
-    "firepower": 78,
-    "clutch": 80,
-    "entry": 71,
-    "awp": 20,
-    "support": 73,
+    "overall": 82,
+    "firepower": 85,
+    "clutch": 82,
+    "entry": 82,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
+    "experience": 81,
+    "consistency": 82,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -75553,7 +75575,8 @@
       "url": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "rosterUrl": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "notes": "2026-specific Major roster not found in available open table; Budapest 2025 roster used as last confirmed Major lineup."
-    }
+    },
+    "club": "NRG"
   },
   {
     "id": "hallzerk-2026",
@@ -75592,33 +75615,34 @@
       "url": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "rosterUrl": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "notes": "2026-specific Major roster not found in available open table; Budapest 2025 roster used as last confirmed Major lineup."
-    }
+    },
+    "club": "NRG"
   },
   {
     "id": "jt-2026",
     "baseId": "jt",
     "nickname": "JT",
     "title": null,
-    "teamId": "passion-ua-2026",
+    "teamId": "liquid-2026",
     "year": 2026,
     "game": "CS2",
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "rifler"
+      "support"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 78,
-    "firepower": 80,
-    "clutch": 77,
-    "entry": 73,
-    "awp": 20,
-    "support": 75,
-    "igl": 86,
-    "experience": 78,
-    "consistency": 78,
-    "mental": 82,
+    "overall": 82,
+    "firepower": 77,
+    "clutch": 79,
+    "entry": 78,
+    "awp": 70,
+    "support": 83,
+    "igl": 92,
+    "experience": 84,
+    "consistency": 80,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -75638,26 +75662,26 @@
     "baseId": "kvem",
     "nickname": "Kvem",
     "title": null,
-    "teamId": "passion-ua-2026",
+    "teamId": "eternal-fire-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "rifler",
-      "lurker"
+      "entry",
+      "rifler"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 77,
-    "firepower": 79,
-    "clutch": 81,
-    "entry": 72,
-    "awp": 20,
-    "support": 74,
+    "overall": 81,
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
     "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81,
     "badges": [
       "major-participant"
     ],
@@ -75709,7 +75733,8 @@
       "url": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "rosterUrl": "https://en.wikipedia.org/wiki/StarLadder_Budapest_Major_2025#Teams",
       "notes": "2026-specific Major roster not found in available open table; Budapest 2025 roster used as last confirmed Major lineup."
-    }
+    },
+    "club": "Marsborne"
   },
   {
     "id": "childking-2026",
@@ -75917,21 +75942,20 @@
     "role": "lurker",
     "eligibleSlotRoles": [
       "lurker",
-      "rifler",
-      "support"
+      "rifler"
     ],
     "rarity": "elite",
     "traits": [],
     "overall": 84,
-    "firepower": 84,
-    "clutch": 88,
-    "entry": 84,
-    "awp": 82,
-    "support": 84,
+    "firepower": 86,
+    "clutch": 90,
+    "entry": 80,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 84,
+    "experience": 82,
     "consistency": 84,
-    "mental": 84,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -75982,21 +76006,21 @@
     "year": 2026,
     "game": "CS2",
     "role": "entry",
-    "overall": 94,
+    "overall": 96,
     "rarity": "legend",
     "traits": [
       "entryDemon",
       "rifleGod"
     ],
-    "firepower": 94,
-    "clutch": 94,
-    "entry": 99,
-    "awp": 82,
-    "support": 88,
+    "firepower": 98,
+    "clutch": 95,
+    "entry": 98,
+    "awp": 84,
+    "support": 92,
     "igl": 30,
-    "experience": 94,
-    "consistency": 94,
-    "mental": 94,
+    "experience": 95,
+    "consistency": 95,
+    "mental": 96,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76019,10 +76043,12 @@
     "baseId": "donk",
     "badges": [
       "major-participant",
-      "major-evp-cologne-2026"
+      "major-evp-cologne-2026",
+      "major-evp-singapore-2026"
     ],
     "awardBadges": [
-      "IEM Cologne 2026 EVP"
+      "IEM Cologne 2026 EVP",
+      "PGL Singapore 2026 EVP"
     ],
     "eligibleSlotRoles": [
       "entry",
@@ -76055,22 +76081,22 @@
     "year": 2026,
     "game": "CS2",
     "role": "igl",
-    "overall": 84,
-    "rarity": "elite",
+    "overall": 86,
+    "rarity": "superstar",
     "traits": [
       "caller",
       "systemPlayer",
       "experiencedCore"
     ],
-    "firepower": 84,
-    "clutch": 84,
-    "entry": 84,
-    "awp": 84,
-    "support": 89,
-    "igl": 90,
-    "experience": 84,
+    "firepower": 81,
+    "clutch": 83,
+    "entry": 82,
+    "awp": 74,
+    "support": 90,
+    "igl": 94,
+    "experience": 88,
     "consistency": 84,
-    "mental": 84,
+    "mental": 88,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76103,8 +76129,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "igl",
-      "support",
-      "rifler"
+      "support"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -76123,18 +76148,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "awper",
-    "overall": 93,
+    "overall": 92,
     "rarity": "legend",
     "traits": [],
-    "firepower": 91,
-    "clutch": 91,
-    "entry": 88,
-    "awp": 97,
-    "support": 82,
+    "firepower": 93,
+    "clutch": 95,
+    "entry": 85,
+    "awp": 94,
+    "support": 80,
     "igl": 30,
-    "experience": 91,
-    "consistency": 91,
-    "mental": 91,
+    "experience": 90,
+    "consistency": 92,
+    "mental": 93,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76190,21 +76215,21 @@
     "year": 2026,
     "game": "CS2",
     "role": "rifler",
-    "overall": 84,
-    "rarity": "elite",
+    "overall": 87,
+    "rarity": "superstar",
     "traits": [
       "supportRifler",
       "utilityPlayer"
     ],
-    "firepower": 85,
-    "clutch": 85,
-    "entry": 85,
-    "awp": 82,
-    "support": 85,
+    "firepower": 88,
+    "clutch": 90,
+    "entry": 87,
+    "awp": 75,
+    "support": 83,
     "igl": 30,
-    "experience": 85,
-    "consistency": 85,
-    "mental": 85,
+    "experience": 86,
+    "consistency": 87,
+    "mental": 87,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76230,7 +76255,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "rifler",
-      "entry"
+      "support"
     ],
     "roleConfidence": "medium",
     "needsReview": false,
@@ -76262,18 +76287,18 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "rarity": "elite",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 83,
-    "firepower": 82,
-    "clutch": 82,
-    "entry": 82,
+    "overall": 86,
+    "firepower": 89,
+    "clutch": 86,
+    "entry": 79,
     "awp": 88,
-    "support": 82,
+    "support": 74,
     "igl": 30,
-    "experience": 82,
-    "consistency": 82,
-    "mental": 82,
+    "experience": 84,
+    "consistency": 86,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -76326,18 +76351,18 @@
       "igl",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "elite",
     "traits": [],
-    "overall": 80,
-    "firepower": 80,
-    "clutch": 80,
+    "overall": 84,
+    "firepower": 79,
+    "clutch": 81,
     "entry": 80,
-    "awp": 80,
-    "support": 80,
-    "igl": 86,
-    "experience": 80,
-    "consistency": 80,
-    "mental": 80,
+    "awp": 72,
+    "support": 85,
+    "igl": 94,
+    "experience": 86,
+    "consistency": 82,
+    "mental": 87,
     "badges": [
       "major-participant"
     ],
@@ -76375,20 +76400,20 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "lurker"
+      "support"
     ],
-    "rarity": "common",
+    "rarity": "elite",
     "traits": [],
-    "overall": 76,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 77,
-    "awp": 77,
-    "support": 77,
+    "overall": 82,
+    "firepower": 85,
+    "clutch": 82,
+    "entry": 82,
+    "awp": 70,
+    "support": 78,
     "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
+    "experience": 81,
+    "consistency": 82,
+    "mental": 82,
     "badges": [
       "major-participant"
     ],
@@ -76435,7 +76460,7 @@
     "baseId": "mzinho",
     "nickname": "mzinho",
     "title": null,
-    "teamId": "the-mongolz-2026",
+    "teamId": "bc-game-2026",
     "year": 2026,
     "game": "CS2",
     "role": "support",
@@ -76443,18 +76468,18 @@
       "support",
       "rifler"
     ],
-    "rarity": "common",
+    "rarity": "rare",
     "traits": [],
-    "overall": 78,
-    "firepower": 78,
-    "clutch": 78,
-    "entry": 78,
-    "awp": 78,
-    "support": 83,
+    "overall": 80,
+    "firepower": 77,
+    "clutch": 80,
+    "entry": 75,
+    "awp": 67,
+    "support": 88,
     "igl": 30,
     "experience": 78,
-    "consistency": 78,
-    "mental": 78,
+    "consistency": 80,
+    "mental": 80,
     "badges": [
       "major-participant"
     ],
@@ -76508,18 +76533,18 @@
       "entry",
       "rifler"
     ],
-    "rarity": "rare",
+    "rarity": "superstar",
     "traits": [],
-    "overall": 80,
-    "firepower": 81,
-    "clutch": 81,
-    "entry": 86,
-    "awp": 81,
+    "overall": 85,
+    "firepower": 86,
+    "clutch": 84,
+    "entry": 93,
+    "awp": 73,
     "support": 81,
     "igl": 30,
-    "experience": 81,
-    "consistency": 81,
-    "mental": 81,
+    "experience": 84,
+    "consistency": 84,
+    "mental": 85,
     "badges": [
       "major-participant"
     ],
@@ -76879,18 +76904,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "igl",
-    "overall": 83,
-    "rarity": "rare",
+    "overall": 92,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 83,
-    "clutch": 83,
-    "entry": 83,
-    "awp": 83,
-    "support": 83,
-    "igl": 89,
-    "experience": 83,
-    "consistency": 83,
-    "mental": 83,
+    "firepower": 88,
+    "clutch": 89,
+    "entry": 90,
+    "awp": 80,
+    "support": 93,
+    "igl": 98,
+    "experience": 94,
+    "consistency": 90,
+    "mental": 95,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76912,8 +76937,7 @@
     "awardBadges": [],
     "eligibleSlotRoles": [
       "igl",
-      "entry",
-      "rifler"
+      "entry"
     ],
     "roleConfidence": "high",
     "needsReview": false,
@@ -76932,18 +76956,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "entry",
-    "overall": 85,
-    "rarity": "elite",
+    "overall": 92,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 86,
-    "clutch": 86,
-    "entry": 91,
-    "awp": 82,
-    "support": 86,
+    "firepower": 93,
+    "clutch": 91,
+    "entry": 98,
+    "awp": 80,
+    "support": 88,
     "igl": 30,
-    "experience": 86,
-    "consistency": 86,
-    "mental": 86,
+    "experience": 91,
+    "consistency": 91,
+    "mental": 92,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -76998,18 +77022,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "support",
-    "overall": 82,
-    "rarity": "rare",
+    "overall": 90,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 82,
-    "clutch": 82,
-    "entry": 82,
-    "awp": 82,
-    "support": 87,
+    "firepower": 87,
+    "clutch": 90,
+    "entry": 85,
+    "awp": 77,
+    "support": 98,
     "igl": 30,
-    "experience": 82,
-    "consistency": 82,
-    "mental": 82,
+    "experience": 88,
+    "consistency": 90,
+    "mental": 90,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -77064,18 +77088,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "lurker",
-    "overall": 87,
-    "rarity": "elite",
+    "overall": 93,
+    "rarity": "legend",
     "traits": [],
-    "firepower": 87,
-    "clutch": 91,
-    "entry": 87,
-    "awp": 82,
+    "firepower": 95,
+    "clutch": 98,
+    "entry": 89,
+    "awp": 79,
     "support": 87,
     "igl": 30,
-    "experience": 87,
-    "consistency": 87,
-    "mental": 87,
+    "experience": 91,
+    "consistency": 93,
+    "mental": 96,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -77131,18 +77155,18 @@
     "year": 2026,
     "game": "CS2",
     "role": "awper",
-    "overall": 96,
-    "rarity": "legend",
+    "overall": 97,
+    "rarity": "goat",
     "traits": [],
-    "firepower": 93,
-    "clutch": 93,
-    "entry": 93,
-    "awp": 99,
-    "support": 88,
+    "firepower": 98,
+    "clutch": 97,
+    "entry": 90,
+    "awp": 98,
+    "support": 85,
     "igl": 30,
-    "experience": 93,
-    "consistency": 93,
-    "mental": 93,
+    "experience": 95,
+    "consistency": 97,
+    "mental": 96,
     "source": {
       "label": "IEM Cologne Major 2026 roster table",
       "url": "https://en.wikipedia.org/wiki/IEM_Cologne_Major_2026#Teams",
@@ -77165,10 +77189,12 @@
     "baseId": "zywoo",
     "badges": [
       "major-participant",
-      "major-evp-cologne-2026"
+      "major-evp-cologne-2026",
+      "major-evp-singapore-2026"
     ],
     "awardBadges": [
-      "IEM Cologne 2026 EVP"
+      "IEM Cologne 2026 EVP",
+      "PGL Singapore 2026 EVP"
     ],
     "eligibleSlotRoles": [
       "awper",
@@ -79336,19 +79362,19 @@
     "role": "igl",
     "eligibleSlotRoles": [
       "igl",
-      "rifler"
+      "entry"
     ],
-    "overall": 80,
-    "firepower": 80,
+    "overall": 83,
+    "firepower": 78,
     "clutch": 80,
-    "entry": 80,
-    "awp": 80,
-    "support": 80,
-    "igl": 86,
-    "experience": 80,
-    "consistency": 80,
-    "mental": 80,
-    "rarity": "rare",
+    "entry": 79,
+    "awp": 71,
+    "support": 84,
+    "igl": 93,
+    "experience": 85,
+    "consistency": 81,
+    "mental": 86,
+    "rarity": "elite",
     "needsReview": false,
     "roleConfidence": "medium",
     "identityConfidence": "high",
@@ -79377,22 +79403,22 @@
     "teamId": "9z-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "lurker",
     "eligibleSlotRoles": [
-      "rifler",
-      "lurker"
+      "lurker",
+      "rifler"
     ],
-    "overall": 81,
-    "firepower": 82,
-    "clutch": 82,
-    "entry": 82,
-    "awp": 82,
-    "support": 82,
+    "overall": 85,
+    "firepower": 87,
+    "clutch": 91,
+    "entry": 81,
+    "awp": 71,
+    "support": 79,
     "igl": 30,
-    "experience": 82,
-    "consistency": 82,
-    "mental": 82,
-    "rarity": "rare",
+    "experience": 83,
+    "consistency": 85,
+    "mental": 86,
+    "rarity": "superstar",
     "needsReview": false,
     "roleConfidence": "high",
     "identityConfidence": "high",
@@ -79483,7 +79509,8 @@
         "support"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "luchov-2026",
@@ -79493,21 +79520,22 @@
     "teamId": "9z-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "awper",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "awper"
+      "entry",
+      "rifler"
     ],
-    "overall": 79,
-    "firepower": 78,
-    "clutch": 78,
-    "entry": 78,
-    "awp": 84,
-    "support": 78,
+    "overall": 84,
+    "firepower": 85,
+    "clutch": 83,
+    "entry": 92,
+    "awp": 72,
+    "support": 80,
     "igl": 30,
-    "experience": 78,
-    "consistency": 78,
-    "mental": 78,
-    "rarity": "rare",
+    "experience": 83,
+    "consistency": 83,
+    "mental": 84,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -79550,22 +79578,22 @@
     "teamId": "9z-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "entry",
+    "role": "rifler",
     "eligibleSlotRoles": [
-      "entry",
-      "rifler"
+      "rifler",
+      "support"
     ],
-    "overall": 78,
-    "firepower": 78,
-    "clutch": 78,
-    "entry": 83,
-    "awp": 78,
-    "support": 78,
+    "overall": 85,
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 85,
+    "awp": 73,
+    "support": 81,
     "igl": 30,
-    "experience": 78,
-    "consistency": 78,
-    "mental": 78,
-    "rarity": "common",
+    "experience": 84,
+    "consistency": 85,
+    "mental": 85,
+    "rarity": "superstar",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -79609,21 +79637,22 @@
     "teamId": "fut-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "awper",
+    "role": "rifler",
     "eligibleSlotRoles": [
-      "awper"
+      "rifler",
+      "lurker"
     ],
-    "overall": 78,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 77,
-    "awp": 83,
-    "support": 77,
+    "overall": 90,
+    "firepower": 93,
+    "clutch": 90,
+    "entry": 90,
+    "awp": 78,
+    "support": 86,
     "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
-    "rarity": "common",
+    "experience": 89,
+    "consistency": 90,
+    "mental": 90,
+    "rarity": "legend",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -79714,7 +79743,8 @@
         "entry"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "krabeni-2026",
@@ -79724,22 +79754,22 @@
     "teamId": "fut-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "entry",
+    "role": "igl",
     "eligibleSlotRoles": [
-      "entry",
-      "rifler"
+      "igl",
+      "entry"
     ],
-    "overall": 77,
-    "firepower": 77,
-    "clutch": 77,
-    "entry": 82,
-    "awp": 77,
-    "support": 77,
-    "igl": 30,
-    "experience": 77,
-    "consistency": 77,
-    "mental": 77,
-    "rarity": "common",
+    "overall": 85,
+    "firepower": 80,
+    "clutch": 82,
+    "entry": 81,
+    "awp": 73,
+    "support": 86,
+    "igl": 95,
+    "experience": 87,
+    "consistency": 83,
+    "mental": 88,
+    "rarity": "superstar",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -79818,7 +79848,8 @@
       }
     },
     "badges": [],
-    "awardBadges": []
+    "awardBadges": [],
+    "status": "free-agent"
   },
   {
     "id": "dziugss-2026",
@@ -79828,22 +79859,22 @@
     "teamId": "fut-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "support",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "support",
+      "entry",
       "rifler"
     ],
-    "overall": 76,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
-    "awp": 76,
-    "support": 81,
+    "overall": 84,
+    "firepower": 85,
+    "clutch": 83,
+    "entry": 92,
+    "awp": 72,
+    "support": 80,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
-    "rarity": "common",
+    "experience": 83,
+    "consistency": 83,
+    "mental": 84,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -79935,7 +79966,8 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "Luminosity"
   },
   {
     "id": "bymas-2026",
@@ -79993,7 +80025,8 @@
         "entry"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "afro-2026",
@@ -80049,32 +80082,33 @@
         "awper"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "Luminosity"
   },
   {
     "id": "gizmy-2026",
     "title": null,
     "baseId": "gizmy",
     "nickname": "Gizmy",
-    "teamId": "monte-2026",
+    "teamId": "100-thieves-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "entry",
+    "role": "igl",
     "eligibleSlotRoles": [
-      "entry",
+      "igl",
       "rifler"
     ],
-    "overall": 76,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 81,
-    "awp": 76,
-    "support": 76,
-    "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
-    "rarity": "common",
+    "overall": 82,
+    "firepower": 77,
+    "clutch": 79,
+    "entry": 78,
+    "awp": 70,
+    "support": 83,
+    "igl": 92,
+    "experience": 84,
+    "consistency": 80,
+    "mental": 85,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -80153,7 +80187,8 @@
       }
     },
     "badges": [],
-    "awardBadges": []
+    "awardBadges": [],
+    "club": "Luminosity"
   },
   {
     "id": "jame-2026",
@@ -80163,22 +80198,22 @@
     "teamId": "parivision-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "awper-igl",
+    "role": "awper",
     "eligibleSlotRoles": [
       "awper",
       "igl"
     ],
-    "overall": 78,
-    "firepower": 78,
-    "clutch": 78,
-    "entry": 78,
-    "awp": 84,
-    "support": 78,
-    "igl": 84,
-    "experience": 78,
-    "consistency": 78,
-    "mental": 78,
-    "rarity": "common",
+    "overall": 84,
+    "firepower": 85,
+    "clutch": 87,
+    "entry": 77,
+    "awp": 86,
+    "support": 72,
+    "igl": 88,
+    "experience": 82,
+    "consistency": 84,
+    "mental": 86,
+    "rarity": "elite",
     "needsReview": false,
     "roleConfidence": "high",
     "identityConfidence": "high",
@@ -80204,25 +80239,25 @@
     "title": null,
     "baseId": "belchonokk",
     "nickname": "BELCHONOKK",
-    "teamId": "parivision-2026",
+    "teamId": "1win-2026",
     "year": 2026,
     "game": "CS2",
-    "role": "rifler",
+    "role": "entry",
     "eligibleSlotRoles": [
-      "rifler",
-      "entry"
+      "entry",
+      "rifler"
     ],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 84,
+    "firepower": 85,
+    "clutch": 83,
+    "entry": 92,
+    "awp": 72,
+    "support": 80,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
-    "rarity": "common",
+    "experience": 83,
+    "consistency": 83,
+    "mental": 84,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -80271,17 +80306,17 @@
       "entry",
       "rifler"
     ],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 79,
-    "awp": 74,
-    "support": 74,
+    "overall": 81,
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
-    "rarity": "common",
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -80374,7 +80409,8 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "Rune Eaters"
   },
   {
     "id": "zweih-2026",
@@ -80389,17 +80425,17 @@
       "rifler",
       "support"
     ],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 84,
+    "firepower": 87,
+    "clutch": 84,
+    "entry": 84,
+    "awp": 72,
+    "support": 80,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
-    "rarity": "common",
+    "experience": 83,
+    "consistency": 84,
+    "mental": 84,
+    "rarity": "elite",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
     "roleConfidence": "low",
@@ -80447,17 +80483,17 @@
     "eligibleSlotRoles": [
       "awper"
     ],
-    "overall": 77,
-    "firepower": 76,
-    "clutch": 76,
-    "entry": 76,
+    "overall": 80,
+    "firepower": 83,
+    "clutch": 80,
+    "entry": 73,
     "awp": 82,
-    "support": 76,
+    "support": 68,
     "igl": 30,
-    "experience": 76,
-    "consistency": 76,
-    "mental": 76,
-    "rarity": "common",
+    "experience": 78,
+    "consistency": 80,
+    "mental": 79,
+    "rarity": "rare",
     "needsReview": false,
     "roleConfidence": "high",
     "identityConfidence": "high",
@@ -80504,17 +80540,17 @@
       "entry",
       "rifler"
     ],
-    "overall": 75,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 80,
-    "awp": 75,
-    "support": 75,
+    "overall": 78,
+    "firepower": 79,
+    "clutch": 77,
+    "entry": 86,
+    "awp": 66,
+    "support": 74,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
-    "rarity": "common",
+    "experience": 77,
+    "consistency": 77,
+    "mental": 78,
+    "rarity": "rare",
     "needsReview": false,
     "roleConfidence": "medium",
     "identityConfidence": "high",
@@ -80562,17 +80598,17 @@
       "igl",
       "rifler"
     ],
-    "overall": 75,
-    "firepower": 75,
+    "overall": 78,
+    "firepower": 73,
     "clutch": 75,
-    "entry": 75,
-    "awp": 75,
-    "support": 75,
-    "igl": 81,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
-    "rarity": "common",
+    "entry": 74,
+    "awp": 66,
+    "support": 79,
+    "igl": 88,
+    "experience": 80,
+    "consistency": 76,
+    "mental": 81,
+    "rarity": "rare",
     "needsReview": false,
     "roleConfidence": "medium",
     "identityConfidence": "high",
@@ -80604,18 +80640,18 @@
     "role": "rifler",
     "eligibleSlotRoles": [
       "rifler",
-      "entry"
+      "lurker"
     ],
-    "overall": 74,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
-    "awp": 75,
-    "support": 75,
+    "overall": 77,
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77,
     "rarity": "common",
     "needsReview": false,
     "roleConfidence": "medium",
@@ -80662,19 +80698,18 @@
     "role": "support",
     "eligibleSlotRoles": [
       "support",
-      "rifler",
-      "lurker"
+      "rifler"
     ],
-    "overall": 74,
+    "overall": 77,
     "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "clutch": 77,
+    "entry": 72,
+    "awp": 64,
+    "support": 85,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 75,
+    "consistency": 77,
+    "mental": 77,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -81544,24 +81579,24 @@
     "title": null,
     "baseId": "gafolo",
     "nickname": "gafolo",
-    "teamId": "sharks-2026",
+    "teamId": "dendele-2026",
     "year": 2026,
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
       "awper"
     ],
-    "overall": 75,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
+    "overall": 78,
+    "firepower": 81,
+    "clutch": 78,
+    "entry": 71,
     "awp": 80,
-    "support": 74,
+    "support": 66,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
-    "rarity": "common",
+    "experience": 76,
+    "consistency": 78,
+    "mental": 77,
+    "rarity": "rare",
     "needsReview": false,
     "roleConfidence": "medium",
     "identityConfidence": "high",
@@ -81600,7 +81635,7 @@
     "title": null,
     "baseId": "koala",
     "nickname": "koala",
-    "teamId": "sharks-2026",
+    "teamId": "dendele-2026",
     "year": 2026,
     "game": "CS2",
     "role": "entry",
@@ -81608,16 +81643,16 @@
       "entry",
       "rifler"
     ],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 79,
-    "awp": 74,
-    "support": 74,
+    "overall": 77,
+    "firepower": 78,
+    "clutch": 76,
+    "entry": 85,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 76,
+    "mental": 77,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -81659,7 +81694,7 @@
     "title": null,
     "baseId": "maxxkor",
     "nickname": "maxxkor",
-    "teamId": "sharks-2026",
+    "teamId": "dendele-2026",
     "year": 2026,
     "game": "CS2",
     "role": "rifler",
@@ -81667,16 +81702,16 @@
       "rifler",
       "lurker"
     ],
-    "overall": 73,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
+    "overall": 77,
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -81718,7 +81753,7 @@
     "title": null,
     "baseId": "rdnzao",
     "nickname": "rdnzao",
-    "teamId": "sharks-2026",
+    "teamId": "dendele-2026",
     "year": 2026,
     "game": "CS2",
     "role": "igl",
@@ -81726,16 +81761,16 @@
       "igl",
       "rifler"
     ],
-    "overall": 74,
-    "firepower": 74,
+    "overall": 77,
+    "firepower": 72,
     "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 74,
-    "igl": 80,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "entry": 73,
+    "awp": 65,
+    "support": 78,
+    "igl": 87,
+    "experience": 79,
+    "consistency": 75,
+    "mental": 80,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -81763,7 +81798,7 @@
     "title": null,
     "baseId": "doc",
     "nickname": "doc",
-    "teamId": "sharks-2026",
+    "teamId": "dendele-2026",
     "year": 2026,
     "game": "CS2",
     "role": "support",
@@ -81771,16 +81806,16 @@
       "support",
       "rifler"
     ],
-    "overall": 74,
+    "overall": 77,
     "firepower": 74,
-    "clutch": 74,
-    "entry": 74,
-    "awp": 74,
-    "support": 79,
+    "clutch": 77,
+    "entry": 72,
+    "awp": 64,
+    "support": 85,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 75,
+    "consistency": 77,
+    "mental": 77,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -81859,7 +81894,8 @@
       }
     },
     "badges": [],
-    "awardBadges": []
+    "awardBadges": [],
+    "club": "Off Chops"
   },
   {
     "id": "liazz-2026",
@@ -81917,31 +81953,32 @@
         "rifler"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "club": "Off Chops"
   },
   {
     "id": "alistair-2026",
     "title": null,
     "baseId": "alistair",
     "nickname": "aliStair",
-    "teamId": "thunder-downunder-2026",
+    "teamId": "flyquest-2026",
     "year": 2026,
     "game": "CS2",
     "role": "awper",
     "eligibleSlotRoles": [
       "awper"
     ],
-    "overall": 76,
-    "firepower": 75,
-    "clutch": 75,
-    "entry": 75,
+    "overall": 79,
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 72,
     "awp": 81,
-    "support": 75,
+    "support": 67,
     "igl": 30,
-    "experience": 75,
-    "consistency": 75,
-    "mental": 75,
-    "rarity": "common",
+    "experience": 77,
+    "consistency": 79,
+    "mental": 78,
+    "rarity": "rare",
     "needsReview": false,
     "roleConfidence": "high",
     "identityConfidence": "high",
@@ -81980,7 +82017,7 @@
     "title": null,
     "baseId": "asap",
     "nickname": "asap",
-    "teamId": "thunder-downunder-2026",
+    "teamId": "bc-game-2026",
     "year": 2026,
     "game": "CS2",
     "role": "entry",
@@ -81988,16 +82025,16 @@
       "entry",
       "rifler"
     ],
-    "overall": 74,
-    "firepower": 74,
-    "clutch": 74,
-    "entry": 79,
-    "awp": 74,
-    "support": 74,
+    "overall": 76,
+    "firepower": 77,
+    "clutch": 75,
+    "entry": 84,
+    "awp": 64,
+    "support": 72,
     "igl": 30,
-    "experience": 74,
-    "consistency": 74,
-    "mental": 74,
+    "experience": 75,
+    "consistency": 75,
+    "mental": 76,
     "rarity": "common",
     "needsReview": true,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; role needs review.",
@@ -82091,7 +82128,8 @@
         "support"
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
-    }
+    },
+    "status": "free-agent"
   },
   {
     "id": "fer-2026",
@@ -82367,5 +82405,2344 @@
       ],
       "notes": "Boosts are capped and normalized by confirmed role. Roles and eligibleSlotRoles are preserved."
     }
+  },
+  {
+    "id": "kyxsan-2026",
+    "baseId": "kyxsan",
+    "nickname": "kyxsan",
+    "title": null,
+    "teamId": "aurora-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19677,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "support"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 80,
+    "clutch": 82,
+    "entry": 81,
+    "awp": 73,
+    "support": 86,
+    "igl": 95,
+    "experience": 87,
+    "consistency": 83,
+    "mental": 88
+  },
+  {
+    "id": "jimpphat-2026",
+    "baseId": "jimpphat",
+    "nickname": "Jimpphat",
+    "title": null,
+    "teamId": "aurora-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 18850,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 88,
+    "rarity": "superstar",
+    "firepower": 90,
+    "clutch": 94,
+    "entry": 84,
+    "awp": 74,
+    "support": 82,
+    "igl": 30,
+    "experience": 86,
+    "consistency": 88,
+    "mental": 89
+  },
+  {
+    "id": "nafany-2026",
+    "baseId": "nafany",
+    "nickname": "nafany",
+    "title": null,
+    "teamId": "1win-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 16921,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "entry"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 80,
+    "clutch": 82,
+    "entry": 81,
+    "awp": 73,
+    "support": 86,
+    "igl": 95,
+    "experience": 87,
+    "consistency": 83,
+    "mental": 88
+  },
+  {
+    "id": "ax1le-2026",
+    "baseId": "ax1le",
+    "nickname": "Ax1Le",
+    "title": null,
+    "teamId": "1win-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 16555,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 86,
+    "clutch": 88,
+    "entry": 85,
+    "awp": 73,
+    "support": 81,
+    "igl": 30,
+    "experience": 84,
+    "consistency": 85,
+    "mental": 87
+  },
+  {
+    "id": "fame-2026",
+    "baseId": "fame",
+    "nickname": "fame",
+    "title": null,
+    "teamId": "1win-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20101,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 84,
+    "rarity": "elite",
+    "firepower": 86,
+    "clutch": 90,
+    "entry": 80,
+    "awp": 70,
+    "support": 78,
+    "igl": 30,
+    "experience": 82,
+    "consistency": 84,
+    "mental": 85
+  },
+  {
+    "id": "artfr0st-2026",
+    "baseId": "artfr0st",
+    "nickname": "ArtFr0st",
+    "title": null,
+    "teamId": "1win-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 21348,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 78,
+    "awp": 87,
+    "support": 73,
+    "igl": 30,
+    "experience": 83,
+    "consistency": 85,
+    "mental": 84
+  },
+  {
+    "id": "s1ren-2026",
+    "baseId": "s1ren",
+    "nickname": "S1ren",
+    "title": null,
+    "teamId": "betboom-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 18506,
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "rifler"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 79,
+    "clutch": 82,
+    "entry": 77,
+    "awp": 69,
+    "support": 90,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 82
+  },
+  {
+    "id": "try-2026",
+    "baseId": "try",
+    "nickname": "try",
+    "title": null,
+    "teamId": "legacy-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19869,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 86,
+    "rarity": "superstar",
+    "firepower": 89,
+    "clutch": 86,
+    "entry": 79,
+    "awp": 88,
+    "support": 74,
+    "igl": 30,
+    "experience": 84,
+    "consistency": 86,
+    "mental": 85
+  },
+  {
+    "id": "ksloks-2026",
+    "baseId": "ksloks",
+    "nickname": "ksloks",
+    "title": null,
+    "teamId": "legacy-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "rifler"
+    ],
+    "overall": 78,
+    "rarity": "rare",
+    "firepower": 75,
+    "clutch": 78,
+    "entry": 73,
+    "awp": 65,
+    "support": 86,
+    "igl": 30,
+    "experience": 76,
+    "consistency": 78,
+    "mental": 78
+  },
+  {
+    "id": "krimbo-2026",
+    "baseId": "krimbo",
+    "nickname": "Krimbo",
+    "title": null,
+    "teamId": "ninjas-in-pyjamas-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant",
+      "major-evp-singapore-2026"
+    ],
+    "awardBadges": [
+      "PGL Singapore 2026 EVP"
+    ],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19899,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 90,
+    "rarity": "legend",
+    "firepower": 85,
+    "clutch": 90,
+    "entry": 86,
+    "awp": 78,
+    "support": 91,
+    "igl": 98,
+    "experience": 92,
+    "consistency": 88,
+    "mental": 92
+  },
+  {
+    "id": "stavn-2026",
+    "baseId": "stavn",
+    "nickname": "stavn",
+    "title": null,
+    "teamId": "ninjas-in-pyjamas-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 10994,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper",
+      "rifler"
+    ],
+    "overall": 86,
+    "rarity": "superstar",
+    "firepower": 87,
+    "clutch": 89,
+    "entry": 79,
+    "awp": 88,
+    "support": 74,
+    "igl": 30,
+    "experience": 84,
+    "consistency": 86,
+    "mental": 87
+  },
+  {
+    "id": "adamb-2026",
+    "baseId": "adamb",
+    "nickname": "adamb",
+    "title": null,
+    "teamId": "ninjas-in-pyjamas-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20878,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81
+  },
+  {
+    "id": "nin9-2026",
+    "baseId": "nin9",
+    "nickname": "nin9",
+    "title": null,
+    "teamId": "the-mongolz-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 15072,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 80,
+    "rarity": "rare",
+    "firepower": 82,
+    "clutch": 86,
+    "entry": 76,
+    "awp": 66,
+    "support": 74,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 80,
+    "mental": 81
+  },
+  {
+    "id": "robo-2026",
+    "baseId": "robo",
+    "nickname": "robo",
+    "title": null,
+    "teamId": "nemiga-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22864,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 76,
+    "clutch": 78,
+    "entry": 77,
+    "awp": 69,
+    "support": 82,
+    "igl": 91,
+    "experience": 83,
+    "consistency": 79,
+    "mental": 84
+  },
+  {
+    "id": "khan-2026",
+    "baseId": "khan",
+    "nickname": "khaN",
+    "title": null,
+    "teamId": "nemiga-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 23317,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 85,
+    "clutch": 82,
+    "entry": 75,
+    "awp": 84,
+    "support": 70,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 81
+  },
+  {
+    "id": "xant3r-2026",
+    "baseId": "xant3r",
+    "nickname": "Xant3r",
+    "title": null,
+    "teamId": "nemiga-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20387,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81
+  },
+  {
+    "id": "syph0-2026",
+    "baseId": "syph0",
+    "nickname": "syph0",
+    "title": null,
+    "teamId": "nemiga-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 23319,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "support"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 85,
+    "awp": 73,
+    "support": 81,
+    "igl": 30,
+    "experience": 84,
+    "consistency": 85,
+    "mental": 85
+  },
+  {
+    "id": "kair0n-2026",
+    "baseId": "kair0n",
+    "nickname": "KaiR0N-",
+    "title": null,
+    "teamId": "nemiga-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19920,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 84,
+    "clutch": 88,
+    "entry": 78,
+    "awp": 68,
+    "support": 76,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 83
+  },
+  {
+    "id": "hobbit-2026",
+    "baseId": "hobbit",
+    "nickname": "HObbit",
+    "title": null,
+    "teamId": "parivision-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 8528,
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "rifler"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 79,
+    "clutch": 82,
+    "entry": 77,
+    "awp": 69,
+    "support": 90,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 82
+  },
+  {
+    "id": "fl1t-2026",
+    "baseId": "fl1t",
+    "nickname": "FL1T",
+    "title": null,
+    "teamId": "parivision-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 12732,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 84,
+    "clutch": 88,
+    "entry": 78,
+    "awp": 68,
+    "support": 76,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 83
+  },
+  {
+    "id": "jorko-2026",
+    "baseId": "jorko",
+    "nickname": "Jorko",
+    "title": null,
+    "teamId": "liquid-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 24203,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 84,
+    "clutch": 81,
+    "entry": 74,
+    "awp": 83,
+    "support": 69,
+    "igl": 30,
+    "experience": 79,
+    "consistency": 81,
+    "mental": 80
+  },
+  {
+    "id": "nqz-2026",
+    "baseId": "nqz",
+    "nickname": "nqz",
+    "title": null,
+    "teamId": "mibr-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19694,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 84,
+    "rarity": "elite",
+    "firepower": 87,
+    "clutch": 84,
+    "entry": 77,
+    "awp": 86,
+    "support": 72,
+    "igl": 30,
+    "experience": 82,
+    "consistency": 84,
+    "mental": 83
+  },
+  {
+    "id": "tomaszin-2026",
+    "baseId": "tomaszin",
+    "nickname": "tomaszin",
+    "title": null,
+    "teamId": "mibr-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22570,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 79,
+    "awp": 67,
+    "support": 75,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 79,
+    "mental": 79
+  },
+  {
+    "id": "rain-2026",
+    "baseId": "rain",
+    "nickname": "rain",
+    "title": null,
+    "teamId": "100-thieves-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 8183,
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "entry"
+    ],
+    "overall": 82,
+    "rarity": "elite",
+    "firepower": 79,
+    "clutch": 85,
+    "entry": 77,
+    "awp": 69,
+    "support": 87,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 82,
+    "mental": 82
+  },
+  {
+    "id": "device-2026",
+    "baseId": "device",
+    "nickname": "device",
+    "title": null,
+    "teamId": "100-thieves-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 7592,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 84,
+    "rarity": "elite",
+    "firepower": 85,
+    "clutch": 87,
+    "entry": 77,
+    "awp": 86,
+    "support": 72,
+    "igl": 30,
+    "experience": 82,
+    "consistency": 84,
+    "mental": 85
+  },
+  {
+    "id": "poiii-2026",
+    "baseId": "poiii",
+    "nickname": "poiii",
+    "title": null,
+    "teamId": "100-thieves-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 23397,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 84,
+    "clutch": 81,
+    "entry": 81,
+    "awp": 69,
+    "support": 77,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 81,
+    "mental": 81
+  },
+  {
+    "id": "sirah-2026",
+    "baseId": "sirah",
+    "nickname": "sirah",
+    "title": null,
+    "teamId": "100-thieves-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22695,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81
+  },
+  {
+    "id": "history-2026",
+    "baseId": "history",
+    "nickname": "history",
+    "title": null,
+    "teamId": "9z-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 72,
+    "awp": 81,
+    "support": 67,
+    "igl": 30,
+    "experience": 77,
+    "consistency": 79,
+    "mental": 78
+  },
+  {
+    "id": "anlelele-2026",
+    "baseId": "anlelele",
+    "nickname": "Anlelele",
+    "title": null,
+    "teamId": "astralis-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 79,
+    "awp": 67,
+    "support": 75,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 79,
+    "mental": 79
+  },
+  {
+    "id": "neityu-2026",
+    "baseId": "neityu",
+    "nickname": "Neityu",
+    "title": null,
+    "teamId": "faze-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 21972,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 80,
+    "rarity": "rare",
+    "firepower": 75,
+    "clutch": 77,
+    "entry": 76,
+    "awp": 68,
+    "support": 81,
+    "igl": 90,
+    "experience": 82,
+    "consistency": 78,
+    "mental": 83
+  },
+  {
+    "id": "frozen-2026",
+    "baseId": "frozen",
+    "nickname": "frozen",
+    "title": null,
+    "teamId": "faze-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 9960,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 87,
+    "rarity": "superstar",
+    "firepower": 88,
+    "clutch": 90,
+    "entry": 87,
+    "awp": 75,
+    "support": 83,
+    "igl": 30,
+    "experience": 86,
+    "consistency": 87,
+    "mental": 89
+  },
+  {
+    "id": "twistzz-2026",
+    "baseId": "twistzz",
+    "nickname": "Twistzz",
+    "title": null,
+    "teamId": "faze-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 10394,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "support"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 85,
+    "awp": 73,
+    "support": 81,
+    "igl": 30,
+    "experience": 84,
+    "consistency": 85,
+    "mental": 85
+  },
+  {
+    "id": "jcobbb-2026",
+    "baseId": "jcobbb",
+    "nickname": "jcobbb",
+    "title": null,
+    "teamId": "faze-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22383,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 82,
+    "clutch": 80,
+    "entry": 89,
+    "awp": 69,
+    "support": 77,
+    "igl": 30,
+    "experience": 80,
+    "consistency": 80,
+    "mental": 81
+  },
+  {
+    "id": "jboen-2026",
+    "baseId": "jboen",
+    "nickname": "JBOEN",
+    "title": null,
+    "teamId": "faze-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22866,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 82,
+    "clutch": 79,
+    "entry": 72,
+    "awp": 81,
+    "support": 67,
+    "igl": 30,
+    "experience": 77,
+    "consistency": 79,
+    "mental": 78
+  },
+  {
+    "id": "mistem-2026",
+    "baseId": "mistem",
+    "nickname": "MisteM",
+    "title": null,
+    "teamId": "eternal-fire-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 16811,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 80,
+    "rarity": "rare",
+    "firepower": 75,
+    "clutch": 77,
+    "entry": 76,
+    "awp": 68,
+    "support": 81,
+    "igl": 90,
+    "experience": 82,
+    "consistency": 78,
+    "mental": 83
+  },
+  {
+    "id": "regali-2026",
+    "baseId": "regali",
+    "nickname": "regali",
+    "title": null,
+    "teamId": "eternal-fire-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20123,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 84,
+    "clutch": 81,
+    "entry": 74,
+    "awp": 83,
+    "support": 69,
+    "igl": 30,
+    "experience": 79,
+    "consistency": 81,
+    "mental": 80
+  },
+  {
+    "id": "jottaaa-2026",
+    "baseId": "jottaaa",
+    "nickname": "jottAAA",
+    "title": null,
+    "teamId": "eternal-fire-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22361,
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "rifler"
+    ],
+    "overall": 80,
+    "rarity": "rare",
+    "firepower": 77,
+    "clutch": 80,
+    "entry": 75,
+    "awp": 67,
+    "support": 88,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 80,
+    "mental": 80
+  },
+  {
+    "id": "martinezsa-2026",
+    "baseId": "martinezsa",
+    "nickname": "MartinezSa",
+    "title": null,
+    "teamId": "heroic-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 21239,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 80,
+    "rarity": "rare",
+    "firepower": 83,
+    "clutch": 80,
+    "entry": 73,
+    "awp": 82,
+    "support": 68,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 80,
+    "mental": 79
+  },
+  {
+    "id": "magisk-2026",
+    "baseId": "magisk",
+    "nickname": "Magisk",
+    "title": null,
+    "teamId": "bc-game-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 9032,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "support"
+    ],
+    "overall": 81,
+    "rarity": "elite",
+    "firepower": 76,
+    "clutch": 78,
+    "entry": 77,
+    "awp": 69,
+    "support": 82,
+    "igl": 91,
+    "experience": 83,
+    "consistency": 79,
+    "mental": 84
+  },
+  {
+    "id": "s1mple-2026",
+    "baseId": "s1mple",
+    "nickname": "s1mple",
+    "title": null,
+    "teamId": "bc-game-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 7998,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper",
+      "rifler"
+    ],
+    "overall": 85,
+    "rarity": "superstar",
+    "firepower": 88,
+    "clutch": 85,
+    "entry": 78,
+    "awp": 87,
+    "support": 73,
+    "igl": 30,
+    "experience": 83,
+    "consistency": 85,
+    "mental": 84
+  },
+  {
+    "id": "senzu-2026",
+    "baseId": "senzu",
+    "nickname": "Senzu",
+    "title": null,
+    "teamId": "bc-game-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20903,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 84,
+    "rarity": "elite",
+    "firepower": 87,
+    "clutch": 84,
+    "entry": 84,
+    "awp": 72,
+    "support": 80,
+    "igl": 30,
+    "experience": 83,
+    "consistency": 84,
+    "mental": 84
+  },
+  {
+    "id": "vini-2026",
+    "baseId": "vini",
+    "nickname": "VINI",
+    "title": null,
+    "teamId": "imperial-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 12822,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "support"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 74,
+    "clutch": 76,
+    "entry": 75,
+    "awp": 67,
+    "support": 80,
+    "igl": 89,
+    "experience": 81,
+    "consistency": 77,
+    "mental": 82
+  },
+  {
+    "id": "chelo-2026",
+    "baseId": "chelo",
+    "nickname": "chelo",
+    "title": null,
+    "teamId": "imperial-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 10566,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 79,
+    "rarity": "rare",
+    "firepower": 80,
+    "clutch": 78,
+    "entry": 87,
+    "awp": 67,
+    "support": 75,
+    "igl": 30,
+    "experience": 78,
+    "consistency": 78,
+    "mental": 79
+  },
+  {
+    "id": "noway-2026",
+    "baseId": "noway",
+    "nickname": "noway",
+    "title": null,
+    "teamId": "imperial-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 22564,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "support"
+    ],
+    "overall": 78,
+    "rarity": "rare",
+    "firepower": 81,
+    "clutch": 78,
+    "entry": 78,
+    "awp": 66,
+    "support": 74,
+    "igl": 30,
+    "experience": 77,
+    "consistency": 78,
+    "mental": 78
+  },
+  {
+    "id": "decenty-2026",
+    "baseId": "decenty",
+    "nickname": "decenty",
+    "title": null,
+    "teamId": "imperial-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 20183,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 78,
+    "rarity": "rare",
+    "firepower": 80,
+    "clutch": 84,
+    "entry": 74,
+    "awp": 64,
+    "support": 72,
+    "igl": 30,
+    "experience": 76,
+    "consistency": 78,
+    "mental": 79
+  },
+  {
+    "id": "nemanha-2026",
+    "baseId": "nemanha",
+    "nickname": "nEMANHA",
+    "title": null,
+    "teamId": "wildcard-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 8311,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 72,
+    "clutch": 74,
+    "entry": 73,
+    "awp": 65,
+    "support": 78,
+    "igl": 87,
+    "experience": 79,
+    "consistency": 75,
+    "mental": 80
+  },
+  {
+    "id": "fr3nd-2026",
+    "baseId": "fr3nd",
+    "nickname": "fr3nd",
+    "title": null,
+    "teamId": "wildcard-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 70,
+    "awp": 79,
+    "support": 65,
+    "igl": 30,
+    "experience": 75,
+    "consistency": 77,
+    "mental": 76
+  },
+  {
+    "id": "hext-2026",
+    "baseId": "hext",
+    "nickname": "HexT",
+    "title": null,
+    "teamId": "wildcard-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 18838,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 78,
+    "clutch": 76,
+    "entry": 85,
+    "awp": 65,
+    "support": 73,
+    "igl": 30,
+    "experience": 76,
+    "consistency": 76,
+    "mental": 77
+  },
+  {
+    "id": "cxzi-2026",
+    "baseId": "cxzi",
+    "nickname": "Cxzi",
+    "title": null,
+    "teamId": "wildcard-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 17353,
+    "role": "lurker",
+    "eligibleSlotRoles": [
+      "lurker",
+      "rifler"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 79,
+    "clutch": 83,
+    "entry": 73,
+    "awp": 63,
+    "support": 71,
+    "igl": 30,
+    "experience": 75,
+    "consistency": 77,
+    "mental": 78
+  },
+  {
+    "id": "reck-2026",
+    "baseId": "reck",
+    "nickname": "reck",
+    "title": null,
+    "teamId": "wildcard-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 17378,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "support"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 80,
+    "clutch": 77,
+    "entry": 77,
+    "awp": 65,
+    "support": 73,
+    "igl": 30,
+    "experience": 76,
+    "consistency": 77,
+    "mental": 77
+  },
+  {
+    "id": "roux-2026",
+    "baseId": "roux",
+    "nickname": "ROUX",
+    "title": null,
+    "teamId": "chinggis-warriors-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19229,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "rifler"
+    ],
+    "overall": 75,
+    "rarity": "common",
+    "firepower": 70,
+    "clutch": 72,
+    "entry": 71,
+    "awp": 63,
+    "support": 76,
+    "igl": 85,
+    "experience": 77,
+    "consistency": 73,
+    "mental": 78
+  },
+  {
+    "id": "tikuak-2026",
+    "baseId": "tikuak",
+    "nickname": "tikuak",
+    "title": null,
+    "teamId": "chinggis-warriors-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 25510,
+    "role": "awper",
+    "eligibleSlotRoles": [
+      "awper"
+    ],
+    "overall": 75,
+    "rarity": "common",
+    "firepower": 78,
+    "clutch": 75,
+    "entry": 68,
+    "awp": 77,
+    "support": 63,
+    "igl": 30,
+    "experience": 73,
+    "consistency": 75,
+    "mental": 74
+  },
+  {
+    "id": "sk0r-2026",
+    "baseId": "sk0r",
+    "nickname": "sk0R",
+    "title": null,
+    "teamId": "chinggis-warriors-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 18638,
+    "role": "entry",
+    "eligibleSlotRoles": [
+      "entry",
+      "rifler"
+    ],
+    "overall": 76,
+    "rarity": "common",
+    "firepower": 77,
+    "clutch": 75,
+    "entry": 84,
+    "awp": 64,
+    "support": 72,
+    "igl": 30,
+    "experience": 75,
+    "consistency": 75,
+    "mental": 76
+  },
+  {
+    "id": "cool4st-2026",
+    "baseId": "cool4st",
+    "nickname": "cool4st",
+    "title": null,
+    "teamId": "chinggis-warriors-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 19537,
+    "role": "support",
+    "eligibleSlotRoles": [
+      "support",
+      "rifler"
+    ],
+    "overall": 75,
+    "rarity": "common",
+    "firepower": 72,
+    "clutch": 75,
+    "entry": 70,
+    "awp": 62,
+    "support": 83,
+    "igl": 30,
+    "experience": 73,
+    "consistency": 75,
+    "mental": 75
+  },
+  {
+    "id": "fury5k-2026",
+    "baseId": "fury5k",
+    "nickname": "fury5k",
+    "title": null,
+    "teamId": "chinggis-warriors-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 21428,
+    "role": "rifler",
+    "eligibleSlotRoles": [
+      "rifler",
+      "lurker"
+    ],
+    "overall": 74,
+    "rarity": "common",
+    "firepower": 77,
+    "clutch": 74,
+    "entry": 74,
+    "awp": 62,
+    "support": 70,
+    "igl": 30,
+    "experience": 73,
+    "consistency": 74,
+    "mental": 74
+  },
+  {
+    "id": "shalfey-2026",
+    "baseId": "shalfey",
+    "nickname": "shalfey",
+    "title": null,
+    "teamId": "gamerlegion-2026",
+    "year": 2026,
+    "game": "CS2",
+    "traits": [],
+    "badges": [
+      "major-participant"
+    ],
+    "awardBadges": [],
+    "needsReview": false,
+    "roleConfidence": "medium",
+    "identityConfidence": "high",
+    "source": {
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "sourceEvent": "PGL Major Singapore 2026",
+    "sourceEvents": [
+      "PGL Major Singapore 2026"
+    ],
+    "hltvPlayerId": 17011,
+    "role": "igl",
+    "eligibleSlotRoles": [
+      "igl",
+      "support"
+    ],
+    "overall": 77,
+    "rarity": "common",
+    "firepower": 72,
+    "clutch": 74,
+    "entry": 73,
+    "awp": 65,
+    "support": 78,
+    "igl": 87,
+    "experience": 79,
+    "consistency": 75,
+    "mental": 80
   }
 ]

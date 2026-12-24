@@ -246,8 +246,12 @@ export interface Player {
   consistency?: number | null;
   mental?: number | null;
   source?: unknown;
-  /** Expansion card rejected after publication: still resolvable by id, never sampled again. Absent means active. */
+  /** Card out of circulation (rejected after publication, or the player retired): still resolvable by id, never sampled again. Absent means active. */
   retired?: boolean;
+  /** Current club when the player left the team of the card for one that has no team-year in the catalog. */
+  club?: string;
+  /** Without a club at the end of the season. Absent means playing for `club` or for the team of the card. */
+  status?: 'free-agent' | 'retired';
   /** Present when the attributes come from the expansion rating model. Absent means hand-set. */
   ratingModel?: RatingModelRef;
 }
@@ -313,6 +317,8 @@ export interface Coach {
   rarity: string;
   confidence: CoachConfidence;
   needsReview: boolean;
+  /** Left the team during the year: the owner keeps the card, but it is no longer drawn nor the coach of the team. */
+  retired?: boolean;
   source: { page: string | null; url: string | null; year: number | null; note: string };
 }
 

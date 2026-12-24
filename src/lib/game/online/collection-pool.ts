@@ -20,6 +20,8 @@ const byId = <T extends { id: string }>(lists: T[][]) => {
 
 export const collectionPlayerById = byId([corePlayersJson as Player[], expansionPlayersJson as Player[]]);
 export const collectionPlayers: Player[] = [...collectionPlayerById.values()];
+/** Cards a pack, draw, deal or trade may hand out. A retired card stays in `collectionPlayers`: its owner keeps it and can still play it. */
+export const obtainablePlayers: Player[] = collectionPlayers.filter((player) => !player.retired);
 export const collectionTeamById = byId([coreTeamsJson as HistoricalTeam[], expansionTeamsJson as HistoricalTeam[]]);
 export const collectionTeams: HistoricalTeam[] = [...collectionTeamById.values()];
 export const collectionOrganizationKey = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -50,6 +52,8 @@ export const collectionOrganizationKeyByTeamId = new Map(
 /** Placeholder coaches (no confirmed person) never become cards. */
 export const collectionCoachById = byId([(coreCoachesJson as Coach[]), (expansionCoachesJson as Coach[])].map((list) => list.filter((coach) => coach.confidence !== 'placeholder')));
 export const collectionCoaches: Coach[] = [...collectionCoachById.values()];
+/** Same rule for coaches: whoever left the team is no longer drawn. */
+export const obtainableCoaches: Coach[] = collectionCoaches.filter((coach) => !coach.retired);
 
 export const isCoachCardId = (id: string) => collectionCoachById.has(id);
 export const COLLECTION_YEARS: number[] = [...new Set(collectionPlayers.map((player) => player.year).filter((year): year is number => Boolean(year)))].sort((a, b) => a - b);

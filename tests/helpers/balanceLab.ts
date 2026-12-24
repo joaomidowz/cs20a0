@@ -101,9 +101,10 @@ export const LAB = {
   /** Four 99s and a 98 thrown together: no caller, no support, no star, no coach. The owner's "5 GOATs sem IGL". */
   goatsNoIgl: { name: 'goats-sem-igl', ids: ['s1mple-2021', 'donk-2024', 'coldzera-2017', 'zywoo-2023', 'niko-2017'], roles: ['awper', 'rifler', 'rifler', 'awper', 'rifler'], style: 'balanced', star: null, coachId: null },
   goatsBuilt: { name: 'goats-montados', ids: ['fallen-2019', 'coldzera-2017', 's1mple-2021', 'donk-2024', 'jl-2024'], roles: ['igl', 'awper', 'awper', 'entry', 'support'], style: 'aggressive', star: 'donk-2024', coachId: 'coach-natus-vincere-2021' },
-  superstarsBuilt: { name: 'superstars-montados', ids: ['gla1ve-2021', 'molodoy-2026', 'yekindar-2026', 'niko-2026', 'rpk-2019'], roles: ['igl', 'awper', 'entry', 'rifler', 'support'], style: 'aggressive', star: 'yekindar-2026', coachId: 'coach-natus-vincere-2021' },
+  // 2026-12-24: molodoy, YEKINDAR e NiKo de 2026 subiram de faixa com o ano; entram cartas 90 e 92 equivalentes às de antes.
+  superstarsBuilt: { name: 'superstars-montados', ids: ['gla1ve-2021', 'broky-2021', 'elige-2024', 'senzu-2025', 'rpk-2019'], roles: ['igl', 'awper', 'entry', 'rifler', 'support'], style: 'aggressive', star: 'elige-2024', coachId: 'coach-natus-vincere-2021' },
 
-  superstarsThrown: { name: 'superstars-jogados', ids: ['gla1ve-2021', 'molodoy-2026', 'yekindar-2026', 'niko-2026', 'rpk-2019'], roles: ['igl', 'awper', 'entry', 'rifler', 'support'], style: 'balanced', star: null, coachId: null },
+  superstarsThrown: { name: 'superstars-jogados', ids: ['gla1ve-2021', 'broky-2021', 'elige-2024', 'senzu-2025', 'rpk-2019'], roles: ['igl', 'awper', 'entry', 'rifler', 'support'], style: 'balanced', star: null, coachId: null },
   beginner: { name: 'iniciante', ids: ['graviti-2026', 'maka-2026', 'grim-2026', 'ex3rcice-2026', 'sjuush-2026'], roles: ['igl', 'awper', 'entry', 'rifler', 'support'], style: 'balanced', star: null, coachId: null },
   ownerSk: { name: 'sk-do-dono', ids: ['taco-2016', 'fallen-2017', 'coldzera-2017', 'fer-2017', 'fnx-2016'], roles: ['entry', 'awper-igl', 'rifler', 'lurker', 'support'], style: 'aggressive', star: 'coldzera-2017', coachId: 'coach-sk-2017' },
   /** Five Elite cards (~85 overall), every role filled: the middle of the collection. */
@@ -128,7 +129,7 @@ export const LAB_BOTS = {
   semHistoria: 'og-2023',
   top8: 'liquid-2023',
   semifinal: 'heroic-2021',
-  vice: 'furia-2026',
+  vice: 'natus-vincere-2026',
   campeao: 'faze-2022',
   campeaoForte: 'astralis-2018'
 } as const;

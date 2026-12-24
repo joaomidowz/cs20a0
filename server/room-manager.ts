@@ -1566,7 +1566,7 @@ export class RoomManager {
     room.competitive = this.isCompetitiveRun(room);
     const organizations = [...room.participants.values()].map((participant, index) => this.toTournamentOrganization(participant, index + 1, room.config.mode));
     const humanIds = new Set(organizations.map((organization) => organization.id));
-    const shuffledTeams = [...teams].sort((left, right) => {
+    const shuffledTeams = teams.filter((team) => !team.retired).sort((left, right) => {
       const leftRoll = createSeededRng(`${room.seed}:bot:${left.id}`)();
       const rightRoll = createSeededRng(`${room.seed}:bot:${right.id}`)();
       // "Major dos Campeões": the champion versions come first (still shuffled by the seed), the usual draw fills any gap.

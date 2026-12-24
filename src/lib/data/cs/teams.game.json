@@ -19838,22 +19838,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "hooxi-2026",
+      "siuhy-2026",
       "phzy-2026",
-      "jabbi-2026",
       "staehr-2026",
-      "ryu-2026"
+      "ryu-2026",
+      "anlelele-2026"
     ],
-    "power": 76,
-    "teamPowerPreview": 76,
+    "power": 82,
+    "teamPowerPreview": 82,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 77,
+      "tactics": 76,
+      "mapPool": 75,
+      "mental": 77,
+      "experience": 75,
+      "clutch": 76,
+      "consistency": 77
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -19866,7 +19866,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "underdog",
+    "tier": "dangerous-underdog",
     "style": "tactical",
     "styleRating": 72,
     "upsetRating": 64,
@@ -19877,14 +19877,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "stage2",
+      "eventsPlayed": 2,
+      "bestPlacement": "stage3",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
-      "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 1,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -19909,22 +19909,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "maj3r-2026",
+      "kyxsan-2026",
       "xantares-2026",
       "woxic-2026",
-      "soulfly-2026",
+      "jimpphat-2026",
       "wicadia-2026"
     ],
-    "power": 85,
-    "teamPowerPreview": 85,
+    "power": 87,
+    "teamPowerPreview": 87,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 82,
+      "tactics": 81,
+      "mapPool": 80,
+      "mental": 82,
+      "experience": 80,
+      "clutch": 81,
+      "consistency": 82
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -19937,7 +19937,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "underdog",
+    "tier": "playoff-team",
     "style": "balanced",
     "styleRating": 72,
     "upsetRating": 64,
@@ -19950,14 +19950,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "semifinal",
       "titles": 0,
       "finals": 0,
       "semifinals": 1,
       "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20054,19 +20054,19 @@
       "boombl4-2026",
       "zorte-2026",
       "d1ledez-2026",
-      "fl4mus-2026",
+      "s1ren-2026",
       "magnojez-2026"
     ],
-    "power": 81,
-    "teamPowerPreview": 81,
+    "power": 85,
+    "teamPowerPreview": 85,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
+      "chemistry": 80,
+      "tactics": 79,
+      "mapPool": 78,
+      "mental": 80,
+      "experience": 78,
       "clutch": 84,
-      "consistency": 72
+      "consistency": 80
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20079,7 +20079,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "dangerous-underdog",
+    "tier": "playoff-team",
     "style": "balanced",
     "styleRating": 72,
     "upsetRating": 84,
@@ -20091,14 +20091,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "top8",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20130,15 +20130,15 @@
       "m0nesy-2026",
       "kyousuke-2026"
     ],
-    "teamPowerPreview": 90,
+    "teamPowerPreview": 91,
     "teamStats": {
-      "chemistry": 85,
-      "tactics": 82,
-      "mapPool": 82,
-      "mental": 84,
+      "chemistry": 86,
+      "tactics": 85,
+      "mapPool": 84,
+      "mental": 86,
       "experience": 84,
-      "clutch": 83,
-      "consistency": 82
+      "clutch": 85,
+      "consistency": 86
     },
     "source": {
       "rankingUrl": "https://www.hltv.org/ranking/teams/2026/june/8",
@@ -20162,14 +20162,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "champion",
       "titles": 1,
       "finals": 1,
       "semifinals": 1,
       "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20184,7 +20184,7 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "power": 90
+    "power": 91
   },
   {
     "id": "flyquest-2026",
@@ -20194,22 +20194,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "jks-2026",
       "ins-2026",
+      "jks-2026",
+      "alistair-2026",
       "vexite-2026",
-      "nettik-2026",
-      "story-2026"
+      "nettik-2026"
     ],
-    "power": 75,
-    "teamPowerPreview": 75,
+    "power": 79,
+    "teamPowerPreview": 79,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
+      "chemistry": 74,
+      "tactics": 73,
       "mapPool": 72,
-      "mental": 72,
+      "mental": 74,
       "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "clutch": 73,
+      "consistency": 74
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20233,14 +20233,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "stage2",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20264,7 +20264,7 @@
     "game": "CS2",
     "sourceRank": 5,
     "hltvPoints": 393,
-    "tier": "finalist",
+    "tier": "champion",
     "rarity": "elite",
     "players": [
       "fallen-2026",
@@ -20273,15 +20273,15 @@
       "kscerato-2026",
       "molodoy-2026"
     ],
-    "teamPowerPreview": 88,
+    "teamPowerPreview": 96,
     "teamStats": {
-      "chemistry": 84,
-      "tactics": 81,
-      "mapPool": 81,
-      "mental": 83,
-      "experience": 83,
-      "clutch": 82,
-      "consistency": 81
+      "chemistry": 91,
+      "tactics": 90,
+      "mapPool": 89,
+      "mental": 91,
+      "experience": 89,
+      "clutch": 90,
+      "consistency": 91
     },
     "source": {
       "rankingUrl": "https://www.hltv.org/ranking/teams/2026/june/8",
@@ -20301,17 +20301,18 @@
       "major-finalist",
       "major-semifinalist",
       "major-playoff-team",
-      "major-stage3"
+      "major-stage3",
+      "major-champion"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "finalist",
-      "titles": 0,
-      "finals": 1,
-      "semifinals": 1,
-      "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "eventsPlayed": 2,
+      "bestPlacement": "champion",
+      "titles": 1,
+      "finals": 2,
+      "semifinals": 2,
+      "top8": 2,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: champion."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20326,7 +20327,7 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "power": 88
+    "power": 96
   },
   {
     "id": "g2-2026",
@@ -20338,20 +20339,20 @@
     "players": [
       "hunter-2026",
       "nertz-2026",
-      "sunpayus-2026",
+      "r1nkle-2026",
       "heavygod-2026",
       "matys-2026"
     ],
-    "power": 85,
-    "teamPowerPreview": 85,
+    "power": 88,
+    "teamPowerPreview": 88,
     "teamStats": {
-      "chemistry": 82,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 82,
-      "experience": 72,
-      "clutch": 72,
-      "consistency": 82
+      "chemistry": 83,
+      "tactics": 82,
+      "mapPool": 81,
+      "mental": 83,
+      "experience": 81,
+      "clutch": 82,
+      "consistency": 83
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20372,17 +20373,18 @@
     "badges": [
       "major-participant",
       "major-playoff-team",
-      "major-stage3"
+      "major-stage3",
+      "major-semifinalist"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "top8",
+      "eventsPlayed": 2,
+      "bestPlacement": "semifinal",
       "titles": 0,
       "finals": 0,
-      "semifinals": 0,
-      "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "semifinals": 1,
+      "top8": 2,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: semifinal."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20406,10 +20408,10 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "snax-2026",
+      "shalfey-2026",
       "rez-2026",
       "tauson-2026",
-      "pr-2026",
+      "fl4mus-2026",
       "hypex-2026"
     ],
     "power": 75,
@@ -20477,22 +20479,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "xfl0ud-2026",
+      "chr1zn-2026",
+      "brollan-2026",
       "nilo-2026",
       "susp-2026",
-      "chr1zn-2026",
-      "yxngstxr-2026"
+      "martinezsa-2026"
     ],
-    "power": 74,
-    "teamPowerPreview": 74,
+    "power": 80,
+    "teamPowerPreview": 80,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 75,
+      "tactics": 74,
+      "mapPool": 73,
+      "mental": 75,
+      "experience": 73,
+      "clutch": 74,
+      "consistency": 75
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20516,14 +20518,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "stage1",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage1."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20551,19 +20553,19 @@
       "art-2026",
       "dumau-2026",
       "latto-2026",
-      "n1ssim-2026",
-      "saadzin-2026"
+      "try-2026",
+      "ksloks-2026"
     ],
-    "power": 88,
-    "teamPowerPreview": 88,
+    "power": 85,
+    "teamPowerPreview": 85,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 80,
+      "tactics": 79,
+      "mapPool": 78,
+      "mental": 80,
+      "experience": 78,
+      "clutch": 79,
+      "consistency": 80
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20576,7 +20578,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "underdog",
+    "tier": "dangerous-underdog",
     "style": "balanced",
     "styleRating": 88,
     "upsetRating": 64,
@@ -20587,14 +20589,14 @@
       "big-event-champion"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "12-14th",
+      "eventsPlayed": 2,
+      "bestPlacement": "stage3",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20624,19 +20626,19 @@
       "naf-2026",
       "elige-2026",
       "malbsmd-2026",
-      "siuhy-2026",
-      "ultimate-2026"
+      "jt-2026",
+      "jorko-2026"
     ],
-    "power": 76,
-    "teamPowerPreview": 76,
+    "power": 82,
+    "teamPowerPreview": 82,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 77,
+      "tactics": 76,
+      "mapPool": 75,
+      "mental": 77,
+      "experience": 75,
+      "clutch": 76,
+      "consistency": 77
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20649,7 +20651,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "underdog",
+    "tier": "dangerous-underdog",
     "style": "balanced",
     "styleRating": 72,
     "upsetRating": 64,
@@ -20657,17 +20659,18 @@
     "badges": [
       "major-participant",
       "major-stage1",
-      "major-stage3"
+      "major-stage3",
+      "major-stage2"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "stage1",
+      "eventsPlayed": 2,
+      "bestPlacement": "stage2",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20692,21 +20695,21 @@
     "sourceRank": null,
     "players": [
       "westmelon-2026",
-      "z4kr-2026",
-      "starry-2026",
       "emiliaqaq-2026",
+      "starry-2026",
+      "z4kr-2026",
       "c4llm3su3-2026"
     ],
-    "power": 74,
-    "teamPowerPreview": 74,
+    "power": 78,
+    "teamPowerPreview": 78,
     "teamStats": {
-      "chemistry": 72,
+      "chemistry": 73,
       "tactics": 72,
       "mapPool": 72,
-      "mental": 72,
+      "mental": 73,
       "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "clutch": 72,
+      "consistency": 73
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20727,17 +20730,18 @@
     "badges": [
       "major-participant",
       "major-stage1",
-      "major-stage3"
+      "major-stage3",
+      "major-stage2"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "stage1",
+      "eventsPlayed": 2,
+      "bestPlacement": "stage2",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20763,21 +20767,21 @@
     "sourceRank": null,
     "players": [
       "lnz-2026",
-      "brnz4n-2026",
+      "nqz-2026",
       "insani-2026",
       "venomzera-2026",
-      "kl1m-2026"
+      "tomaszin-2026"
     ],
-    "power": 75,
-    "teamPowerPreview": 75,
+    "power": 82,
+    "teamPowerPreview": 82,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 77,
+      "tactics": 76,
+      "mapPool": 75,
+      "mental": 77,
+      "experience": 75,
+      "clutch": 76,
+      "consistency": 77
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20790,7 +20794,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "underdog",
+    "tier": "dangerous-underdog",
     "style": "balanced",
     "styleRating": 72,
     "upsetRating": 64,
@@ -20801,14 +20805,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "stage2",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20833,22 +20837,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "brollan-2026",
+      "pr-2026",
       "torzsi-2026",
       "spinx-2026",
       "xertion-2026",
       "xelex-2026"
     ],
-    "power": 80,
-    "teamPowerPreview": 80,
+    "power": 89,
+    "teamPowerPreview": 89,
     "teamStats": {
-      "chemistry": 82,
-      "tactics": 82,
-      "mapPool": 72,
-      "mental": 82,
-      "experience": 72,
-      "clutch": 72,
-      "consistency": 82
+      "chemistry": 84,
+      "tactics": 83,
+      "mapPool": 82,
+      "mental": 84,
+      "experience": 82,
+      "clutch": 83,
+      "consistency": 84
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -20861,7 +20865,7 @@
         "notes": "Roster curated during placeholder replacement pass."
       }
     },
-    "tier": "playoff-team",
+    "tier": "dangerous-underdog",
     "style": "tactical",
     "styleRating": 82,
     "upsetRating": 72,
@@ -20872,14 +20876,14 @@
       "major-playoff-team"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "12-14th",
+      "eventsPlayed": 2,
+      "bestPlacement": "stage3",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage3."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20903,7 +20907,7 @@
     "game": "CS2",
     "sourceRank": 2,
     "hltvPoints": 712,
-    "tier": "playoff-team",
+    "tier": "finalist",
     "rarity": "elite",
     "players": [
       "aleksib-2026",
@@ -20912,7 +20916,7 @@
       "w0nderful-2026",
       "makazze-2026"
     ],
-    "teamPowerPreview": 82,
+    "teamPowerPreview": 90,
     "teamStats": {
       "chemistry": 90,
       "tactics": 87,
@@ -20938,17 +20942,19 @@
     "badges": [
       "major-participant",
       "major-stage3",
-      "major-playoff-team"
+      "major-playoff-team",
+      "major-semifinalist",
+      "major-finalist"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "9-11th",
+      "eventsPlayed": 2,
+      "bestPlacement": "finalist",
       "titles": 0,
-      "finals": 0,
-      "semifinals": 0,
-      "top8": 0,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "finals": 1,
+      "semifinals": 1,
+      "top8": 1,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: finalist."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -20963,7 +20969,7 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "power": 82,
+    "power": 90,
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review."
   },
   {
@@ -20974,22 +20980,22 @@
     "rank": null,
     "sourceRank": null,
     "players": [
-      "snappi-2026",
-      "r1nkle-2026",
-      "ewjerkz-2026",
+      "krimbo-2026",
+      "stavn-2026",
+      "adamb-2026",
       "xkacpersky-2026",
       "sjuush-2026"
     ],
-    "power": 72,
-    "teamPowerPreview": 72,
+    "power": 85,
+    "teamPowerPreview": 85,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
-      "clutch": 64,
-      "consistency": 72
+      "chemistry": 80,
+      "tactics": 79,
+      "mapPool": 78,
+      "mental": 80,
+      "experience": 78,
+      "clutch": 79,
+      "consistency": 80
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -21002,24 +21008,25 @@
         "notes": "2026-specific Major roster not found in available open table; Budapest 2025 Major roster used as last confirmed Major lineup."
       }
     },
-    "tier": "underdog",
+    "tier": "playoff-team",
     "style": "balanced",
     "styleRating": 72,
     "upsetRating": 64,
     "stompRating": 68,
     "badges": [
       "major-participant",
-      "major-stage3"
+      "major-stage3",
+      "major-playoff-team"
     ],
     "majorSummary": {
-      "eventsPlayed": 2,
-      "bestPlacement": "stage3",
+      "eventsPlayed": 3,
+      "bestPlacement": "top8",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
-      "top8": 0,
-      "stage3Runs": 1,
-      "notes": "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required."
+      "top8": 1,
+      "stage3Runs": 2,
+      "notes": "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required. PGL Major Singapore 2026: top8."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required."
@@ -21155,7 +21162,8 @@
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required."
     ],
-    "needsReview": true
+    "needsReview": true,
+    "retired": true
   },
   {
     "id": "rare-atom-2026",
@@ -21233,7 +21241,7 @@
       "zont1x-2026",
       "donk-2026"
     ],
-    "teamPowerPreview": 88,
+    "teamPowerPreview": 90,
     "teamStats": {
       "chemistry": 87,
       "tactics": 84,
@@ -21241,7 +21249,7 @@
       "mental": 86,
       "experience": 86,
       "clutch": 85,
-      "consistency": 84
+      "consistency": 85
     },
     "source": {
       "rankingUrl": "https://www.hltv.org/ranking/teams/2026/june/8",
@@ -21263,14 +21271,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "semifinal",
       "titles": 0,
       "finals": 0,
       "semifinals": 1,
-      "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "top8": 2,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: top8."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -21285,7 +21293,7 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "power": 88,
+    "power": 90,
     "reviewReason": "No clear IGL in provided 2026 Cologne roster."
   },
   {
@@ -21298,20 +21306,20 @@
     "players": [
       "blitz-2026",
       "techno-2026",
-      "mzinho-2026",
+      "nin9-2026",
       "910-2026",
       "cobrazera-2026"
     ],
-    "power": 80,
-    "teamPowerPreview": 80,
+    "power": 84,
+    "teamPowerPreview": 84,
     "teamStats": {
-      "chemistry": 72,
-      "tactics": 72,
-      "mapPool": 72,
-      "mental": 72,
-      "experience": 72,
+      "chemistry": 79,
+      "tactics": 78,
+      "mapPool": 77,
+      "mental": 79,
+      "experience": 77,
       "clutch": 84,
-      "consistency": 72
+      "consistency": 79
     },
     "source": {
       "note": "Added by Data Studio Major expansion seed.",
@@ -21332,17 +21340,18 @@
     "badges": [
       "major-participant",
       "major-stage3",
-      "dangerous-underdog"
+      "dangerous-underdog",
+      "major-stage2"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "9-11th",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
       "top8": 0,
       "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -21437,7 +21446,7 @@
     "game": "CS2",
     "sourceRank": 1,
     "hltvPoints": 991,
-    "tier": "playoff-team",
+    "tier": "contender",
     "rarity": "legendary",
     "players": [
       "apex-2026",
@@ -21446,7 +21455,7 @@
       "flamez-2026",
       "mezii-2026"
     ],
-    "teamPowerPreview": 86,
+    "teamPowerPreview": 95,
     "teamStats": {
       "chemistry": 93,
       "tactics": 93,
@@ -21475,14 +21484,14 @@
       "major-stage3"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "top8",
       "titles": 0,
       "finals": 0,
       "semifinals": 0,
-      "top8": 1,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "top8": 2,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: top8."
     },
     "historicalNotes": [
       "Aggregated yearly Major version based on broad participant and placement research. Fine roster/role review may still be required.",
@@ -21497,7 +21506,7 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "power": 86
+    "power": 95
   },
   {
     "id": "intz-2019",
@@ -22120,19 +22129,19 @@
     "players": [
       "max-2026",
       "dgt-2026",
-      "meyern-2026",
       "luchov-2026",
-      "huasopeek-2026"
+      "huasopeek-2026",
+      "history-2026"
     ],
-    "power": 80,
-    "teamPowerPreview": 80,
+    "power": 83,
+    "teamPowerPreview": 83,
     "teamStats": {
       "chemistry": 80,
       "tactics": 80,
       "mapPool": 77,
       "mental": 80,
       "experience": 76,
-      "clutch": 75,
+      "clutch": 77,
       "consistency": 80
     },
     "source": {
@@ -22141,7 +22150,7 @@
         "iem-cologne-major-2026"
       ]
     },
-    "tier": "underdog",
+    "tier": "playoff-team",
     "style": "balanced",
     "styleRating": 80,
     "upsetRating": 72,
@@ -22149,14 +22158,15 @@
     "badges": [
       "major-participant",
       "major-playoff-team",
-      "dangerous-underdog"
+      "dangerous-underdog",
+      "major-stage1"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "top8",
       "top8": 1,
       "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage1."
     },
     "historicalNotes": [
       "Team-year created by manual 2026 roster import; line selected by furthest stage reached at IEM Cologne Major 2026.",
@@ -22182,21 +22192,21 @@
     "sourceRank": null,
     "players": [
       "dem0n-2026",
-      "launx-2026",
+      "xfl0ud-2026",
       "krabeni-2026",
-      "cmtry-2026",
+      "sunpayus-2026",
       "dziugss-2026"
     ],
-    "power": 77,
-    "teamPowerPreview": 77,
+    "power": 87,
+    "teamPowerPreview": 87,
     "teamStats": {
-      "chemistry": 77,
-      "tactics": 77,
-      "mapPool": 74,
-      "mental": 77,
-      "experience": 73,
-      "clutch": 72,
-      "consistency": 77
+      "chemistry": 82,
+      "tactics": 81,
+      "mapPool": 80,
+      "mental": 82,
+      "experience": 80,
+      "clutch": 81,
+      "consistency": 82
     },
     "source": {
       "note": "Added by manual 2026 roster import.",
@@ -22204,7 +22214,7 @@
         "iem-cologne-major-2026"
       ]
     },
-    "tier": "underdog",
+    "tier": "playoff-team",
     "style": "balanced",
     "styleRating": 77,
     "upsetRating": 69,
@@ -22212,14 +22222,15 @@
     "badges": [
       "major-participant",
       "major-stage3",
-      "dangerous-underdog"
+      "dangerous-underdog",
+      "major-playoff-team"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
-      "bestPlacement": "9-11th",
-      "top8": 0,
-      "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "eventsPlayed": 2,
+      "bestPlacement": "top8",
+      "top8": 1,
+      "stage3Runs": 2,
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: top8."
     },
     "historicalNotes": [
       "Team-year created by manual 2026 roster import; line selected by furthest stage reached at IEM Cologne Major 2026.",
@@ -22296,7 +22307,8 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review."
+    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review.",
+    "retired": true
   },
   {
     "id": "parivision-2026",
@@ -22307,21 +22319,21 @@
     "sourceRank": null,
     "players": [
       "jame-2026",
-      "belchonokk-2026",
+      "hobbit-2026",
       "xielo-2026",
-      "nota-2026",
+      "fl1t-2026",
       "zweih-2026"
     ],
-    "power": 75,
-    "teamPowerPreview": 75,
+    "power": 83,
+    "teamPowerPreview": 83,
     "teamStats": {
-      "chemistry": 75,
-      "tactics": 75,
-      "mapPool": 72,
-      "mental": 75,
-      "experience": 71,
-      "clutch": 70,
-      "consistency": 75
+      "chemistry": 78,
+      "tactics": 77,
+      "mapPool": 76,
+      "mental": 78,
+      "experience": 76,
+      "clutch": 77,
+      "consistency": 78
     },
     "source": {
       "note": "Added by manual 2026 roster import.",
@@ -22329,21 +22341,22 @@
         "iem-cologne-major-2026"
       ]
     },
-    "tier": "underdog",
+    "tier": "dangerous-underdog",
     "style": "balanced",
     "styleRating": 75,
     "upsetRating": 67,
     "stompRating": 71,
     "badges": [
       "major-participant",
-      "major-stage3"
+      "major-stage3",
+      "major-stage2"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "15-16th",
       "top8": 0,
       "stage3Runs": 1,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage2."
     },
     "historicalNotes": [
       "Team-year created by manual 2026 roster import; line selected by furthest stage reached at IEM Cologne Major 2026.",
@@ -22368,21 +22381,21 @@
     "rank": null,
     "sourceRank": null,
     "players": [
+      "s1n-2026",
       "slaxz-2026",
       "swisher-2026",
-      "s1n-2026",
       "jba-2026",
       "lake-2026"
     ],
-    "power": 75,
-    "teamPowerPreview": 75,
+    "power": 78,
+    "teamPowerPreview": 78,
     "teamStats": {
       "chemistry": 75,
       "tactics": 75,
       "mapPool": 72,
       "mental": 75,
       "experience": 71,
-      "clutch": 70,
+      "clutch": 72,
       "consistency": 75
     },
     "source": {
@@ -22398,14 +22411,15 @@
     "stompRating": 71,
     "badges": [
       "major-participant",
-      "major-stage2"
+      "major-stage2",
+      "major-stage1"
     ],
     "majorSummary": {
-      "eventsPlayed": 1,
+      "eventsPlayed": 2,
       "bestPlacement": "stage2",
       "top8": 0,
       "stage3Runs": 0,
-      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026."
+      "notes": "Manual 2026 roster batch imported from HLTV event data copied by user. Balance is year-specific to IEM Cologne Major 2026. PGL Major Singapore 2026: stage1."
     },
     "historicalNotes": [
       "Team-year created by manual 2026 roster import; line selected by furthest stage reached at IEM Cologne Major 2026.",
@@ -22667,7 +22681,8 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review."
+    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review.",
+    "retired": true
   },
   {
     "id": "thunder-downunder-2026",
@@ -22729,7 +22744,8 @@
       "confidence": "high",
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
-    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review."
+    "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review.",
+    "retired": true
   },
   {
     "id": "gaimin-gladiators-2026",
@@ -22792,5 +22808,516 @@
       "notes": "Manual roster data copied from HLTV event pages by user. Balance and awards must be year-specific to 2026."
     },
     "reviewReason": "Roster confirmed from manual IEM Cologne Major 2026 copy; roles need review."
+  },
+  {
+    "id": "1win-2026",
+    "name": "1win",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "nafany-2026",
+      "ax1le-2026",
+      "fame-2026",
+      "artfr0st-2026",
+      "belchonokk-2026"
+    ],
+    "teamStats": {
+      "chemistry": 81,
+      "tactics": 80,
+      "mapPool": 79,
+      "mental": 81,
+      "experience": 79,
+      "clutch": 80,
+      "consistency": 81
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "playoff-team",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-playoff-team",
+      "major-semifinalist"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "semifinal",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 1,
+      "top8": 1,
+      "stage3Runs": 1,
+      "notes": "PGL Major Singapore 2026: semifinal."
+    },
+    "needsReview": false,
+    "power": 86,
+    "teamPowerPreview": 86
+  },
+  {
+    "id": "nemiga-2026",
+    "name": "Nemiga",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "robo-2026",
+      "khan-2026",
+      "xant3r-2026",
+      "syph0-2026",
+      "kair0n-2026"
+    ],
+    "teamStats": {
+      "chemistry": 78,
+      "tactics": 77,
+      "mapPool": 76,
+      "mental": 78,
+      "experience": 76,
+      "clutch": 77,
+      "consistency": 78
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "dangerous-underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage3"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage3",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 1,
+      "notes": "PGL Major Singapore 2026: stage3."
+    },
+    "needsReview": false,
+    "power": 83,
+    "teamPowerPreview": 83
+  },
+  {
+    "id": "100-thieves-2026",
+    "name": "100 Thieves",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "gizmy-2026",
+      "rain-2026",
+      "device-2026",
+      "poiii-2026",
+      "sirah-2026"
+    ],
+    "teamStats": {
+      "chemistry": 77,
+      "tactics": 76,
+      "mapPool": 75,
+      "mental": 77,
+      "experience": 75,
+      "clutch": 76,
+      "consistency": 77
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "dangerous-underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage3"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage3",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 1,
+      "notes": "PGL Major Singapore 2026: stage3."
+    },
+    "needsReview": false,
+    "power": 82,
+    "teamPowerPreview": 82
+  },
+  {
+    "id": "faze-2026",
+    "name": "FaZe",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "neityu-2026",
+      "frozen-2026",
+      "twistzz-2026",
+      "jcobbb-2026",
+      "jboen-2026"
+    ],
+    "teamStats": {
+      "chemistry": 77,
+      "tactics": 76,
+      "mapPool": 75,
+      "mental": 77,
+      "experience": 75,
+      "clutch": 76,
+      "consistency": 77
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "dangerous-underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage1"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage1",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage1."
+    },
+    "needsReview": false,
+    "power": 82,
+    "teamPowerPreview": 82
+  },
+  {
+    "id": "eternal-fire-2026",
+    "name": "Eternal Fire",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "mistem-2026",
+      "regali-2026",
+      "soulfly-2026",
+      "jottaaa-2026",
+      "kvem-2026"
+    ],
+    "teamStats": {
+      "chemistry": 76,
+      "tactics": 75,
+      "mapPool": 74,
+      "mental": 76,
+      "experience": 74,
+      "clutch": 75,
+      "consistency": 76
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage2"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage2",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage2."
+    },
+    "needsReview": false,
+    "power": 81,
+    "teamPowerPreview": 81
+  },
+  {
+    "id": "bc-game-2026",
+    "name": "BC.Game",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "magisk-2026",
+      "s1mple-2026",
+      "senzu-2026",
+      "mzinho-2026",
+      "asap-2026"
+    ],
+    "teamStats": {
+      "chemistry": 75,
+      "tactics": 74,
+      "mapPool": 73,
+      "mental": 75,
+      "experience": 73,
+      "clutch": 74,
+      "consistency": 75
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage1"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage1",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage1."
+    },
+    "needsReview": false,
+    "power": 80,
+    "teamPowerPreview": 80
+  },
+  {
+    "id": "imperial-2026",
+    "name": "Imperial",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "vini-2026",
+      "chelo-2026",
+      "noway-2026",
+      "decenty-2026",
+      "saadzin-2026"
+    ],
+    "teamStats": {
+      "chemistry": 73,
+      "tactics": 72,
+      "mapPool": 71,
+      "mental": 73,
+      "experience": 71,
+      "clutch": 72,
+      "consistency": 73
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage2"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage2",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage2."
+    },
+    "needsReview": false,
+    "power": 78,
+    "teamPowerPreview": 78
+  },
+  {
+    "id": "wildcard-2026",
+    "name": "Wildcard",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "nemanha-2026",
+      "fr3nd-2026",
+      "hext-2026",
+      "cxzi-2026",
+      "reck-2026"
+    ],
+    "teamStats": {
+      "chemistry": 72,
+      "tactics": 71,
+      "mapPool": 70,
+      "mental": 72,
+      "experience": 70,
+      "clutch": 71,
+      "consistency": 72
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage1"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage1",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage1."
+    },
+    "needsReview": false,
+    "power": 77,
+    "teamPowerPreview": 77
+  },
+  {
+    "id": "dendele-2026",
+    "name": "DENDELE",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "rdnzao-2026",
+      "gafolo-2026",
+      "koala-2026",
+      "maxxkor-2026",
+      "doc-2026"
+    ],
+    "teamStats": {
+      "chemistry": 72,
+      "tactics": 71,
+      "mapPool": 70,
+      "mental": 72,
+      "experience": 70,
+      "clutch": 71,
+      "consistency": 72
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage1"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage1",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage1."
+    },
+    "needsReview": false,
+    "power": 77,
+    "teamPowerPreview": 77
+  },
+  {
+    "id": "chinggis-warriors-2026",
+    "name": "Chinggis Warriors",
+    "year": 2026,
+    "game": "CS2",
+    "rank": null,
+    "sourceRank": null,
+    "players": [
+      "roux-2026",
+      "tikuak-2026",
+      "sk0r-2026",
+      "cool4st-2026",
+      "fury5k-2026"
+    ],
+    "teamStats": {
+      "chemistry": 70,
+      "tactics": 69,
+      "mapPool": 68,
+      "mental": 70,
+      "experience": 68,
+      "clutch": 69,
+      "consistency": 70
+    },
+    "source": {
+      "note": "Elenco final de 2026.",
+      "label": "PGL Major Singapore 2026 roster table",
+      "url": "https://en.wikipedia.org/wiki/PGL_Major_Singapore_2026"
+    },
+    "tier": "underdog",
+    "style": "balanced",
+    "styleRating": 74,
+    "upsetRating": 72,
+    "stompRating": 68,
+    "badges": [
+      "major-participant",
+      "major-stage1"
+    ],
+    "majorSummary": {
+      "eventsPlayed": 1,
+      "bestPlacement": "stage1",
+      "titles": 0,
+      "finals": 0,
+      "semifinals": 0,
+      "top8": 0,
+      "stage3Runs": 0,
+      "notes": "PGL Major Singapore 2026: stage1."
+    },
+    "needsReview": false,
+    "power": 75,
+    "teamPowerPreview": 75
   }
 ]

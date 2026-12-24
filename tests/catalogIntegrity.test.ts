@@ -42,15 +42,15 @@ describe('catálogo x1 (core + expansão)', () => {
     expect(ids(EXPANSION_SOURCE.coaches).filter((id) => coreCoachIds.has(id))).toEqual([]);
   });
 
-  it('todo time tem cinco jogadores existentes, no próprio time, e um técnico', () => {
+  it('todo time tem cinco jogadores existentes, no próprio time (o time desfeito guarda a última line-up), e um técnico', () => {
     const problems = x1.teams.flatMap((team) => {
       const playerIds = team.players ?? [];
       const roster = playerIds.map((id) => x1.playerById.get(id));
       return [
         ...(playerIds.length === 5 ? [] : [`${team.id} tem ${playerIds.length} jogadores`]),
         ...playerIds.filter((id) => !x1.playerById.has(id)).map((id) => `${team.id} referencia ${id} inexistente`),
-        ...roster.filter((player): player is Player => player !== undefined).filter((player) => player.teamId !== team.id).map((player) => `${player.id} pertence a ${player.teamId}, não a ${team.id}`),
-        ...(x1.coachByTeamId.has(team.id) ? [] : [`${team.id} sem técnico`])
+        ...roster.filter((player): player is Player => player !== undefined).filter((player) => player.teamId !== team.id && !team.retired).map((player) => `${player.id} pertence a ${player.teamId}, não a ${team.id}`),
+        ...(x1.coachByTeamId.has(team.id) || team.retired ? [] : [`${team.id} sem técnico`])
       ];
     });
     expect(problems).toEqual([]);

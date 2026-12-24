@@ -147,7 +147,7 @@ export function buildCatalog(
     return map;
   };
   const coachByTeamId = new Map<string, Coach>();
-  for (const coach of coaches) if (!coachByTeamId.has(coach.teamId)) coachByTeamId.set(coach.teamId, coach);
+  for (const coach of coaches) if (!coach.retired && !coachByTeamId.has(coach.teamId)) coachByTeamId.set(coach.teamId, coach);
   return assemble(
     version,
     { teams, players, coaches },

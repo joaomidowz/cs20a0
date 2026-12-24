@@ -1,4 +1,4 @@
-import { collectionCoaches, collectionPlayers } from './collection-pool';
+import { obtainableCoaches, obtainablePlayers } from './collection-pool';
 import { cardCoinValue } from './card-value';
 import { PROMO_DISCOUNT, PROMO_TIERS, promoFinalPrice, rarityOf, type PromoTier, type Rarity } from './collection-rules';
 
@@ -29,10 +29,10 @@ function unitHash(text: string): number {
 
 const byId = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) => a.id.localeCompare(b.id));
 const POOLS: Readonly<Record<PromoTier, string[]>> = {
-  promo_elite: byId(collectionPlayers.filter((player) => rarityOf(player) === 'elite')).map((player) => player.id),
-  promo_superstar: byId(collectionPlayers.filter((player) => rarityOf(player) === 'superstar')).map((player) => player.id),
-  promo_legend: byId(collectionPlayers.filter((player) => rarityOf(player) === 'legend')).map((player) => player.id),
-  promo_coach: byId(collectionCoaches).map((coach) => coach.id)
+  promo_elite: byId(obtainablePlayers.filter((player) => rarityOf(player) === 'elite')).map((player) => player.id),
+  promo_superstar: byId(obtainablePlayers.filter((player) => rarityOf(player) === 'superstar')).map((player) => player.id),
+  promo_legend: byId(obtainablePlayers.filter((player) => rarityOf(player) === 'legend')).map((player) => player.id),
+  promo_coach: byId(obtainableCoaches).map((coach) => coach.id)
 };
 
 /** The card of one offer on a day (YYYY-MM-DD). */

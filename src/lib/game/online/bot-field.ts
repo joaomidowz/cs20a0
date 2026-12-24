@@ -50,7 +50,11 @@ const VICE_DESERVING_OVERALL = 91;
  * 2022, mas aquele título foi zebra histórica de um elenco de 88 — o dono classificou como campeão underdog.
  */
 const PEDIGREE_OVERRIDES: Readonly<Record<string, BotPedigree>> = {
-  'outsiders-2022': 'campeaoUnderdog'
+  'outsiders-2022': 'campeaoUnderdog',
+  // Temporada 2026 (dono, 2026-12-24): FURIA > Vitality > Falcons. A Vitality levou seis títulos grandes sem final de
+  // Major, e joga como campeã; a Falcons ganhou Colônia e quase nada além, e saiu no Stage 3 de Singapura.
+  'vitality-2026': 'campeaoForte',
+  'falcons-2026': 'campeaoUnderdog'
 };
 
 /**

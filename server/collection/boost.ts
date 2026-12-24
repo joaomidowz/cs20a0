@@ -55,7 +55,7 @@ function humanOrganization(prepared: PreparedLineup): TournamentOrganization {
 
 /** The bot half of the field: same shuffle, champions-first order, zebra plan and solo relief as `beginTournament`. */
 function boostBots(human: TournamentOrganization, field: RoomField, seed: string): TournamentOrganization[] {
-  const shuffledTeams = [...teams].sort((left, right) => {
+  const shuffledTeams = teams.filter((team) => !team.retired).sort((left, right) => {
     const leftRoll = createSeededRng(`${seed}:bot:${left.id}`)();
     const rightRoll = createSeededRng(`${seed}:bot:${right.id}`)();
     const championOrder = field === 'champions' ? Number(!CHAMPION_TEAM_IDS.has(left.id)) - Number(!CHAMPION_TEAM_IDS.has(right.id)) : 0;
