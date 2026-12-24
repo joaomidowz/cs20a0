@@ -1,0 +1,4332 @@
+{
+ "source": "https://www.hltv.org/ranking/teams/2026/december/21",
+ "note": "Lido em 2026-12-24. A pagina lista so os titulares com link; Falcons traz 3 (karrigan e kyousuke seguem no elenco de Singapura).",
+ "teams": [
+  {
+   "rank": 1,
+   "name": "FURIA",
+   "points": 1000,
+   "change": "-",
+   "players": [
+    "FalleN",
+    "yuurih",
+    "YEKINDAR",
+    "KSCERATO",
+    "molodoy"
+   ],
+   "hltvIds": [
+    2023,
+    12553,
+    13915,
+    15631,
+    24144
+   ]
+  },
+  {
+   "rank": 2,
+   "name": "MOUZ",
+   "points": 575,
+   "change": "+2",
+   "players": [
+    "torzsi",
+    "Spinx",
+    "xertioN",
+    "PR",
+    "xelex"
+   ],
+   "hltvIds": [
+    18072,
+    18221,
+    20312,
+    22279,
+    24457
+   ]
+  },
+  {
+   "rank": 3,
+   "name": "Spirit",
+   "points": 520,
+   "change": "-",
+   "players": [
+    "sh1ro",
+    "magixx",
+    "tN1R",
+    "zont1x",
+    "donk"
+   ],
+   "hltvIds": [
+    16920,
+    18317,
+    19808,
+    20423,
+    21167
+   ]
+  },
+  {
+   "rank": 4,
+   "name": "Vitality",
+   "points": 493,
+   "change": "-2",
+   "players": [
+    "apEX",
+    "ropz",
+    "ZywOo",
+    "flameZ",
+    "mezii"
+   ],
+   "hltvIds": [
+    7322,
+    11816,
+    11893,
+    16693,
+    18462
+   ]
+  },
+  {
+   "rank": 5,
+   "name": "Natus Vincere",
+   "points": 462,
+   "change": "+5",
+   "players": [
+    "Aleksib",
+    "iM",
+    "b1t",
+    "w0nderful",
+    "makazze"
+   ],
+   "hltvIds": [
+    9816,
+    14759,
+    18987,
+    20127,
+    22673
+   ]
+  },
+  {
+   "rank": 6,
+   "name": "G2",
+   "points": 306,
+   "change": "+5",
+   "players": [
+    "huNter-",
+    "NertZ",
+    "r1nkle",
+    "HeavyGod",
+    "MATYS"
+   ],
+   "hltvIds": [
+    3972,
+    9436,
+    20425,
+    20447,
+    21062
+   ]
+  },
+  {
+   "rank": 7,
+   "name": "FUT",
+   "points": 299,
+   "change": "+1",
+   "players": [
+    "SunPayus",
+    "xfl0ud",
+    "dem0n",
+    "Krabeni",
+    "dziugss"
+   ],
+   "hltvIds": [
+    19164,
+    19187,
+    20584,
+    22203,
+    23553
+   ]
+  },
+  {
+   "rank": 8,
+   "name": "Aurora",
+   "points": 299,
+   "change": "-3",
+   "players": [
+    "XANTARES",
+    "woxic",
+    "Jimpphat",
+    "kyxsan",
+    "Wicadia"
+   ],
+   "hltvIds": [
+    7938,
+    8574,
+    18850,
+    19677,
+    21243
+   ]
+  },
+  {
+   "rank": 9,
+   "name": "BETBOOM",
+   "points": 284,
+   "change": "-2",
+   "players": [
+    "Boombl4",
+    "zorte",
+    "S1ren",
+    "d1Ledez",
+    "Magnojez"
+   ],
+   "hltvIds": [
+    11840,
+    15662,
+    18506,
+    20357,
+    21667
+   ]
+  },
+  {
+   "rank": 10,
+   "name": "1win",
+   "points": 281,
+   "change": "+6",
+   "players": [
+    "Ax1Le",
+    "nafany",
+    "BELCHONOKK",
+    "fame",
+    "ArtFr0st"
+   ],
+   "hltvIds": [
+    16555,
+    16921,
+    19235,
+    20101,
+    21348
+   ]
+  },
+  {
+   "rank": 11,
+   "name": "The MongolZ",
+   "points": 215,
+   "change": "+4",
+   "players": [
+    "nin9",
+    "bLitz",
+    "Techno",
+    "910",
+    "cobrazera"
+   ],
+   "hltvIds": [
+    15072,
+    20194,
+    20275,
+    21809,
+    23402
+   ]
+  },
+  {
+   "rank": 12,
+   "name": "Nemiga",
+   "points": 206,
+   "change": "-3",
+   "players": [
+    "KaiR0N-",
+    "Xant3r",
+    "robo",
+    "khaN",
+    "syph0"
+   ],
+   "hltvIds": [
+    19920,
+    20387,
+    22864,
+    23317,
+    23319
+   ]
+  },
+  {
+   "rank": 13,
+   "name": "Falcons",
+   "points": 205,
+   "change": "-7",
+   "players": [
+    "NiKo",
+    "TeSeS",
+    "m0NESY"
+   ],
+   "hltvIds": [
+    3741,
+    12018,
+    19230
+   ]
+  },
+  {
+   "rank": 14,
+   "name": "Ninjas in Pyjamas",
+   "points": 166,
+   "change": "+9",
+   "players": [
+    "stavn",
+    "sjuush",
+    "Krimbo",
+    "adamb",
+    "xKacpersky"
+   ],
+   "hltvIds": [
+    10994,
+    14148,
+    19899,
+    20878,
+    23372
+   ]
+  },
+  {
+   "rank": 15,
+   "name": "PARIVISION",
+   "points": 136,
+   "change": "-2",
+   "players": [
+    "HObbit",
+    "FL1T",
+    "Jame",
+    "xiELO",
+    "zweih"
+   ],
+   "hltvIds": [
+    8528,
+    12732,
+    13776,
+    22471,
+    23685
+   ]
+  },
+  {
+   "rank": 16,
+   "name": "Legacy",
+   "points": 112,
+   "change": "-4",
+   "players": [
+    "arT",
+    "dumau",
+    "latto",
+    "try"
+   ],
+   "hltvIds": [
+    12521,
+    15698,
+    19045,
+    19869
+   ]
+  },
+  {
+   "rank": 17,
+   "name": "Liquid",
+   "points": 109,
+   "change": "+1",
+   "players": [
+    "NAF",
+    "EliGE",
+    "malbsMd",
+    "JT",
+    "Jorko"
+   ],
+   "hltvIds": [
+    8520,
+    8738,
+    11617,
+    11630,
+    24203
+   ]
+  },
+  {
+   "rank": 18,
+   "name": "MIBR",
+   "points": 80,
+   "change": "-4",
+   "players": [
+    "LNZ",
+    "nqz",
+    "insani",
+    "venomzera",
+    "tomaszin"
+   ],
+   "hltvIds": [
+    19310,
+    19694,
+    21037,
+    21288,
+    22570
+   ]
+  },
+  {
+   "rank": 19,
+   "name": "100 Thieves",
+   "points": 75,
+   "change": "+14",
+   "players": [
+    "device",
+    "rain",
+    "Gizmy",
+    "sirah",
+    "poiii"
+   ],
+   "hltvIds": [
+    7592,
+    8183,
+    21816,
+    22695,
+    23397
+   ]
+  },
+  {
+   "rank": 20,
+   "name": "Eternal Fire",
+   "points": 70,
+   "change": "+2",
+   "players": [
+    "MisteM",
+    "regali",
+    "soulfly",
+    "Kvem",
+    "jottAAA"
+   ],
+   "hltvIds": [
+    16811,
+    20123,
+    20968,
+    21452,
+    22361
+   ]
+  },
+  {
+   "rank": 21,
+   "name": "B8",
+   "points": 69,
+   "change": "+4",
+   "players": [
+    "alex666",
+    "npl",
+    "kensizor",
+    "esenthial",
+    "s1zzi"
+   ],
+   "hltvIds": [
+    20112,
+    21708,
+    22842,
+    23643,
+    25619
+   ]
+  },
+  {
+   "rank": 22,
+   "name": "HEROIC",
+   "points": 65,
+   "change": "+4",
+   "players": [
+    "Brollan",
+    "nilo",
+    "susp",
+    "MartinezSa",
+    "Chr1zN"
+   ],
+   "hltvIds": [
+    13666,
+    20119,
+    21163,
+    21239,
+    21983
+   ]
+  },
+  {
+   "rank": 23,
+   "name": "Astralis",
+   "points": 65,
+   "change": "-4",
+   "players": [
+    "phzy",
+    "siuhy",
+    "Staehr",
+    "ryu"
+   ],
+   "hltvIds": [
+    16726,
+    16820,
+    20304,
+    21217
+   ]
+  },
+  {
+   "rank": 24,
+   "name": "FaZe",
+   "points": 62,
+   "change": "-4",
+   "players": [
+    "frozen",
+    "Twistzz",
+    "Neityu",
+    "jcobbb",
+    "JBOEN"
+   ],
+   "hltvIds": [
+    9960,
+    10394,
+    21972,
+    22383,
+    22866
+   ]
+  },
+  {
+   "rank": 25,
+   "name": "9z",
+   "points": 59,
+   "change": "-8",
+   "players": [
+    "max",
+    "dgt",
+    "luchov",
+    "HUASOPEEK"
+   ],
+   "hltvIds": [
+    12092,
+    14736,
+    20394,
+    22613
+   ]
+  },
+  {
+   "rank": 26,
+   "name": "BIG",
+   "points": 59,
+   "change": "+11",
+   "players": [
+    "tabseN",
+    "JDC",
+    "faveN",
+    "blameF",
+    "gr1ks"
+   ],
+   "hltvIds": [
+    5794,
+    14929,
+    14932,
+    15165,
+    22884
+   ]
+  },
+  {
+   "rank": 27,
+   "name": "fnatic",
+   "points": 56,
+   "change": "-",
+   "players": [
+    "fEAR",
+    "jambo",
+    "jackasmo",
+    "cairne",
+    "mazay"
+   ],
+   "hltvIds": [
+    17803,
+    23046,
+    23414,
+    24283,
+    25228
+   ]
+  },
+  {
+   "rank": 28,
+   "name": "HOTU",
+   "points": 55,
+   "change": "+2",
+   "players": [
+    "n0rb3r7",
+    "kade0",
+    "mizu",
+    "dwushka",
+    "frontales"
+   ],
+   "hltvIds": [
+    16612,
+    18752,
+    21385,
+    22535,
+    24806
+   ]
+  },
+  {
+   "rank": 29,
+   "name": "FlyQuest",
+   "points": 50,
+   "change": "+31",
+   "players": [
+    "jks",
+    "aliStair",
+    "INS",
+    "Vexite",
+    "nettik"
+   ],
+   "hltvIds": [
+    4679,
+    11139,
+    11140,
+    17384,
+    18214
+   ]
+  },
+  {
+   "rank": 30,
+   "name": "GamerLegion",
+   "points": 48,
+   "change": "-6",
+   "players": [
+    "REZ",
+    "shalfey",
+    "Tauson",
+    "FL4MUS",
+    "hypex"
+   ],
+   "hltvIds": [
+    9278,
+    17011,
+    20301,
+    20994,
+    23766
+   ]
+  },
+  {
+   "rank": 31,
+   "name": "magic",
+   "points": 47,
+   "change": "-2",
+   "players": [
+    "MaSvAl",
+    "lattykk",
+    "sFade8",
+    "AW",
+    "tenzy"
+   ],
+   "hltvIds": [
+    19874,
+    20700,
+    22075,
+    22076,
+    24173
+   ]
+  },
+  {
+   "rank": 32,
+   "name": "TYLOO",
+   "points": 45,
+   "change": "+2",
+   "players": [
+    "JamYoung",
+    "Jee",
+    "Mercury",
+    "L1haNg",
+    "Zero"
+   ],
+   "hltvIds": [
+    19645,
+    20702,
+    20895,
+    21825,
+    24857
+   ]
+  },
+  {
+   "rank": 33,
+   "name": "Luminosity",
+   "points": 43,
+   "change": "-1",
+   "players": [
+    "Rainwaker",
+    "afro",
+    "lux",
+    "yxngstxr",
+    "AZUWU"
+   ],
+   "hltvIds": [
+    17145,
+    19926,
+    20563,
+    22047,
+    22106
+   ]
+  },
+  {
+   "rank": 34,
+   "name": "Envy",
+   "points": 43,
+   "change": "-6",
+   "players": [
+    "Maka",
+    "Lucky",
+    "misutaaa",
+    "Kursy",
+    "Graviti"
+   ],
+   "hltvIds": [
+    13138,
+    13497,
+    14176,
+    20482,
+    21969
+   ]
+  },
+  {
+   "rank": 35,
+   "name": "M80",
+   "points": 43,
+   "change": "-14",
+   "players": [
+    "slaxz-",
+    "Swisher",
+    "s1n",
+    "JBa",
+    "Lake"
+   ],
+   "hltvIds": [
+    15370,
+    16599,
+    20104,
+    21665,
+    22921
+   ]
+  },
+  {
+   "rank": 36,
+   "name": "DENDELE",
+   "points": 40,
+   "change": "-5",
+   "players": [
+    "gafolo",
+    "koala",
+    "maxxkor",
+    "rdnzao",
+    "doc"
+   ],
+   "hltvIds": [
+    20558,
+    21170,
+    21221,
+    21921,
+    22911
+   ]
+  },
+  {
+   "rank": 37,
+   "name": "SINNERS",
+   "points": 34,
+   "change": "+3",
+   "players": [
+    "beastik",
+    "SHOCK",
+    "MoDo",
+    "stressarN"
+   ],
+   "hltvIds": [
+    11199,
+    12810,
+    21113,
+    23459
+   ]
+  },
+  {
+   "rank": 38,
+   "name": "Imperial",
+   "points": 33,
+   "change": "+12",
+   "players": [
+    "chelo",
+    "VINI",
+    "decenty",
+    "noway",
+    "saadzin"
+   ],
+   "hltvIds": [
+    10566,
+    12822,
+    20183,
+    22564,
+    22965
+   ]
+  },
+  {
+   "rank": 39,
+   "name": "Lynn Vision",
+   "points": 30,
+   "change": "+7",
+   "players": [
+    "Westmelon",
+    "z4KR",
+    "Starry",
+    "EmiliaQAQ",
+    "C4LLM3SU3"
+   ],
+   "hltvIds": [
+    16551,
+    18744,
+    20254,
+    22922,
+    23100
+   ]
+  },
+  {
+   "rank": 40,
+   "name": "Sangal",
+   "points": 30,
+   "change": "+1",
+   "players": [
+    "adamS",
+    "bnox",
+    "puuha",
+    "R4DYX",
+    "Joey"
+   ],
+   "hltvIds": [
+    19698,
+    20309,
+    22144,
+    25110,
+    25253
+   ]
+  },
+  {
+   "rank": 41,
+   "name": "Inner Circle",
+   "points": 29,
+   "change": "-3",
+   "players": [
+    "cptkurtka023",
+    "headtr1ck",
+    "zeRRoFIX",
+    "Dawy"
+   ],
+   "hltvIds": [
+    16147,
+    19592,
+    23415,
+    24282
+   ]
+  },
+  {
+   "rank": 42,
+   "name": "NRG",
+   "points": 29,
+   "change": "-6",
+   "players": [
+    "nitr0",
+    "Sonic",
+    "hallzerk",
+    "Grim",
+    "Jeorge"
+   ],
+   "hltvIds": [
+    7687,
+    8711,
+    12840,
+    13578,
+    20333
+   ]
+  },
+  {
+   "rank": 43,
+   "name": "Wildcard",
+   "points": 26,
+   "change": "+1",
+   "players": [
+    "nEMANHA",
+    "Cxzi",
+    "reck",
+    "HexT"
+   ],
+   "hltvIds": [
+    8311,
+    17353,
+    17378,
+    18838
+   ]
+  },
+  {
+   "rank": 44,
+   "name": "BBL",
+   "points": 26,
+   "change": "+3",
+   "players": [
+    "IceBerg",
+    "MistR",
+    "salazar",
+    "leakz",
+    "NickyB"
+   ],
+   "hltvIds": [
+    16731,
+    21199,
+    21379,
+    21571,
+    24104
+   ]
+  },
+  {
+   "rank": 45,
+   "name": "SAW",
+   "points": 26,
+   "change": "+21",
+   "players": [
+    "MUTiRiS",
+    "story",
+    "ewjerkz",
+    "krazy",
+    "Jayy2s"
+   ],
+   "hltvIds": [
+    630,
+    20462,
+    20464,
+    23140,
+    24634
+   ]
+  },
+  {
+   "rank": 46,
+   "name": "JiJieHao",
+   "points": 25,
+   "change": "-7",
+   "players": [
+    "m1N1",
+    "sinnopsyy",
+    "Bibu",
+    "CacaNito",
+    "0SAMAS"
+   ],
+   "hltvIds": [
+    17675,
+    18120,
+    18163,
+    18790,
+    22419
+   ]
+  },
+  {
+   "rank": 47,
+   "name": "STATE",
+   "points": 25,
+   "change": "+55",
+   "players": [
+    "kwezz",
+    "Queenix",
+    "Altekz",
+    "Zanto",
+    "sL1m3"
+   ],
+   "hltvIds": [
+    13170,
+    13749,
+    16705,
+    21381,
+    22950
+   ]
+  },
+  {
+   "rank": 48,
+   "name": "BC.Game",
+   "points": 24,
+   "change": "+1",
+   "players": [
+    "s1mple",
+    "Magisk",
+    "asap",
+    "Senzu",
+    "mzinho"
+   ],
+   "hltvIds": [
+    7998,
+    9032,
+    18545,
+    20903,
+    21001
+   ]
+  },
+  {
+   "rank": 49,
+   "name": "Nexus",
+   "points": 24,
+   "change": "+6",
+   "players": [
+    "shield",
+    "fNk",
+    "s0und",
+    "Nexius",
+    "HOLY"
+   ],
+   "hltvIds": [
+    17117,
+    19173,
+    19817,
+    20872,
+    25331
+   ]
+  },
+  {
+   "rank": 50,
+   "name": "WBT",
+   "points": 22,
+   "change": "+36",
+   "players": [
+    "Psycho",
+    "Smash",
+    "s4ltovsk1yy",
+    "DemQQ",
+    "tyr1k"
+   ],
+   "hltvIds": [
+    16563,
+    18240,
+    19614,
+    19733,
+    25588
+   ]
+  },
+  {
+   "rank": 51,
+   "name": "PRIVATE",
+   "points": 22,
+   "change": "-3",
+   "players": [
+    "1eeR",
+    "H4SAN4TOR",
+    "sowalio",
+    "sh1nejezzz",
+    "z1k4"
+   ],
+   "hltvIds": [
+    21266,
+    22189,
+    22325,
+    22459,
+    23762
+   ]
+  },
+  {
+   "rank": 52,
+   "name": "K27",
+   "points": 18,
+   "change": "-7",
+   "players": [
+    "clax",
+    "X5G7V",
+    "xeedo",
+    "kashl1d",
+    "qw1nk1"
+   ],
+   "hltvIds": [
+    12004,
+    19575,
+    22886,
+    23686,
+    24725
+   ]
+  },
+  {
+   "rank": 53,
+   "name": "ShindeN",
+   "points": 18,
+   "change": "+4",
+   "players": [
+    "tom1jed",
+    "abizz",
+    "ivz",
+    "naz",
+    "guty"
+   ],
+   "hltvIds": [
+    18554,
+    20451,
+    20992,
+    21155,
+    24749
+   ]
+  },
+  {
+   "rank": 54,
+   "name": "Monte",
+   "points": 17,
+   "change": "+91",
+   "players": [
+    "mantuu",
+    "sdy",
+    "br0",
+    "CYPHER",
+    "St0m4k"
+   ],
+   "hltvIds": [
+    10981,
+    12731,
+    16717,
+    18571,
+    24281
+   ]
+  },
+  {
+   "rank": 55,
+   "name": "KOI",
+   "points": 17,
+   "change": "-",
+   "players": [
+    "alex",
+    "mopoz",
+    "sausol",
+    "dav1g",
+    "Ag1l"
+   ],
+   "hltvIds": [
+    8371,
+    9254,
+    18749,
+    19509,
+    21014
+   ]
+  },
+  {
+   "rank": 56,
+   "name": "paiN",
+   "points": 16,
+   "change": "-13",
+   "players": [
+    "biguzera",
+    "saffee",
+    "snow",
+    "gtw",
+    "Rkzinho"
+   ],
+   "hltvIds": [
+    18141,
+    18835,
+    20171,
+    24477,
+    25087
+   ]
+  },
+  {
+   "rank": 57,
+   "name": "WBT Academy",
+   "points": 15,
+   "change": "+40",
+   "players": [
+    "fl1peR",
+    "marat2k",
+    "kL1o",
+    "tired73",
+    "NxStep"
+   ],
+   "hltvIds": [
+    19946,
+    21650,
+    21651,
+    25902,
+    26422
+   ]
+  },
+  {
+   "rank": 58,
+   "name": "Chinggis Warriors",
+   "points": 15,
+   "change": "+7",
+   "players": [
+    "sk0R",
+    "ROUX",
+    "cool4st",
+    "fury5k",
+    "tikuak"
+   ],
+   "hltvIds": [
+    18638,
+    19229,
+    19537,
+    21428,
+    25510
+   ]
+  },
+  {
+   "rank": 59,
+   "name": "Betclic",
+   "points": 14,
+   "change": "-3",
+   "players": [
+    "Demho",
+    "Prism",
+    "ex1st",
+    "Qlocuu",
+    "Brain47"
+   ],
+   "hltvIds": [
+    18070,
+    18979,
+    20960,
+    22473,
+    23294
+   ]
+  },
+  {
+   "rank": 60,
+   "name": "Nemesis",
+   "points": 14,
+   "change": "-9",
+   "players": [
+    "SELLTER",
+    "r3salt",
+    "mag1k3Y",
+    "tex1y",
+    "Sdaim"
+   ],
+   "hltvIds": [
+    18670,
+    20709,
+    22536,
+    22930,
+    23047
+   ]
+  },
+  {
+   "rank": 61,
+   "name": "Metizport",
+   "points": 13,
+   "change": "+6",
+   "players": [
+    "stanislaw",
+    "Plopski",
+    "F1KU",
+    "forsyy",
+    "MaiL09"
+   ],
+   "hltvIds": [
+    8507,
+    14218,
+    19044,
+    19069,
+    24083
+   ]
+  },
+  {
+   "rank": 62,
+   "name": "Virtus.pro",
+   "points": 12,
+   "change": "-10",
+   "players": [
+    "mir",
+    "Patsi",
+    "b1st",
+    "AquaRS",
+    "tO0RO"
+   ],
+   "hltvIds": [
+    8789,
+    19673,
+    23637,
+    24950,
+    24952
+   ]
+  },
+  {
+   "rank": 63,
+   "name": "Hype Tech",
+   "points": 12,
+   "change": "-",
+   "players": [
+    "Kind0",
+    "Dragon",
+    "VLDN",
+    "Cjoffo",
+    "brutmonster"
+   ],
+   "hltvIds": [
+    20252,
+    20253,
+    20813,
+    21302,
+    21783
+   ]
+  },
+  {
+   "rank": 64,
+   "name": "BESTIA",
+   "points": 12,
+   "change": "-5",
+   "players": [
+    "drop",
+    "kauez",
+    "cass1n",
+    "buda",
+    "timo"
+   ],
+   "hltvIds": [
+    19750,
+    20085,
+    20185,
+    20607,
+    24863
+   ]
+  },
+  {
+   "rank": 65,
+   "name": "BASEMENT BOYS",
+   "points": 11,
+   "change": "-1",
+   "players": [
+    "neaLaN",
+    "OWNER",
+    "kAlash",
+    "Tr0ublE",
+    "maggent"
+   ],
+   "hltvIds": [
+    11940,
+    20422,
+    21692,
+    22945,
+    24246
+   ]
+  },
+  {
+   "rank": 66,
+   "name": "33",
+   "points": 11,
+   "change": "-",
+   "players": [
+    "Raijin",
+    "shg",
+    "z1Nny",
+    "executor",
+    "bluewh1te"
+   ],
+   "hltvIds": [
+    20207,
+    21363,
+    22040,
+    22927,
+    23302
+   ]
+  },
+  {
+   "rank": 67,
+   "name": "100RA",
+   "points": 10,
+   "change": "-",
+   "players": [
+    "yAmi",
+    "HenX",
+    "Efire",
+    "Aceari",
+    "anotherrr"
+   ],
+   "hltvIds": [
+    19536,
+    19978,
+    22414,
+    24959,
+    26672
+   ]
+  },
+  {
+   "rank": 68,
+   "name": "BARCA",
+   "points": 9,
+   "change": "+5",
+   "players": [
+    "zmb",
+    "pancc",
+    "Alisson",
+    "happ",
+    "divine"
+   ],
+   "hltvIds": [
+    14010,
+    16314,
+    20521,
+    21284,
+    23550
+   ]
+  },
+  {
+   "rank": 69,
+   "name": "Nuclear TigeRES",
+   "points": 9,
+   "change": "-7",
+   "players": [
+    "senka",
+    "Djon8",
+    "flouzer",
+    "ayuki",
+    "tronic"
+   ],
+   "hltvIds": [
+    22878,
+    24171,
+    24568,
+    25807,
+    26180
+   ]
+  },
+  {
+   "rank": 70,
+   "name": "UNiTY",
+   "points": 9,
+   "change": "+5",
+   "players": [
+    "Dytor",
+    "KWERTZZ",
+    "2high",
+    "M1key",
+    "Sn0w"
+   ],
+   "hltvIds": [
+    19815,
+    20345,
+    20677,
+    21165,
+    24584
+   ]
+  },
+  {
+   "rank": 71,
+   "name": "Black Phoenix",
+   "points": 9,
+   "change": "-13",
+   "players": [
+    "4X1s",
+    "karnez",
+    "topo",
+    "MRcreed",
+    "Salazar"
+   ],
+   "hltvIds": [
+    21513,
+    22676,
+    24326,
+    24824,
+    25349
+   ]
+  },
+  {
+   "rank": 72,
+   "name": "FORZE Reload",
+   "points": 9,
+   "change": "+17",
+   "players": [
+    "Lack1",
+    "YumsaN",
+    "KusMe",
+    "HeCkBNk"
+   ],
+   "hltvIds": [
+    13240,
+    20504,
+    23628,
+    25609
+   ]
+  },
+  {
+   "rank": 73,
+   "name": "FOKUS",
+   "points": 9,
+   "change": "-19",
+   "players": [
+    "Banjo",
+    "podi",
+    "jocab",
+    "Matheos"
+   ],
+   "hltvIds": [
+    20625,
+    21815,
+    22759,
+    24332
+   ]
+  },
+  {
+   "rank": 74,
+   "name": "LUNTIKI",
+   "points": 9,
+   "change": "-",
+   "players": [
+    "synyx",
+    "SquEzxc",
+    "pleynnn",
+    "tw1sterzaza",
+    "DAN9ARMATURA"
+   ],
+   "hltvIds": [
+    20402,
+    24924,
+    25710,
+    25712,
+    26073
+   ]
+  },
+  {
+   "rank": 75,
+   "name": "Phantom",
+   "points": 8,
+   "change": "-7",
+   "players": [
+    "TMB",
+    "nicoodoz",
+    "KEi",
+    "Kylar",
+    "Kunai"
+   ],
+   "hltvIds": [
+    11995,
+    13602,
+    17504,
+    19114,
+    25104
+   ]
+  },
+  {
+   "rank": 76,
+   "name": "BIG Academy",
+   "points": 8,
+   "change": "+154",
+   "players": [
+    "Maden",
+    "prosus",
+    "doni",
+    "aZe",
+    "Hrdina"
+   ],
+   "hltvIds": [
+    11777,
+    19284,
+    24810,
+    25119,
+    25676
+   ]
+  },
+  {
+   "rank": 77,
+   "name": "PCIFIC",
+   "points": 8,
+   "change": "+73",
+   "players": [
+    "jresy",
+    "scolleN",
+    "lugseN",
+    "rim3",
+    "oyesil"
+   ],
+   "hltvIds": [
+    21250,
+    22504,
+    23274,
+    25076,
+    25890
+   ]
+  },
+  {
+   "rank": 78,
+   "name": "Famalicão",
+   "points": 8,
+   "change": "+82",
+   "players": [
+    "snapy",
+    "rafaxF",
+    "seabraez"
+   ],
+   "hltvIds": [
+    17003,
+    20054,
+    23141
+   ]
+  },
+  {
+   "rank": 79,
+   "name": "Enjoy",
+   "points": 8,
+   "change": "+104",
+   "players": [
+    "kurosa",
+    "sh1geo",
+    "reyoz",
+    "nbl",
+    "flawix"
+   ],
+   "hltvIds": [
+    23112,
+    23359,
+    23477,
+    24923,
+    26861
+   ]
+  },
+  {
+   "rank": 80,
+   "name": "Galorys",
+   "points": 7,
+   "change": "-11",
+   "players": [
+    "PKL",
+    "destiny",
+    "detr0ittJ",
+    "gbb",
+    "tomate"
+   ],
+   "hltvIds": [
+    6593,
+    9483,
+    18610,
+    20522,
+    23551
+   ]
+  },
+  {
+   "rank": 81,
+   "name": "Inner Circle Academy",
+   "points": 7,
+   "change": "+11",
+   "players": [
+    "Flierax",
+    "3ippoch",
+    "NaYz",
+    "L1seYoung",
+    "Tamefear"
+   ],
+   "hltvIds": [
+    23642,
+    24245,
+    25129,
+    25503,
+    26197
+   ]
+  },
+  {
+   "rank": 82,
+   "name": "EYEBALLERS",
+   "points": 7,
+   "change": "-21",
+   "players": [
+    "JW",
+    "KRIMZ",
+    "maxster",
+    "Ro1f"
+   ],
+   "hltvIds": [
+    3849,
+    7528,
+    20879,
+    21012
+   ]
+  },
+  {
+   "rank": 83,
+   "name": "Omega",
+   "points": 7,
+   "change": "+43",
+   "players": [
+    "def1zer",
+    "adai",
+    "Aldikon",
+    "Botpa1",
+    "dan4o"
+   ],
+   "hltvIds": [
+    22537,
+    24021,
+    25009,
+    25010,
+    25011
+   ]
+  },
+  {
+   "rank": 84,
+   "name": "5star",
+   "points": 7,
+   "change": "-42",
+   "players": [
+    "NEUZ",
+    "rate",
+    "clouden",
+    "ariucle",
+    "hoolig4n"
+   ],
+   "hltvIds": [
+    15060,
+    15861,
+    18150,
+    21396,
+    24303
+   ]
+  },
+  {
+   "rank": 85,
+   "name": "INFINITE",
+   "points": 7,
+   "change": "-1",
+   "players": [
+    "Blytz",
+    "kyuubii",
+    "volt",
+    "sl3nd"
+   ],
+   "hltvIds": [
+    12945,
+    20170,
+    20358,
+    20870
+   ]
+  },
+  {
+   "rank": 86,
+   "name": "Low Cortisol",
+   "points": 7,
+   "change": "-",
+   "players": [
+    "t9rnay",
+    "zede",
+    "fokiu",
+    "levi",
+    "stormzyn"
+   ],
+   "hltvIds": [
+    18894,
+    21100,
+    22082,
+    22371,
+    22964
+   ]
+  },
+  {
+   "rank": 87,
+   "name": "LFO 10",
+   "points": 6,
+   "change": "+105",
+   "players": [
+    "dottie",
+    "flaw",
+    "dan1"
+   ],
+   "hltvIds": [
+    13046,
+    13174,
+    18788
+   ]
+  },
+  {
+   "rank": 88,
+   "name": "Spirit Academy",
+   "points": 6,
+   "change": "-5",
+   "players": [
+    "VILBy",
+    "Kiryasoo",
+    "Netrix",
+    "s1nside"
+   ],
+   "hltvIds": [
+    23193,
+    25390,
+    25622,
+    25911
+   ]
+  },
+  {
+   "rank": 89,
+   "name": "PURE",
+   "points": 6,
+   "change": "-17",
+   "players": [
+    "keen",
+    "mwlky",
+    "aNdu",
+    "Polbandana",
+    "tein"
+   ],
+   "hltvIds": [
+    14990,
+    20413,
+    20926,
+    22680,
+    24734
+   ]
+  },
+  {
+   "rank": 90,
+   "name": "Acend",
+   "points": 6,
+   "change": "+24",
+   "players": [
+    "SPELLAN",
+    "SHiPZ",
+    "REDSTAR",
+    "AwaykeN",
+    "Skrimo"
+   ],
+   "hltvIds": [
+    11217,
+    11343,
+    15369,
+    21371,
+    21657
+   ]
+  },
+  {
+   "rank": 91,
+   "name": "MAYBE",
+   "points": 6,
+   "change": "+85",
+   "players": [
+    "m4d4ra",
+    "edixenn",
+    "thirtythird",
+    "Awi4",
+    "shallthing"
+   ],
+   "hltvIds": [
+    24836,
+    25897,
+    25898,
+    26537,
+    26538
+   ]
+  },
+  {
+   "rank": 92,
+   "name": "Voca",
+   "points": 6,
+   "change": "-22",
+   "players": [
+    "MarKE",
+    "junior",
+    "dare",
+    "snav"
+   ],
+   "hltvIds": [
+    10892,
+    14494,
+    19710,
+    19711
+   ]
+  },
+  {
+   "rank": 93,
+   "name": "Johnny Speeds",
+   "points": 6,
+   "change": "-15",
+   "players": [
+    "draken",
+    "hampus",
+    "Svedjehed",
+    "bsover",
+    "dex"
+   ],
+   "hltvIds": [
+    9255,
+    9766,
+    20133,
+    22380,
+    22914
+   ]
+  },
+  {
+   "rank": 94,
+   "name": "Lazer Cats",
+   "points": 6,
+   "change": "-3",
+   "players": [
+    "nikitea",
+    "Magic",
+    "Kiy0o",
+    "tripex17"
+   ],
+   "hltvIds": [
+    23151,
+    23589,
+    24204,
+    24325
+   ]
+  },
+  {
+   "rank": 95,
+   "name": "NEXVOID",
+   "points": 6,
+   "change": "-24",
+   "players": [
+    "erkaSt",
+    "xerolte",
+    "MiQ",
+    "AccuracyTG",
+    "Zesta"
+   ],
+   "hltvIds": [
+    11141,
+    20703,
+    22333,
+    22415,
+    23457
+   ]
+  },
+  {
+   "rank": 96,
+   "name": "Hacha",
+   "points": 5,
+   "change": "+38",
+   "players": [
+    "KvNs",
+    "toto",
+    "Lucasye",
+    "BUSAN",
+    "superex"
+   ],
+   "hltvIds": [
+    22308,
+    24557,
+    24562,
+    25229,
+    25993
+   ]
+  },
+  {
+   "rank": 97,
+   "name": "alienn academy",
+   "points": 5,
+   "change": "-",
+   "players": [
+    "Gilzera",
+    "Goodlikee",
+    "Plain7",
+    "Al1eNN",
+    "dakoto"
+   ],
+   "hltvIds": [
+    18991,
+    23666,
+    26202,
+    26485,
+    26487
+   ]
+  },
+  {
+   "rank": 98,
+   "name": "Illyrians",
+   "points": 5,
+   "change": "+13",
+   "players": [
+    "cerber",
+    "BledarD",
+    "ammar",
+    "Lewis",
+    "rosoneriii"
+   ],
+   "hltvIds": [
+    18119,
+    20434,
+    21109,
+    22199,
+    23300
+   ]
+  },
+  {
+   "rank": 99,
+   "name": "Noir Verse",
+   "points": 5,
+   "change": "+48",
+   "players": [
+    "Naginat",
+    "Santuriano",
+    "kirxttu",
+    "xeNji",
+    "wh1temink"
+   ],
+   "hltvIds": [
+    24944,
+    25046,
+    25163,
+    26178,
+    26400
+   ]
+  },
+  {
+   "rank": 100,
+   "name": "OG",
+   "points": 5,
+   "change": "+4",
+   "players": [
+    "Ex3rcice",
+    "nut nut",
+    "Chucky"
+   ],
+   "hltvIds": [
+    19739,
+    21779,
+    22481
+   ]
+  },
+  {
+   "rank": 101,
+   "name": "Balkan Outlaws",
+   "points": 5,
+   "change": "-",
+   "players": [
+    "Ciocardau",
+    "d1maje",
+    "starplajerz",
+    "grecu"
+   ],
+   "hltvIds": [
+    15573,
+    21117,
+    21337,
+    25332
+   ]
+  },
+  {
+   "rank": 102,
+   "name": "Galaxy",
+   "points": 5,
+   "change": "+25",
+   "players": [
+    "Berzius",
+    "PoKe",
+    "Misterio",
+    "OniX",
+    "Gopster"
+   ],
+   "hltvIds": [
+    22740,
+    23736,
+    23737,
+    23738,
+    24998
+   ]
+  },
+  {
+   "rank": 103,
+   "name": "Lunacy",
+   "points": 5,
+   "change": "-",
+   "players": [
+    "1NVISIBLEE",
+    "xm1nd",
+    "z3ndeR",
+    "k4nfuz",
+    "saizius"
+   ],
+   "hltvIds": [
+    21369,
+    24114,
+    24726,
+    24818,
+    26540
+   ]
+  },
+  {
+   "rank": 104,
+   "name": "Marsborne",
+   "points": 5,
+   "change": "+1",
+   "players": [
+    "freshie",
+    "nicx",
+    "Grizz",
+    "ogwizard",
+    "WUMBO"
+   ],
+   "hltvIds": [
+    18706,
+    21620,
+    22069,
+    22967,
+    25524
+   ]
+  },
+  {
+   "rank": 105,
+   "name": "RBLS",
+   "points": 5,
+   "change": "-25",
+   "players": [
+    "stadodo",
+    "arrozdoce",
+    "Icarus",
+    "Shr",
+    "aragornN"
+   ],
+   "hltvIds": [
+    11205,
+    20465,
+    20683,
+    21136,
+    22807
+   ]
+  },
+  {
+   "rank": 106,
+   "name": "XMETA",
+   "points": 5,
+   "change": "-",
+   "players": [
+    "h1te",
+    "sm3t",
+    "sstiNiX",
+    "Something",
+    "Temny Prince"
+   ],
+   "hltvIds": [
+    19231,
+    20600,
+    21431,
+    22327,
+    25322
+   ]
+  },
+  {
+   "rank": 107,
+   "name": "LAG",
+   "points": 5,
+   "change": "-14",
+   "players": [
+    "djay",
+    "Cryptic",
+    "Bwills",
+    "SLIGHT",
+    "Sandman"
+   ],
+   "hltvIds": [
+    12102,
+    15176,
+    16647,
+    19128,
+    22552
+   ]
+  },
+  {
+   "rank": 108,
+   "name": "Avengers",
+   "points": 5,
+   "change": "-",
+   "players": [
+    "lan",
+    "ChildKing",
+    "Roninbaby",
+    "ProKiller",
+    "3gl"
+   ],
+   "hltvIds": [
+    16768,
+    19681,
+    19735,
+    23906,
+    24306
+   ]
+  },
+  {
+   "rank": 109,
+   "name": "ASTRAL",
+   "points": 5,
+   "change": "-1",
+   "players": [
+    "Krad",
+    "gxx-",
+    "Boye",
+    "swiz",
+    "cej0t"
+   ],
+   "hltvIds": [
+    12027,
+    19725,
+    21574,
+    22008,
+    22702
+   ]
+  },
+  {
+   "rank": 110,
+   "name": "ex-INOX",
+   "points": 5,
+   "change": "+12",
+   "players": [
+    "El1an",
+    "k0s",
+    "m1QUSE",
+    "finW"
+   ],
+   "hltvIds": [
+    13281,
+    22430,
+    22880,
+    22961
+   ]
+  },
+  {
+   "rank": 111,
+   "name": "DONSTU",
+   "points": 5,
+   "change": "+54",
+   "players": [
+    "Due1yant",
+    "NeoLife",
+    "redzed",
+    "gleb86rus",
+    "phorate"
+   ],
+   "hltvIds": [
+    20946,
+    21350,
+    25111,
+    25167,
+    26413
+   ]
+  },
+  {
+   "rank": 112,
+   "name": "Procyon",
+   "points": 5,
+   "change": "-27",
+   "players": [
+    "lenci",
+    "laser",
+    "pavv",
+    "MaxOff",
+    "next"
+   ],
+   "hltvIds": [
+    17997,
+    18549,
+    19086,
+    23549,
+    25106
+   ]
+  },
+  {
+   "rank": 113,
+   "name": "ex-RUSTEC",
+   "points": 5,
+   "change": "+8",
+   "players": [
+    "Brilliance",
+    "youka",
+    "yiksrezo"
+   ],
+   "hltvIds": [
+    19297,
+    24190,
+    24485
+   ]
+  },
+  {
+   "rank": 114,
+   "name": "NT",
+   "points": 5,
+   "change": "-7",
+   "players": [
+    "Woro2k",
+    "zogeN",
+    "fakerealityy",
+    "ta9z",
+    "Ryuzak1"
+   ],
+   "hltvIds": [
+    16885,
+    24170,
+    24672,
+    25955,
+    26688
+   ]
+  },
+  {
+   "rank": 115,
+   "name": "The Last Resort",
+   "points": 5,
+   "change": "+16",
+   "players": [
+    "arTisT",
+    "Extinct",
+    "Girafffe",
+    "bevve",
+    "Vacancy"
+   ],
+   "hltvIds": [
+    20336,
+    20339,
+    20340,
+    20908,
+    22192
+   ]
+  },
+  {
+   "rank": 116,
+   "name": "Leo",
+   "points": 5,
+   "change": "-37",
+   "players": [
+    "drac",
+    "leen",
+    "next1me",
+    "aimy"
+   ],
+   "hltvIds": [
+    19742,
+    20794,
+    21780,
+    24474
+   ]
+  },
+  {
+   "rank": 117,
+   "name": "Spectre",
+   "points": 4,
+   "change": "-",
+   "players": [
+    "Skejs",
+    "anber",
+    "sSen",
+    "bekker",
+    "Golle"
+   ],
+   "hltvIds": [
+    22947,
+    22948,
+    24113,
+    24425,
+    27030
+   ]
+  },
+  {
+   "rank": 118,
+   "name": "MOUZ NXT",
+   "points": 4,
+   "change": "+34",
+   "players": [
+    "deeN",
+    "ay0k",
+    "Nikodeon",
+    "eSx",
+    "mixer"
+   ],
+   "hltvIds": [
+    24349,
+    25254,
+    25255,
+    25387,
+    25593
+   ]
+  },
+  {
+   "rank": 119,
+   "name": "Toobisie",
+   "points": 4,
+   "change": "+25",
+   "players": [
+    "byali",
+    "Sobol",
+    "dycha",
+    "hades",
+    "mASKED"
+   ],
+   "hltvIds": [
+    5386,
+    15940,
+    16080,
+    16848,
+    21142
+   ]
+  },
+  {
+   "rank": 120,
+   "name": "6yuBoJlbl",
+   "points": 4,
+   "change": "+46",
+   "players": [
+    "ICY",
+    "Pump",
+    "stratefly"
+   ],
+   "hltvIds": [
+    21439,
+    23292,
+    26683
+   ]
+  },
+  {
+   "rank": 121,
+   "name": "ZOTIX",
+   "points": 4,
+   "change": "+47",
+   "players": [
+    "byr9",
+    "EsD",
+    "n1neteenn",
+    "flee",
+    "certa1n"
+   ],
+   "hltvIds": [
+    19590,
+    26176,
+    26335,
+    26339,
+    26699
+   ]
+  },
+  {
+   "rank": 122,
+   "name": "ABT",
+   "points": 4,
+   "change": "+34",
+   "players": [
+    "BeiranZz",
+    "Ruy2k",
+    "ThozoR",
+    "hK",
+    "blaze"
+   ],
+   "hltvIds": [
+    23931,
+    23933,
+    23934,
+    25040,
+    25041
+   ]
+  },
+  {
+   "rank": 123,
+   "name": "Abyssal",
+   "points": 4,
+   "change": "-6",
+   "players": [
+    "dangeR",
+    "Forleks",
+    "vinhy",
+    "blood"
+   ],
+   "hltvIds": [
+    12875,
+    21854,
+    25143,
+    25596
+   ]
+  },
+  {
+   "rank": 124,
+   "name": "The Huns",
+   "points": 4,
+   "change": "-34",
+   "players": [
+    "Bart4k",
+    "controlez",
+    "Cozen",
+    "DarkMeister",
+    "bexyz"
+   ],
+   "hltvIds": [
+    19957,
+    21398,
+    24512,
+    26013,
+    26124
+   ]
+  },
+  {
+   "rank": 125,
+   "name": "WW",
+   "points": 4,
+   "change": "+4",
+   "players": [
+    "Ryujin",
+    "StRoGo",
+    "kelieN",
+    "m3wsu"
+   ],
+   "hltvIds": [
+    19703,
+    21690,
+    23048,
+    23682
+   ]
+  },
+  {
+   "rank": 126,
+   "name": "Drama",
+   "points": 4,
+   "change": "+44",
+   "players": [
+    "andr1x",
+    "Frip",
+    "DEPRESHN",
+    "choiv7"
+   ],
+   "hltvIds": [
+    14244,
+    19566,
+    19786,
+    20685
+   ]
+  },
+  {
+   "rank": 127,
+   "name": "VP.Prodigy",
+   "points": 4,
+   "change": "-",
+   "players": [
+    "TriBorgg1",
+    "rokilan",
+    "fudzhy",
+    "Swem",
+    "dep999"
+   ],
+   "hltvIds": [
+    24951,
+    25463,
+    26902,
+    26903,
+    26904
+   ]
+  },
+  {
+   "rank": 128,
+   "name": "Turma do Pagode",
+   "points": 4,
+   "change": "-25",
+   "players": [
+    "WOOD7",
+    "Tuurtle",
+    "naitte",
+    "pesadelo",
+    "matios"
+   ],
+   "hltvIds": [
+    14390,
+    14394,
+    17181,
+    17553,
+    20897
+   ]
+  },
+  {
+   "rank": 129,
+   "name": "megoshort",
+   "points": 4,
+   "change": "+34",
+   "players": [
+    "robiin",
+    "jayzaR",
+    "Siz",
+    "zen",
+    "Twinkey"
+   ],
+   "hltvIds": [
+    7700,
+    8555,
+    13665,
+    14316,
+    17769
+   ]
+  },
+  {
+   "rank": 130,
+   "name": "Off Chops",
+   "points": 3,
+   "change": "+3",
+   "players": [
+    "dexter",
+    "Gratisfaction",
+    "Liazz",
+    "damyo"
+   ],
+   "hltvIds": [
+    9115,
+    9686,
+    10588,
+    19906
+   ]
+  },
+  {
+   "rank": 131,
+   "name": "AXORFY",
+   "points": 3,
+   "change": "-",
+   "players": [
+    "ALLE",
+    "drg",
+    "ckzao",
+    "lash",
+    "ruan pablo"
+   ],
+   "hltvIds": [
+    11922,
+    16645,
+    19972,
+    22956,
+    24561
+   ]
+  },
+  {
+   "rank": 132,
+   "name": "mellren",
+   "points": 3,
+   "change": "-33",
+   "players": [
+    "menddel",
+    "mdl",
+    "shootic",
+    "Maksilvl"
+   ],
+   "hltvIds": [
+    25495,
+    25735,
+    26058,
+    26060
+   ]
+  },
+  {
+   "rank": 133,
+   "name": "Fire Flux",
+   "points": 3,
+   "change": "-23",
+   "players": [
+    "Cizzx",
+    "Quality",
+    "zer0UKY",
+    "xEternaLxx",
+    "zemix"
+   ],
+   "hltvIds": [
+    15732,
+    22806,
+    25109,
+    25500,
+    25540
+   ]
+  },
+  {
+   "rank": 134,
+   "name": "DETONATE",
+   "points": 3,
+   "change": "+40",
+   "players": [
+    "CrePoW",
+    "tatm",
+    "Pose1doNN",
+    "CoolComs",
+    "SeRCEra"
+   ],
+   "hltvIds": [
+    20429,
+    20786,
+    20787,
+    23410,
+    24681
+   ]
+  },
+  {
+   "rank": 135,
+   "name": "MASONIC",
+   "points": 3,
+   "change": "+63",
+   "players": [
+    "b0RUP",
+    "kralle",
+    "Bukhavez",
+    "Botman"
+   ],
+   "hltvIds": [
+    9896,
+    22810,
+    23334,
+    24105
+   ]
+  },
+  {
+   "rank": 136,
+   "name": "Honvéd",
+   "points": 3,
+   "change": "+82",
+   "players": [
+    "esor",
+    "noleN",
+    "marTineZ",
+    "zs0lt1"
+   ],
+   "hltvIds": [
+    23263,
+    24500,
+    25055,
+    25059
+   ]
+  },
+  {
+   "rank": 137,
+   "name": "SAW Youngsters",
+   "points": 3,
+   "change": "-25",
+   "players": [
+    "M1KA",
+    "tuxa",
+    "snowiee",
+    "jERK0z"
+   ],
+   "hltvIds": [
+    23480,
+    23482,
+    23559,
+    25208
+   ]
+  },
+  {
+   "rank": 138,
+   "name": "Rooster",
+   "points": 3,
+   "change": "+19",
+   "players": [
+    "chelleos",
+    "SkulL",
+    "ADK",
+    "rekonz"
+   ],
+   "hltvIds": [
+    12877,
+    14290,
+    17390,
+    17392
+   ]
+  },
+  {
+   "rank": 139,
+   "name": "Glitch",
+   "points": 3,
+   "change": "-39",
+   "players": [
+    "szejn",
+    "smekk",
+    "shaiK",
+    "Brillo",
+    "rud"
+   ],
+   "hltvIds": [
+    17113,
+    19167,
+    20114,
+    20437,
+    21512
+   ]
+  },
+  {
+   "rank": 140,
+   "name": "regain",
+   "points": 3,
+   "change": "+57",
+   "players": [
+    "grape",
+    "z0mb1e",
+    "Zucar",
+    "sasha",
+    "fuzenko"
+   ],
+   "hltvIds": [
+    19707,
+    22789,
+    23136,
+    23138,
+    24667
+   ]
+  },
+  {
+   "rank": 141,
+   "name": "TrafficPills",
+   "points": 3,
+   "change": "+61",
+   "players": [
+    "F1n3tw",
+    "MoWeL",
+    "Minor",
+    "KENHY",
+    "GREATEST"
+   ],
+   "hltvIds": [
+    15373,
+    19734,
+    21391,
+    22885,
+    24428
+   ]
+  },
+  {
+   "rank": 142,
+   "name": "Lavked",
+   "points": 3,
+   "change": "+61",
+   "players": [
+    "azukay",
+    "takanashi",
+    "jakekeS",
+    "FREXEMP"
+   ],
+   "hltvIds": [
+    22450,
+    23636,
+    24817,
+    26937
+   ]
+  },
+  {
+   "rank": 143,
+   "name": "Lilmix",
+   "points": 3,
+   "change": "+48",
+   "players": [
+    "Wonder",
+    "p1ke",
+    "macke",
+    "chucker",
+    "Tqezo"
+   ],
+   "hltvIds": [
+    23696,
+    24112,
+    24515,
+    25483,
+    26254
+   ]
+  },
+  {
+   "rank": 144,
+   "name": "QUAZAR",
+   "points": 3,
+   "change": "-56",
+   "players": [
+    "Porya",
+    "gehji",
+    "Ne1XXX",
+    "newt",
+    "kaiori"
+   ],
+   "hltvIds": [
+    17293,
+    24319,
+    24406,
+    24900,
+    25077
+   ]
+  },
+  {
+   "rank": 145,
+   "name": "ex-ENCE",
+   "points": 3,
+   "change": "-32",
+   "players": [
+    "HENU",
+    "millert",
+    "teme",
+    "Schwarz",
+    "joeski"
+   ],
+   "hltvIds": [
+    18848,
+    21930,
+    22733,
+    24149,
+    24911
+   ]
+  },
+  {
+   "rank": 146,
+   "name": "Saint Sinners",
+   "points": 3,
+   "change": "-26",
+   "players": [
+    "pavlysha666",
+    "notorious",
+    "halfjix",
+    "iRV1NG",
+    "0xyj1n"
+   ],
+   "hltvIds": [
+    24838,
+    25946,
+    26324,
+    26325,
+    26507
+   ]
+  },
+  {
+   "rank": 147,
+   "name": "IC Prospect",
+   "points": 3,
+   "change": "-",
+   "players": [
+    "Trou",
+    "defly",
+    "h1mal8ya",
+    "fr1s",
+    "MITssy"
+   ],
+   "hltvIds": [
+    27010,
+    27011,
+    27012,
+    27013,
+    27014
+   ]
+  },
+  {
+   "rank": 148,
+   "name": "B8 Academy",
+   "points": 3,
+   "change": "+86",
+   "players": [
+    "k1n",
+    "segukawa",
+    "r0se",
+    "sherman",
+    "oju"
+   ],
+   "hltvIds": [
+    25162,
+    25805,
+    26000,
+    26002,
+    26361
+   ]
+  },
+  {
+   "rank": 149,
+   "name": "PsychoFace",
+   "points": 3,
+   "change": "+84",
+   "players": [
+    "facecrack",
+    "PsychoDoctor",
+    "swetsi"
+   ],
+   "hltvIds": [
+    8726,
+    23835,
+    24607
+   ]
+  },
+  {
+   "rank": 150,
+   "name": "Ryvex",
+   "points": 3,
+   "change": "+28",
+   "players": [
+    "swaggy",
+    "jeyN",
+    "N0R1",
+    "oskvr",
+    "wfn"
+   ],
+   "hltvIds": [
+    16424,
+    19104,
+    21510,
+    21976,
+    22518
+   ]
+  },
+  {
+   "rank": 151,
+   "name": "Elusive",
+   "points": 3,
+   "change": "-",
+   "players": [
+    "Jonji",
+    "FRIZZY",
+    "Austin",
+    "LittleBEER",
+    "Treehen"
+   ],
+   "hltvIds": [
+    12113,
+    18442,
+    20793,
+    22133,
+    25352
+   ]
+  },
+  {
+   "rank": 152,
+   "name": "REVENIX",
+   "points": 3,
+   "change": "+12",
+   "players": [
+    "f0rtuna",
+    "petroWUR",
+    "sickaf"
+   ],
+   "hltvIds": [
+    26627,
+    26629,
+    26630
+   ]
+  },
+  {
+   "rank": 153,
+   "name": "Revise",
+   "points": 2,
+   "change": "+89",
+   "players": [
+    "SuNFiX",
+    "s1ssi",
+    "WaSdyy",
+    "kanode",
+    "nikson"
+   ],
+   "hltvIds": [
+    17317,
+    26649,
+    26650,
+    26651,
+    26652
+   ]
+  },
+  {
+   "rank": 154,
+   "name": "Orda",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "forzenok",
+    "xtr34m",
+    "f1NCH",
+    "skif",
+    "Blackout"
+   ],
+   "hltvIds": [
+    25862,
+    25943,
+    25944,
+    26481,
+    26484
+   ]
+  },
+  {
+   "rank": 155,
+   "name": "NAVI Junior",
+   "points": 2,
+   "change": "-74",
+   "players": [
+    "MahaR",
+    "FAZERY",
+    "skizzyee",
+    "kodak"
+   ],
+   "hltvIds": [
+    23753,
+    25060,
+    25478,
+    25675
+   ]
+  },
+  {
+   "rank": 156,
+   "name": "RUSH",
+   "points": 2,
+   "change": "+76",
+   "players": [
+    "nolkz",
+    "nyezin",
+    "max",
+    "clon7",
+    "cLd"
+   ],
+   "hltvIds": [
+    17325,
+    22126,
+    22368,
+    22423,
+    24716
+   ]
+  },
+  {
+   "rank": 157,
+   "name": "GenOne",
+   "points": 2,
+   "change": "-32",
+   "players": [
+    "SIXER",
+    "Keoz",
+    "Djoko",
+    "Brooxsy",
+    "bL4SEZ"
+   ],
+   "hltvIds": [
+    147,
+    15117,
+    19738,
+    21971,
+    25388
+   ]
+  },
+  {
+   "rank": 158,
+   "name": "HAVU",
+   "points": 2,
+   "change": "-42",
+   "players": [
+    "Alxc",
+    "p3kko",
+    "ottob",
+    "8Juho8"
+   ],
+   "hltvIds": [
+    21963,
+    22143,
+    22211,
+    24995
+   ]
+  },
+  {
+   "rank": 159,
+   "name": "Kaleido",
+   "points": 2,
+   "change": "+13",
+   "players": [
+    "SPine",
+    "rage",
+    "chuzhongT",
+    "expSasiKi",
+    "suki"
+   ],
+   "hltvIds": [
+    20258,
+    20807,
+    23595,
+    23596,
+    24747
+   ]
+  },
+  {
+   "rank": 160,
+   "name": "Iowa Stormboar",
+   "points": 2,
+   "change": "+20",
+   "players": [
+    "mds",
+    "H0NeST",
+    "nico1ajus",
+    "aelor",
+    "Valter0k"
+   ],
+   "hltvIds": [
+    22267,
+    24045,
+    24191,
+    24234,
+    24669
+   ]
+  },
+  {
+   "rank": 161,
+   "name": "Ground Zero",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "apocdud",
+    "hazr",
+    "sliimey",
+    "Omichella",
+    "vision"
+   ],
+   "hltvIds": [
+    12872,
+    14294,
+    20881,
+    22629,
+    23346
+   ]
+  },
+  {
+   "rank": 162,
+   "name": "Walczaki",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "reiko",
+    "bajmi",
+    "olimp",
+    "sNx"
+   ],
+   "hltvIds": [
+    15203,
+    20958,
+    21263,
+    21265
+   ]
+  },
+  {
+   "rank": 163,
+   "name": "XI",
+   "points": 2,
+   "change": "+46",
+   "players": [
+    "Avou",
+    "Jiace",
+    "emili0",
+    "Egelund"
+   ],
+   "hltvIds": [
+    22811,
+    22814,
+    24106,
+    24738
+   ]
+  },
+  {
+   "rank": 164,
+   "name": "ALKA",
+   "points": 2,
+   "change": "+18",
+   "players": [
+    "proSHOW",
+    "vinaabEAST",
+    "cerolzin"
+   ],
+   "hltvIds": [
+    19831,
+    22109,
+    22404
+   ]
+  },
+  {
+   "rank": 165,
+   "name": "Without a Roof",
+   "points": 2,
+   "change": "-89",
+   "players": [
+    "autimatic",
+    "Stewie2K",
+    "Brehze",
+    "oSee"
+   ],
+   "hltvIds": [
+    8735,
+    8797,
+    9136,
+    13249
+   ]
+  },
+  {
+   "rank": 166,
+   "name": "Prestige",
+   "points": 2,
+   "change": "-60",
+   "players": [
+    "fejtZ",
+    "oopee",
+    "Jelo",
+    "N4XX1S"
+   ],
+   "hltvIds": [
+    7910,
+    14236,
+    19996,
+    24276
+   ]
+  },
+  {
+   "rank": 167,
+   "name": "Morningstar",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "Freeman",
+    "buster",
+    "kenz1",
+    "fineshine52",
+    "Apraki"
+   ],
+   "hltvIds": [
+    10774,
+    11942,
+    22692,
+    23783,
+    26667
+   ]
+  },
+  {
+   "rank": 168,
+   "name": "Vexar",
+   "points": 2,
+   "change": "+16",
+   "players": [
+    "datet",
+    "obsward",
+    "KEEMBO",
+    "ADntZ"
+   ],
+   "hltvIds": [
+    22467,
+    25536,
+    26065,
+    26066
+   ]
+  },
+  {
+   "rank": 169,
+   "name": "ARCRED",
+   "points": 2,
+   "change": "-30",
+   "players": [
+    "DSSj",
+    "icyvl0ne",
+    "ManticorE",
+    "kumao",
+    "ARSPOWER"
+   ],
+   "hltvIds": [
+    18447,
+    22638,
+    23083,
+    23386,
+    24919
+   ]
+  },
+  {
+   "rank": 170,
+   "name": "Bushido Wildcats",
+   "points": 2,
+   "change": "-22",
+   "players": [
+    "Darendeli",
+    "Vej",
+    "cadnyx",
+    "cacan"
+   ],
+   "hltvIds": [
+    21253,
+    24842,
+    24843,
+    25007
+   ]
+  },
+  {
+   "rank": 171,
+   "name": "Rune Eaters",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "dukefissura",
+    "nota",
+    "tasman",
+    "demente",
+    "noni"
+   ],
+   "hltvIds": [
+    19823,
+    22929,
+    23541,
+    23543,
+    23598
+   ]
+  },
+  {
+   "rank": 172,
+   "name": "Martians",
+   "points": 2,
+   "change": "+50",
+   "players": [
+    "Dexter",
+    "bpg",
+    "pazini",
+    "ght",
+    "fhz"
+   ],
+   "hltvIds": [
+    21701,
+    24935,
+    25467,
+    25998,
+    26891
+   ]
+  },
+  {
+   "rank": 173,
+   "name": "LVLT",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "cgk",
+    "ChipaaN",
+    "dod02k",
+    "whiplash1",
+    "OXFROG"
+   ],
+   "hltvIds": [
+    18580,
+    24591,
+    25663,
+    25665,
+    26151
+   ]
+  },
+  {
+   "rank": 174,
+   "name": "Grêmio",
+   "points": 2,
+   "change": "+25",
+   "players": [
+    "MITHPUTTINI",
+    "spinnie",
+    "yeda",
+    "balencyy",
+    "s1lent"
+   ],
+   "hltvIds": [
+    16661,
+    22085,
+    25464,
+    25465,
+    25553
+   ]
+  },
+  {
+   "rank": 175,
+   "name": "RED Canids Academy",
+   "points": 2,
+   "change": "+14",
+   "players": [
+    "n1cks",
+    "sanc",
+    "Nk",
+    "rafa"
+   ],
+   "hltvIds": [
+    23588,
+    23828,
+    25681,
+    25768
+   ]
+  },
+  {
+   "rank": 176,
+   "name": "KUUSAMO",
+   "points": 2,
+   "change": "-17",
+   "players": [
+    "rbm",
+    "Lene",
+    "osku",
+    "epik",
+    "Kala666"
+   ],
+   "hltvIds": [
+    21962,
+    25677,
+    26043,
+    26044,
+    27067
+   ]
+  },
+  {
+   "rank": 177,
+   "name": "Young TigeRES",
+   "points": 2,
+   "change": "-36",
+   "players": [
+    "solb",
+    "Gashhhi4",
+    "z3ndy",
+    "motya",
+    "c0ldzy"
+   ],
+   "hltvIds": [
+    20199,
+    26179,
+    26181,
+    26521,
+    26848
+   ]
+  },
+  {
+   "rank": 178,
+   "name": "Nas",
+   "points": 2,
+   "change": "+16",
+   "players": [
+    "Biuckmt",
+    "Mirorr",
+    "p5p",
+    "Mort1s",
+    "Corazz"
+   ],
+   "hltvIds": [
+    19060,
+    19836,
+    24305,
+    24980,
+    24982
+   ]
+  },
+  {
+   "rank": 179,
+   "name": "NuTorious",
+   "points": 2,
+   "change": "+29",
+   "players": [
+    "Kermi",
+    "neight",
+    "bones",
+    "cmrn"
+   ],
+   "hltvIds": [
+    17478,
+    23412,
+    24524,
+    24946
+   ]
+  },
+  {
+   "rank": 180,
+   "name": "benched gods",
+   "points": 2,
+   "change": "+26",
+   "players": [
+    "Wign",
+    "K014NZ",
+    "facer",
+    "norescue",
+    "yoyoS2"
+   ],
+   "hltvIds": [
+    23773,
+    24840,
+    24885,
+    26059,
+    26646
+   ]
+  },
+  {
+   "rank": 181,
+   "name": "QUINTESSÊNCIA",
+   "points": 2,
+   "change": "+20",
+   "players": [
+    "n0page",
+    "edv",
+    "FasteR",
+    "prozinszsz",
+    "cz1k4"
+   ],
+   "hltvIds": [
+    24571,
+    24572,
+    24573,
+    26218,
+    26219
+   ]
+  },
+  {
+   "rank": 182,
+   "name": "MEIA NOITE",
+   "points": 2,
+   "change": "-",
+   "players": [
+    "abr",
+    "JOTA",
+    "fREQ",
+    "bsd",
+    "Jerr1"
+   ],
+   "hltvIds": [
+    17028,
+    17861,
+    20885,
+    21099,
+    23169
+   ]
+  },
+  {
+   "rank": 183,
+   "name": "your end",
+   "points": 2,
+   "change": "+41",
+   "players": [
+    "Lcs",
+    "Lukita",
+    "rx",
+    "Cr1a",
+    "ghosT1"
+   ],
+   "hltvIds": [
+    6536,
+    24328,
+    25031,
+    25033,
+    25034
+   ]
+  },
+  {
+   "rank": 184,
+   "name": "BOJONG",
+   "points": 2,
+   "change": "+39",
+   "players": [
+    "ArtwOo",
+    "Villeboe",
+    "stunt",
+    "jkzin",
+    "BlNGB0NG"
+   ],
+   "hltvIds": [
+    7119,
+    22145,
+    26182,
+    26183,
+    26184
+   ]
+  },
+  {
+   "rank": 185,
+   "name": "BORRACHEIROS",
+   "points": 2,
+   "change": "-34",
+   "players": [
+    "fl4sh",
+    "zock9",
+    "trindade",
+    "Lacerda",
+    "k9izer"
+   ],
+   "hltvIds": [
+    6553,
+    22422,
+    24015,
+    25035,
+    25326
+   ]
+  },
+  {
+   "rank": 186,
+   "name": "LOS NINOS",
+   "points": 2,
+   "change": "+29",
+   "players": [
+    "Reix",
+    "PremiuM",
+    "aNgelo",
+    "protado",
+    "space"
+   ],
+   "hltvIds": [
+    21038,
+    23740,
+    24296,
+    24641,
+    25552
+   ]
+  },
+  {
+   "rank": 187,
+   "name": "KZG",
+   "points": 2,
+   "change": "+33",
+   "players": [
+    "Crunchy",
+    "N1ghtraid",
+    "Mingovi",
+    "Mechanical",
+    "Kras"
+   ],
+   "hltvIds": [
+    16564,
+    20320,
+    20529,
+    21463,
+    24016
+   ]
+  },
+  {
+   "rank": 188,
+   "name": "Four Magic",
+   "points": 1,
+   "change": "-64",
+   "players": [
+    "statikS",
+    "LkS",
+    "sensey"
+   ],
+   "hltvIds": [
+    25068,
+    25333,
+    26812
+   ]
+  },
+  {
+   "rank": 189,
+   "name": "DNK",
+   "points": 1,
+   "change": "+15",
+   "players": [
+    "tier0 s",
+    "dethera",
+    "syr1n",
+    "CoolezW",
+    "jtski557"
+   ],
+   "hltvIds": [
+    26199,
+    26203,
+    26653,
+    26654,
+    26655
+   ]
+  },
+  {
+   "rank": 190,
+   "name": "LPH",
+   "points": 1,
+   "change": "-32",
+   "players": [
+    "lojzo",
+    "KAD1M",
+    "N1KOLAJ",
+    "d0mZ1k",
+    "Fajr"
+   ],
+   "hltvIds": [
+    15114,
+    22863,
+    24553,
+    24555,
+    25063
+   ]
+  },
+  {
+   "rank": 191,
+   "name": "JUMBO",
+   "points": 1,
+   "change": "-6",
+   "players": [
+    "anttzz",
+    "Z1W0W",
+    "DeDe",
+    "str0ngl",
+    "yummy"
+   ],
+   "hltvIds": [
+    21686,
+    21907,
+    25079,
+    26123,
+    26704
+   ]
+  },
+  {
+   "rank": 192,
+   "name": "Azuolas",
+   "points": 1,
+   "change": "+15",
+   "players": [
+    "maty",
+    "tooi",
+    "yakuza",
+    "StreakN"
+   ],
+   "hltvIds": [
+    14548,
+    21215,
+    21216,
+    23077
+   ]
+  },
+  {
+   "rank": 193,
+   "name": "SemperFi",
+   "points": 1,
+   "change": "-",
+   "players": [
+    "SaVage",
+    "7Kick",
+    "74LOR",
+    "miwo",
+    "zune"
+   ],
+   "hltvIds": [
+    20244,
+    20889,
+    23824,
+    24594,
+    25138
+   ]
+  },
+  {
+   "rank": 194,
+   "name": "Spirit HU",
+   "points": 1,
+   "change": "-",
+   "players": [
+    "makszi",
+    "flasi",
+    "NONS3NS",
+    "Valtr1x"
+   ],
+   "hltvIds": [
+    22283,
+    22284,
+    22286,
+    25455
+   ]
+  },
+  {
+   "rank": 195,
+   "name": "Privateer",
+   "points": 1,
+   "change": "-7",
+   "players": [
+    "Frazehh",
+    "Prime",
+    "moz",
+    "M1n1maL",
+    "Amqn"
+   ],
+   "hltvIds": [
+    17656,
+    21990,
+    22519,
+    25923,
+    26878
+   ]
+  },
+  {
+   "rank": 196,
+   "name": "Desi Boyz",
+   "points": 1,
+   "change": "+18",
+   "players": [
+    "Momo",
+    "Shooter",
+    "Pluto",
+    "mason",
+    "Taqi"
+   ],
+   "hltvIds": [
+    16478,
+    17845,
+    21128,
+    23199,
+    26008
+   ]
+  },
+  {
+   "rank": 197,
+   "name": "KODEX",
+   "points": 1,
+   "change": "+52",
+   "players": [
+    "jsfeltner",
+    "dopplahs",
+    "TyRa",
+    "Scorchyy",
+    "celery"
+   ],
+   "hltvIds": [
+    20330,
+    23689,
+    23690,
+    24528,
+    26681
+   ]
+  },
+  {
+   "rank": 198,
+   "name": "NorthForge",
+   "points": 1,
+   "change": "-",
+   "players": [
+    "roca",
+    "Evan",
+    "WetWillie"
+   ],
+   "hltvIds": [
+    7935,
+    23675,
+    25364
+   ]
+  },
+  {
+   "rank": 199,
+   "name": "Nordic Partners",
+   "points": 1,
+   "change": "-84",
+   "players": [
+    "k1to",
+    "Marix",
+    "AdrieN",
+    "Muciek",
+    "bavar1n"
+   ],
+   "hltvIds": [
+    12781,
+    20110,
+    23767,
+    25585,
+    25896
+   ]
+  },
+  {
+   "rank": 200,
+   "name": "Misa",
+   "points": 1,
+   "change": "-63",
+   "players": [
+    "cyber",
+    "EMSTAR",
+    "h0kz",
+    "Zuedsta"
+   ],
+   "hltvIds": [
+    20264,
+    21023,
+    24625,
+    25575
+   ]
+  },
+  {
+   "rank": 201,
+   "name": "FlyQuest RED",
+   "points": 1,
+   "change": "+49",
+   "players": [
+    "Emy",
+    "Stx",
+    "BiBiAhn",
+    "vanessa",
+    "Fawx"
+   ],
+   "hltvIds": [
+    14401,
+    16581,
+    18641,
+    22111,
+    23391
+   ]
+  },
+  {
+   "rank": 202,
+   "name": "Olympus",
+   "points": 1,
+   "change": "-12",
+   "players": [
+    "relan",
+    "Bizarre666",
+    "k6rdon",
+    "awayy",
+    "Sanzh1k33"
+   ],
+   "hltvIds": [
+    24886,
+    24888,
+    25999,
+    26721,
+    26722
+   ]
+  },
+  {
+   "rank": 203,
+   "name": "Villainous",
+   "points": 1,
+   "change": "-17",
+   "players": [
+    "DYLAN",
+    "Sunk",
+    "bright",
+    "Burglar"
+   ],
+   "hltvIds": [
+    23672,
+    24686,
+    25646,
+    25874
+   ]
+  },
+  {
+   "rank": 204,
+   "name": "FarmVille",
+   "points": 1,
+   "change": "+17",
+   "players": [
+    "calamity",
+    "Alvin",
+    "BeaKie",
+    "s3rum",
+    "Signal"
+   ],
+   "hltvIds": [
+    14744,
+    19437,
+    20204,
+    24238,
+    25582
+   ]
+  },
+  {
+   "rank": 205,
+   "name": "Fortress",
+   "points": 1,
+   "change": "+35",
+   "players": [
+    "BqreBedre",
+    "As K",
+    "Brand",
+    "K1ngShield",
+    "GrEnNiE"
+   ],
+   "hltvIds": [
+    25766,
+    25815,
+    25816,
+    25818,
+    25819
+   ]
+  },
+  {
+   "rank": 206,
+   "name": "Chicken Coop",
+   "points": 1,
+   "change": "-63",
+   "players": [
+    "Wolffe",
+    "Fruitcupx",
+    "Drop",
+    "jared",
+    "Crisp"
+   ],
+   "hltvIds": [
+    17622,
+    19079,
+    22794,
+    24527,
+    24679
+   ]
+  },
+  {
+   "rank": 207,
+   "name": "BTH",
+   "points": 1,
+   "change": "-",
+   "players": [
+    "Andrew",
+    "Perpetuo",
+    "Daker",
+    "aDr",
+    "sai"
+   ],
+   "hltvIds": [
+    11500,
+    22310,
+    24940,
+    26955,
+    26956
+   ]
+  },
+  {
+   "rank": 208,
+   "name": "Aurora Young Blud",
+   "points": 1,
+   "change": "+39",
+   "players": [
+    "Re1GN",
+    "fluffy",
+    "Sa1nTy",
+    "meetyoxanaji",
+    "ms2180"
+   ],
+   "hltvIds": [
+    19962,
+    24569,
+    24826,
+    25324,
+    26925
+   ]
+  },
+  {
+   "rank": 209,
+   "name": "Vitality Academy",
+   "points": 1,
+   "change": "-",
+   "players": [
+    "Reqqen",
+    "Yoghi",
+    "Katkame",
+    "lucaZ",
+    "patrenzo"
+   ],
+   "hltvIds": [
+    24025,
+    24690,
+    26157,
+    26214,
+    26215
+   ]
+  },
+  {
+   "rank": 210,
+   "name": "5dads",
+   "points": 1,
+   "change": "+9",
+   "players": [
+    "SWANKY",
+    "nope",
+    "Oath",
+    "pufnstuf",
+    "tajne"
+   ],
+   "hltvIds": [
+    11774,
+    17959,
+    22572,
+    23405,
+    26686
+   ]
+  },
+  {
+   "rank": 211,
+   "name": "SINQU",
+   "points": 1,
+   "change": "-11",
+   "players": [
+    "Heke",
+    "Kp0",
+    "imbaemba",
+    "MikOne",
+    "doivo"
+   ],
+   "hltvIds": [
+    24186,
+    25598,
+    26415,
+    26416,
+    26519
+   ]
+  },
+  {
+   "rank": 212,
+   "name": "Zetta",
+   "points": 1,
+   "change": "+25",
+   "players": [
+    "zockie",
+    "Slayerhz",
+    "Notjuanjo",
+    "BabyRage",
+    "Antuanette"
+   ],
+   "hltvIds": [
+    11532,
+    17539,
+    21175,
+    21643,
+    23673
+   ]
+  },
+  {
+   "rank": 213,
+   "name": "BESTIA Academy",
+   "points": 1,
+   "change": "-8",
+   "players": [
+    "Jotag3",
+    "lezy",
+    "F4QQ",
+    "Lekzi",
+    "agt"
+   ],
+   "hltvIds": [
+    22559,
+    24146,
+    24262,
+    24560,
+    24563
+   ]
+  },
+  {
+   "rank": 214,
+   "name": "DAMAJUANA",
+   "points": 1,
+   "change": "+21",
+   "players": [
+    "nikito",
+    "R4N",
+    "leo",
+    "Dunn",
+    "gon"
+   ],
+   "hltvIds": [
+    25869,
+    25924,
+    25925,
+    25926,
+    26898
+   ]
+  },
+  {
+   "rank": 215,
+   "name": "Revenge",
+   "points": 0,
+   "change": "-",
+   "players": [
+    "Hezza",
+    "Yaqk",
+    "aRon",
+    "imyGDx"
+   ],
+   "hltvIds": [
+    22221,
+    22222,
+    22691,
+    23004
+   ]
+  },
+  {
+   "rank": 216,
+   "name": "Legion",
+   "points": 0,
+   "change": "+10",
+   "players": [
+    "HZI",
+    "BulleT",
+    "hf"
+   ],
+   "hltvIds": [
+    17844,
+    22456,
+    23744
+   ]
+  },
+  {
+   "rank": 217,
+   "name": "Spirit Academy Green",
+   "points": 0,
+   "change": "-36",
+   "players": [
+    "hyp3else",
+    "d3nks",
+    "maun",
+    "flytex",
+    "sae"
+   ],
+   "hltvIds": [
+    24922,
+    26695,
+    26696,
+    26697,
+    26698
+   ]
+  },
+  {
+   "rank": 218,
+   "name": "NineFly",
+   "points": 0,
+   "change": "-",
+   "players": [
+    "Fade",
+    "coolgamer42",
+    "RMV1207",
+    "Specter"
+   ],
+   "hltvIds": [
+    15249,
+    17101,
+    25907,
+    25909
+   ]
+  },
+  {
+   "rank": 219,
+   "name": "Club 333",
+   "points": 0,
+   "change": "+8",
+   "players": [
+    "SecretAgent",
+    "kobruh",
+    "b1",
+    "Marro"
+   ],
+   "hltvIds": [
+    2213,
+    16976,
+    19918,
+    21492
+   ]
+  },
+  {
+   "rank": 220,
+   "name": "Wanted Goons",
+   "points": 0,
+   "change": "+9",
+   "players": [
+    "febreeze",
+    "chante",
+    "LUKE4k",
+    "killerPandas",
+    "hibui"
+   ],
+   "hltvIds": [
+    21426,
+    21881,
+    23830,
+    24664,
+    26098
+   ]
+  },
+  {
+   "rank": 221,
+   "name": "Addice",
+   "points": 0,
+   "change": "-",
+   "players": [
+    "mdn",
+    "Ryno",
+    "KrakenS",
+    "Panic",
+    "P3nny"
+   ],
+   "hltvIds": [
+    14862,
+    18429,
+    22172,
+    23226,
+    23713
+   ]
+  },
+  {
+   "rank": 222,
+   "name": "EMPIRE",
+   "points": 0,
+   "change": "-9",
+   "players": [
+    "motm",
+    "Walco",
+    "consti",
+    "kmrn",
+    "Peeping"
+   ],
+   "hltvIds": [
+    13230,
+    17929,
+    19177,
+    20572,
+    22135
+   ]
+  },
+  {
+   "rank": 223,
+   "name": "EAC",
+   "points": 0,
+   "change": "-83",
+   "players": [
+    "Lethj",
+    "GA1De",
+    "ETYYY",
+    "Z1noz",
+    "Fallis"
+   ],
+   "hltvIds": [
+    24135,
+    24815,
+    25399,
+    25931,
+    26194
+   ]
+  }
+ ]
+}
