@@ -34,11 +34,11 @@
       </div>
       <h3>{t('profileActiveTeam').toUpperCase()}</h3>
       {#if profile.activeLineup}
-        <div class="card-grid lineup">{#each profile.activeLineup.cardIds as id (id)}<MiniCard {id} layout="row" star={id === profile.activeLineup.starPlayerId} />{/each}</div>
+        <div class="card-grid lineup">{#each profile.activeLineup.cardIds as id (id)}<MiniCard {id} {language} layout="row" star={id === profile.activeLineup.starPlayerId} />{/each}</div>
       {:else}<p>{t('noSavedLineup')}</p>{/if}
       <h3>{t('profileBestCards').toUpperCase()}</h3>
       {#if profile.bestCards.length}
-        <div class="card-grid">{#each profile.bestCards as id (id)}<div class="trade-card"><MiniCard {id} />{#if profile.teamName && $accountUser?.id !== userId}<a class="trade-link" href={`/online/store/trocas?partner=${encodeURIComponent(profile.teamName)}&card=${encodeURIComponent(id)}`}>{t('profileStartTrade')}</a>{/if}</div>{/each}</div>
+        <div class="card-grid">{#each profile.bestCards as id (id)}<div class="trade-card"><MiniCard {id} {language} />{#if profile.teamName && $accountUser?.id !== userId}<a class="trade-link" href={`/online/store/trocas?partner=${encodeURIComponent(profile.teamName)}&card=${encodeURIComponent(id)}`}>{t('profileStartTrade')}</a>{/if}</div>{/each}</div>
       {:else}<p>{t('noCards')}</p>{/if}
       <h3>AWARDS</h3>
       {#if profile.awards.length}

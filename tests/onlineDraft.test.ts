@@ -64,7 +64,8 @@ describe('online draft domain', () => {
 
   it.each(['premier', 'faceit', 'pro'] as const)('preserves the existing first %s offer sequence', (mode) => {
     const state = drawDraftTeam('legacy-seed', 'legacy-player', mode, emptyDraftState(), teams, players);
-    expect(state.rolledTeamId).toBe('9z-2026');
+    // 2026-12-24: era 9z-2026; a temporada nova mudou a lista de times.
+    expect(state.rolledTeamId).toBe('nrg-2026');
   });
 
   it('enforces reroll limits for all modes', () => {

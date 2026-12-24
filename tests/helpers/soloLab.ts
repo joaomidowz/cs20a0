@@ -31,7 +31,7 @@ export function soloMajors(me: LabSide, field: 'random' | 'champions', runs: num
   let titles = 0; let finals = 0; let swiss = 0;
   for (let run = 0; run < runs; run += 1) {
     const seed = `solo-lab:${field}:${me.team.id}:${run}`;
-    const shuffled = [...coreTeams].sort((left, right) => {
+    const shuffled = coreTeams.filter((team) => !team.retired).sort((left, right) => {
       const order = field === 'champions' ? Number(!CHAMPION_TEAM_IDS.has(left.id)) - Number(!CHAMPION_TEAM_IDS.has(right.id)) : 0;
       return order || createSeededRng(`${seed}:bot:${left.id}`)() - createSeededRng(`${seed}:bot:${right.id}`)() || left.id.localeCompare(right.id);
     }) as HistoricalTeam[];

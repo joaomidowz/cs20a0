@@ -741,7 +741,7 @@
                   </div>
                   <!-- Phone: one compact row per slot (mini card left, actions right). -->
                   <div class="slot-row">
-                    <MiniCard id={slot.id} layout="row" star={slot.id === starPlayerId && starOk} onClick={() => detailsPlayer = slot} />
+                    <MiniCard id={slot.id} language={$language} layout="row" star={slot.id === starPlayerId && starOk} onClick={() => detailsPlayer = slot} />
                     <div class="row-actions">
                       <StyledSelect ariaLabel={t('role')} options={roleOptionsOf(slot)} value={roles[index] ?? ''} onSelect={(next) => { roles[index] = next as CollectionSlotRole; roles = [...roles]; }} />
                       <div class="row-buttons">
@@ -782,7 +782,7 @@
                   </CoachCard>
                 </div>
                 <div class="slot-row coach-row">
-                  <MiniCard id={activeCoach.id} layout="row" />
+                  <MiniCard id={activeCoach.id} language={$language} layout="row" />
                   <button class="icon" type="button" aria-label={`${t('removeFromLineup')}: ${activeCoach.name}`} title={t('removeFromLineup')} on:click={() => coachId = null}>✕</button>
                 </div>
                 {#if preview && synergized}

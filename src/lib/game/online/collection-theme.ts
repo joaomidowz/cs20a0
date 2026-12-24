@@ -13,7 +13,7 @@ const BLOC_COUNTRIES: Readonly<Record<SceneBloc, readonly string[]>> = {
   latam: ['br', 'ar', 'uy', 'cl', 'gt'],
   westEurope: ['fr', 'de', 'gb', 'es', 'pt', 'nl', 'be', 'ch'],
   eastEurope: ['pl', 'cz', 'sk', 'hu', 'ro', 'bg', 'lt', 'lv', 'ee', 'xk', 'mk', 'ba', 'rs', 'me'],
-  asiaOceania: ['cn', 'mn', 'au', 'nz', 'in', 'id', 'hk', 'my', 'tw'],
+  asiaOceania: ['cn', 'mn', 'au', 'nz', 'in', 'id', 'hk', 'my', 'tw', 'vn'],
   northAmerica: ['us', 'ca'],
   mena: ['tr', 'il', 'jo', 'za']
 };

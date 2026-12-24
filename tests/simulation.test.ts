@@ -60,7 +60,8 @@ describe('simulation', () => {
     const players = playersJson as Player[];
     const playersByTeam = new Map<string, Player[]>();
     for (const player of players) {
-      if (!player.teamId) continue;
+      // Quem deixou a vaga no ano guarda o time na carta, mas não conta na line-up.
+      if (!player.teamId || player.club || player.status) continue;
       const roster = playersByTeam.get(player.teamId) ?? [];
       roster.push(player);
       playersByTeam.set(player.teamId, roster);

@@ -43,7 +43,7 @@ describe('as tabelas de alívio (normal e campeões)', () => {
 });
 
 describe('Major dos Campeões: a parede que encontra o desafiante', () => {
-  const titleOf = (build: keyof typeof LAB) => soloMajors(labLineup(LAB[build]), 'champions', RUNS);
+  const titleOf = (build: keyof typeof LAB, runs = RUNS) => soloMajors(labLineup(LAB[build]), 'champions', runs);
 
   it('quem está começando não leva, e quase toda run morre na suíça', { timeout: TIMEOUT }, () => {
     const beginner = titleOf('beginner');
@@ -55,7 +55,8 @@ describe('Major dos Campeões: a parede que encontra o desafiante', () => {
     const elite = titleOf('ownerMix');
     const superstar = titleOf('superstarsBuilt');
     const auge = titleOf('furiaCore');
-    const top = titleOf('goatsBuilt');
+    // 2026-12-24: com 80 Majors o topo oscila ±5 pontos. Em 400 mediu 25 (28 antes da temporada 2026); 240 seguram o piso.
+    const top = titleOf('goatsBuilt', 240);
     const label = `elite (nível ${elite.level.toFixed(1)}): ${elite.title}% · superstar (${superstar.level.toFixed(1)}): ${superstar.title}% · auge (${auge.level.toFixed(1)}): ${auge.title}% · excepcional (${top.level.toFixed(1)}): ${top.title}%`;
     expect(elite.title, label).toBeGreaterThanOrEqual(0);
     expect(elite.title, label).toBeLessThanOrEqual(8);

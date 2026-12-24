@@ -13,7 +13,7 @@
   $: teamName = collectionTeamById.get(player?.teamId ?? '')?.name ?? '';
   $: t = (key: Parameters<typeof translateOnline>[1]) => translateOnline(language, key);
 </script>
-<MiniCard {id} {label} onClick={player ? () => (expanded = true) : null} />
+<MiniCard {id} {language} {label} onClick={player ? () => (expanded = true) : null} />
 {#if expanded && player}
   <CollectionCardSheet {player} {teamName} {language} labels={{ close: t('close'), attributes: t('sheetAttributes'), roles: t('sheetRoles'), awards: t('sheetAwards'), value: t('sheetValue'), sell: t('sell'), coins: t('coins') }} onClose={() => expanded = false} />
 {/if}

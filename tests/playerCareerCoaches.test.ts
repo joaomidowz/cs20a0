@@ -11,7 +11,7 @@ import { npcRetireChance, yearOfSeason } from '../src/lib/game/playerCareer/worl
 
 describe('coaches da carreira', () => {
   // Ranking HLTV de novembro de 2026: a 1win entrou no top 16 e o catálogo não tem o coach dela (nunca inventamos).
-  const WITHOUT_CATALOG_COACH = ['1WIN'];
+  const WITHOUT_CATALOG_COACH: string[] = [];
   it('todo time de Tier S e Tier 1 começa com o coach real do catálogo, com idade (menos quem o catálogo não tem)', () => {
     const missing: string[] = [];
     for (const org of sceneOrgs.filter((candidate) => candidate.level <= 1)) {

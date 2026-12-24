@@ -47,7 +47,7 @@ describe('lineup role rules', () => {
   it('keeps every approved Perfecto, FL1T, Ax1Le, HObbit and SANJI card as rifler-lurker', () => {
     const riflerLurkerIds = new Set(['perfecto', 'fl1t', 'ax1le', 'hobbit', 'sanji']);
     const riflerLurkerCards = players.filter((player) => riflerLurkerIds.has(getPlayerBaseId(player)));
-    expect(riflerLurkerCards).toHaveLength(23);
+    expect(riflerLurkerCards).toHaveLength(26);
     for (const player of riflerLurkerCards) {
       expect(player.role, player.id).toBe('rifler');
       expect(player.eligibleSlotRoles, player.id).toEqual(['rifler', 'lurker']);

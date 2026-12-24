@@ -196,7 +196,7 @@
         <div class="card-grid">
           {#each filtered.slice(0, limit) as id (id)}
             <div class="grid-item">
-              <MiniCard {id} label={u('tradePick')} selected={(step === 2 ? requested : offered) === id} onClick={() => pick(id)} />
+              <MiniCard {id} {language} label={u('tradePick')} selected={(step === 2 ? requested : offered) === id} onClick={() => pick(id)} />
               <span class="value"><i></i>{fmt(cardCoinValue(id))}</span>
             </div>
           {/each}

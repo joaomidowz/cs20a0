@@ -16,7 +16,7 @@ const SOURCE = { label: `${EVENT} roster table`, url: 'https://en.wikipedia.org/
 // time: [nome, poder, colocação em Singapura, [nick, função, overall, méritos, funções extras]...]
 // méritos: fire (poder de fogo), clutch, closer (fecha mapa), igl (chamada decisiva), sup (sacrifício), open (abre espaço)
 const TEAMS = {
-  'furia-2026': ['FURIA', 96, 'champion', ['FalleN', 'igl', 95, 'igl sup', 'awper'], ['yuurih', 'rifler', 91, 'clutch', 'support'], ['YEKINDAR', 'entry', 91, 'open', 'rifler'], ['KSCERATO', 'lurker', 94, 'closer', 'rifler'], ['molodoy', 'awper', 97, 'fire']],
+  'furia-2026': ['FURIA', 96, 'champion', ['FalleN', 'igl', 95, 'igl sup', 'support'], ['yuurih', 'rifler', 91, 'clutch', 'support'], ['YEKINDAR', 'entry', 91, 'open', 'rifler'], ['KSCERATO', 'lurker', 94, 'closer', 'rifler'], ['molodoy', 'awper', 97, 'fire']],
   'vitality-2026': ['Vitality', 95, 'top8', ['apEX', 'igl', 92, 'igl open', 'entry'], ['ropz', 'lurker', 93, 'closer', 'rifler'], ['ZywOo', 'awper', 97, 'fire', 'rifler'], ['flameZ', 'entry', 92, 'open', 'rifler'], ['mezii', 'support', 90, 'sup', 'rifler']],
   'falcons-2026': ['Falcons', 91, 'stage3', ['karrigan', 'igl', 90, 'igl', 'support'], ['NiKo', 'rifler', 92, 'fire', 'entry'], ['TeSeS', 'entry', 86, 'open', 'support'], ['m0NESY', 'awper', 96, 'fire'], ['kyousuke', 'rifler', 91, 'fire', 'lurker']],
   'natus-vincere-2026': ['Natus Vincere', 90, 'finalist', ['Aleksib', 'igl', 89, 'igl', 'support'], ['iM', 'entry', 85, 'open', 'rifler'], ['b1t', 'rifler', 90, 'clutch', 'support'], ['w0nderful', 'awper', 93, 'closer'], ['makazze', 'rifler', 91, 'fire', 'lurker']],
@@ -31,7 +31,7 @@ const TEAMS = {
   'ninjas-in-pyjamas-2026': ['Ninjas in Pyjamas', 85, 'top8', ['Krimbo', 'igl', 90, 'clutch', 'rifler'], ['stavn', 'awper', 86, 'closer', 'rifler'], ['adamb', 'entry', 81, 'open', 'rifler'], ['xKacpersky', 'rifler', 82, 'fire', 'lurker'], ['sjuush', 'support', 83, 'sup', 'rifler']],
   'the-mongolz-2026': ['The MongolZ', 84, 'stage2', ['bLitz', 'igl', 84, 'igl', 'rifler'], ['Techno', 'entry', 85, 'open', 'rifler'], ['nin9', 'lurker', 80, 'clutch', 'rifler'], ['910', 'awper', 86, 'fire'], ['cobrazera', 'rifler', 82, 'fire', 'support']],
   'nemiga-2026': ['Nemiga', 83, 'stage3', ['robo', 'igl', 81, 'igl', 'rifler'], ['khaN', 'awper', 82, 'fire'], ['Xant3r', 'entry', 81, 'open', 'rifler'], ['syph0', 'rifler', 85, 'fire', 'support'], ['KaiR0N-', 'lurker', 82, 'clutch', 'rifler']],
-  'parivision-2026': ['PARIVISION', 83, 'stage2', ['Jame', 'awper', 84, 'closer igl', 'igl'], ['HObbit', 'support', 82, 'sup', 'rifler'], ['xiELO', 'entry', 81, 'open', 'rifler'], ['FL1T', 'lurker', 82, 'clutch', 'rifler'], ['zweih', 'rifler', 84, 'fire', 'support']],
+  'parivision-2026': ['PARIVISION', 83, 'stage2', ['Jame', 'awper', 84, 'closer igl', 'igl'], ['HObbit', 'rifler', 82, 'sup', 'lurker'], ['xiELO', 'entry', 81, 'open', 'rifler'], ['FL1T', 'rifler', 82, 'clutch', 'lurker'], ['zweih', 'rifler', 84, 'fire', 'support']],
   'liquid-2026': ['Liquid', 82, 'stage2', ['NAF', 'lurker', 82, 'closer', 'rifler'], ['EliGE', 'rifler', 83, 'fire', 'entry'], ['malbsMd', 'entry', 82, 'open', 'rifler'], ['JT', 'igl', 82, 'igl', 'support'], ['Jorko', 'awper', 81, 'fire']],
   'mibr-2026': ['MIBR', 82, 'stage2', ['LNZ', 'support', 81, 'sup', 'rifler'], ['nqz', 'awper', 84, 'fire'], ['insani', 'entry', 85, 'open', 'rifler'], ['venomzera', 'igl', 81, 'igl', 'rifler'], ['tomaszin', 'rifler', 79, 'fire', 'lurker']],
   '100-thieves-2026': ['100 Thieves', 82, 'stage3', ['Gizmy', 'igl', 82, 'igl', 'rifler'], ['rain', 'support', 82, 'clutch', 'entry'], ['device', 'awper', 84, 'closer'], ['poiii', 'rifler', 81, 'fire', 'lurker'], ['sirah', 'entry', 81, 'open', 'rifler']],
@@ -72,7 +72,7 @@ const COACH_MOVES = { 'coach-aurora-2026': 'eternal-fire-2026', 'coach-sharks-20
 const ATTRIBUTES = ['firepower', 'clutch', 'entry', 'awp', 'support', 'igl', 'experience', 'consistency', 'mental'];
 // Desvio de cada atributo em relação ao overall, por função (média das cartas de 2025).
 const SHAPE = {
-  awper: [1, 0, -7, 2, -12, null, -2, 0, -1], entry: [0, -1, 6, -12, -4, null, -1, -1, 0], lurker: [2, 3, -4, -14, -6, null, -2, 0, 1],
+  awper: [1, 0, -7, 2, -14, null, -2, 0, -1], entry: [0, -1, 6, -12, -4, null, -1, -1, 0], lurker: [2, 3, -4, -14, -6, null, -2, 0, 1],
   support: [-3, 0, -5, -13, 5, null, -2, 0, 0], rifler: [1, 0, 0, -12, -4, null, -1, 0, 0], igl: [-5, -3, -4, -12, 1, 8, 2, -2, 2]
 };
 const MERIT = { fire: { firepower: 2 }, clutch: { clutch: 3 }, closer: { clutch: 3, mental: 2 }, igl: { igl: 2, mental: 1 }, sup: { support: 3 }, open: { entry: 2, firepower: 1 } };

@@ -28,11 +28,11 @@ import { ONLINE_DATA_HASH } from '../src/lib/game/online/dataset';
  * times e 56 cartas novas, overalls pelo ano inteiro, cartas de quem mudou de time ou parou. NÃO publicado: o hash
  * difere do servidor em produção (a2f116196f0b4081), então cliente e servidor precisam subir juntos.
  */
-const FROZEN_ONLINE_DATA_HASH = 'ae4084324b7315f6';
+const FROZEN_ONLINE_DATA_HASH = 'c067712540f06d05';
 
 /** SHA-256 dos bytes crus dos arquivos v1. Só mudam no deploy coordenado do online v2. */
 const FROZEN_V1_FILES: Record<string, string> = {
-  'src/lib/data/cs/players.game.json': '481478d3ffe1f5280a1425eab2df77c33fe50faba957758e47a6eb9a0807c3cb',
+  'src/lib/data/cs/players.game.json': '29b5abcc010018efe1c567a789d39fc5a2b684d5ece903ee6f5dd36ae458d314',
   'src/lib/data/cs/teams.game.json': 'cd7ec94cd410ddc0d34ccaf86f301df3e379be5f0ee75588d631f67c70139b6d',
   'src/lib/data/cs/coaches.game.json': 'eefeb8f230352a9d20f0d42b585cec330368ad483acc268dd6cc2815bede14f1'
 };
@@ -258,8 +258,9 @@ describe('módulos core continuam só com o v1', () => {
     expect(core.teamById).toBe(teamById);
     expect(core.playerById).toBe(playerById);
     expect(core.coachById).toBe(coachById);
-    // Todo time do v1 é de evento principal com cinco jogadores: o pool de draft e de bots é o dataset inteiro, na mesma ordem.
-    expect(core.draftTeams.map((team) => team.id)).toEqual(teams.map((team) => team.id));
-    expect(core.botTeams.map((team) => team.id)).toEqual(teams.map((team) => team.id));
+    // Todo time do v1 é de evento principal com cinco jogadores: o pool de draft e de bots é o dataset inteiro (menos os desfeitos), na mesma ordem.
+    const active = teams.filter((team) => !team.retired).map((team) => team.id);
+    expect(core.draftTeams.map((team) => team.id)).toEqual(active);
+    expect(core.botTeams.map((team) => team.id)).toEqual(active);
   });
 });

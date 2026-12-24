@@ -16,7 +16,7 @@ describe('blocos da cena', () => {
   it('todo país do pool cai num bloco', () => {
     const paises = new Set(collectionPlayers.map((player) => playerCountryOf(player)).filter((country): country is string => Boolean(country)));
     expect([...paises].filter((country) => !blocOf(country))).toEqual([]);
-    expect(paises.size).toBe(52);
+    expect(paises.size).toBe(53);
   });
 
   it('agrupa a cena como ela se divide de verdade', () => {
@@ -33,7 +33,7 @@ describe('blocos da cena', () => {
   });
 
   it('nenhum país aparece em dois blocos', () => {
-    expect(Object.keys(SCENE_BLOCS).length).toBe(52);
+    expect(Object.keys(SCENE_BLOCS).length).toBe(53);
   });
 });
 

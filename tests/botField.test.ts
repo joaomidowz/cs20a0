@@ -21,7 +21,9 @@ describe('o pedigree fino', () => {
     expect(pedigreeOf(byId('astralis-2019'), playerById)).toBe('dinastia');
     expect(pedigreeOf(byId('vitality-2025'), playerById)).toBe('dinastia');
     expect(pedigreeOf(byId('astralis-2018'), playerById)).toBe('campeaoForte');
-    expect(pedigreeOf(byId('falcons-2026'), playerById)).toBe('campeaoForte');
+    expect(pedigreeOf(byId('falcons-2026'), playerById)).toBe('campeaoUnderdog');
+    // Dono, 2026-12-24: seis títulos grandes no ano valem o patamar de campeão mesmo sem Major.
+    expect(pedigreeOf(byId('vitality-2026'), playerById)).toBe('campeaoForte');
     expect(pedigreeOf(byId('cloud9-2018'), playerById)).toBe('campeaoUnderdog');
     expect(pedigreeOf(byId('gambit-2017'), playerById)).toBe('campeaoUnderdog');
     // O rank 2 do dataset conflita com a zebra histórica do Rio: o dono classificou à mão.
@@ -46,10 +48,10 @@ describe('o pedigree fino', () => {
       counts.set(pedigree, (counts.get(pedigree) ?? 0) + 1);
     }
     expect([...counts.values()].reduce((sum, value) => sum + value, 0)).toBe(teams.length);
-    // A forma combinada: 2 dinastias, 13 campeões, 17 vices — e o potencial não engole o filler.
+    // A forma combinada: 2 dinastias, 15 campeões (com a FURIA e a Vitality de 2026), 17 vices — e o potencial não engole o filler.
     expect(counts.get('dinastia')).toBe(2);
-    expect(counts.get('campeaoForte')).toBe(10);
-    expect(counts.get('campeaoUnderdog')).toBe(3);
+    expect(counts.get('campeaoForte')).toBe(11);
+    expect(counts.get('campeaoUnderdog')).toBe(4);
     expect(counts.get('viceMerecedor')).toBe(10);
     expect(counts.get('viceUnderdog')).toBe(7);
     expect(counts.get('nonePotencial')!).toBeLessThan(counts.get('noneFiller')!);
