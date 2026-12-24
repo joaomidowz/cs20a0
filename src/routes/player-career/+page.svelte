@@ -26,13 +26,14 @@
   import HubRanking from '$lib/components/career/HubRanking.svelte';
   import HubReport from '$lib/components/career/HubReport.svelte';
   import HubNews from '$lib/components/career/HubNews.svelte';
+  import HubGoal from '$lib/components/career/HubGoal.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
   import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
-  import { ATTR_LABEL, applyAgenda, applyCustomTraining, coachTalk, coachTalksLeft, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { Player, PlayerRunStats } from '$lib/game/types';
   import type { CampaignMajorState } from '$lib/game/campaign-major';
   import type { LiveSeriesState } from '$lib/game/online/live-series';
@@ -48,13 +49,13 @@
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import { CEILING_BONUS_CAP, seasonSwing, trainingOutlook } from '$lib/game/playerCareer/growth';
   import {
-    ARCHETYPES, ROLE_META, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
+    ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
   import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, careerMapPool, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, roundContextOf, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
-  import { TRAIN_CAP, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
+  import { TRAIN_CAP, trainingWindowOf, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
   import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
@@ -1088,7 +1089,12 @@
       // Entre campeonatos o time pode cortar (fase ruim + clima pesado) ou um time de cima pode chamar.
       const mates = matesOf(recorded);
       const relationshipAverage = mates.length ? mates.reduce((sum, mate) => sum + mate.relationship, 0) / mates.length : 55;
+      const before = activeWarning(recorded)?.status;
       career = midSeasonCheck(recorded, relationshipAverage);
+      const now = activeWarning(career);
+      const club = orgOf(career.orgId).name;
+      if (now?.status === 'aviso' && before !== 'aviso') notify(`${career.seed}:me`, `${club}:`, `média ${now.average.toFixed(2)} não segura a vaga. Você tem ${WARNING_EVENTS} campeonatos para fazer ${now.target.toFixed(2)}.`, 'bad');
+      else if (now?.status === 'salvo' && before === 'aviso') notify(`${career.seed}:me`, `${club}:`, 'você reagiu no prazo e a vaga é sua. Moral +5.', 'good');
       // Depois do campeonato (ou na semana) pode rolar um acontecimento: chance pelo momento da carreira.
       career = rollHappening(career, 'post', { eventIndex: index, result });
       if (!career.pendingHappening) career = rollHappening(career, 'between', { eventIndex: index + 1 });
@@ -1230,6 +1236,19 @@
 
   /** Tela larga: o calendário da temporada cabe inteiro na coluna da direita. */
   let wide = false;
+  /** Celular: a Central vira quatro abas em vez de cinco telas de rolagem. No computador tudo aparece junto. */
+  type HubView = 'eu' | 'time' | 'treino' | 'ano';
+  let hubView: HubView = 'eu';
+  let hubNav: HTMLElement | null = null;
+  function showHub(view: HubView) {
+    hubView = view;
+    // Rolou até o meio de uma aba: a outra começa do topo dela, com as abas ainda à vista.
+    void tick().then(() => {
+      const top = hubNav?.getBoundingClientRect().top ?? 0;
+      const floorTop = hubNav?.nextElementSibling?.getBoundingClientRect().top ?? 0;
+      if (hubNav && floorTop < top + hubNav.offsetHeight) window.scrollBy({ top: floorTop - top - hubNav.offsetHeight - 8, behavior: 'instant' });
+    });
+  }
   onMount(() => {
     const query = window.matchMedia('(min-width: 1240px)');
     const read = () => (wide = query.matches);
@@ -1280,6 +1299,7 @@
   $: evolving = career ? (Object.entries(career.trained ?? {}) as Array<[TrainedAttribute, number]>).filter(([, bonus]) => bonus).map(([key, bonus]) => ({ label: ATTR_LABEL[key], bonus })).sort((a, b) => b.bonus - a.bonus) : [];
   /** O que o treino faz pelo overall agora (semana e Evolução). */
   $: outlook = career ? trainingOutlook(career) : null;
+  $: goal = career ? clubGoal(career) : null;
   $: morale = career?.morale ?? 60;
   $: life = career ? lifeOf(career) : null;
   /** Quanto a fase do momento soma ao Mental da carta (−3 a +3). */
@@ -1419,6 +1439,17 @@
     ...(canChangeRole(career) ? [{ key: 'funcao', label: 'Trocar de função', title: 'Uma vez por temporada. Pode subir ou derrubar o seu overall.', run: () => (roleSheetOpen = true) }] : []),
     ...(canRequestTransfer(career) ? [{ key: 'sair', label: 'Procurar outro time', title: 'Uma vez por temporada. O elenco não gosta de saber.', tone: 'leave' as const, run: askTransfer }] : [])
   ] : [];
+  /** As abas do celular: só fora do jogo e das propostas (ali a tela já tem uma coisa só). */
+  $: hubTabbed = Boolean(career && !live && !career.pendingOffers);
+  $: freeBlocks = career?.calendar && currentEntry && trainingWindowOf(career) ? blocksLeft(career) : 0;
+  /** Sem semana aberta não há aba Treino: volta para Você. */
+  $: shownView = hubView === 'treino' && !(career?.calendar && currentEntry) ? 'eu' : hubView;
+  $: hubViews = [
+    { key: 'eu' as const, label: 'Você', mark: '', markTitle: '' },
+    { key: 'time' as const, label: 'Time', mark: cardNotice && cardNotice.id !== myPlayer?.id && hubView !== 'time' ? '!' : '', markTitle: 'Alguém do time falou com você' },
+    ...(career?.calendar && currentEntry ? [{ key: 'treino' as const, label: 'Treino', mark: freeBlocks ? String(freeBlocks) : '', markTitle: 'Blocos livres nesta semana' }] : []),
+    { key: 'ano' as const, label: 'Ano', mark: '', markTitle: '' }
+  ];
   $: turnProspects = career ? sceneProspects.map((kid) => ({
     key: kid.nick, nick: kid.nick, detail: `${kid.age} anos, ${kid.orgName} (${teamTierLabel(currentLevelOf(career!, kid.orgId))})`,
     note: `Overall ${kid.overall}${kid.delta > 0 ? ` (+${kid.delta})` : kid.delta < 0 ? ` (−${Math.abs(kid.delta)})` : ''}${kid.curated ? ', base real' : ''}`
@@ -1872,6 +1903,7 @@
         {#if myPlayer && career}
           <div class="self">
             <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} />
+            {#if goal && !live && !career.pendingOffers}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
             {#if live || career.pendingOffers}{@render file()}{/if}
           </div>
         {/if}
@@ -1882,7 +1914,14 @@
         {/if}
       {/snippet}
 
-      <div class="floor" class:playing={Boolean(live)} class:deciding={Boolean(career.pendingOffers)} class:idle={!live && !career.calendar && !career.pendingOffers}>
+      {#if hubTabbed}
+        <nav class="hub-nav" aria-label="Partes da Central" bind:this={hubNav}>
+          {#each hubViews as view (view.key)}
+            <button type="button" aria-pressed={shownView === view.key} class:on={shownView === view.key} on:click={() => showHub(view.key)}>{view.label}{#if view.mark}<i title={view.markTitle}>{view.mark}</i>{/if}</button>
+          {/each}
+        </nav>
+      {/if}
+      <div class="floor" data-view={hubTabbed ? shownView : 'tudo'} class:playing={Boolean(live)} class:deciding={Boolean(career.pendingOffers)} class:idle={!live && !career.calendar && !career.pendingOffers}>
       {#if !live && !career.pendingOffers}{@render you()}{/if}
 
       <div class="stage">
@@ -1906,6 +1945,9 @@
                   <li class="place-{placeKey(entry.placement)}" title={`${entry.name} · ${entry.placement} · ${entry.rating.toFixed(2)}`}>{entry.placement}</li>
                 {/each}
               </ol>
+              {#if lastLog.goalMet !== undefined}
+                <div class="note" class:warn={!lastLog.goalMet}><b>Meta do clube: {lastLog.goalMet ? 'cumprida' : 'não veio'}</b><span>Moral {lastLog.goalMet ? '+' : '−'}{GOAL_MORALE} para a próxima temporada.</span></div>
+              {/if}
               {#if lastLog.ceilingGain}
                 <div class="note"><b>Teto conquistado: +{lastLog.ceilingGain}</b><span>Muito treino e nenhuma lesão: o que passou do teto ficou. Total +{career.ceilingBonus ?? 0} de {CEILING_BONUS_CAP}.</span></div>
               {:else if lastLog.ceilingBlocked}
@@ -2152,21 +2194,22 @@
                 {#if lastLog.orgChange}
                   <p class:up-note={lastLog.orgChange.to < lastLog.orgChange.from} class:warn={lastLog.orgChange.to > lastLog.orgChange.from}><b>{lastLog.orgName} {lastLog.orgChange.to < lastLog.orgChange.from ? 'subiu' : 'caiu'} para o {teamTierLabel(lastLog.orgChange.to)}.</b> {lastLog.orgChange.to < lastLog.orgChange.from ? 'Você carregou o time: o circuito agora é outro.' : 'Nenhuma semifinal na temporada.'}</p>
                 {/if}
+                {#if lastLog.goalMet !== undefined}<p class={lastLog.goalMet ? 'up-note' : 'warn'}><b>Meta do clube:</b> {lastLog.goalMet ? 'cumprida' : 'não veio'}, moral {lastLog.goalMet ? '+' : '−'}{GOAL_MORALE}.</p>{/if}
                 {#if lastLog.trainingGain}<p class="up-note"><b>Treino:</b> +{lastLog.trainingGain} de overall em {lastLog.trainingSessions ?? lastLog.trainingGain} semanas.{lastLog.ceilingGain ? ` Teto conquistado +${lastLog.ceilingGain}.` : ''}</p>{/if}
                 {#if lastLog.ceilingBlocked}<p class="warn"><b>Teto:</b> a lesão segurou. Ele só sobe numa temporada sem lesão.</p>{/if}
                 {#if lastLog.ageDecline}<p><b>Idade:</b> −{lastLog.ageDecline} de overall aos {lastLog.age ?? career.age} anos.</p>{/if}
                 {#if lastLog.injury}<p class="warn"><b>Lesão:</b> {lastLog.injury}.</p>{/if}
                 {#if lastLog.moves?.length}<p><b>Trocas:</b> {lastLog.moves.join(' · ')}</p>{/if}
                 {#if lastLog.retireHint}<p class="warn"><b>O corpo pede para parar.</b> Dá para seguir até os 40.</p>{/if}
-                {#if !lastLog.ageDecline && !lastLog.injury && !lastLog.moves?.length && !lastLog.retireHint && !lastLog.orgChange && !lastLog.hltvRank && !lastLog.rookieEligible && !lastLog.trainingGain && !lastLog.ceilingBlocked}<p>{lastLog.agingNote ?? 'Temporada fechada.'}</p>{/if}
+                {#if !lastLog.ageDecline && !lastLog.injury && !lastLog.moves?.length && !lastLog.retireHint && !lastLog.orgChange && !lastLog.hltvRank && !lastLog.rookieEligible && !lastLog.trainingGain && !lastLog.ceilingBlocked && lastLog.goalMet === undefined}<p>{lastLog.agingNote ?? 'Temporada fechada.'}</p>{/if}
               </div>
             </section>
           {/if}
-          <HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} />
+          <div class="part-time"><HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} /></div>
           {#if career.calendar && currentEntry && myPlayer}
-            <HubWeek {career} need={outlook?.need ?? 3} maps={myMaps} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} />
+            <div class="part-treino"><HubWeek {career} {outlook} maps={myMaps} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} /></div>
           {/if}
-          {@render file()}
+          <div class="part-eu">{@render file()}</div>
 
           {#if !career.calendar && career.history.length}
             <div class="retire-zone">
@@ -3118,6 +3161,8 @@
     .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .choices.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  .hub-nav { display: none; }
+  .part-time, .part-treino, .part-eu { min-width: 0; }
   /* Tablet em pé: uma coluna; o mundo em duas. */
   @media (max-width: 960px) {
     .flank { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
@@ -3125,6 +3170,16 @@
     .intro-lead { border-right: 0; border-bottom: 1px solid var(--line); }
   }
   @media (max-width: 760px) {
+    /* As abas ficam presas sob a barra do site; cada uma mostra só a sua parte. */
+    .hub-nav { position: sticky; top: 68px; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--line); background: var(--surface); }
+    .hub-nav button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 48px; padding: 0 4px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: 700 15px/1 var(--body); cursor: pointer; }
+    .hub-nav button + button { border-left: 1px solid var(--line); }
+    .hub-nav button.on { border-bottom-color: var(--accent); color: var(--text); }
+    .hub-nav i { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; background: var(--accent); color: #0c0f04; font: 800 12px/1 var(--body); font-style: normal; }
+    .floor[data-view='eu'] :is(.part-time, .part-treino, .standing, .flank),
+    .floor[data-view='time'] :is(.self, .part-treino, .part-eu, .flank),
+    .floor[data-view='treino'] :is(.self, .part-time, .part-eu, .standing, .flank),
+    .floor[data-view='ano'] :is(.self, .stage, .standing) { display: none; }
     .flank { grid-template-columns: minmax(0, 1fr); }
     /* O botão da criação fica preso embaixo: a escolha acontece com ele sempre à vista. */
     .intro { margin-bottom: 104px; }

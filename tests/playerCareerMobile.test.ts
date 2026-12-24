@@ -40,7 +40,21 @@ describe('Central do jogador no celular', () => {
     expect(next).toContain('  .dock { display: none; }');
   });
 
-  it('o quinteto fica inteiro à vista: 4 colunas em qualquer largura, sem faixa rolando de lado', () => {
+  it('quatro abas no celular, uma parte por vez; no computador elas somem', () => {
+    const page = source(PAGE);
+    expect(page).toContain('  .hub-nav { display: none; }');
+    for (const view of ['eu', 'time', 'treino', 'ano']) expect(page).toContain(`.floor[data-view='${view}'] :is(`);
+    expect(page).toContain('$: hubTabbed = Boolean(career && !live && !career.pendingOffers);');
+  });
+
+  it('no celular cada parceiro é uma linha e a fala abre embaixo dele, sem cobrir a carta', () => {
+    const card = source('src/lib/components/CareerCard.svelte');
+    const phone = card.slice(card.lastIndexOf('@media (max-width: 600px) {'));
+    expect(phone).toContain('.size-lineup .notice { position: relative; inset: auto; grid-column: 1 / -1;');
+    expect(hub('HubSquad.svelte')).toContain('    .five { grid-template-columns: minmax(0, 1fr); gap: 6px; }');
+  });
+
+  it('o quinteto fica inteiro à vista: 4 colunas no computador, sem faixa rolando de lado', () => {
     const squad = hub('HubSquad.svelte');
     expect(squad).toContain('.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));');
     expect(squad).not.toMatch(/overflow-x|scroll-snap/);
@@ -184,12 +198,17 @@ describe('round decisivo cabe na tela do celular', () => {
 });
 
 describe('semana de treino no celular', () => {
-  it('cartas em 2 colunas, contato com reticências e a carta que sobra na linha inteira', () => {
+  it('uma atividade por linha e as habilidades em 2 colunas: nada espremido', () => {
     const week = hub('HubWeek.svelte');
     const block = week.slice(week.lastIndexOf('@media (max-width: 680px) {'));
-    expect(block).toContain('.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }');
-    expect(block).toContain('.wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }');
-    expect(block).toContain('.contact { white-space: nowrap; }');
+    expect(block).toContain('.cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }');
+    expect(block).toContain('.skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }');
+  });
+
+  it('diz quanto falta para +1 de overall e quais cartas contam', () => {
+    const week = hub('HubWeek.svelte');
+    expect(week).toContain('para +1 de overall');
+    expect(week).toContain('{#if climbing && card.effects.trainStep}');
   });
 
   it('o contato inteiro continua no title da carta', () => {

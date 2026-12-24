@@ -30,6 +30,8 @@ export const monthlySalary = (marketValue: number, level: number, bump = 0) =>
 export const CONTRACT_MAX_YEARS = 3;
 /** Quanto abaixo do rating esperado o time ainda renova no último ano (com título, renova sempre). */
 export const RENEW_MARGIN = 0.04;
+/** Temporada sem título e mais que isto abaixo do rating decente: o time rescinde (ou não renova). */
+export const RESCIND_MARGIN = 0.12;
 /** Chance de o time aceitar vender você numa temporada fraca sob contrato (quando aparece quem pague a multa). */
 export const SALE_CHANCE = 0.35;
 

@@ -16,7 +16,7 @@ import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
 import { pickOffers, rememberOffers, type OfferGroup, type RecentOffer } from './offers';
-import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
+import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
 import type { Rival } from './rivals';
 import type { DecisionLog } from './decisions';
 import type { CareerLife } from './life';
@@ -267,6 +267,8 @@ export interface PendingMove {
 }
 
 export interface SeasonLog {
+  /** Cumpriu a meta do clube (clubGoal)? Sem o campo: lan house ou temporada de antes da meta. */
+  goalMet?: boolean;
   seasonNumber: number;
   year: number;
   orgId: string;
@@ -488,6 +490,10 @@ export interface PlayerCareerState {
   pendingTalk?: Talk | null;
   /** Dilema da semana esperando a sua escolha (career-dilemmas). */
   pendingDilemma?: { id: string; eventIndex: number } | null;
+  /** Temporada em que você trocou de time no meio do ano: o time novo não te corta nem te vende até o fim dela. */
+  movedSeason?: number;
+  /** Aviso do clube: a média caiu e ele deu um prazo. 'salvo' é quem cumpriu (não avisa de novo na temporada). */
+  clubWarning?: ClubWarning | null;
   /** Temporada em que você já pediu para sair (uma vez por temporada). */
   transferRequestedSeason?: number;
   /** Times de call em inglês que te queriam no fim da temporada, mas o seu inglês ficou abaixo do exigido. */
@@ -914,12 +920,16 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
   const blockedOffers: Array<{ orgName: string; need: number }> = [];
   const offers = buildOffers(state, seasonRating, titles, rng, blockedOffers);
   // Temporada ruim sem título numa org real: rescindem (sob contrato) ou não renovam. Sem "Ficar"; sobram as ofertas ou a Lan House.
-  const rescinded = org.id !== LAN_HOUSE.id && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - 0.12;
+  const rescinded = org.id !== LAN_HOUSE.id && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
   const market = contractWindow(state, org, offers, seasonRating, titles, rescinded);
   if (market.salaryPaid) log.salaryPaid = market.salaryPaid;
   if (market.note) log.contractNote = market.note;
+  // A meta do clube (clubGoal): a mesma régua da renovação. Cumprir ou não pesa na moral da próxima temporada.
+  if (org.id !== LAN_HOUSE.id && results.length) log.goalMet = titles >= 1 || seasonRating >= decentRatingFor(state.role, org.level) - RENEW_MARGIN;
   const next: PlayerCareerState = {
     ...promotedState,
+    ...(log.goalMet !== undefined ? { morale: Math.max(0, Math.min(100, (state.morale ?? 60) + (log.goalMet ? GOAL_MORALE : -GOAL_MORALE))) } : {}),
+    clubWarning: null,
     // Férias na virada da temporada: sobra só um quinto do cansaço.
     fatigue: Math.round((state.fatigue ?? 0) * 0.2),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
@@ -1190,22 +1200,79 @@ export function goToLanHouse(state: PlayerCareerState): PlayerCareerState {
   return { ...state, orgId: LAN_HOUSE.id, pendingOffers: null, released: false, contract: null, loan: null, seasonMoves: [...(state.seasonMoves ?? []), `${from} → Lan House`] };
 }
 
+/** Já trocou de time neste ano: fica nele até o fim da temporada (sem corte, sem proposta e sem pedir para sair). */
+export const settledThisSeason = (state: PlayerCareerState): boolean => state.movedSeason === state.seasonNumber;
+
+/** Campeonatos que o clube espera depois do aviso, antes de decidir o corte. */
+export const WARNING_EVENTS = 2;
+/** O que a meta do clube mexe na moral no fim da temporada. */
+export const GOAL_MORALE = 6;
+
+export interface ClubWarning {
+  season: number;
+  orgId: string;
+  status: 'aviso' | 'salvo';
+  /** Campeonatos já jogados quando o aviso veio. */
+  atPlayed: number;
+  /** A média que você precisa fazer nos campeonatos do prazo. */
+  target: number;
+  /** A média que gerou o aviso. */
+  average: number;
+}
+
+/** O aviso que ainda vale: o desta temporada, neste time. */
+export const activeWarning = (state: PlayerCareerState): ClubWarning | null =>
+  state.clubWarning && state.clubWarning.season === state.seasonNumber && state.clubWarning.orgId === state.orgId ? state.clubWarning : null;
+
+export interface ClubGoal {
+  /** Média da temporada que segura a sua vaga (um título também vale). */
+  target: number;
+  /** Abaixo disto, sem título, o clube te dispensa no fim do ano. */
+  floor: number;
+  average: number | null;
+  titles: number;
+  played: number;
+  status: 'sem-jogo' | 'cumprida' | 'abaixo' | 'risco';
+  /** O prazo do aviso, enquanto corre. */
+  warning: { target: number; left: number; average: number | null } | null;
+}
+
+/** A meta do clube na temporada: os mesmos números que o fim do ano usa para renovar ou dispensar (finishSeason). */
+export function clubGoal(state: PlayerCareerState): ClubGoal | null {
+  if (state.orgId === LAN_HOUSE.id || !state.calendar) return null;
+  const decent = decentRatingFor(state.role, orgOf(state.orgId, state).level);
+  const target = Number((decent - RENEW_MARGIN).toFixed(2));
+  const floor = Number((decent - RESCIND_MARGIN).toFixed(2));
+  const all = recentRating(state, Infinity);
+  const titles = state.calendar.filter((entry) => entry.result && !entry.result.skipped && entryKind(entry) === 'event' && entry.result.placement === 'Campeão').length;
+  const average = all?.average ?? null;
+  const status = average === null ? 'sem-jogo' : titles >= 1 || average >= target ? 'cumprida' : average < floor ? 'risco' : 'abaixo';
+  const notice = activeWarning(state);
+  const since = notice?.status === 'aviso' ? (all?.played ?? 0) - notice.atPlayed : 0;
+  return {
+    target, floor, average, titles, played: all?.played ?? 0, status,
+    warning: notice?.status === 'aviso' ? { target: notice.target, left: Math.max(0, WARNING_EVENTS - since), average: since > 0 ? recentRating(state, since)?.average ?? null : null } : null
+  };
+}
+
 /** Média dos últimos campeonatos jogados na temporada (os mais recentes pesam a decisão do time). */
 export function recentRating(state: PlayerCareerState, last = 3): { average: number; played: number } | null {
   const played = (state.calendar ?? []).filter((entry) => entry.result && !entry.result.skipped && entryKind(entry) === 'event');
   if (!played.length) return null;
-  const recent = played.slice(-last);
+  const recent = last === Infinity ? played : played.slice(-last);
   return { average: Number((recent.reduce((sum, entry) => sum + (entry.result?.rating ?? 0), 0) / recent.length).toFixed(2)), played: played.length };
 }
 
 /**
- * Depois de cada campeonato (com mais pela frente): o time pode te cortar se a fase está ruim e o clima pesa,
- * e um time de cima pode te chamar se você está voando. Seeded: a mesma carreira, a mesma decisão.
+ * Depois de cada campeonato (com mais pela frente): se a fase está ruim e o clima pesa, o clube avisa e dá
+ * WARNING_EVENTS campeonatos para você reagir; só corta quem não reage. Um time de cima pode te chamar se você está
+ * voando. Quem já trocou de time no meio do ano fica nele até o fim. Seeded: a mesma carreira, a mesma decisão.
  */
 export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 55): PlayerCareerState {
   const org = orgOf(state.orgId, state);
   if (state.status !== 'ACTIVE' || state.pendingMove || org.id === LAN_HOUSE.id || !state.calendar) return state;
   if (!state.calendar.some((entry) => entry.status === 'UPCOMING')) return state;
+  if (settledThisSeason(state)) return state;
   const recent = recentRating(state);
   if (!recent || recent.played < 2) return state;
   const rng = createSeededRng(`${state.seed}:move:${state.seasonNumber}:${recent.played}`);
@@ -1213,20 +1280,31 @@ export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 5
   const morale = state.morale ?? 60;
   const struggling = recent.average < decent - 0.10;
   const tense = morale < 50 || relationshipAverage < 45 || recent.average < decent - 0.18;
-  if (struggling && tense && rng() < 0.55) {
-    // Cortado: uma do mesmo nível (salário menor) e até duas de um ou dois degraus abaixo (no Tier C, do mesmo nível).
+  const warning = activeWarning(state);
+  if (warning?.status === 'aviso') {
+    const since = recent.played - warning.atPlayed;
+    if (since < WARNING_EVENTS) return state;
+    const answer = recentRating(state, since)?.average ?? recent.average;
+    // Reagiu: a vaga é sua, e o vestiário respira.
+    if (answer >= warning.target) return { ...state, clubWarning: { ...warning, status: 'salvo' }, morale: Math.min(100, morale + 5) };
+    // Cortado: até três times de um ou dois degraus abaixo (no Tier C, do mesmo nível).
     const lower = org.level >= 4 ? [org.level] : [org.level + 1, org.level + 2];
-    const offers = pickOffers(state, rng, [{ levels: [org.level], count: 1, bump: -0.05 }, { levels: lower, count: 2, bump: 0 }], { season: state.seasonNumber });
+    const offers = pickOffers(state, rng, [{ levels: lower, count: 3, bump: 0 }], { season: state.seasonNumber });
     return {
       ...state,
+      clubWarning: null,
       recentOffers: rememberOffers(state, offers),
       pendingMove: {
         kind: 'cut',
-        average: recent.average,
-        reason: `Média ${recent.average.toFixed(2)} nos últimos ${Math.min(3, recent.played)} campeonatos. O ${org.name} esperava ${decent.toFixed(2)}.`,
+        average: answer,
+        reason: `Média ${answer.toFixed(2)} nos ${since} campeonatos do prazo. O ${org.name} pediu ${warning.target.toFixed(2)}.`,
         offers
       }
     };
+  }
+  if (!warning && struggling && tense && rng() < 0.55) {
+    const goal = Number((decent - RENEW_MARGIN).toFixed(2));
+    return { ...state, clubWarning: { season: state.seasonNumber, orgId: org.id, status: 'aviso', atPlayed: recent.played, target: goal, average: recent.average } };
   }
   const target = org.level - 1;
   if (target >= 0 && recent.average >= starRatingFor(state.role, target) && rng() < 0.4) {
@@ -1282,6 +1360,8 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
     calendar: [...played, ...next],
     liveEvent: null,
     pendingMove: null,
+    movedSeason: state.seasonNumber,
+    clubWarning: null,
     seasonMoves: [...(state.seasonMoves ?? []), note],
     ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {})
   };
@@ -1312,7 +1392,7 @@ export function declineMove(state: PlayerCareerState): PlayerCareerState {
 
 /** Pode pedir para sair agora? (time de verdade, temporada em andamento, uma vez por temporada) */
 export function canRequestTransfer(state: PlayerCareerState): boolean {
-  return state.status === 'ACTIVE' && state.orgId !== LAN_HOUSE.id && !state.pendingMove && state.transferRequestedSeason !== state.seasonNumber
+  return state.status === 'ACTIVE' && state.orgId !== LAN_HOUSE.id && !state.pendingMove && !settledThisSeason(state) && state.transferRequestedSeason !== state.seasonNumber
     && Boolean(state.calendar?.some((entry) => entry.status === 'UPCOMING'));
 }
 

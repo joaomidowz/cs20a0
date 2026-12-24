@@ -3,10 +3,10 @@
 Notas colhidas jogando e lendo o código durante a atualização da temporada 2026. Base para o mapeamento, ainda sem decisão do dono.
 
 ## Prioridade 1: peso das escolhas
-1. **Clube não pesa.** Um jogador de 16 anos passou por cinco times, do Tier C ao S, em uma temporada. Quem é cortado recebe oferta do mesmo tier.
-2. **Corte cedo e sem aviso.** Pode vir depois de 2 campeonatos, sem meta para salvar a vaga.
-3. **Sem objetivo de temporada.** O que falta para subir de tier agora aparece na tela, mas não há meta do clube nem pessoal.
-4. **Evolução parada.** O overall foi 70, 71, 70 em duas temporadas, mesmo treinando.
+1. **Clube não pesa.** Um jogador de 16 anos passou por cinco times, do Tier C ao S, em uma temporada. Quem é cortado recebe oferta do mesmo tier. **Feito:** uma troca por temporada; cortado só recebe oferta de nível abaixo (no Tier C, do mesmo).
+2. **Corte cedo e sem aviso.** Pode vir depois de 2 campeonatos, sem meta para salvar a vaga. **Feito:** o clube avisa e dá 2 campeonatos com uma média para cumprir; quem reage fica.
+3. **Sem objetivo de temporada.** O que falta para subir de tier agora aparece na tela, mas não há meta do clube nem pessoal. **Feito:** meta do clube na Central, com a mesma régua da renovação e da dispensa. Falta a meta pessoal.
+4. **Evolução parada.** O overall foi 70, 71, 70 em duas temporadas, mesmo treinando. **Medido:** com treino toda semana o prodígio vai a 89 aos 19 anos, sem treino a 73. O motor anda; a tela não mostrava. Agora mostra quantas semanas faltam para +1 e quais cartas contam.
 
 ## Prioridade 2: emoção
 5. **Rounds decisivos demais.** Foram 11 em cerca de 3 séries, e o rótulo "Round que vira o mapa" aparece até em 2-4.
@@ -27,8 +27,8 @@ Notas colhidas jogando e lendo o código durante a atualização da temporada 20
 18. **Transmissão da partida:** contraste baixo no placar e rótulos em inglês ("Decider", "FULL BUY"); seletor de velocidade com 42 px.
 
 ## Do motor (lido no código)
-19. **Faltam jogadores reais em carreira longa.** Do Tier B para cima só há reais, mas a partir da temporada 13 eles envelhecem: Tier S com média de 35 anos na 16ª, 39 na 20ª e 43 na 24ª. Decisão do dono: somar nomes reais todo ano, deixar o inventado do Tier C subir a partir da 13ª, ou manter.
-20. **O topo enfraquece depois da temporada 8**, e o jogador do usuário domina mais.
+19. **Faltam jogadores reais em carreira longa.** Do Tier B para cima só há reais, mas a partir da temporada 13 eles envelhecem: Tier S com média de 35 anos na 16ª, 39 na 20ª e 43 na 24ª. Decisão do dono: somar nomes reais todo ano, deixar o inventado do Tier C subir a partir da 13ª, ou manter. **Decidido:** até a 12 só reais no Tier B para cima; da 13 em diante o inventado do Tier C pode subir.
+20. **O topo enfraquece depois da temporada 8**, e o jogador do usuário domina mais. Melhorado pela regra da 13ª temporada; medir de novo em carreira longa.
 21. **Dinheiro não compra nada.**
 22. **O tier do time ignora o ranking:** um 1º do mundo pode estar no Tier B.
 23. **Lesão só pesa no fechamento do ano**; ninguém perde campeonato por ela.

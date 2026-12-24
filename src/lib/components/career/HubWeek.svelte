@@ -4,13 +4,14 @@
   import './hub.css';
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
+  import { TRAINING_SEASON_CAP, seasonTrainOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import type { MapId } from '$lib/game/types';
 
   export let career: PlayerCareerState;
-  /** Semanas de treino para o próximo +1 de overall. */
-  export let need = 3;
+  /** O que o treino faz pelo overall agora (growth.ts): quantos já contaram e quantos faltam para o próximo +1. */
+  export let outlook: TrainingOutlook | null = null;
   export let maps: MapRating[];
   /** O que a última escolha deu, e o último recado do coach. */
   export let line: string | null = null;
@@ -33,6 +34,10 @@
   $: tips = coachTipsOf(career);
   $: freeDone = pickedThisWeek(career, 'treino-livre');
   $: split = customTrainingSplit(picked);
+  /** Uma sessão por semana conta para o overall, e só sem estar cansado (agenda.ts). */
+  $: steppedNow = Boolean(career.week && career.week.window === trainingWindow && career.week.trainStepped);
+  $: maxedYear = seasonTrainOf(career).gained >= TRAINING_SEASON_CAP;
+  $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
   $: if (!mapPick && maps.length) mapPick = maps[maps.length - 1].mapId;
@@ -69,7 +74,20 @@
     </div>
   </header>
 
-  <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}<small>{need} treinos somam +1 de overall</small></p>
+  <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
+
+  {#if outlook}
+    <div class="climb">
+      {#if maxedYear}
+        <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada. O resto vem do seu rating no fim do ano.</p>
+      {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
+        <span class="steps" aria-hidden="true">{#each Array(outlook.need) as _, index}<i class:on={index < outlook.need - outlook.left}></i>{/each}</span>
+        <p><b>{outlook.left === 1 ? 'Falta 1 semana de treino' : `Faltam ${outlook.left} semanas de treino`}</b> para +1 de overall{outlook.stage === 'fura' ? ', acima do seu teto' : ''}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Nesta semana, só o treino livre conta.'}</p>
+      {:else}
+        <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você passou do teto nesta temporada. O próximo degrau abre na virada.'}</p>
+      {/if}
+    </div>
+  {/if}
 
   <div class="free">
     <div class="free-head"><b>Treino livre</b><span>{FREE_TRAINING_COST} blocos, até 4</span></div>
@@ -95,7 +113,7 @@
         <b>{card.title}</b>
         {#if contact}<span class="contact">com {contact.nick} · {contact.org}</span>{/if}
         {#if done}<span class="wstate ok">Feito</span>{:else if cost > left && open}<span class="wstate">não cabe</span>{:else if factor < 1}<span class="wstate">rende {Math.round(factor * 100)}%</span>{/if}
-        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>
+        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}{#if climbing && card.effects.trainStep}<i class="counts" title="Conta como a semana de treino que sobe o overall">Conta p/ overall</i>{/if}</span>
       </button>
     {/each}
   </div>
@@ -126,13 +144,20 @@
   .pips i.over { background: transparent; box-shadow: inset 0 0 0 1px var(--accent-2); }
 
   .message { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 9px 12px 0; font: 500 14px/1.4 var(--body); }
-  .message small { margin-left: auto; color: var(--muted); font-size: 13px; }
-  .message.done > span:first-child { color: var(--accent); font-weight: 700; }
+    .message.done > span:first-child { color: var(--accent); font-weight: 700; }
   .message.alarm > span:first-child { color: var(--accent-2); font-weight: 700; }
 
   .chips { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
   .chips i { color: var(--accent); font: 700 12px/1.3 var(--body); font-style: normal; white-space: nowrap; }
   .chips i.neg { color: var(--accent-2); }
+  .chips i.counts { padding: 0 5px; box-shadow: inset 0 0 0 1px var(--accent); }
+
+  .climb { display: flex; align-items: center; gap: 10px; padding: 8px 12px 0; }
+  .climb p { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--body); }
+  .climb b { color: var(--text); }
+  .steps { display: flex; flex: none; gap: 3px; }
+  .steps i { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 70%, var(--line)); }
+  .steps i.on { background: var(--accent); box-shadow: none; }
 
   .free { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 12px; }
   .free-head { display: flex; align-items: baseline; gap: 10px; }
@@ -186,16 +211,17 @@
   }
   @media (max-width: 680px) {
     .pips i { width: 14px; }
-    .message, .free, .cards, .maps, .coach { padding-inline: 8px; }
-    .message small { margin-left: 0; }
-    .skills button { padding: 0 6px; font-size: 12.5px; }
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-    .wcard { gap: 5px; padding: 8px; }
-    .wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .wcard > b { font-size: 16px; }
-    .contact { white-space: nowrap; }
+    .message, .free, .cards, .maps, .coach { padding-inline: 12px; }
+    .free, .maps { padding-block: 14px; }
+    .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .skills button { padding: 0 12px; font-size: 14px; }
+    /* Uma atividade por linha: o nome respira e o ganho cabe inteiro. */
+    .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .wcard { gap: 6px; padding: 12px; }
+    .wcard > b { font-size: 19px; }
+    .chips i { font-size: 13px; }
     .maps { grid-template-columns: minmax(0, 1fr); }
-    .map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) { .wcard { transition: none; } .wcard:active:not(:disabled) { transform: none; } }
 </style>

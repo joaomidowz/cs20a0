@@ -73,6 +73,7 @@
     .actions .cx-btn { flex: 1 1 auto; }
   }
   @media (max-width: 600px) {
+    .five { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .talk { padding: 0 4px; }
     .wide { display: none; }
     .tight { display: inline; }

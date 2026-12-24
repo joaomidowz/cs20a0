@@ -83,7 +83,7 @@
         <span class="cap meta" title={profile.detail}>
           {#if profile.flag && !flagMissing}<img class="flag" src={`/flags/${profile.flag}.svg`} alt={profile.country ?? ''} width="16" height="12" on:error={() => (flagMissing = true)} />{/if}
           <span class="lang">{profile.spoken}</span>
-          {#if profile.age !== null}<span class="age">· {profile.age} anos</span>{:else if profile.ageEstimate}<span class="age">· ~{profile.ageEstimate} anos</span>{/if}
+          {#if profile.age !== null}<span class="age"><i class="dot">· </i>{profile.age} anos</span>{:else if profile.ageEstimate}<span class="age"><i class="dot">· </i>~{profile.ageEstimate} anos</span>{/if}
           {#if profile.call}<span class="call" class:warn={!profile.call.ok} title={`Call em ${profile.call.label}: ${profile.call.fluency}/100`}>{profile.call.code}</span>{/if}
         </span>
         {#if size === 'sheet'}<span class="cap detail">{profile.detail}</span>{/if}
@@ -233,6 +233,7 @@
   .meta .flag { flex: none; width: 16px; height: 12px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
   .meta .lang { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .meta .age { flex: none; }
+  .meta .dot { font-style: normal; }
   .meta .call { flex: none; margin-left: auto; padding: 1px 4px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .06em; }
   .meta .call.warn { border-color: color-mix(in srgb, var(--accent-2, #ff8a3d) 60%, transparent); color: var(--accent-2, #ff8a3d); }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
@@ -318,6 +319,26 @@
     .size-lineup .nick { font-size: clamp(11px, calc((100cqi - 16px) / var(--len) / .47), 16px); }
     .size-lineup .mono { top: 8px; right: -4px; font-size: 46px; }
     .size-lineup .top-side, .size-lineup .meta, .size-lineup .stats { display: none; }
+  }
+
+  /* Celular: cada parceiro é uma linha larga (overall, nick, país e relação) e a fala dele abre embaixo, inteira. */
+  @media (max-width: 600px) {
+    .size-lineup { grid-template-columns: minmax(0, 1fr) 156px; grid-template-rows: auto auto; }
+    .size-lineup .face { grid-template-columns: 58px minmax(0, 1fr); align-items: center; align-content: center; gap: 2px 12px; padding: 10px 12px; }
+    .size-lineup .top, .size-lineup .id { margin: 0; }
+    .size-lineup .top-side, .size-lineup .stats, .size-lineup .mono { display: none; }
+    .size-lineup .ovr { font-size: 36px; }
+    .size-lineup .pos { max-width: none; font-size: 11px; letter-spacing: .02em; }
+    .size-lineup .nick { font-size: 22px; line-height: 1.1; }
+    .size-lineup .cap { font-size: 13px; }
+    /* A bandeira já diz de onde ele é; o idioma fica na ficha. */
+    .size-lineup .meta .lang, .size-lineup .meta .dot { display: none; }
+    .size-lineup .meta .call { margin-left: 2px; }
+    .size-lineup .photo { width: 42%; height: 100%; opacity: .3; }
+    .size-lineup .foot { grid-template-columns: minmax(0, 1fr) 68px; align-items: center; gap: 10px; padding: 8px 10px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--r) 30%, var(--line)); }
+    .size-lineup .notice { position: relative; inset: auto; grid-column: 1 / -1; padding: 10px 44px 10px 12px; border-width: 1px 0 0 3px; box-shadow: none; }
+    .size-lineup .notice p { display: block; font-size: 14px; line-height: 1.4; }
+    .size-lineup .notice-x { width: 44px; height: 44px; }
   }
 
   @keyframes goat-glow { 50% { box-shadow: 0 0 34px rgb(215 239 82 / 30%); } }
