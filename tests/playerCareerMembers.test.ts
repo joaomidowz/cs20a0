@@ -21,11 +21,15 @@ const atPain = (seed: string, role: 'awper' | 'igl' = 'awper'): PlayerCareerStat
   const base = createPlayerCareer({ nick: 'eu', country: 'Brazil', role, seed });
   return startSeason({ ...base, orgId: PAIN, pendingDraw: null, drawDone: true, seatsTaken: [seatToTake(sceneOrgById.get(PAIN)!, role)] });
 };
-/** Dois reservas gerados promovidos no lugar dos dois primeiros parceiros (o caminho do relato do dono). */
+/** Os nicks dos reservas que withTwoPromoted promoveu (reais sem time, ou gerados quando ninguém serve). */
+const promoted: string[] = [];
+/** Dois reservas promovidos no lugar dos dois primeiros parceiros (o caminho do relato do dono). */
 const withTwoPromoted = (state: PlayerCareerState): PlayerCareerState => {
   let next = addReserve(state, 'jovem').state;
+  promoted.push(next.squadPlan!.reserve!.nick);
   next = promoteReserve(next, matesOf(next)[0].player.id).state;
   next = addReserve(next, 'pugs').state;
+  promoted.push(next.squadPlan!.reserve!.nick);
   return promoteReserve(next, matesOf(next)[1].player.id).state;
 };
 
@@ -47,10 +51,11 @@ describe('cache das vagas', () => {
 
 describe('recarregar a página', () => {
   it('pc-reload1: AWPer da paiN que virou IGL com 2 reservas promovidos recarrega com o mesmo elenco', () => {
+    promoted.length = 0;
     const live = changeRole(withTwoPromoted(atPain('pc-reload1')), 'igl').state;
     expect(live.role).toBe('igl');
     const before = squad(live);
-    expect(before).toContain('sl_reaper');
+    expect(before).toEqual(expect.arrayContaining(promoted));
     expect(squad(reload(live))).toEqual(before);
   });
 

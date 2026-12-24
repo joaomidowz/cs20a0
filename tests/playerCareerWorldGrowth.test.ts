@@ -61,9 +61,8 @@ describe('promessas da base real', () => {
       expect(member?.hltv, kid.nick).toBeTruthy();
       expect(member?.birthDate, kid.nick).toBeTruthy();
     }
-    // gtw já está na RED Canids Academy da coleta: vira promessa ali mesmo, sem estreia nem cópia.
-    const academy = sceneWorld('kids-1', 2).rosters.get(sceneOrgs.find((org) => org.name === 'RED Canids Academy')!.id)!;
-    expect(academy.find((member) => member.nick === 'gtw')?.hltv).toBeTruthy();
+    // gtw já está na cena (base da RED Canids, cobrindo vaga no time principal): vira promessa ali mesmo, sem estreia nem cópia.
+    expect([...world.rosters.values()].flat().filter((member) => member.nick === 'gtw').map((member) => Boolean(member.hltv))).toEqual([true]);
     for (const debut of debuts) expect(sceneOrgs.find((org) => org.id === debut.orgId)!.level).toBeGreaterThanOrEqual(3);
     expect(risingProspects('kids-1', 2, 4).every((kid) => kid.curated)).toBe(true);
   });
@@ -116,20 +115,23 @@ describe('elencos da planilha do usuário', () => {
     const { teams: overrides } = (await import('../src/lib/data/cs/career-roster-overrides.game.json')).default as { teams: Array<{ members: Array<{ nick: string }> }> };
     const current = new Set(overrides.flatMap((team) => team.members.map((member) => member.nick.toLowerCase())));
     // Quem está no ranking da HLTV também já tem time (D12); quem estava num time do ranking e não aparece nele saiu.
-    const { teams: ranked } = (await import('../src/lib/data/cs/career-hltv-ranking.game.json')).default as { teams: Array<{ orgId: string; roster: Array<{ nick: string; formerNick?: string }> }> };
+    const { teams: ranked, former } = (await import('../src/lib/data/cs/career-hltv-ranking.game.json')).default as { teams: Array<{ orgId: string; roster: Array<{ nick: string; formerNick?: string }> }>; former: Array<{ orgId: string }> };
     for (const team of ranked) for (const member of team.roster) for (const nick of [member.nick, member.formerNick ?? member.nick]) current.add(nick.toLowerCase());
-    const rankedOrgs = new Set(ranked.map((team) => team.orgId));
+    // Os que saíram do ranking entre novembro e dezembro seguem com o elenco que tinham nele.
+    const rankedOrgs = new Set([...ranked, ...former].map((team) => team.orgId));
     for (const [nick, team] of Object.entries(stayAt)) {
       if (current.has(nick.toLowerCase())) continue; // elenco atual informado depois vence a resolução
       const teams = teamsOf(nick);
       if (!teams.length) continue; // o time escolhido pode ter sido fundido (ex.: "Team Vitality" é a Vitality) ou estar no ranking sem ele
       if (teams.some((org) => rankedOrgs.has(org.id))) continue;
+      // Estava sem time e cobre a vaga aberta de outro: a resolução escolhia entre os times da planilha.
+      if (teams[0].roster.some((member) => member.nick.toLowerCase() === nick.toLowerCase() && member.coverOf)) continue;
       expect(teams.length, nick).toBe(1);
       expect(key(teams[0].name), nick).toBe(key(team));
       checked += 1;
     }
     // Antes do ranking de novembro eram 250+; agora a maioria dos repetidos está num time do ranking (D12).
-    expect(checked).toBeGreaterThan(60);
+    expect(checked).toBeGreaterThan(50);
     for (const org of sceneOrgs) expect(org.roster.length, org.name).toBeGreaterThanOrEqual(5);
   });
 
@@ -139,13 +141,17 @@ describe('elencos da planilha do usuário', () => {
     expect(teamOf('FalleN')).toEqual(['FURIA']);
     const real = sceneOrgs.flatMap((org) => org.roster.filter((member) => !member.generated).map((member) => member.nick.toLowerCase()));
     expect(real.length - new Set(real).size).toBe(0);
-    // Gerado só onde falta jogador real: nos times do ranking, exatamente as vagas que a HLTV não listou (32 times com
-    // 3 ou 4 nomes e os xarás); fora dele, as vagas de quem saiu. Antes do ranking de novembro eram menos de 120.
+    // Gerado só no Tier C, e só onde falta jogador real: nos times do ranking, no máximo as vagas que a HLTV não listou;
+    // do Tier B para cima essas vagas são cobertas por gente real (coverOf).
     const { teams: ranked } = realRankingFile();
     for (const team of ranked) {
       const org = sceneOrgs.find((candidate) => candidate.id === team.orgId)!;
-      expect(org.roster.filter((member) => member.generated).length, org.name).toBe(5 - team.roster.length);
+      // Um garoto da base pode ter subido para cobrir vaga no time principal.
+      const open = 5 - team.roster.filter((listed) => org.roster.some((member) => member.nick.toLowerCase() === listed.nick.toLowerCase())).length;
+      expect(org.roster.filter((member) => member.generated || member.coverOf).length, org.name).toBe(open);
+      if (org.level < 4) expect(org.roster.some((member) => member.generated), org.name).toBe(false);
     }
+    expect(sceneOrgs.filter((org) => org.level < 4).flatMap((org) => org.roster.filter((member) => member.generated))).toEqual([]);
     expect(sceneOrgs.flatMap((org) => org.roster.filter((member) => member.generated)).length).toBeLessThan(400); // +77 vagas da planilha ("cpc_igl") que agora ganham nick gerado
   });
 
@@ -169,13 +175,15 @@ describe('elencos da planilha do usuário', () => {
     expect(new Set(Array.from({ length: 20 }, (_, index) => randomNick(`r-${index}`))).size).toBeGreaterThan(12);
   });
 
-  // O ranking da HLTV de novembro de 2026 (D12) é mais novo que os elencos informados: a Legacy aparece com 4 (sem o
-  // ksloks) e a quinta vaga é gerada. ODDIK e Folha Amarela não estão no ranking e seguem como o usuário informou.
+  // O ranking da HLTV de 21/12/2026 é mais novo que os elencos informados: a Legacy aparece com 4 (sem o ksloks) e a
+  // quinta vaga é coberta por um real sem time (brnz4n), marcado como cobertura. ODDIK e Folha Amarela não estão no ranking e seguem como o usuário informou
+  // (menos o ckzao, que a HLTV lista na AXORFY).
   it('elencos atuais do usuário vencem a coleta: Legacy da HLTV, ODDIK com NEKIZ e righi, Folha Amarela real', () => {
     const roster = (name: string) => sceneOrgs.find((org) => org.name.toLowerCase() === name.toLowerCase())!.roster.filter((member) => !member.generated).map((member) => member.nick);
-    expect(roster('Legacy').sort()).toEqual(['arT', 'dumau', 'latto', 'try'].sort());
+    expect(roster('Legacy').sort()).toEqual(['arT', 'brnz4n', 'dumau', 'latto', 'try'].sort());
+    expect(sceneOrgs.find((org) => org.name === 'Legacy')!.roster.filter((member) => member.coverOf).map((member) => member.nick)).toEqual(['brnz4n']);
     expect(roster('ODDIK').sort()).toEqual(['Ceruttera', 'diozera', 'NEKIZ', 'nardes', 'righi'].sort());
-    expect(roster('Folha Amarela').sort()).toEqual(['ckzao', 'f4stzin', 'mello', 'RCF', 's1cko'].sort());
+    expect(roster('Folha Amarela').sort()).toEqual(['f4stzin', 'mello', 'RCF', 's1cko'].sort());
     const teamsOf = (nick: string) => sceneOrgs.filter((org) => org.roster.some((member) => member.nick === nick)).map((org) => org.name);
     for (const nick of ['NEKIZ', 'righi', 'mello', 'ckzao', 'nardes', 'latto']) expect(teamsOf(nick), nick).toHaveLength(1);
     // Quem já existia na cena leva o catálogo (overall real) junto.

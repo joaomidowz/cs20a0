@@ -9,8 +9,8 @@ import { memberNick, realRanking, sceneOrgById } from '../src/lib/game/playerCar
 import { LICENSED_IMAGES, licensedImageFor } from '../src/lib/game/visuals/licensed';
 
 const PACK = LICENSED_IMAGES.entries.filter((entry) => entry.kind === 'player' && entry.attribution.includes('pacote do dono, ranking mundial 2026-11'));
-/** Sem foto na HLTV (silhueta padrão): fica o fundo da carta. */
-const WITHOUT_PHOTO = ['MRcreed'];
+/** Fora do pacote de novembro (entraram no top 60 ou cobrem vaga nele em dezembro): fica o fundo da carta. */
+const WITHOUT_PHOTO = ['HooXi', 'mhL', 'Ag1l', 'gtw', 'fl1peR', 'tired73', 'NxStep'];
 
 describe('fotos dos jogadores de 2026', () => {
   it('cada foto do pacote é um WebP que existe em static/ e tem até 15 KB', () => {
