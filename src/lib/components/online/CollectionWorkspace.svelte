@@ -1102,7 +1102,7 @@
   .stat-list li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; background: var(--surface); font-size: .76rem; }
   .stat-list b.up { color: var(--accent); } .stat-list li.final { border: 1px solid color-mix(in srgb, #d9a441 55%, var(--line)); background: color-mix(in srgb, #d9a441 8%, var(--surface)); font-weight: 900; }
   .slot { display: grid; gap: 6px; align-content: start; min-width: 0; overflow: visible; }
-  .empty { display: grid; place-items: center; min-height: 230px; color: var(--muted); font-size: .8rem; border: 1px dashed var(--line); }
+  .empty { display: grid; place-items: center; min-height: 230px; background: transparent; color: var(--muted); font-size: .8rem; border: 1px dashed var(--line); }
   .small { min-height: 36px; padding: 0 8px; font-size: .6rem; }
   .ghost.active { color: #d9a441; border-color: #d9a441; }
   .maps-acc { border: 1px solid var(--line); background: var(--surface); }
