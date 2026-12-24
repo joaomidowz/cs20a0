@@ -33,6 +33,9 @@
   export let controlledDelay = 1500;
   /** Carreira de Jogador: com true, o slot "decision" ocupa o lugar do kill feed (a call do round decisivo). */
   export let decisionOpen = false;
+  /** Opt-in: partida de tamanho fixo. Cada parte tem o seu lugar reservado e ocupa a altura de quem a contém, então
+   *  nada muda de posição entre round, decisão, resultado, fim do mapa e fim da série. */
+  export let fixed = false;
   export let interactiveTeamId: string | null = null;
   export let interactiveTeamIds: string[] = [];
   /** Optional campaign label such as "Stage 2 · MD1". Other consumers retain the historical phase label. */
@@ -126,7 +129,8 @@
   $: liveDetail = displayVisibleRounds > 0 ? currentDetails?.find((detail) => detail?.number === displayVisibleRounds) ?? null : null;
   // The revealed round stays in progress (score, strip and ending unchanged) until its kill feed resolves it.
   $: instantCommit = shouldCommitInstantly({ delay: feedDelay });
-  $: committedRounds = getCommittedRounds(displayVisibleRounds, resolved.map === displayActiveMap ? resolved.round : 0, Boolean(liveDetail?.kills.length), instantCommit);
+  // No tamanho fixo o mapa continua na tela depois da série: aí todos os rounds já contam, mesmo sem o feed do último.
+  $: committedRounds = fixed && displayFinished ? displayVisibleRounds : getCommittedRounds(displayVisibleRounds, resolved.map === displayActiveMap ? resolved.round : 0, Boolean(liveDetail?.kills.length), instantCommit);
   $: roundInProgress = displayStarted && committedRounds < displayVisibleRounds;
   $: committedDetail = committedRounds > 0 ? currentDetails?.find((detail) => detail?.number === committedRounds) ?? null : null;
   $: currentRound = committedRounds > 0 ? currentMap?.rounds[committedRounds - 1] : null;
@@ -137,6 +141,10 @@
   $: visibleMaps = series.maps.slice(0, displayActiveMap + (currentMap && displayVisibleRounds >= currentMap.rounds.length ? 1 : 0));
   // Bans are never shown: only the maps that will actually be played.
   $: decidedMaps = getDecidedMaps(series);
+  $: shownScore = currentMapScore ?? { a: 0, b: 0 };
+  /** No celular o nome tem uma coluna estreita: a letra diminui até a maior palavra caber inteira. */
+  const longestWord = (name: string) => Math.max(...name.split(/\s+/).map((word) => word.length), 1);
+  $: shownMapId = currentMap?.mapId ?? decidedMaps[displayActiveMap]?.mapId;
   $: visibleRoundScores = currentMap ? currentMap.rounds.slice(0, committedRounds) : [];
   $: roundTicks = visibleRoundScores.map((round, index) => {
     const before = index > 0 ? visibleRoundScores[index - 1] : { a: 0, b: 0 };
@@ -259,7 +267,14 @@
   });
 </script>
 
-<section class="series panel">
+<section class="series panel" class:fixed>
+  {#if fixed}
+    <header class="fixed-top">
+      <span class="eyebrow">{phaseLabel ?? `${series.phase.toUpperCase()} · MD${series.bestOf}`}</span>
+      <strong>{getMapName(shownMapId, displayActiveMap + 1, labels.map ?? 'Mapa')}</strong>
+      <span class="fixed-maps">{mapsLabel} <b class:decided={seriesJustDecided}>{displayFinished ? series.scoreA : visibleScoreA} - {displayFinished ? series.scoreB : visibleScoreB}</b></span>
+    </header>
+  {:else}
   <div class="series-header">
     <div>
       <span class="eyebrow">{phaseLabel ?? `${series.phase.toUpperCase()} · MD${series.bestOf}`}</span>
@@ -307,31 +322,44 @@
       <div class="series-status">{displayStarted ? labels.inProgress ?? 'Em andamento' : labels.pending ?? 'A disputar'}</div>
     {/if}
   </div>
+  {/if}
 
-  {#if displayStarted && !displayFinished && currentMap && currentMapScore}
+  {#if fixed || (displayStarted && !displayFinished && currentMap && currentMapScore)}
     <div class="live-map">
-      {#if mapImageSrc(currentMap?.mapId)}<i class="map-art live-map-art" style={`background-image:url(${mapImageSrc(currentMap?.mapId)})`} aria-hidden="true"></i>{/if}
+      {#if mapImageSrc(shownMapId)}<i class="map-art live-map-art" style={`background-image:url(${mapImageSrc(shownMapId)})`} aria-hidden="true"></i>{/if}
       <div class="live-map-score">
-        <span class:mine={series.teamA.isUser}>{translateTeamName(language, series.teamA.name, userTeamName)}</span>
-        {#key currentMapScore.a}<b class:offline-score={offlineEffects && lastRoundWinner === 'a'} class:leading={currentMapScore.a > currentMapScore.b}>{currentMapScore.a}</b>{/key}
+        {#if fixed}
+          <button type="button" class="fixed-team" class:mine={series.teamA.isUser} class:long={teamNames.a.length > 14} style={`--word:${longestWord(teamNames.a)}`} disabled={!isInteractiveTeam(series.teamA.id) && !series.teamA.isUser} on:click={() => activateTeam(series.teamA.id, series.teamA.isUser)}>{teamNames.a}</button>
+        {:else}
+          <span class:mine={series.teamA.isUser}>{teamNames.a}</span>
+        {/if}
+        {#key shownScore.a}<b class:offline-score={offlineEffects && lastRoundWinner === 'a'} class:leading={shownScore.a > shownScore.b}>{shownScore.a}</b>{/key}
         <i>:</i>
-        {#key currentMapScore.b}<b class:offline-score={offlineEffects && lastRoundWinner === 'b'} class:leading={currentMapScore.b > currentMapScore.a}>{currentMapScore.b}</b>{/key}
-        <span class:mine={series.teamB.isUser}>{translateTeamName(language, series.teamB.name, userTeamName)}</span>
+        {#key shownScore.b}<b class:offline-score={offlineEffects && lastRoundWinner === 'b'} class:leading={shownScore.b > shownScore.a}>{shownScore.b}</b>{/key}
+        {#if fixed}
+          <button type="button" class="fixed-team" class:mine={series.teamB.isUser} class:long={teamNames.b.length > 14} style={`--word:${longestWord(teamNames.b)}`} disabled={!isInteractiveTeam(series.teamB.id) && !series.teamB.isUser} on:click={() => activateTeam(series.teamB.id, series.teamB.isUser)}>{teamNames.b}</button>
+        {:else}
+          <span class:mine={series.teamB.isUser}>{teamNames.b}</span>
+        {/if}
       </div>
-      {#if offlineEffects}
-        <OfflineRoundMoment seriesId={series.id} map={displayActiveMap} round={committedRounds} detail={committedDetail} {language} {userIsA} />
-      {:else}
-        <RoundFlash detail={committedDetail} cursor={`${series.id}:${displayActiveMap}:${committedRounds}`} {language} {userIsA} />
-      {/if}
-      {#if inOvertime}<strong class="ot-alert" role="status">⚠ OVERTIME · {currentMapScore.a}-{currentMapScore.b}</strong>{/if}
-      {#if headline}<strong class="map-headline {headline.kind}" class:mine={userIsA !== null && (headline.side === 'a') === userIsA} role="status">{headline.text}</strong>{/if}
-      <RoundStrip rounds={visibleRoundScores} details={currentDetails ?? undefined} {userIsA} {language} {teamNames} onInspect={mobileViewer ? inspectRound : undefined} />
-      <small class="round-status" class:in-progress={roundInProgress}>{currentMapFinished ? `${getMapName(currentMap.mapId, currentMap.map, labels.map ?? 'Mapa')} · ${labels.final ?? 'FINAL'}${currentMap.overtime ? ' · OT' : ''}` : roundInProgress ? `${labels.round} ${displayVisibleRounds} · ${translate(language, 'roundInProgress')}` : lastRoundWinner ? `${labels.round} ${committedRounds} · ${translateTeamName(language, lastRoundWinner === 'a' ? series.teamA.name : series.teamB.name, userTeamName)}` : labels.mapStart ?? getMapName(currentMap.mapId, currentMap.map, labels.map ?? 'Mapa')}</small>
-      {#if decisionOpen}
-        <slot name="decision" />
-      {:else if currentDetails?.length && displayVisibleRounds > 0}
-        <RoundFeed details={currentDetails} visibleRounds={displayVisibleRounds} {userIsA} delay={roundFeedDelay} {language} {teamNames} score={currentMapScore} onInspect={mobileViewer ? inspectRound : undefined} onRoundResolved={handleRoundResolved} simple={simpleFeed} />
-      {/if}
+      <div class="moment-slot" class:closed={Boolean(headline)}>
+        {#if offlineEffects}
+          <OfflineRoundMoment seriesId={series.id} map={displayActiveMap} round={committedRounds} detail={committedDetail} {language} {userIsA} />
+        {:else}
+          <RoundFlash detail={committedDetail} cursor={`${series.id}:${displayActiveMap}:${committedRounds}`} {language} {userIsA} />
+        {/if}
+        {#if inOvertime}<strong class="ot-alert" role="status">⚠ OVERTIME · {shownScore.a}-{shownScore.b}</strong>{/if}
+        {#if headline}<strong class="map-headline {headline.kind}" class:mine={userIsA !== null && (headline.side === 'a') === userIsA} role="status">{headline.text}</strong>{/if}
+      </div>
+      <div class="strip-slot" class:long={visibleRoundScores.length > 24} style={`--strip-cols:${Math.max(12, Math.ceil(visibleRoundScores.length / 2))}`}><RoundStrip rounds={visibleRoundScores} details={currentDetails ?? undefined} {userIsA} {language} {teamNames} onInspect={mobileViewer ? inspectRound : undefined} /></div>
+      <small class="round-status" class:in-progress={roundInProgress}>{currentMap && currentMapFinished ? `${getMapName(currentMap.mapId, currentMap.map, labels.map ?? 'Mapa')} · ${labels.final ?? 'FINAL'}${currentMap.overtime ? ' · OT' : ''}` : roundInProgress ? `${labels.round} ${displayVisibleRounds} · ${translate(language, 'roundInProgress')}` : lastRoundWinner ? `${labels.round} ${committedRounds} · ${lastRoundWinner === 'a' ? teamNames.a : teamNames.b}` : labels.mapStart ?? getMapName(shownMapId, displayActiveMap + 1, labels.map ?? 'Mapa')}</small>
+      <div class="stage-slot" data-lance>
+        {#if decisionOpen}
+          <slot name="decision" />
+        {:else if currentDetails?.length && displayVisibleRounds > 0}
+          <RoundFeed details={currentDetails} visibleRounds={displayVisibleRounds} {userIsA} delay={roundFeedDelay} {language} {teamNames} score={shownScore} onInspect={mobileViewer ? inspectRound : undefined} onRoundResolved={handleRoundResolved} simple={simpleFeed} />
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -363,6 +391,8 @@
         </article>
       {/each}
     </div>
+  {:else if fixed}
+    <div class="decided-map-list" aria-hidden="true"></div>
   {:else}
     {#key `${displayActiveMap}:${displayVisibleRounds}:${displayStarted}:${displayFinished}`}
       <div class="map-list">
@@ -434,4 +464,99 @@
   @keyframes softFade{from{opacity:0}}
   @media (prefers-reduced-motion:reduce){.ot-alert,.decided-map-list b{animation:none}.map-headline,.series-score.decided,.decided-map-list article{animation-name:softFade}}
   @media(max-width:679px){.decided-map-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}.decided-map-list article{grid-template-columns:1fr;align-content:space-between;min-height:58px;padding:6px}.decided-map-list strong{margin-top:2px;font-size:.82rem}.decided-map-list span{display:none}.decided-map-list small{font-size:.69rem;letter-spacing:.02em}.decided-map-list b{justify-self:start;font-size:1.1rem}.decided-map-list .map-extra{display:none}.live-map{gap:6px;margin-top:10px;padding:10px}.live-map-score{grid-template-columns:auto auto auto;justify-content:center}.live-map-score span{display:none}.live-map-score b{font-size:clamp(2rem,12vw,2.8rem)}}
+
+  /* Fora do tamanho fixo estas caixas não existem para o layout: as partes continuam direto na grade do mapa. */
+  .moment-slot,.strip-slot,.stage-slot{display:contents}
+
+  /* Tamanho fixo (Carreira no computador): linhas de altura marcada e um palco que fica com a sobra. O que muda de
+     tamanho (feed, decisão, resultado, fim) mora no palco; aviso de lance, prorrogação e manchete dividem uma linha. */
+  .fixed{--fx-gap:10px;--fx-moment:50px;--fx-maps:62px;--fx-score:68px;display:grid;grid-template-rows:auto minmax(0,1fr) var(--fx-maps);gap:var(--fx-gap);height:100%;min-height:0;margin:0;padding:12px 14px}
+  .fixed-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;height:20px}
+  .fixed-top .eyebrow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+  .fixed-top strong{font:900 1.2rem/1 'Arial Narrow',Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+  .fixed-maps{justify-self:end;color:var(--muted);font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .fixed-maps b{display:inline-block;margin-left:6px;color:var(--text);font:900 1.1rem/1 'Arial Narrow',Impact,sans-serif}
+  .fixed-maps b.decided{animation:offline-score-lock .6s var(--ease-out-strong) both}
+  .fixed .live-map{overflow:visible;grid-template-rows:var(--fx-score) 18px var(--fx-moment) minmax(0,1fr);gap:var(--fx-gap);margin:0;padding:12px 16px;min-height:0}
+  .fixed .live-map-score{gap:12px;min-height:0}
+  .fixed .live-map-score b{min-width:1.2em;font-size:var(--fx-score)}
+  .fixed .live-map-score i{color:var(--muted);font-size:calc(var(--fx-score) * .5)}
+  .fixed-team{min-width:0;overflow:hidden;padding:0;border:0;background:none;color:var(--text);font:900 calc(var(--fx-score) * .52)/1.05 'Arial Narrow',Impact,sans-serif;text-align:right;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+  .fixed-team.long{font-size:calc(var(--fx-score) * .36);text-wrap:balance;white-space:normal}
+  .fixed-team:last-child{text-align:left}.fixed-team.mine{color:var(--accent)}.fixed-team:disabled{cursor:default}
+  .fixed-team:not(:disabled):hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+  /* Uma linha só embaixo da faixa: à esquerda o round, no meio o lance ou a manchete, à direita a prorrogação. */
+  .fixed .moment-slot,.fixed .round-status{grid-row:3;grid-column:1}
+  .fixed .moment-slot{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;padding-inline:22%;overflow:hidden}
+  .fixed .ot-alert{position:absolute;right:0;top:50%;translate:0 -50%}
+  .fixed .moment-slot.closed :global(.offline-moment-space){display:none}
+  .fixed .moment-slot :global(.offline-moment-space),.fixed .moment-slot :global(.round-flash){min-width:0;min-height:0;max-height:var(--fx-moment)}
+  .fixed .moment-slot :global(.offline-moment){gap:12px;height:var(--fx-moment);padding:0 16px}
+  .fixed .moment-slot :global(.offline-moment .emblem){font-size:calc(var(--fx-moment) * .72)}
+  .fixed .moment-slot :global(.offline-moment strong){font-size:1.05rem;line-height:1.05;white-space:nowrap}
+  .fixed .moment-slot :global(.offline-moment .performer){margin-top:2px;overflow:hidden;font-size:.76rem;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
+  .fixed .ot-alert,.fixed .map-headline{white-space:nowrap}
+  /* 24 lugares marcados: os rounds enchem a faixa da esquerda para a direita. Só a prorrogação aperta os lugares. */
+  .fixed .strip-slot{grid-row:2;grid-column:1;display:block;position:relative;z-index:3;min-width:0}
+  .fixed .strip-slot :global(.round-strip){flex-wrap:nowrap;height:18px}
+  .fixed .strip-slot :global(.round-strip button){flex:0 0 calc((100% - 81px) / 24);width:auto;height:9px}
+  .fixed .strip-slot :global(.round-strip button.pistol){height:12px}
+  .fixed .strip-slot.long :global(.round-strip button){flex:1 1 0;min-width:0}
+  .fixed .strip-slot :global(.round-card){position:absolute;inset:26px 0 auto;max-height:calc(100dvh - 340px);overflow-y:auto;box-shadow:var(--shadow)}
+  .fixed .round-status{align-self:center;justify-self:start;max-width:24%;overflow:hidden;font-size:.68rem;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+  .fixed .stage-slot{grid-row:4;display:block;min-width:0;min-height:0;overflow:hidden auto;container:lance / size}
+  /* O feed do round cabe no palco: onze linhas que encolhem juntas ou, em janela baixa, duas colunas de seis. */
+  .fixed .stage-slot :global(.round-detail){grid-template-rows:auto minmax(0,1fr) auto auto;width:min(880px,100%);height:100%;margin-inline:auto}
+  .fixed .stage-slot :global(.kill-feed){grid-template-rows:repeat(11,minmax(0,36px));min-height:0}
+  .fixed .stage-slot :global(.kill-feed li){min-height:0;overflow:hidden}
+  .fixed .stage-slot :global(.round-ending){text-align:center}
+  .fixed .stage-slot :global(.frag-leaders){justify-content:center;min-height:32px}
+  @container lance (max-height: 419px){
+    .fixed .stage-slot :global(.round-detail){gap:5px;padding-top:5px}
+    .fixed .stage-slot :global(.kill-feed){gap:3px}
+    .fixed .stage-slot :global(.kill-feed li){padding-block:0;font-size:.74rem}
+    .fixed .stage-slot :global(.frag-leaders){min-height:24px;padding-top:4px}
+  }
+  @container lance (max-height: 289px){
+    .fixed .stage-slot :global(.round-detail){width:100%}
+    .fixed .stage-slot :global(.kill-feed){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(6,minmax(0,28px));grid-auto-flow:column;gap:3px 8px}
+  }
+  .fixed .decided-map-list{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;height:var(--fx-maps);margin:0}
+  .fixed .decided-map-list article{min-height:0;height:100%;padding:0 12px;animation:none}
+  .fixed .decided-map-list article>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:3px 10px}
+  .fixed .decided-map-list article>div>small:first-child{grid-area:2 / 1 / auto / -1;font-size:.58rem}
+  .fixed .decided-map-list strong{margin:0;font-size:1.05rem;line-height:1.1}
+  .fixed .decided-map-list span{margin:0;overflow:hidden;font-size:.58rem;text-overflow:ellipsis;white-space:nowrap}
+  .fixed .decided-map-list .map-extra{display:none}
+  @media (max-height:979px){.fixed{--fx-gap:8px;--fx-moment:42px;--fx-maps:52px;--fx-score:54px;padding:10px 12px}.fixed .live-map{padding:8px 14px 10px}}
+  @media (max-height:719px){.fixed{--fx-gap:5px;--fx-moment:32px;--fx-maps:40px;--fx-score:42px;padding:7px 10px}.fixed .live-map{grid-template-rows:var(--fx-score) 16px var(--fx-moment) minmax(0,1fr);padding:5px 12px 7px}.fixed .strip-slot :global(.round-strip){height:16px;padding-top:6px}.fixed .moment-slot :global(.offline-moment strong){font-size:.9rem}.fixed .moment-slot :global(.offline-moment .performer){font-size:.68rem}.fixed .decided-map-list strong{font-size:.92rem}.fixed .decided-map-list b{font-size:1.4rem}}
+  /* Celular em pé: os 24 rounds em duas linhas (um tempo em cada), os nomes ao lado do placar e o feed inteiro no palco. */
+  @media (max-width:679px){
+    .fixed{--fx-gap:6px;--fx-moment:36px;--fx-maps:36px;--fx-score:44px;padding:8px}
+    .fixed-top{grid-template-columns:minmax(0,1fr) auto}.fixed-top .eyebrow{display:none}
+    .fixed .live-map{grid-template-rows:var(--fx-score) 39px var(--fx-moment) minmax(0,1fr);margin:0;padding:6px 8px 8px}
+    .fixed .live-map-score{grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:6px}
+    .fixed-team{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:min(18px,calc(32vw / var(--word)));line-height:1;text-wrap:balance;white-space:normal}
+    .fixed-team.long{font-size:min(14px,calc(32vw / var(--word)))}
+    .fixed .strip-slot :global(.round-strip){display:grid;grid-template-columns:repeat(var(--strip-cols),minmax(0,1fr));grid-auto-rows:18px;gap:3px;height:39px;padding:0}
+    .fixed .strip-slot :global(.round-strip button),.fixed .strip-slot :global(.round-strip button.pistol),.fixed .strip-slot :global(.round-strip button.overtime){width:100%;height:18px}
+    .fixed .strip-slot :global(.round-strip button.half::after){display:none}
+    .fixed .moment-slot{z-index:1;padding-inline:0;pointer-events:none}
+    .fixed .moment-slot :global(.offline-moment-space){width:100%}
+    .fixed .round-status{max-width:60%}
+    .fixed .moment-slot.closed~.round-status,.fixed .moment-slot:has(:global(.offline-moment),:global(.round-flash))~.round-status{visibility:hidden}
+    .fixed .stage-slot :global(.round-number){display:none}
+    .fixed .stage-slot :global(.round-economy),.fixed .stage-slot :global(.kill-feed){display:grid}
+    .fixed .stage-slot :global(.round-ending){display:block}
+    .fixed .stage-slot :global(.mobile-round-summary){display:none}
+    .fixed .stage-slot :global(.round-detail){grid-template-rows:auto minmax(0,1fr) auto;gap:5px;padding-top:6px}
+    .fixed .stage-slot :global(.kill-feed){grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(11,minmax(0,30px));grid-auto-flow:row;gap:3px}
+    .fixed .stage-slot :global(.kill-feed li){gap:6px;padding:0 6px;font-size:.74rem}
+    .fixed .decided-map-list{grid-template-columns:none;gap:4px;margin:0}
+    .fixed .decided-map-list article{grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:center;gap:4px;padding:0 8px}
+    .fixed .decided-map-list article>div>small:first-child{display:none}
+    .fixed .decided-map-list strong{overflow:hidden;font-size:.8rem;text-overflow:ellipsis;white-space:nowrap}
+    .fixed .decided-map-list b{justify-self:end;font-size:1rem}.fixed .decided-map-list b.muted{display:none}
+  }
+  @media (max-width:679px) and (max-height:679px){.fixed{--fx-gap:4px;--fx-moment:30px;--fx-score:38px;grid-template-rows:auto minmax(0,1fr);padding:6px}.fixed .decided-map-list{display:none}.fixed .live-map{grid-template-rows:var(--fx-score) 33px var(--fx-moment) minmax(0,1fr);padding:4px 6px 6px}.fixed .strip-slot :global(.round-strip){grid-auto-rows:15px;height:33px}.fixed .strip-slot :global(.round-strip button),.fixed .strip-slot :global(.round-strip button.pistol),.fixed .strip-slot :global(.round-strip button.overtime){height:15px}}
 </style>

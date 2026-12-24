@@ -71,5 +71,5 @@
   @media (max-height: 1079px) { .desk .rank button { min-height: 32px; } }
 
   @media (hover: hover) and (pointer: fine) { .rank button:hover { background: var(--surface-2); } }
-  @media (max-width: 680px), (pointer: coarse) { .rank button { min-height: 44px; } }
+  @media (max-width: 760px), (pointer: coarse) { .rank button, .desk .rank button { min-height: 44px; } }
 </style>

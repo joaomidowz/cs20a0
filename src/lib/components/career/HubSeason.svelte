@@ -20,7 +20,8 @@
   /** Tier, formato e local de um campeonato que não é o da vez. */
   export let factsOf: (entry: CalendarEntry) => string[];
   export let onRival: ((orgId: string) => void) | null = null;
-  export let onOpen: (index: number) => void;
+  /** Sem ela, o ano já fechou: dá para ver o resultado de cada um, mas a chave não abre mais. */
+  export let onOpen: ((index: number) => void) | null = null;
   export let modes: ReadonlyArray<{ value: string; label: string }>;
   export let mode: string;
   export let onMode: (value: string) => void;
@@ -62,7 +63,7 @@
           <p><b class="badge place-{place?.key}">{place?.label}</b>{shown.result.benched ? 'Você ficou no banco.' : shown.result.skipped ? 'Você não jogou.' : `${plural(shown.result.seriesWins, 'vitória', 'vitórias')}, ${plural(shown.result.seriesLosses, 'derrota', 'derrotas')}. Seu rating: ${shown.result.rating.toFixed(2)}.`}{#if shown.result.mvp}{' '}{shown.result.mvp.you ? 'Você foi o MVP.' : `MVP ${shown.result.mvp.nick} (${shown.result.mvp.team}).`}{/if}</p>
         {/if}
       </div>
-      <button type="button" class="cx-btn" on:click={() => shown && onOpen(shown.index)}>{shown.result ? 'Ver chave e jogos' : 'Ver detalhes'}</button>
+      {#if onOpen}<button type="button" class="cx-btn" on:click={() => shown && onOpen?.(shown.index)}>{shown.result ? 'Ver chave e jogos' : 'Ver detalhes'}</button>{/if}
       <button type="button" class="cx-btn" on:click={() => (picked = null)}>{entries[current] && !entries[current].result ? 'Voltar ao próximo' : 'Voltar'}</button>
     </div>
   {:else}

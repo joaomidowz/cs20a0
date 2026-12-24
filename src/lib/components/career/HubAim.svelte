@@ -23,7 +23,7 @@
     <p class:cx-good={progress.tone === 'good'}>{progress.line}</p>
   </section>
 {:else if options.length}
-  <section class="aim cx-panel" aria-label="Escolha a sua meta">
+  <section class="aim cx-panel" aria-label="Escolha a sua meta" data-tour="metas">
     <header><h2>Escolha a sua meta</h2><span>vale até o fim do ano</span></header>
     <div class="options">
       {#each options as goal (goal.level)}

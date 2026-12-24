@@ -10,6 +10,8 @@
   export let teamName: string;
   /** Pouca altura: uma linha por meta e as opções atrás de um botão. */
   export let tight = false;
+  /** Celular: as duas lado a lado; tocar abre os detalhes. */
+  export let phone = false;
   export let onPick: (goal: PersonalGoal) => void;
   export let onOpen: () => void;
 
@@ -26,8 +28,19 @@
   const prize = (option: PersonalGoal) => { const reward = goalReward(state, option.level); return `Moral +${reward.morale}, +${reward.fame.toLocaleString('pt-BR')} fãs`; };
 </script>
 
-{#if goal || progress || options.length}
-  <section class="goals cx-panel" class:tight aria-label="Suas metas">
+{#if phone && (goal || progress || options.length)}
+  <section class="pair cx-panel" class:solo={!goal || !(progress || options.length)} aria-label="Suas metas" data-tour="metas">
+    {#if goal}
+      <button type="button" on:click={onOpen}><span>Meta do clube: rating {target}</span><b class={tone}>{warning ? `Prazo: ${warning.left} ${warning.left > 1 ? 'campeonatos' : 'campeonato'}` : average !== null ? `Você tem ${average.toFixed(2)}` : 'Ainda sem jogo'}</b></button>
+    {/if}
+    {#if progress}
+      <button type="button" on:click={onOpen}><span>Sua: {progress.goal.text.charAt(0).toLowerCase()}{progress.goal.text.slice(1)}</span><b class:cx-good={progress.tone === 'good'}>{progress.line}</b></button>
+    {:else if options.length}
+      <button type="button" class="pick" on:click={onOpen}><span>Sua meta do ano</span><b class="cx-good">Escolher</b></button>
+    {/if}
+  </section>
+{:else if goal || progress || options.length}
+  <section class="goals cx-panel" class:tight aria-label="Suas metas" data-tour="metas">
     {#if !tight}<header class="cx-head"><h2 class="cx-title">{options.length ? 'Escolha a sua meta' : 'Suas metas'}</h2><button type="button" class="cx-link" on:click={onOpen}>Detalhes</button></header>{/if}
     {#if goal}
       <div class="row">
@@ -54,6 +67,13 @@
 
 <style>
   .goals { display: grid; align-content: start; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pair.solo { grid-template-columns: minmax(0, 1fr); }
+  .pair button { display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 52px; padding: 8px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .pair button + button { border-left: 1px solid var(--line); }
+  .pair span { overflow: hidden; color: var(--muted); font: 600 13px/1.25 var(--body); text-overflow: ellipsis; white-space: nowrap; }
+  .pair b { display: -webkit-box; overflow: hidden; font: 700 14px/1.25 var(--body); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .pair .pick { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
   .row { display: grid; gap: 2px; padding: 7px 12px; }
   .row + .row, .row + .options { border-top: 1px solid var(--line); }
   p { margin: 0; color: var(--muted); font: 500 13px/1.35 var(--body); }

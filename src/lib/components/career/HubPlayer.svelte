@@ -25,15 +25,20 @@
   export let indicators: Indicator[];
   /** Central em uma tela: a carta ocupa a sobra da coluna, os indicadores ficam só com número, estado e barra. */
   export let desk = false;
+  /** Celular: a carta com as duas portas, o espaço do coach e os 4 números numa linha (tocar explica). */
+  export let phone = false;
   export let onFile: () => void = () => {};
+  let told: string | null = null;
+  $: explained = indicators.find((item) => item.key === told) ?? null;
 </script>
 
-<div class="you" class:desk>
+<div class="you" class:desk class:phone>
+  <div class="card" data-tour="carta">
   <CareerCard {player} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {onOpen} {notice} {onNoticeClose}>
-    {#if desk}
+    {#if desk || phone}
       <div class="doors">
+        <button type="button" class="cx-btn file" title="Contrato, coach, imagem e vida" on:click={onFile}>Ficha completa</button>
         <button type="button" class="cx-btn" title={[phase, ...gains].join(', ')} on:click={onEvolution}>Evolução</button>
-        <button type="button" class="cx-btn" title="Carreira, time, imagem e vida" on:click={onFile}>Ficha completa</button>
       </div>
     {:else}
     <button type="button" class="evo" on:click={onEvolution}>
@@ -42,7 +47,17 @@
     </button>
     {/if}
   </CareerCard>
+  </div>
+  <slot />
 
+  {#if phone}
+    <div class="strip cx-panel" role="group" aria-label="Como você chega no próximo jogo">
+      {#each indicators as item (item.key)}
+        <button type="button" class={item.tone} aria-expanded={told === item.key} on:click={() => (told = told === item.key ? null : item.key)}><span>{item.label}</span><b>{item.value}</b></button>
+      {/each}
+      {#if explained}<p role="status"><b>{explained.label}: {explained.state.toLowerCase()}.</b> {explained.meaning}</p>{/if}
+    </div>
+  {:else}
   <dl class="now cx-panel" aria-label="Como você chega no próximo jogo">
     {#each indicators as item (item.key)}
       <div class="ind {item.tone}" title={desk ? item.meaning : undefined}>
@@ -60,6 +75,7 @@
       </div>
     {/each}
   </dl>
+  {/if}
 </div>
 
 <style>
@@ -90,8 +106,30 @@
 
   /* Central em uma tela: a carta estica até onde a coluna deixar, com os atributos sempre no pé. */
   .you.desk { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
-  .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 0 8px; }
+  .card { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .doors { display: grid; grid-template-columns: 1.5fr minmax(0, 1fr); gap: 6px; padding: 6px 0 8px; }
   .doors .cx-btn { padding: 0 6px; }
+  /* A porta da ficha é a que mais gente não achava: ela leva a cor. */
+  .doors .file { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
+
+  .phone { gap: 8px; }
+  .phone .doors { padding: 2px 0 4px; }
+  .phone :global(.size-hub .foot) { padding: 6px 12px; }
+  .phone :global(.size-hub .face) { gap: 8px 12px; padding: 10px 12px; }
+  .phone :global(.size-hub .ovr) { font-size: 58px; }
+  .phone :global(.size-hub .mono) { display: none; }
+  .phone :global(.size-hub .meta .dot) { margin-right: 4px; }
+  .phone :global(.size-hub .meta .call) { margin-left: 6px; }
+  .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .strip button { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 50px; padding: 7px 2px; border: 0; background: none; color: var(--text); cursor: pointer; }
+  .strip button + button { border-left: 1px solid var(--line); }
+  .strip button[aria-expanded='true'] { background: var(--surface-2); }
+  .strip span { color: var(--muted); font: 600 13px/1.2 var(--body); }
+  .strip b { font: 900 23px/.95 var(--display); font-variant-numeric: tabular-nums; }
+  .strip .good b { color: var(--accent); }
+  .strip .bad b { color: var(--accent-2); }
+  .strip p { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.4 var(--body); }
+  .strip p b { font: 700 14px/1.4 var(--body); }
   .desk :global(.size-hub .face) { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; padding: 14px 14px 10px; }
   .desk :global(.size-hub .id) { align-self: end; }
   .desk :global(.size-hub .ovr) { font-size: 78px; }
@@ -109,14 +147,14 @@
     .desk :global(.size-hub .stat .v) { font-size: 20px; }
     .desk :global(.size-hub .foot) { padding: 4px 10px; }
     .doors { padding: 2px 0; }
-    .doors .cx-btn { min-height: 32px; }
+    .desk .doors .cx-btn { min-height: 32px; }
     .desk .ind { padding: 5px 12px 7px; }
     .desk .ind .val { font-size: 23px; }
   }
   @media (max-height: 899px), (max-width: 1499px) {
     .you.desk { gap: 8px; }
     .desk :global(.size-hub .foot) { padding-inline: 8px; }
-    .doors .cx-btn { padding: 0 2px; font-size: 12px; }
+    .desk .doors .cx-btn { padding: 0 2px; font-size: 12px; }
   }
   /* Notebook: os quatro em duas colunas. */
   @media (max-height: 899px) {

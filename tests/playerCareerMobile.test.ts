@@ -13,12 +13,13 @@ const hub = (name: string) => source(`src/lib/components/career/${name}`);
 const lastPhoneBlock = (text: string) => text.slice(text.lastIndexOf('@media (max-width: 680px) {'), text.lastIndexOf('</style>'));
 
 describe('botão de Títulos (D10)', () => {
-  it('abre a sala de troféus numa aba escolhida: Títulos pelo trilho, Prêmios pelo "Ver Top 20"', () => {
+  it('abre a sala de troféus numa aba escolhida: Títulos pelo trilho, Prêmios pelo Top 20 do fim do ano', () => {
     const page = source(PAGE);
     expect(page).toMatch(/function openTrophies\(tab: RoomTab = 'titulos'\) \{\s*roomTab = tab;/);
     expect(page).not.toContain('on:click={openTrophies}');
     expect(page).not.toContain("roomTab = 'premios'; openTrophies()");
-    expect(page.match(/openTrophies\('premios'\)/g)).toHaveLength(2);
+    // Um lugar só: o quadro "Como foi o ano", nas propostas e na virada.
+    expect(page.match(/openTrophies\('premios'\)/g)).toHaveLength(1);
   });
 
   it('mora na aba Carreira com o número, o que tem na estante e um botão com texto', () => {
@@ -40,18 +41,55 @@ describe('Central do jogador no celular', () => {
     expect(next).toContain('  .dock { display: none; }');
   });
 
-  it('quatro abas no celular, uma parte por vez; no computador elas somem', () => {
+  it('no celular a Central tem cinco abas e o botão de jogar presos embaixo, uma parte por vez', () => {
     const page = source(PAGE);
-    expect(page).toContain('  .hub-nav { display: none; }');
-    for (const view of ['eu', 'time', 'treino', 'ano']) expect(page).toContain(`.floor[data-view='${view}'] :is(`);
-    expect(page).toContain('$: hubTabbed = Boolean(career && !live && !career.pendingOffers);');
+    const dock = hub('HubDock.svelte');
+    for (const view of ['inicio', 'treino', 'time', 'ano', 'mundo']) expect(dock).toContain(`{ key: '${view}', label: `);
+    for (const view of ['inicio', 'treino', 'time', 'ano']) expect(page).toContain(`phoneTab === '${view}'}`);
+    expect(dock).toContain("aria-current={view === tab.key ? 'page' : undefined}");
+    expect(dock).toContain('padding-bottom: env(safe-area-inset-bottom);');
+    expect(page).toContain('{#if !oneScreen && !phoneBar}\n<Navbar');
+    // O pé fica embaixo de janelas e do tutorial.
+    expect(dock).toMatch(/\.dock \{ position: fixed; inset: auto 0 0; z-index: 40;/);
+  });
+
+  it('o coach e a ficha completa ficam à vista, e as dicas dá para desligar', () => {
+    const page = source(PAGE);
+    expect(page).toContain('<HubCoach coach={coachView} kind="row"');
+    expect(hub('HubSquad.svelte')).toContain('<HubCoach {coach} kind="card"');
+    expect(hub('HubPlayer.svelte')).toContain('class="cx-btn file"');
+    expect(page).toMatch(/role="menuitemcheckbox"[^>]*aria-checked=\{help\.tips\}[^>]*on:click=\{toggleTips\}/);
+    expect(page).toContain('tipNow = help.tips && career && coachView');
+  });
+
+  it('o tutorial abre uma vez, na primeira temporada, e pular vale em qualquer passo', () => {
+    const page = source(PAGE);
+    const tour = hub('HubTutorial.svelte');
+    expect(page).toContain('hubOpen && !help.tutorialSeen && !tourOpen && career?.seasonNumber === 1');
+    expect(tour).toContain("{last ? 'Fechar' : 'Pular tutorial'}");
+    expect(tour).toContain("if (event.key === 'Escape')");
+    // Cada passo aponta para um pedaço que existe na tela.
+    const targets = [...page.matchAll(/target: (?:phone \? 'aba-treino' : )?'([a-z]+)', title:/g)].map((match) => match[1]);
+    expect(targets).toEqual(['carta', 'coach', 'treino', 'metas', 'jogar']);
+    const parts = ['HubPlayer', 'HubCoach', 'HubWeek', 'HubGoals', 'HubNext', 'HubDock'].map((name) => hub(`${name}.svelte`)).join('\n');
+    for (const target of targets) expect(parts).toContain(`data-tour="${target}"`);
+  });
+
+  it('fim e começo de temporada usam a mesma moldura: uma tela no computador, abas no celular', () => {
+    const page = source(PAGE);
+    expect(page).toMatch(/\$: desk = Boolean\(viewWidth >= 1240 && viewHeight >= 580 && career\?\.status === 'ACTIVE' && !live && !career\.pendingDraw\?\.length\);/);
+    expect(page).toMatch(/\$: phone = Boolean\([^;]*!live && !career\.pendingDraw\?\.length\);/);
+    expect(page.match(/<HubOffers /g)).toHaveLength(1);
+    expect(page.match(/<HubYear /g)).toHaveLength(1);
+    expect(page).not.toMatch(/season-close|offers-panel|season-summary/);
+    expect(hub('HubYear.svelte')).toContain('contain: size;');
   });
 
   it('no celular cada parceiro é uma linha e a fala abre embaixo dele, sem cobrir a carta', () => {
     const card = source('src/lib/components/CareerCard.svelte');
     const phone = card.slice(card.lastIndexOf('@media (max-width: 600px) {'));
     expect(phone).toContain('.size-lineup .notice { position: relative; inset: auto; grid-column: 1 / -1;');
-    expect(hub('HubSquad.svelte')).toContain('    .five { grid-template-columns: minmax(0, 1fr); gap: 6px; }');
+    expect(hub('HubSquad.svelte')).toContain('    .squad:not(.phone) .five { grid-template-columns: minmax(0, 1fr); gap: 6px; }');
   });
 
   it('o quinteto fica inteiro à vista: 4 colunas no computador, sem faixa rolando de lado', () => {

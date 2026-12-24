@@ -50,7 +50,7 @@
 </span>
 
 <style>
-  .team-badge{display:inline-grid;flex:0 0 auto;place-items:center;width:26px;height:26px;border-radius:3px}
+  .team-badge{display:inline-grid;grid-template:minmax(0,1fr)/minmax(0,1fr);flex:0 0 auto;place-items:center;width:26px;height:26px;border-radius:3px}
   .team-badge.md{width:34px;height:34px}.team-badge.lg{width:44px;height:44px}.team-badge.xl{width:64px;height:64px}
   .team-badge svg{display:block;width:100%;height:100%;object-fit:contain}
   /*

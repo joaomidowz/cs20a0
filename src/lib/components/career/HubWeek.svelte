@@ -2,6 +2,7 @@
   // A semana até o próximo campeonato: treino livre, as 5 cartas da mesa e o treino de mapa. A regra mora em agenda.ts;
   // aqui ficam só as escolhas em andamento (habilidades marcadas, mapa marcado, blocos em prévia).
   import './hub.css';
+  import type { Snippet } from 'svelte';
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
@@ -25,6 +26,13 @@
   export let onMap: (map: MapId) => void;
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
   export let desk = false;
+  /** Celular: uma parte por vez (habilidades, atividades ou mapa), sem rolar três telas. */
+  export let phone = false;
+  /** A dica do pé; null quando as dicas estão desligadas. */
+  export let tip: string | null = null;
+  /** O que a Central põe no pé do painel (a linha do coach no notebook). */
+  export let foot: Snippet | undefined = undefined;
+  let part: 'habilidades' | 'atividades' | 'mapa' = 'habilidades';
 
   let picked: TrainedAttribute[] = [];
   let mapPick: MapId | '' = '';
@@ -71,7 +79,7 @@
   }
 </script>
 
-<section class="week cx-panel" class:desk aria-label="Semana até o próximo campeonato">
+<section class="week cx-panel" class:desk class:phone data-tour="treino" aria-label="Semana até o próximo campeonato">
   <header class="cx-head">
     <h2 class="cx-title">Semana de treino</h2>
     {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
@@ -81,23 +89,34 @@
     </div>
   </header>
 
-  {#if !desk}{@render said()}{/if}
+  {#if !desk && !(phone && !line && !alarm && open)}{@render said()}{/if}
 
-  {#if outlook && !desk}<div class="climb">{@render growth()}</div>{/if}
 
+  {#if phone}
+    <div class="parts" role="group" aria-label="O que treinar">
+      <button type="button" aria-pressed={part === 'habilidades'} on:click={() => (part = 'habilidades')}>Habilidades</button>
+      <button type="button" aria-pressed={part === 'atividades'} on:click={() => (part = 'atividades')}>Atividades</button>
+      <button type="button" aria-pressed={part === 'mapa'} on:click={() => (part = 'mapa')}>Mapa</button>
+    </div>
+  {/if}
+
+  {#if outlook && !desk && (!phone || part === 'habilidades')}<div class="climb">{@render growth()}</div>{/if}
+  {#if !phone || part === 'habilidades'}
   <div class="free">
     <div class="free-head"><b>Treino livre</b><span>{desk && tips.length ? `Coach indica ${tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}` : `${FREE_TRAINING_COST} blocos, até 4`}</span></div>
     <div class="skills" role="group" aria-label="Habilidades para treinar">
       {#each TRAINABLE as attribute}
         <button type="button" aria-pressed={picked.includes(attribute)} class:on={picked.includes(attribute)} class:tip={tips.includes(attribute)} disabled={!open} on:click={() => toggle(attribute)} title={tips.includes(attribute) ? 'O coach indicou treinar' : undefined}>
-          <span>{attribute === 'consistency' ? 'Consist.' : ATTR_LABEL[attribute]}</span>
+          <span>{attribute === 'consistency' && !phone ? 'Consist.' : ATTR_LABEL[attribute]}{#if phone && tips.includes(attribute)}<small>o coach pediu</small>{/if}</span>
           {#if split[attribute]}<b>+{split[attribute]}</b>{/if}
         </button>
       {/each}
     </div>
-    <button type="button" class="cx-btn go" disabled={!open || freeDone || left < FREE_TRAINING_COST || !picked.length} on:click={train} on:mouseenter={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:blur={() => (preview = 0)} title={`Ocupa ${FREE_TRAINING_COST} blocos${diminishOf(career, 'treino') < 1 ? `. Muito treino seguido: rende ${Math.round(diminishOf(career, 'treino') * 100)}%` : ''}`}>{freeDone ? 'Treino feito' : picked.length ? `Treinar (${picked.length})` : 'Treinar'}</button>
+    <button type="button" class="cx-btn go" disabled={!open || freeDone || left < FREE_TRAINING_COST || !picked.length} on:click={train} on:mouseenter={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:blur={() => (preview = 0)} title={`Ocupa ${FREE_TRAINING_COST} blocos${diminishOf(career, 'treino') < 1 ? `. Muito treino seguido: rende ${Math.round(diminishOf(career, 'treino') * 100)}%` : ''}`}>{phone && open && !freeDone && !picked.length ? 'Escolha até 4 para treinar' : freeDone ? 'Treino feito' : picked.length ? `Treinar (${picked.length})` : 'Treinar'}</button>
   </div>
 
+  {/if}
+  {#if !phone || part === 'atividades'}
   <div class="acts">
   {#if desk}<div class="lab"><b>Atividades</b><span>Cada quadrado é 1 bloco</span></div>{/if}
   <div class="cards">
@@ -118,9 +137,11 @@
 
   </div>
 
+  {/if}
+  {#if !phone || part === 'mapa'}
   {#if notice && !desk}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
   <div class="maps">
-    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana, não gasta bloco</span></div>{/if}
+    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana<i>, não gasta bloco</i></span></div>{/if}
     <div class="map-grid" style={`--maps: ${maps.length}`} role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
       {#each maps as map, index (map.mapId)}
         <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map" class:on={mapPick === map.mapId} class:top={index < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!mapOpen} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${index < 3 ? ', um dos seus 3 picks' : ''}`}>
@@ -131,9 +152,12 @@
     </div>
     <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
   </div>
+  {/if}
 
   {#if desk && notice}<p title={`${notice.title} ${notice.detail}`} class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
-  {#if coachLine}<p class="coach"><b>Coach:</b> {coachLine}</p>{:else if tips.length && !desk}<p class="coach"><b>Coach indicou:</b> {tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}</p>{/if}
+  {#if coachLine}<p class="coach"><b>Coach:</b> {coachLine}</p>{:else if tips.length && !desk && !phone}<p class="coach"><b>Coach indicou:</b> {tips.map((skill) => ATTR_LABEL[skill]).join(' e ')}</p>{/if}
+  {#if tip}<p class="tip"><b>Dica</b> {tip}</p>{/if}
+  {@render foot?.()}
 </section>
 
 {#snippet said()}
@@ -222,7 +246,32 @@
   .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }
   .coach b { color: var(--accent-2); }
 
+  .tip { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.4 var(--body); }
+  .tip b { margin-right: 4px; color: var(--accent); }
+
   .acts { display: contents; }
+
+  /* Celular: a parte escolhida ocupa a tela; alvo grande, uma decisão por vez. */
+  .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .phone .message { padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .parts button { min-height: 46px; padding: 0 4px; border: 0; background: none; color: var(--muted); font: 800 18px/1 var(--display); text-transform: uppercase; cursor: pointer; }
+  .parts button[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--accent); color: var(--text); }
+  .phone .free { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
+  .phone .free-head { display: none; }
+  .phone .skills { grid-row: auto; gap: 8px; }
+  .phone .skills button { justify-content: center; min-height: clamp(52px, 8.4dvh, 72px); font-size: 16px; }
+  .phone .skills button.tip::after { display: none; }
+  .phone .skills button span { overflow: visible; text-align: center; white-space: normal; }
+  .phone .skills small { display: block; margin-top: 2px; color: var(--accent); font: 700 13px/1.2 var(--body); }
+  .phone .go { min-height: 50px; border-color: var(--accent); font-size: 16px; }
+  .phone .go:disabled { border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
+  .phone .cards { padding: 10px; }
+  .phone .wcard { gap: 5px; padding: 10px 12px; }
+  .phone .map-news { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+  .phone .maps { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .phone .map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .phone .map { min-height: 56px; }
+  .phone .map b { font-size: 18px; }
 
   /* Central em uma tela. */
   .week.desk { grid-template-rows: auto auto minmax(0, 1fr) auto; }
@@ -238,6 +287,7 @@
   .desk .maps { padding-bottom: 10px; }
   .desk .free-head { display: grid; align-content: start; gap: 4px; }
   .lab { display: grid; align-content: start; gap: 4px; }
+  .lab i { font-style: normal; }
   .lab b { font: 800 17px/1 var(--display); text-transform: uppercase; }
   .lab span, .desk .free-head span { color: var(--muted); font: 500 12px/1.3 var(--body); white-space: normal; }
   .desk .skills { grid-column: auto; grid-row: auto; grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -295,6 +345,17 @@
     .desk .acts { padding-block: 8px; }
     .desk .skills button { min-height: 36px; }
     .desk .map-news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
+  /* Janela bem baixa: a semana mais cheia (aviso de mapa, carta de quatro ganhos e a fala do coach) ainda cabe. */
+  @media (max-height: 699px) {
+    .desk .lab i { display: none; }
+    .desk .map { min-height: 42px; gap: 2px 6px; padding: 4px 6px; }
+    .desk .wcard { gap: 3px; padding: 6px 8px; }
+    .desk .wcard .chips { gap: 0 8px; }
+    .desk .acts { padding-block: 6px; }
+    .desk .maps { padding-bottom: 6px; }
+    .desk .map-news { padding-block: 2px; }
   }
 
   @media (hover: hover) and (pointer: fine) {

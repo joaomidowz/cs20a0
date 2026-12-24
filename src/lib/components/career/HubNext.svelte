@@ -57,7 +57,7 @@
   {#if trophy}<span class="trophy" aria-hidden="true" style={`--sheet: url('/career/trophies/${trophy.art}.webp'); --fh: ${trophy.height}`}></span>{/if}
 
   <slot name="side" />
-  <div class="act" bind:this={button}>
+  <div class="act" data-tour="jogar" bind:this={button}>
     {#if warn}<p class="warn">{warn}</p>{/if}
     {#if cta}<button type="button" class="cx-cta main" disabled={cta.disabled} on:click={cta.run}>{cta.label}</button>{/if}
     {#if alt}<button type="button" class="cx-btn" on:click={alt.run}>{alt.label}</button>{/if}
@@ -128,6 +128,15 @@
     .next.desk .trophy { --w: 42px; max-height: 68px; }
     .next.desk .act .main { min-height: 44px; padding-inline: 20px; font-size: 21px; }
     .next.desk .act .cx-btn { min-height: 24px; }
+  }
+
+  /* Janela bem baixa: cada assunto numa linha só, para a faixa não crescer em cima do resto. */
+  @media (max-height: 699px) {
+    .next.desk .copy { row-gap: 3px; }
+    .next.desk .facts { height: 18px; overflow: hidden; }
+    .next.desk .strength { flex: 1 0 100%; min-width: 0; }
+    .next.desk .strength > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .next.desk .bars { display: none; }
   }
 
   @media (hover: hover) and (pointer: fine) {

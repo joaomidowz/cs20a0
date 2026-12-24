@@ -22,6 +22,8 @@
   export let onOpen: (index: number) => void;
   /** Quantas linhas aparecem antes do "Ver a temporada toda". */
   export let size = 7;
+  /** O que a escolha de ritmo faz, em uma frase. */
+  export let paceNote = '';
 
   let all = false;
   $: slice = all ? { from: 0, to: entries.length } : calendarWindow(entries.length, current, size);
@@ -49,7 +51,7 @@
     <button type="button" class="cx-link more" aria-expanded={all} on:click={() => (all = !all)}>{all ? 'Mostrar só em volta do próximo' : `Ver a temporada toda (${entries.length})`}</button>
   {/if}
   <div class="pace">
-    <span id="pace-label">Como jogar a temporada</span>
+    <span id="pace-label">Como jogar a temporada{#if paceNote}<b>{paceNote}</b>{/if}</span>
     <div role="group" aria-labelledby="pace-label">
       {#each modes as option (option.value)}<button type="button" aria-pressed={mode === option.value} on:click={() => onMode(option.value)}>{option.label}</button>{/each}
     </div>
@@ -81,6 +83,7 @@
 
   .pace { display: grid; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
   .pace > span { color: var(--muted); font: 600 13px/1.3 var(--body); }
+  .pace > span b { display: block; margin-top: 2px; color: var(--text); font: 600 14px/1.35 var(--body); }
   .pace > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); }
   .pace button { min-height: 36px; padding: 0 4px; border: 0; background: var(--surface-2); color: var(--muted); font: 700 13px/1.15 var(--body); cursor: pointer; }
   .pace button + button { border-left: 1px solid var(--line); }

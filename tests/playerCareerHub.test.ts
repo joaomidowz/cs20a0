@@ -167,11 +167,12 @@ describe('a Central em uma tela', () => {
     expect(shortEvent('Circuito amador da lan house · Etapa 1 2026')).toBe('Etapa 1');
   });
 
-  it('só vale no computador e entre campeonatos; o resto da página continua como era', () => {
+  it('vale no computador em toda fase fora do jogo: semana, propostas e virada do ano', () => {
     const page = readFileSync('src/routes/player-career/+page.svelte', 'utf8');
-    expect(page).toContain("viewWidth >= 1240 && viewHeight >= 580 && career?.status === 'ACTIVE' && career.calendar && !live && !career.pendingOffers");
+    expect(page).toContain("viewWidth >= 1240 && viewHeight >= 580 && career?.status === 'ACTIVE' && !live && !career.pendingDraw?.length");
     // A barra do site some só nela, e o que morava nela (idioma, tema, histórico) vai para o menu.
-    expect(page).toMatch(/\{#if !desk\}\s*<Navbar/);
+    expect(page).toMatch(/\{#if !oneScreen[^}]*\}\s*<Navbar/);
+    expect(page).toContain('$: oneScreen = desk || liveDesk;');
     for (const part of ['<span>Idioma</span>', "'Usar tema claro'", 'href="/changelog"']) expect(page).toContain(part);
     // A ficha e as metas por extenso continuam a um clique.
     expect(page).toContain('onFile={() => (fileOpen = true)}');
