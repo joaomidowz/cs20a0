@@ -1356,7 +1356,7 @@
     document.body.classList.remove('modal-open');
     try { if (career) localStorage.setItem(`${STORAGE_KEY}:retro:${career.seed}`, '1'); } catch { /* sem armazenamento: abre de novo na próxima */ }
   }
-  $: seasonSpan = career?.history.length ? `${career.history[0].year}–${career.history.at(-1)!.year}` : career ? `${career.year}` : '';
+  $: seasonSpan = career && career.history.length > 1 ? `${career.history[0].year}–${career.history.at(-1)!.year}` : career ? `${career.history[0]?.year ?? career.year}` : '';
   $: trajectory = career ? trajectoryOf(career) : [];
   $: overallCurve = career ? curveOf(career) : null;
   $: namedTitles = career?.history.flatMap((log) => log.tournaments.filter((entry) => entry.placement === 'Campeão').map((entry) => `${entry.name}${entry.tier ? ` (${TIER_LABEL[entry.tier]})` : ''}${entry.mvp?.you ? ' · MVP' : ''}`)) ?? [];
@@ -2983,7 +2983,7 @@
     font-family: var(--body);
   }
   /* No claro, os três tons do jogo um passo mais escuros: texto pequeno passa de 4,5:1 também em cima de --surface-2. */
-  :global(:root[data-theme='light']) .page { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --danger: #b4231c; --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1f63b8; --t: #8a5a00; }
+  :global(:root[data-theme='light']) .page { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --danger: #b4231c; --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1b59a8; --t: #7d5200; }
   .page :global(button) { border-radius: 0; }
   .display { margin: 0; font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .9; }
   .eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 12px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; }
@@ -3047,7 +3047,7 @@
   .card .with { align-self: start; }
   .card .num { align-self: end; padding-top: 10px; border-top: 1px solid var(--line); }
   .card-cta { display: grid; place-items: center; min-height: 48px; background: var(--accent); color: #0c0f04; font: 900 19px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
-  :global(:root[data-theme='light']) .card-cta { color: #fff; }
+  :global(:root[data-theme='light']) .card-cta, :global(:root[data-theme='light']) .cta { color: #fff; }
   .card.lan { border-style: dashed; }
   .card.lan .card-cta { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 55%, var(--line)); color: var(--text); }
   .deal { animation: deal-in 280ms cubic-bezier(.23, 1, .32, 1) backwards; animation-delay: var(--deal, 0ms); }
@@ -3352,9 +3352,10 @@
   .step-won .step-state { color: var(--accent); }
   .step-lost { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
   .step-lost .step-state { color: var(--danger); }
-  .step-live { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .step-live { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent); }
   .step-live .step-stage, .step-live .step-state { color: var(--accent); }
-  .step-out, .step-next { opacity: .6; }
+  .step-out, .step-next { border-style: dashed; background: transparent; }
+  .step-out .step-opp, .step-next .step-opp { color: var(--muted); }
   .clutch-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
   .note-btn { justify-self: start; margin-top: 6px; min-height: 36px; }
   .retire-offer { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }

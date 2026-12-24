@@ -136,7 +136,7 @@
     {#key slide.key}
       <section class="slide" aria-live="polite">
         {#if slide.kind === 'intro'}
-          <p class="wr-eyebrow s1">{retro.from}–{retro.to} · {retro.seasons} temporadas</p>
+          <p class="wr-eyebrow s1">{retro.from === retro.to ? retro.from : `${retro.from}–${retro.to}`} · {retro.seasons} {retro.seasons === 1 ? 'temporada' : 'temporadas'}</p>
           <h1 class="giant nick s2">{retro.nick}</h1>
           {#if retro.line}<p class="lede s3">“{retro.line}”</p>{/if}
           <p class="hint s4">Toque para avançar (na esquerda, volta). Setas e espaço também funcionam.</p>
@@ -146,7 +146,7 @@
           <div class="team-line s3"><TeamBadge id={retro.first.orgId} name={retro.first.orgName} size="lg" /><span>Aos <b>{retro.startAge} anos</b>, na <b>{retro.first.orgName}</b>, {teamTierLabel(retro.first.level)}.</span></div>
         {:else if slide.kind === 'climb'}
           <p class="wr-eyebrow s1">A subida</p>
-          <h2 class="title s2">{retro.eras.length} times, {retro.seasons} temporadas</h2>
+          <h2 class="title s2">{retro.eras.length} {retro.eras.length === 1 ? 'time' : 'times'}, {retro.seasons} {retro.seasons === 1 ? 'temporada' : 'temporadas'}</h2>
           <ol class="stairs">
             {#each retro.eras.slice(0, 8) as era, i (era.orgId + era.from)}
               <li class:top={era.level <= 1} style={`--i:${i}`}>
