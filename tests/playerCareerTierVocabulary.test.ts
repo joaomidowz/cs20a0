@@ -14,7 +14,7 @@ const INTERNAL_KEYS = new Set(["'Tier 2 do jogo (topo regional)'"]);
 const stripComments = (source: string) => source.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 const literals = (source: string) => source.match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? [];
 const careerTs = readdirSync(new URL('src/lib/game/playerCareer/', root)).filter((file) => file.endsWith('.ts')).map((file) => `src/lib/game/playerCareer/${file}`);
-const careerSvelte = ['src/routes/player-career/+page.svelte', ...readdirSync(new URL('src/lib/components/', root)).filter((file) => /^Career.*\.svelte$/.test(file)).map((file) => `src/lib/components/${file}`)];
+const careerSvelte = ['src/routes/player-career/+page.svelte', ...readdirSync(new URL('src/lib/components/', root)).filter((file) => /^Career.*\.svelte$/.test(file)).map((file) => `src/lib/components/${file}`), ...readdirSync(new URL('src/lib/components/career/', root)).map((file) => `src/lib/components/career/${file}`)];
 
 describe('régua única de tiers (D5)', () => {
   it('os rótulos de time e de campeonato são letras', () => {

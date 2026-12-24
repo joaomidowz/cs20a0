@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const PAGE = 'src/routes/player-career/+page.svelte';
+/** As peças da Central do jogador (o hub entre campeonatos mora nelas; a página só monta os dados). */
+const hub = (name: string) => source(`src/lib/components/career/${name}`);
 /** O último bloco de celular do <style> da página: vem depois das regras base, então é ele que vale no celular. */
 const lastPhoneBlock = (text: string) => text.slice(text.lastIndexOf('@media (max-width: 680px) {'), text.lastIndexOf('</style>'));
 
@@ -19,39 +21,64 @@ describe('botão de Títulos (D10)', () => {
     expect(page.match(/openTrophies\('premios'\)/g)).toHaveLength(2);
   });
 
-  it('é um botão de verdade: troféu em SVG, nome acessível com o número e a célula inteira de 44px', () => {
+  it('mora na aba Carreira com o número, o que tem na estante e um botão com texto', () => {
     const page = source(PAGE);
-    expect(page).toContain('<svg class="trophy-ico"');
-    expect(page).toMatch(/aria-label=\{`Títulos: \$\{trophies\.total\}/);
-    expect(page).toContain('abrir sala de troféus`}');
-    expect(page).toContain('.facts .trophy-fact { position: relative; min-height: 44px;');
-    expect(page).toContain(".trophy-btn::after { content: ''; position: absolute; inset: 0; }");
-    expect(page).not.toContain('border-bottom: 1px dashed var(--line); }');
+    expect(page).toContain("key: 'titulos', label: 'Títulos', value: String(shelfNow.total)");
+    expect(page).toContain("action: { label: 'Abrir sala de troféus', run: () => openTrophies() }");
+    expect(hub('HubTabs.svelte')).toContain('<button type="button" class="cx-link" on:click={row.action.run}>{row.action.label}</button>');
   });
 });
 
-describe('hub sem corte no celular', () => {
-  it('a linha do último campeonato quebra e o texto encolhe', () => {
+describe('Central do jogador no celular', () => {
+  it('o próximo passo vem antes de tudo e tem um botão só; fora da tela, ele aparece preso embaixo', () => {
     const page = source(PAGE);
-    expect(page).toContain('.report { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; padding-left: 18px; border-left: 1px solid var(--line); }');
-    expect(page).toContain('.report-copy { display: grid; gap: 4px; min-width: 0; }');
-    expect(lastPhoneBlock(page)).toContain('.report-copy { flex: 1 1 160px; }');
-    expect(lastPhoneBlock(page)).toContain('.report-copy .label { max-width: 100%; }');
+    expect(page.indexOf('<HubNext {...top}')).toBeLessThan(page.indexOf('{@render you()}'));
+    const next = hub('HubNext.svelte');
+    expect(next.match(/class="cx-cta main"/g)).toHaveLength(1);
+    expect(next).toContain('docked = !entry.isIntersecting && entry.boundingClientRect.top < 0;');
+    expect(next).toContain('{#if dock && docked && cta && !cta.disabled}');
+    expect(next).toContain('  .dock { display: none; }');
   });
 
-  it('os botões do elenco quebram linha e a faixa do elenco sangra só até a borda do palco', () => {
-    const page = source(PAGE);
-    expect(lastPhoneBlock(page)).toContain('.squad-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }');
-    expect(lastPhoneBlock(page)).toContain('.squad-actions .bench-btn { flex: 1 1 100%; white-space: normal; }');
-    expect(page).toContain('.squad-strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 128px; gap: 6px; margin-inline: -10px; padding: 0 10px 8px; scroll-padding-inline: 10px; }');
+  it('o quinteto fica inteiro à vista: 4 colunas em qualquer largura, sem faixa rolando de lado', () => {
+    const squad = hub('HubSquad.svelte');
+    expect(squad).toContain('.five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));');
+    expect(squad).not.toMatch(/overflow-x|scroll-snap/);
+    expect(source('src/lib/components/CareerCard.svelte')).toContain('@container (max-width: 135px) {');
+  });
+
+  it('alvos de 44px no toque em toda a Central', () => {
+    expect(hub('hub.css')).toMatch(/@media \(max-width: 680px\), \(pointer: coarse\) \{\s*\.cx-btn, \.cx-link \{ min-height: 44px; \}/);
+    expect(hub('HubWeek.svelte')).toMatch(/@media \(max-width: 680px\), \(pointer: coarse\) \{\s*\.skills button, \.map \{ min-height: 44px; \}/);
+    expect(hub('HubCalendar.svelte')).toMatch(/@media \(max-width: 680px\), \(pointer: coarse\) \{ \.pace button \{ min-height: 44px; \} \}/);
+    expect(hub('HubTabs.svelte')).toContain('.tabs button { min-width: 0; min-height: 44px;');
+  });
+
+  it('as abas são abas de verdade: papéis, painel ligado e setas do teclado', () => {
+    const tabs = hub('HubTabs.svelte');
+    for (const part of ['role="tablist"', 'role="tab"', 'role="tabpanel"', 'aria-selected={tab === item.key}', 'tabindex={tab === item.key ? 0 : -1}', "event.key === 'ArrowRight'", "event.key === 'Home'"]) expect(tabs).toContain(part);
+  });
+
+  it('a linha do último campeonato quebra e o texto encolhe', () => {
+    const report = hub('HubReport.svelte');
+    expect(report).toContain('.report { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0;');
+    expect(report).toContain('p { display: flex; flex: 1 1 200px; flex-wrap: wrap;');
+  });
+
+  it('os rótulos com til e acento não são cortados: nenhum rótulo da Central esconde a altura da linha', () => {
+    for (const name of ['HubPlayer.svelte', 'HubTabs.svelte']) {
+      const labels = hub(name).match(/^\s*\.(?:ind|rows|guide) dt \{[^}]*\}/gm) ?? [];
+      expect(labels.length).toBeGreaterThan(0);
+      for (const rule of labels) expect(rule).not.toContain('overflow: hidden');
+    }
   });
 });
 
 describe('ao vivo sem corte no celular', () => {
   it('a faixa ao vivo quebra linha e o chip do rival encolhe com reticências', () => {
     const block = lastPhoneBlock(source(PAGE));
-    expect(block).toContain('.live-strip { flex-wrap: wrap; gap: 8px 10px; }');
-    expect(block).toContain('.live-strip strong { flex: 1 1 140px; }');
+    expect(block).toContain('.live-strip { flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding-block: 6px 12px; }');
+    expect(block).toContain('.live-strip strong { flex: 1 0 100%; order: 1; }');
     expect(block).toContain('.rival-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }');
   });
 
@@ -79,7 +106,9 @@ describe('sala de troféus e tabela de temporadas no celular', () => {
 describe('nick longo, modais e grades em 320px', () => {
   it('nick longo quebra no sorteio e na aposentadoria; o título do confirmar cabe', () => {
     const page = source(PAGE);
-    expect(page).toContain('.intro h1 { font-size: clamp(48px, 9vw, 96px); margin-bottom: 6px; overflow-wrap: anywhere; }');
+    expect(page).toMatch(/\.intro h1 \{[^}]*overflow-wrap: anywhere; \}/);
+    // O sorteio usa o topo da Central: o nick entra no título dele.
+    expect(hub('HubNext.svelte')).toMatch(/\.title \{[^}]*overflow-wrap: anywhere; \}/);
     expect(page).toContain('.retired-head { min-width: 0; }');
     expect(page).toContain('.retired-head h1 { font-size: clamp(64px, 12vw, 140px); line-height: .8; overflow-wrap: anywhere; }');
     expect(page).toContain('.modal.confirm h2 { font-size: 36px; overflow-wrap: anywhere; }');
@@ -88,7 +117,8 @@ describe('nick longo, modais e grades em 320px', () => {
 
   it('grades com coluna mínima nunca passam da largura da tela', () => {
     const page = source(PAGE);
-    for (const column of ['minmax(min(260px, 100%), 1fr)', 'minmax(min(220px, 100%), 1fr)', 'minmax(min(210px, 100%), 1fr)']) expect(page).toContain(column);
+    for (const column of ['minmax(min(220px, 100%), 1fr)', 'minmax(min(210px, 100%), 1fr)', 'minmax(min(100%, 210px), 1fr)']) expect(page).toContain(column);
+    expect(hub('HubTabs.svelte')).toContain('minmax(min(100%, 200px), 1fr)');
     expect(page).not.toMatch(/minmax\((?:260|220|210)px, 1fr\)/);
   });
 
@@ -153,27 +183,22 @@ describe('round decisivo cabe na tela do celular', () => {
   });
 });
 
-describe('semana cabe na tela do celular', () => {
-  it('cartas em 2 colunas mais baixas: efeitos numa linha, contato com reticências e a carta que sobra na linha inteira', () => {
-    const block = lastPhoneBlock(source(PAGE));
-    expect(block).toContain('.week-cards { gap: 4px; }');
-    expect(block).toContain('.week-cards .wcard { gap: 3px; padding: 5px 6px; }');
-    expect(block).toContain('.week-cards .wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }');
-    expect(block).toContain('.wcard b { font-size: 12.5px; line-height: 1.05; }');
-    expect(block).toContain('.wcontact { font-size: 10.5px; white-space: nowrap; }');
-    expect(block).toContain('.wchips i { padding: 1px 3px; font-size: 9.5px; letter-spacing: -.01em; }');
-  });
-
-  it('cabeçalho e treino livre mais compactos, sem botão de toque abaixo de 34px', () => {
-    const block = lastPhoneBlock(source(PAGE));
-    expect(block).toContain('.week .section-head .label { font-size: 9.5px; letter-spacing: .06em; }');
-    expect(block).toContain('.week .train-line { flex: 1 1 100%; font-size: 11.5px; line-height: 1.3; }');
-    expect(block).toContain('.free-train { gap: 5px 8px; padding: 6px; }');
-    expect(block).toContain('.skills-pick button { min-height: 34px; }');
-    expect(block).toContain('.ft-actions .secondary-btn { min-width: 104px; min-height: 34px; }');
+describe('semana de treino no celular', () => {
+  it('cartas em 2 colunas, contato com reticências e a carta que sobra na linha inteira', () => {
+    const week = hub('HubWeek.svelte');
+    const block = week.slice(week.lastIndexOf('@media (max-width: 680px) {'));
+    expect(block).toContain('.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }');
+    expect(block).toContain('.wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }');
+    expect(block).toContain('.contact { white-space: nowrap; }');
   });
 
   it('o contato inteiro continua no title da carta', () => {
-    expect(source(PAGE)).toContain("${contact ? ` Com ${contact.nick} (${contact.org}).` : ''}");
+    expect(hub('HubWeek.svelte')).toContain("${contact ? ` Com ${contact.nick} (${contact.org}).` : ''}");
+  });
+
+  it('nenhum texto da Central abaixo de 11px', () => {
+    for (const name of ['HubNext.svelte', 'HubReport.svelte', 'HubPlayer.svelte', 'HubSquad.svelte', 'HubWeek.svelte', 'HubTabs.svelte', 'HubCalendar.svelte', 'HubRanking.svelte', 'HubNews.svelte', 'hub.css']) {
+      for (const [, size] of hub(name).matchAll(/font(?:-size)?:[^;}]*?([\d.]+)px/g)) expect(Number(size), name).toBeGreaterThanOrEqual(11);
+    }
   });
 });

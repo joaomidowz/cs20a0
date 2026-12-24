@@ -3,7 +3,7 @@
   // (modo controlado: o motor anda round a round e o feed/strip/placar são os componentes de sempre); no round
   // decisivo do mapa a simulação PARA e a decisão é sua — situação da matriz da sua função (decisions.ts),
   // 3 alternativas, edge na probabilidade e o RNG do motor decide o round. Estado local, sem servidor.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import '../../app.css';
   import Navbar from '$lib/components/Navbar.svelte';
   import { game } from '$lib/game/store';
@@ -19,9 +19,19 @@
   import CareerHltvTop from '$lib/components/CareerHltvTop.svelte';
   import CareerWorld from '$lib/components/CareerWorld.svelte';
   import CareerHonors from '$lib/components/CareerHonors.svelte';
+  import HubCalendar from '$lib/components/career/HubCalendar.svelte';
+  import HubNext from '$lib/components/career/HubNext.svelte';
+  import HubPlayer from '$lib/components/career/HubPlayer.svelte';
+  import HubRanking from '$lib/components/career/HubRanking.svelte';
+  import HubReport from '$lib/components/career/HubReport.svelte';
+  import HubNews from '$lib/components/career/HubNews.svelte';
+  import HubSquad from '$lib/components/career/HubSquad.svelte';
+  import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
+  import HubWeek from '$lib/components/career/HubWeek.svelte';
+  import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
-  import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, ROLE_SKILLS, TRAINABLE, TIRED_AT, actionChips, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, applyAgenda, applyCustomTraining, coachTalk, coachTalksLeft, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { Player, PlayerRunStats } from '$lib/game/types';
   import type { CampaignMajorState } from '$lib/game/campaign-major';
   import type { LiveSeriesState } from '$lib/game/online/live-series';
@@ -43,7 +53,7 @@
   } from '$lib/game/playerCareer/engine';
   import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, careerMapPool, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, roundContextOf, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
-  import { TRAIN_CAP, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, trainingWindowOf, type SquadMate } from '$lib/game/playerCareer/squad';
+  import { TRAIN_CAP, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, celebrateResult, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
   import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
@@ -56,6 +66,7 @@
   import { orgLogoFor } from '$lib/game/visuals/licensed';
   import CareerEventStars from '$lib/components/CareerEventStars.svelte';
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
+  import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { circuitReady } from '$lib/game/playerCareer/circuit';
   import { applyQualifierResult, entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
   import { freezeRanking, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
@@ -191,9 +202,6 @@
   /** Ação destrutiva esperando confirmação (apagar a carreira, pendurar o mouse). */
   let confirming: { title: string; body: string; confirmLabel: string; danger: boolean; run: () => void } | null = null;
   let lastTalk: { mateId: string; line: string; delta: number } | null = null;
-  /** Treino livre: as habilidades marcadas (até 4). */
-  let pickedSkills: TrainedAttribute[] = [];
-  let mapPick: MapId | '' = '';
   let sheetStageTab: string | null = null;
   /** Id da org pelo nome (para o escudo certo nas listas que guardam só o nome). */
   const orgIdByName = (name: string) => sceneOrgs.find((org) => org.name === name)?.id ?? name;
@@ -211,6 +219,14 @@
     if (noticeTimer) clearTimeout(noticeTimer);
     cardNotice = null;
   }
+  // Criação: as opções na ordem das regras e o país em português (o save guarda o nome da coleta).
+  const ARCHETYPE_KEYS = Object.keys(ARCHETYPES) as PlayerArchetype[];
+  const ROLE_KEYS = Object.keys(ROLE_META) as PlayerRole[];
+  const COUNTRY_OPTIONS = sceneCountries.map((value) => ({ value, label: countryPt(value) })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+  const entryAgeLabel = (key: PlayerArchetype) => {
+    const [from, to] = ARCHETYPES[key].entryAge;
+    return from === to ? `entra aos ${from}` : `entra aos ${from} a ${to}`;
+  };
   const ROLE_CHOICES: PlayerRole[] = ['igl', 'awper', 'entry', 'lurker', 'support'];
   function roleChance(state: PlayerCareerState, role: PlayerRole): number {
     const me = myPlayerOf(state);
@@ -439,13 +455,6 @@
   function playFromSheet(index: number) {
     closeEventSheet();
     begin(index, 'live');
-  }
-
-  /** "Circuito GC/CCT — Etapa 3" → circuito numa linha, etapa na outra. */
-  function eventParts(name: string) {
-    // Nomes novos usam " · "; saves antigos ainda têm o travessão.
-    const [circuit, ...rest] = name.split(/ · | — /);
-    return { circuit, stage: rest.join(' · ') || '' };
   }
 
   function openStats() {
@@ -731,24 +740,17 @@
     target?.focus();
   }
 
-  function toggleSkill(attribute: TrainedAttribute) {
-    pickedSkills = pickedSkills.includes(attribute)
-      ? pickedSkills.filter((picked) => picked !== attribute)
-      : pickedSkills.length >= 4 ? pickedSkills : [...pickedSkills, attribute];
-  }
-
-  function trainFree() {
+  function trainFree(skills: TrainedAttribute[]) {
     if (!career) return;
-    const result = applyCustomTraining(career, pickedSkills);
+    const result = applyCustomTraining(career, skills);
     career = result.state;
     weekLine = result.line;
     weekChips = result.chips;
-    pickedSkills = [];
   }
 
-  function doTrainMap() {
-    if (!career || !mapPick) return;
-    const result = trainMap(career, mapPick);
+  function doTrainMap(map: MapId) {
+    if (!career) return;
+    const result = trainMap(career, map);
     career = result.state;
     weekLine = result.line;
     weekChips = [];
@@ -1078,7 +1080,6 @@
     weekLine = null;
     weekChips = [];
     coachLine = null;
-    pickedSkills = [];
     lastTalk = null;
     if (recorded.calendar?.every((entry) => entry.status === 'PLAYED')) {
       closeSeason(recorded);
@@ -1100,6 +1101,8 @@
       // Nada esperando resposta: pode vir um dilema da semana (conflito real, no máximo 3 por temporada).
       if (!result.benched) career = rollDilemma(career, index + 1);
     }
+    // O resultado e o próximo passo ficam no topo da Central: volta para lá em vez de cair no meio da página.
+    void tick().then(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   }
 
   function closeEvent() {
@@ -1224,6 +1227,16 @@
     return { line: points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' '), peak, values };
   }
 
+  /** Tela larga: o calendário da temporada cabe inteiro na coluna da direita. */
+  let wide = false;
+  onMount(() => {
+    const query = window.matchMedia('(min-width: 1240px)');
+    const read = () => (wide = query.matches);
+    read();
+    query.addEventListener('change', read);
+    return () => query.removeEventListener('change', read);
+  });
+
   $: currentEntry = career?.calendar?.find((entry) => entry.status === 'UPCOMING') ?? null;
   /** Fase do time e estudo dos rivais para o próximo campeonato (o do save, se ele já começou). */
   $: arcNow = career && currentEntry
@@ -1262,13 +1275,7 @@
   $: sceneMarket = career && !career.calendar && career.seasonNumber > 1 ? sceneMarketOf(career) : [];
   $: sceneRetired = career && !career.calendar && career.seasonNumber > 1 ? headlineRetirements(career.seed, career.seasonNumber, 3) : [];
   $: sceneProspects = career && !career.calendar && career.seasonNumber > 1 ? risingProspects(career.seed, career.seasonNumber, 4) : [];
-  $: weekCards = career && currentEntry ? drawAgenda(career) : [];
-  $: coachTips = career ? coachTipsOf(career) : [];
   $: talksLeft = career ? coachTalksLeft(career) : 3;
-  $: splitPreview = customTrainingSplit(pickedSkills);
-  $: mainSkills = career && myPlayer
-    ? [...ROLE_SKILLS[career.role]].filter((key) => key !== 'mental').map((key) => ({ key, label: ATTR_LABEL[key], value: Number(myPlayer?.[key] ?? 0) })).sort((a, b) => b.value - a.value).slice(0, 3)
-    : [];
   $: evolving = career ? (Object.entries(career.trained ?? {}) as Array<[TrainedAttribute, number]>).filter(([, bonus]) => bonus).map(([key, bonus]) => ({ label: ATTR_LABEL[key], bonus })).sort((a, b) => b.bonus - a.bonus) : [];
   /** O que o treino faz pelo overall agora (semana e Evolução). */
   $: outlook = career ? trainingOutlook(career) : null;
@@ -1349,17 +1356,10 @@
     document.body.classList.remove('modal-open');
     try { if (career) localStorage.setItem(`${STORAGE_KEY}:retro:${career.seed}`, '1'); } catch { /* sem armazenamento: abre de novo na próxima */ }
   }
-  $: seasonSpan = career?.history.length ? `${career.history[0].year}–${career.history.at(-1)!.year}` : career ? `${career.year}` : '';
+  $: seasonSpan = career && career.history.length > 1 ? `${career.history[0].year}–${career.history.at(-1)!.year}` : career ? `${career.history[0]?.year ?? career.year}` : '';
   $: trajectory = career ? trajectoryOf(career) : [];
   $: overallCurve = career ? curveOf(career) : null;
   $: namedTitles = career?.history.flatMap((log) => log.tournaments.filter((entry) => entry.placement === 'Campeão').map((entry) => `${entry.name}${entry.tier ? ` (${TIER_LABEL[entry.tier]})` : ''}${entry.mvp?.you ? ' · MVP' : ''}`)) ?? [];
-  $: trainingWindow = career ? trainingWindowOf(career) : null;
-  $: weekLeft = career && trainingWindow ? blocksLeft(career) : 0;
-  /** Blocos que a ação sob o mouse (ou com foco) vai usar: o medidor da semana mostra antes do clique. */
-  let hoverCost = 0;
-  $: weekTotal = career ? weekBlocks(career) : 3;
-  $: freeDone = career ? pickedThisWeek(career, 'treino-livre') : false;
-  $: canTrain = Boolean(career && myPlayer && trainingWindow && weekLeft > 0);
   $: liveUserSeries = live ? liveUserSeriesOf(live) : null;
   $: viewerSeries = liveUserSeries ? toSeriesResult(liveUserSeries) : null;
   $: viewerActiveMap = frozenView ? frozenView.map : liveUserSeries ? (liveUserSeries.current ? liveUserSeries.current.index : Math.max(0, liveUserSeries.maps.length - 1)) : 0;
@@ -1381,8 +1381,6 @@
   $: scoutTeams = career && scoutOpen && scoutQuery.trim().length >= 2 ? teamsMatching(career, scoutQuery) : [];
   $: seatMove = career && currentSeat ? seatMovesOf(career.seed).find((move) => move.fromId === currentSeat?.orgId && move.nick.toLowerCase() === currentSeat?.nick.toLowerCase()) ?? null : null;
   $: myMaps = career ? mapProfile(career.orgId, career.year, careerMapPool(career.year), career.mapTraining ?? {}) : [];
-  $: if (!mapPick && myMaps.length) mapPick = myMaps[myMaps.length - 1].mapId;
-  $: canTrainMap = Boolean(career && trainingWindow && career.mapTrainedWindow !== trainingWindow);
   $: trophies = career ? trophyCase(career) : { byTier: { Major: 0, S: 0, A: 0, B: 0, C: 0 }, runnerUpByTier: { Major: 0, S: 0, A: 0, B: 0, C: 0 }, runnerUps: 0, mvps: 0, majorMvps: 0, evps: 0, aces: 0, total: 0, clutches: 0, hltvBest: null, hltvTop1: 0, hltvTop20: 0, rookie: false };
   // Índice das honras (títulos, MVPs e Majors) de todo mundo: remonta só quando o mundo visível muda.
   $: honorIndex = career?.status === 'ACTIVE' ? honorsIndex(career) : null;
@@ -1392,6 +1390,200 @@
   $: playReel = career && trophiesOpen ? careerPlays(career) : [];
   $: lastLog = career?.history[career.history.length - 1] ?? null;
   $: currentSeat = career?.seatsTaken[career.seatsTaken.length - 1] ?? null;
+
+  // A Central do jogador: o que cada componente da pasta career/ mostra, montado do estado.
+  $: indicators = indicatorsOf({ form, mental: myPlayer?.mental ?? 0, mentalPhase, fatigue, morale, moraleShift: moraleBump(career?.morale), knock: career?.knock });
+  $: rungs = PYRAMID.map((rung) => ({ ...rung, here: rung.level === currentLevel, been: rung.level !== currentLevel && visitedLevels.has(rung.level) }));
+  $: climb = career ? climbGoal(currentLevel, (career.calendar ?? []).flatMap((entry) => (entry.result && entryKind(entry) !== 'qualifier' ? [entry.result] : [])), career.calendar ? career.calendar.length - qualifierCount : eventsFor(career.orgId, career)) : null;
+  $: careerRows = career ? careerRowsOf(career, trophies) : [];
+  $: teamRows = teamRowsOf(teamBond, langFit);
+  $: imageRows = career && life ? imageRowsOf(career, life.pressure) : [];
+  $: lifeRows = life ? lifeRowsOf(life, abroad) : [];
+  $: coachView = career && coach && career.orgId !== 'lan-house' ? ({
+    name: coach.name, overall: coach.overall,
+    meta: myCoach ? `${career.year - myCoach.born} anos${myCoach.formerPlayer ? ', ex-jogador' : ''}` : '',
+    attrs: COACH_ATTRS.map((attribute) => ({ label: attribute.label, value: coach?.[attribute.key] ?? 0 })),
+    trust: life?.coachTrust ?? null, talksLeft
+  } satisfies CoachView) : null;
+  $: contractLine = career ? contractOf(career) : null;
+  /** Quanto você fala o idioma da call, em frase: "você é nativo", "seu nível é básico", "você não fala". */
+  const speaks = (fluency: number) => (fluency >= 100 ? 'você é nativo' : fluency > 0 ? `seu nível é ${fluencyLabel(fluency)}` : 'você não fala');
+  $: callLine = langFit ? {
+    text: `Call em ${LANGUAGE_LABEL[langFit.language]}, ${speaks(langFit.fluency)}${langFit.penalty ? `: −${langFit.penalty} de overall nos parceiros` : ''}`,
+    warn: langFit.penalty > 0,
+    title: langFit.penalty ? 'As conversas também rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.' : 'Você fala o idioma da call.'
+  } : null;
+  $: squadActions = career ? [
+    ...(benchReserve ? [{ key: 'banco', label: `Banco: ${benchReserve.nick}, ${ROLE_SHORT[benchReserve.role]} ${benchReserve.overall}`, title: 'Quem está no banco. Clique para pôr no time.', tone: 'bench' as const, run: () => (promoteOpen = true) }] : []),
+    ...(canChangeRole(career) ? [{ key: 'funcao', label: 'Trocar de função', title: 'Uma vez por temporada. Pode subir ou derrubar o seu overall.', run: () => (roleSheetOpen = true) }] : []),
+    ...(canRequestTransfer(career) ? [{ key: 'sair', label: 'Procurar outro time', title: 'Uma vez por temporada. O elenco não gosta de saber.', tone: 'leave' as const, run: askTransfer }] : [])
+  ] : [];
+  $: turnProspects = career ? sceneProspects.map((kid) => ({
+    key: kid.nick, nick: kid.nick, detail: `${kid.age} anos, ${kid.orgName} (${teamTierLabel(currentLevelOf(career!, kid.orgId))})`,
+    note: `Overall ${kid.overall}${kid.delta > 0 ? ` (+${kid.delta})` : kid.delta < 0 ? ` (−${Math.abs(kid.delta)})` : ''}${kid.curated ? ', base real' : ''}`
+  })) : [];
+  $: turnMarket = [
+    ...sceneRetired.map((gone) => ({ key: `fim:${gone.nick}`, nick: gone.nick, detail: `Pendurou o mouse aos ${gone.age} (${gone.orgName}). Entra ${gone.replacement}` })),
+    ...sceneMarket.map((move) => ({ key: `troca:${move.nick}`, nick: move.nick, detail: `${move.fromName} → ${move.toName}, troca com ${move.swappedNick}` }))
+  ];
+  /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
+  $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
+  $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
+  $: over = career && live && liveOver ? overOf(career, live, bracketPath) : null;
+  $: report = career && !live && !career.pendingOffers ? reportOf(career, lastEventReport) : null;
+
+  /** O topo da Central em cada fase: propostas na mesa, próximo campeonato, temporada fechando e entre temporadas. */
+  function topOf(state: PlayerCareerState, entry: typeof currentEntry, field: typeof nextField, closing: boolean, waiting: boolean, pending: number, banner: string | null, pace: typeof nextPace, stage: MajorStageKey | null) {
+    const base = { strength: null, alt: null, status: banner, warn: null, trophy: null, dock: !state.pendingOffers };
+    if (state.pendingOffers) {
+      const count = state.pendingOffers.length;
+      return {
+        ...base, mark: { top: 'Mercado', big: String(state.year), bottom: `temporada ${state.seasonNumber}` },
+        title: count ? `${count} ${count === 1 ? 'proposta' : 'propostas'} na mesa` : 'Nenhuma proposta',
+        facts: [orgOf(state.orgId).name, teamTierLabel(currentLevelOf(state, state.orgId))],
+        cta: { label: count ? 'Ver propostas' : 'Ver o que dá', run: goToOffers }
+      };
+    }
+    if (entry) {
+      const saved = state.liveEvent?.eventIndex === entry.index;
+      const benched = (state.benchedEvents ?? 0) > 0;
+      const qualifier = entryKind(entry) === 'qualifier';
+      const target = qualifier ? qualifierTargetName(state, entry) : null;
+      return {
+        ...base,
+        mark: { top: saved ? 'Em andamento' : 'Próximo', big: entry.month ? MONTH_LABEL[entry.month - 1] : String(entry.index + 1), bottom: String(state.year) },
+        title: eventName(entry.name),
+        facts: [
+          qualifier ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevelOf(state, state.orgId)),
+          ...(target ? [`Vale vaga no ${eventName(target)}`] : []),
+          ...(entry.format === 'major' ? [stage ? `Vocês entram no ${STAGE_NAME[stage]}` : 'Sem vaga pelo ranking'] : [FORMAT_SHORT(entry)]),
+          SERIES_SHORT(entry),
+          ...(entry.location ? [placePt(entry.location)] : []),
+          ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
+        ],
+        strength: entry.format === 'major' && !stage ? null : fieldStrength(field),
+        trophy: entry.tier === 'Major' || entry.tier === 'S' ? trophyArt('title', entry.tier, entry.name) : null,
+        warn: benched ? 'No banco: o substituto joga no seu lugar neste.' : null,
+        status: waiting ? `O mundo ainda joga ${pending} campeonato${pending === 1 ? '' : 's'} de antes deste. O seu começa sozinho em seguida.` : banner,
+        cta: { label: waiting ? 'Já vai começar' : saved ? 'Continuar campeonato' : benched ? 'Ver o time jogar' : PACE_CTA[pace], disabled: waiting, run: () => begin(entry.index, pace === 'live' ? 'live' : 'pace') },
+        alt: waiting || benched ? null : pace === 'live' ? { label: 'Só simular', run: () => begin(entry.index, 'sim') } : { label: 'Jogar ao vivo', run: () => begin(entry.index, 'live') }
+      };
+    }
+    if (state.calendar) {
+      return {
+        ...base, mark: { top: 'Temporada', big: String(state.seasonNumber), bottom: String(state.year) }, title: 'Temporada completa', facts: [],
+        status: closing ? `O mundo termina os últimos campeonatos do ano (${pending}). O balanço abre sozinho.` : banner,
+        cta: closing ? { label: 'Fechando o ano', disabled: true, run: () => {} } : null
+      };
+    }
+    const count = eventsFor(state.orgId, state);
+    return {
+      ...base, status: null, mark: { top: 'Temporada', big: String(state.seasonNumber), bottom: String(state.year) }, title: `${orgOf(state.orgId).name} em ${state.year}`,
+      facts: [teamTierLabel(currentLevelOf(state, state.orgId)), `${count} campeonatos pela frente`],
+      cta: { label: 'Abrir temporada', run: openSeason }
+    };
+  }
+
+  /** O campeonato acabou na sua frente: o mesmo topo da Central mostra onde você parou e fecha ele. */
+  function overOf(state: PlayerCareerState, event: NonNullable<typeof live>, path: typeof bracketPath) {
+    const entry = state.calendar?.[liveIndex];
+    const place = event.run.champion ? 'Campeão' : event.finished ? placementLabel(event.run.placement) : 'Você saiu';
+    const last = [...path].reverse().find((step) => step.score && step.opponent);
+    return {
+      mark: { top: 'Encerrado', big: PLACE_SHORT[place] ?? place, bottom: entry?.month ? `${MONTH_LABEL[entry.month - 1].toLowerCase()} ${state.year}` : String(state.year) },
+      title: eventName(entry?.name ?? 'Campeonato'),
+      facts: [eventTierLabel(entry?.tier, currentLevelOf(state, state.orgId)), ...(last ? [`${last.status === 'won' ? 'Venceu' : 'Perdeu'} ${last.score} ${last.status === 'won' ? 'contra' : 'para'} ${last.opponent}`] : [])],
+      status: event.finished ? null : 'O resto do campeonato roda sozinho quando você fechar.',
+      cta: { label: 'Fechar campeonato', run: closeEvent },
+      alt: event.run.tournament ? { label: liveStage ? 'Visão do Major' : 'Tabela e chave', run: () => { overviewOpen = true; } } : null
+    };
+  }
+
+  // Acabou a última série e você já leu a sua call: sobe para o resultado, que é onde está o próximo passo.
+  let overSeen = false;
+  $: if (!live) overSeen = false;
+  $: if (over && !overSeen && !callOutcome && !resolving && !clutch) {
+    overSeen = true;
+    void tick().then(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+
+  /** O último campeonato: o que acabou de fechar ou, depois de recarregar, o último já jogado do calendário. */
+  function reportOf(state: PlayerCareerState, fresh: typeof lastEventReport) {
+    const entry = fresh ? null : [...(state.calendar ?? [])].reverse().find((item) => item.result) ?? null;
+    const result = fresh?.result ?? entry?.result ?? null;
+    const index = fresh?.index ?? entry?.index ?? null;
+    if (!result || index === null) return null;
+    const placement = fresh?.placement ?? result.placement;
+    const out = placement === 'Não classificado' || result.skipped;
+    return {
+      place: PLACE_SHORT[placement] ?? placement, placeKey: placeKey(placement), name: eventName(fresh?.name ?? result.name),
+      line: result.benched ? 'Você ficou no banco' : placement === 'Não classificado' ? 'Sem vaga no Major pelo ranking' : out ? 'Você não jogou' : `${result.seriesWins} vitória${result.seriesWins === 1 ? '' : 's'}, ${result.seriesLosses} derrota${result.seriesLosses === 1 ? '' : 's'}`,
+      rating: result.benched || out ? null : result.rating.toFixed(2),
+      rival: fresh?.rivalLine ?? null,
+      mvp: result.mvp ? { you: Boolean(result.mvp.you), text: `${result.mvp.you ? 'Você foi o MVP' : `MVP ${result.mvp.nick} (${result.mvp.team})`}, ${result.mvp.rating.toFixed(2)}${result.plays?.aces ? `, ${result.plays.aces} ace${result.plays.aces > 1 ? 's' : ''} seu${result.plays.aces > 1 ? 's' : ''}` : ''}` } : null,
+      onBracket: state.calendar && result.bracket?.length ? () => openEvent(index) : null,
+      onStats: fresh?.stats.length ? openStats : null
+    };
+  }
+
+  const toneOf = (value: number, good: (value: number) => boolean, bad: (value: number) => boolean): FactRow['tone'] => (bad(value) ? 'bad' : good(value) ? 'good' : 'neutral');
+
+  function careerRowsOf(state: PlayerCareerState, shelfNow: typeof trophies): FactRow[] {
+    return [
+      { key: 'titulos', label: 'Títulos', value: String(shelfNow.total), tone: shelfNow.total ? 'good' : 'neutral', meaning: shelfNow.total || shelfNow.mvps ? `${shelfNow.mvps} MVP, ${shelfNow.runnerUps} vice${shelfNow.runnerUps === 1 ? '' : 's'}, ${shelfNow.aces} ace${shelfNow.aces === 1 ? '' : 's'}.` : 'A estante ainda está vazia.', action: { label: 'Abrir sala de troféus', run: () => openTrophies() } },
+      { key: 'valor', label: 'Valor de mercado', value: `US$ ${(marketValueUsd(state.overall) / 1000).toFixed(0)}k`, meaning: 'Quanto uma org pagaria pelo seu passe hoje. Sobe com o overall.' },
+      { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(state.money ?? 0)}`, meaning: 'Sua parte das premiações e o que os acontecimentos deram ou custaram.' }
+    ];
+  }
+
+  function teamRowsOf(bond: number | null, fit: typeof langFit): FactRow[] {
+    const language = fit ? [{ key: 'idioma', label: 'Idioma da call', value: LANGUAGE_LABEL[fit.language], tone: (fit.penalty ? 'bad' : 'good') as FactRow['tone'], meaning: fit.penalty ? `${speaks(fit.fluency).replace(/^./, (first) => first.toUpperCase())}: os parceiros perdem ${fit.penalty} de overall em quadra. Cada campeonato ensina um pouco e a semana tem aulas.` : `${speaks(fit.fluency).replace(/^./, (first) => first.toUpperCase())}. Nada se perde na call.` }] : [];
+    return bond === null ? language : [
+      { key: 'elenco', label: 'Elenco', value: String(bond), fill: bond, tone: toneOf(bond, (value) => value >= 70, (value) => value < 40), meaning: 'Relação média com os parceiros. Cada um com 70 ou mais rende +1 em quadra, com 85 rende +2; abaixo de 40, −1.' },
+      ...language
+    ];
+  }
+
+  function imageRowsOf(state: PlayerCareerState, pressure: number): FactRow[] {
+    const fans = state.fame ?? 0;
+    const reputation = state.reputation ?? 50;
+    return [
+      { key: 'fas', label: 'Fãs', value: fans.toLocaleString('pt-BR'), tone: fans >= 20000 ? 'good' : 'neutral', meaning: fans >= 100000 ? '+2 de Mental em quadra.' : fans >= 20000 ? '+1 de Mental em quadra. Com 100 mil, +2.' : 'Títulos, MVPs e jogadas trazem fãs. Com 20 mil, +1 de Mental em quadra.' },
+      { key: 'reputacao', label: 'Reputação', value: String(reputation), fill: reputation, tone: toneOf(reputation, (value) => value >= 70, (value) => value < 35), meaning: 'Sua imagem com times, imprensa e torcida. Muda com as suas escolhas nos acontecimentos.' },
+      { key: 'pressao', label: 'Pressão', value: String(pressure), fill: pressure, tone: toneOf(pressure, (value) => 35 > value, (value) => value >= 80), meaning: 'Sobe com o tier, os fãs e cair cedo. Com 80 derruba a sua fase. Alivia com título, folga, família e psicólogo.' }
+    ];
+  }
+
+  function lifeRowsOf(now: NonNullable<typeof life>, away: boolean): FactRow[] {
+    return [
+      { key: 'cabeca', label: 'Cabeça', value: String(now.mind), fill: now.mind, tone: toneOf(now.mind, (value) => mindBump(value) > 0, (value) => mindBump(value) < 0), meaning: 'A fase do momento: soma até 3 no seu Mental, ou tira. Sobe com descanso e vitória; cai com cansaço, pressão e saudade.' },
+      { key: 'corpo', label: 'Corpo', value: String(now.condition), fill: now.condition, tone: toneOf(now.condition, (value) => value >= 80, (value) => value < 50), meaning: 'Cai com cansaço alto e volta com descanso. Baixo, o corpo reclama: dor e lesão.' },
+      { key: 'saudade', label: 'Saudade', value: String(now.homesick), fill: now.homesick, tone: toneOf(now.homesick, (value) => away && 30 > value, (value) => value >= 70), meaning: away ? 'Cresce com o tempo longe. Com 70 tira moral. Cai com visita, amigos no time e idioma.' : 'Só sobe morando fora do seu país.' },
+      { key: 'adaptacao', label: 'Adaptação', value: String(now.adaptation), fill: now.adaptation, tone: toneOf(now.adaptation, (value) => away && value >= 80, (value) => value < 50), meaning: away ? 'Cresce com as semanas, o idioma e os amigos no time.' : 'Em casa é sempre 100.' },
+      away
+        ? { key: 'visita', label: 'Sem visita', value: `${now.weeksSinceVisit} sem.`, meaning: 'Semanas sem ver a família. Uma visita zera.' }
+        : { key: 'onde', label: 'Onde você joga', value: 'Em casa', meaning: 'Você joga no seu país.' }
+    ];
+  }
+
+  function contractOf(state: PlayerCareerState): { text: string; detail: string } | null {
+    if (state.loan) return {
+      text: `Emprestado pela ${orgOf(state.loan.fromOrgId).name} até ${yearOfSeason(state, state.loan.until)}`,
+      detail: `No fim da temporada você volta, ou sobe se brilhar.${state.contract ? ` Contrato com a base até ${yearOfSeason(state, state.contract.until)}.` : ''}`
+    };
+    const parent = academyParentOf(state.orgId);
+    if (state.contract) return {
+      text: `${parent ? `Base do ${orgOf(parent).name}, contrato` : 'Contrato'} até ${yearOfSeason(state, state.contract.until)}`,
+      detail: `US$ ${state.contract.salaryUsd.toLocaleString('pt-BR')} por mês, multa de US$ ${moneyLabel(state.contract.buyoutUsd)}. Até lá só sai quem paga a multa.`
+    };
+    return state.orgId === 'lan-house' ? null : { text: 'Sem contrato', detail: '' };
+  }
+
+  function goToOffers() {
+    const panel = document.getElementById('propostas');
+    panel?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    panel?.focus({ preventScroll: true });
+  }
 </script>
 
 <svelte:head>
@@ -1413,69 +1605,76 @@
 
 <main class="shell page pc-page">
   {#if !career}
-    <section class="intro">
-      <p class="eyebrow">CARREIRA · JOGADOR</p>
-      <h1 class="display">Do Lan House<br />ao Major</h1>
-      <p class="lede">Crie seu jogador e sorteie o começo: três times reais do CCT/GC ou a lan house. Os campeonatos rodam round a round, e o round decisivo é seu.</p>
-      <div class="grid2">
-        <label>Nick
-          <span class="nick-row">
-            <input bind:value={nick} maxlength="16" placeholder="Seu nick" />
-            <button type="button" class="link-btn" on:click={rollNick}>Sortear</button>
-          </span>
-        </label>
-        <label>País
-          <select bind:value={country}>
-            {#each sceneCountries as option}<option value={option}>{option}</option>{/each}
-          </select>
-        </label>
+    <section class="intro cx-panel">
+      <div class="intro-lead">
+        <h1 class="display">Do Lan House<br />ao Major</h1>
+        <p class="lede">Crie seu jogador e sorteie o começo: três times reais de acesso ou a lan house. Os campeonatos rodam round a round, e o round decisivo é seu.</p>
+        <div class="grid2">
+          <label>Nick
+            <span class="nick-row">
+              <input bind:value={nick} maxlength="16" placeholder="Seu nick" />
+              <button type="button" class="cx-link" on:click={rollNick}>Sortear</button>
+            </span>
+          </label>
+          <label>País
+            <select bind:value={country}>
+              {#each COUNTRY_OPTIONS as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+            </select>
+          </label>
+        </div>
+        <div class="intro-go">
+          <p><b>{nick.trim() || 'Seu nick'}</b><span>{ROLE_META[role].label}, {ARCHETYPES[archetype].label.toLowerCase()}, {entryAgeLabel(archetype)}</span></p>
+          <button type="button" class="cx-cta" on:click={start}>Sortear começo de carreira</button>
+        </div>
       </div>
-      <fieldset>
-        <legend class="eyebrow small">Origem</legend>
-        <div class="choices">
-          {#each Object.entries(ARCHETYPES) as [key, meta]}
-            <button type="button" class="choice" class:on={archetype === key} aria-pressed={archetype === key} on:click={() => (archetype = key as PlayerArchetype)}>
-              <b>{meta.label}</b><span>entra aos {meta.entryAge[0]}–{meta.entryAge[1]}</span>
-              <em>{meta.blurb}</em>
-            </button>
-          {/each}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend class="eyebrow small">Função</legend>
-        <div class="choices">
-          {#each Object.entries(ROLE_META) as [key, meta]}
-            <button type="button" class="choice" class:on={role === key} aria-pressed={role === key} on:click={() => (role = key as PlayerRole)}>
-              <b>{meta.label}</b><em>{meta.blurb}</em>
-            </button>
-          {/each}
-        </div>
-      </fieldset>
-      <button class="cta" on:click={start}>Sortear começo de carreira</button>
+      <div class="intro-picks">
+        <fieldset>
+          <legend class="cx-title">Origem</legend>
+          <div class="choices">
+            {#each ARCHETYPE_KEYS as key (key)}
+              <button type="button" class="choice" class:on={archetype === key} aria-pressed={archetype === key} on:click={() => (archetype = key)}>
+                <b>{ARCHETYPES[key].label}</b><span>{entryAgeLabel(key)}</span>
+                <em>{ARCHETYPES[key].blurb}</em>
+              </button>
+            {/each}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="cx-title">Função</legend>
+          <div class="choices three">
+            {#each ROLE_KEYS as key (key)}
+              <button type="button" class="choice" class:on={role === key} aria-pressed={role === key} on:click={() => (role = key)}>
+                <b>{ROLE_META[key].label}</b><em>{ROLE_META[key].blurb}</em>
+              </button>
+            {/each}
+          </div>
+        </fieldset>
+      </div>
     </section>
   {:else if career.pendingDraw?.length}
-    <section class="intro">
-      <p class="eyebrow">SORTEIO · {career.year}</p>
-      <h1 class="display">O sorteio de {career.nick}</h1>
-      <p class="lede">Você é <strong>{ROLE_META[career.role].label}</strong>. Ao assinar, você toma a vaga de quem joga nessa função.</p>
-      <div class="cards">
-        {#each career.pendingDraw as option, index}
-          <button class="card deal" class:lan={option.kind === 'lan-house'} style={`--deal:${index * 90}ms`} on:click={() => sign(option.orgId)}>
-            <span class="card-level">{option.academyOf ? `Base do ${option.academyOf}` : `${teamTierLabel(option.level)}${option.country ? ` · ${option.country}` : ''}`}</span>
+    <div class="draw">
+      <HubNext heading="h1" mark={{ top: 'Sorteio', big: String(career.year), bottom: 'temporada 1' }} title={`O sorteio de ${career.nick}`} facts={[ROLE_META[career.role].label, ARCHETYPES[career.archetype].label, `${career.age} anos`, countryPt(career.country)]}>
+        <p slot="extra" class="hint">Escolha onde começar. Ao assinar, você toma a vaga de quem joga na sua função.</p>
+      </HubNext>
+      <div class="cards" style={`--options: ${Math.min(5, career.pendingDraw.length)}`}>
+        {#each career.pendingDraw as option, index (option.orgId)}
+          <button type="button" class="card deal" class:lan={option.kind === 'lan-house'} style={`--deal:${index * 60}ms`} on:click={() => sign(option.orgId)}>
+            <span class="card-top">
+              {#if option.kind === 'real'}<TeamBadge id={option.orgId} name={option.name} size="lg" />{/if}
+              <span class="card-level">{option.academyOf ? `Base do ${option.academyOf}` : teamTierLabel(option.level)}{#if option.country}<small>{countryPt(option.country)}</small>{/if}</span>
+            </span>
             <b>{option.name}</b>
-            {#if option.academyOf}<span class="seat">Contrato de base: sobe para o {option.academyOf} quando estiver pronto</span>{/if}
-            {#if option.seat}
-              <span class="seat">Vaga de <b>{option.seat.nick}</b>{option.seat.viaRole ? ' · sua função' : ''}</span>
-            {:else}
-              <span class="seat">Sem contrato: grind por fora</span>
-            {/if}
+            <span class="seat">
+              {#if option.seat}Vaga de <b>{option.seat.nick}</b>{option.seat.viaRole ? ', na sua função' : ''}{:else}Sem contrato: grind por fora{/if}
+            </span>
+            {#if option.academyOf}<span class="seat">Sobe para o {option.academyOf} quando estiver pronto</span>{/if}
+            {#if option.rosterPreview.length}<small class="with">Com {option.rosterPreview.filter((name) => name !== option.seat?.nick).join(', ')}</small>{/if}
             <span class="num">{option.density} campeonatos por temporada</span>
-            {#if option.rosterPreview.length}<small>{option.rosterPreview.join(' · ')}</small>{/if}
-            <span class="card-cta">Assinar</span>
+            <span class="card-cta">{option.kind === 'real' ? 'Assinar' : 'Começar aqui'}</span>
           </button>
         {/each}
       </div>
-    </section>
+    </div>
   {:else if career.status === 'RETIRED' && career.verdict}
     {#if retroOpen && retro}<CareerWrapped {retro} onClose={closeRetro} onNewCareer={() => { closeRetro(); askReset(); }} />{/if}
     <section class="retired">
@@ -1611,24 +1810,24 @@
       <button class="cta" on:click={askReset}>Começar nova carreira</button>
     </section>
   {:else}
-    <div class="career">
-      <aside class="rail" aria-label="Seu jogador">
-        <div class="rail-head">
-          <div class="who">
-            <p class="eyebrow">Carreira · Temporada {career.seasonNumber} · {career.year}</p>
-            <h1 class="display nick" class:long={career.nick.length > 7} class:xlong={career.nick.length > 10}>{career.nick}</h1>
-            <p class="sub" title={`${agePhase(career.age).label}: ${agePhase(career.age).detail}`}>{ARCHETYPES[career.archetype].label} · {ROLE_META[career.role].label} · {career.country} · {career.age} anos</p>
-            <p class="age-phase" class:old={career.age >= 31}><b>{agePhase(career.age).label}</b> {agePhase(career.age).detail}</p>
-            {#if myPlayer}
-              <dl class="skills-now">
-                <div class="mental"><dt>Mental</dt><dd>{myPlayer.mental}</dd></div>
-                {#each mainSkills as skill (skill.key)}<div><dt>{skill.label}</dt><dd>{skill.value}</dd></div>{/each}
-              </dl>
-              <button class="evolving" on:click={() => (evoOpen = true)} title="Ver a sua evolução: fase da carreira, treino e se ainda cresce">
-                <span>Evolução</span>{agePhase(career.age).label}{#if evolving.length} · {evolving.slice(0, 2).map((item) => `${item.label} ${item.bonus > 0 ? '+' : '−'}${Math.abs(item.bonus)}`).join(' · ')}{#if evolving.length > 2}<em> · +{evolving.length - 2}</em>{/if}{/if}<i aria-hidden="true">›</i>
-              </button>
-            {/if}
+    <div class="central">
+      <header class="topline">
+        <div class="who">
+          {#if career.orgId !== 'lan-house'}<TeamBadge id={career.orgId} name={orgOf(career.orgId).name} size="lg" />{/if}
+          <div>
+            <h1 class="display nick">{career.nick}</h1>
+            <p class="sub" title={`${agePhase(career.age).label}: ${agePhase(career.age).detail}`}>{ARCHETYPES[career.archetype].label}, {career.age} anos<span class="from">, {countryPt(career.country)}</span></p>
           </div>
+        </div>
+        <div class="rail-tools">
+          <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <span>Buscar jogador ou time</span>
+          </button>
+          <button class="rail-world" on:click={openWorld} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
+            <span>Mundo</span>
+          </button>
           <div class="menu">
             <button class="icon-btn" aria-label="Opções da carreira" aria-expanded={menuOpen} aria-haspopup="menu" on:click={() => (menuOpen = !menuOpen)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>
@@ -1641,154 +1840,51 @@
             {/if}
           </div>
         </div>
+      </header>
 
-        <div class="rail-tools">
-          <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-            <span>Buscar jogador ou time</span>
-          </button>
-          <button class="rail-world" on:click={openWorld} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
-            <span>Mundo</span>
-          </button>
+      {#if eventError}
+        <div class="alert" role="alert">
+          <b>Campeonato não abriu</b>
+          <span>{eventError}</span>
+          {#if currentEntry}<button class="secondary-btn" on:click={() => currentEntry && enterEvent(currentEntry.index)}>Tentar de novo</button>{/if}
         </div>
+      {/if}
 
-        <div class="ovr">
-          <span class="ovr-num">{career.overall}</span>
-          <span class="label ovr-label">Overall</span>
-        </div>
-        <div class="fact-rows">
-          <div class="frow">
-            <span class="frow-label">Carreira</span>
-            <dl class="facts">
-              <div class="money" title="Quanto uma org pagaria pelo seu passe hoje. Sobe com o overall; não é salário nem prêmio.">
-                <dt>Valor</dt><dd>US$ {(marketValueUsd(career.overall) / 1000).toFixed(0)}k</dd>
-              </div>
-              <div class="money" title="Sua parte das premiações e o que os acontecimentos deram ou custaram.">
-                <dt>Caixa</dt><dd>US$ {moneyLabel(career.money ?? 0)}</dd>
-              </div>
-              <div class="trophy-fact" class:gold={trophies.total > 0}>
-                <dt>Títulos</dt>
-                <dd><button class="trophy-btn" on:click={() => openTrophies()} aria-label={`Títulos: ${trophies.total}${trophies.mvps ? `, ${trophies.mvps} MVP` : ''}, abrir sala de troféus`} title="Sala de troféus: títulos por tier, MVPs e aces"><svg class="trophy-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4v3h-4z" /></svg>{trophies.total}{#if trophies.mvps}<small> · {trophies.mvps} MVP</small>{/if}</button></dd>
-              </div>
-            </dl>
-          </div>
-          <div class="frow">
-            <span class="frow-label">Time</span>
-            <dl class="facts">
-              <div title="Vale só no próximo campeonato."><dt>Forma</dt><dd class:low={form < 0} class:high={form > 0}>{form > 0 ? '+' : form < 0 ? '−' : ''}{Math.abs(form)}</dd></div>
-              <div title="Moral é a vontade de jogar. Alta sobe o Mental da sua carta; baixa derruba."><dt>Moral</dt><dd class:low={morale < 45} class:high={morale >= 75}>{morale}</dd></div>
-              <div title="Relação média com os parceiros. Com 70 ou mais o parceiro rende +1 em quadra; abaixo de 35, −1."><dt>Elenco</dt><dd class:low={teamBond !== null && teamBond < 40} class:high={teamBond !== null && teamBond >= 70}>{teamBond ?? '—'}</dd></div>
-            </dl>
-          </div>
-          <div class="frow">
-            <span class="frow-label">Jogador</span>
-            <dl class="facts">
-              <div title={`Mental: o atributo da sua carta (treina como os outros) mais a fase do momento, até 3 para cada lado. A fase sobe com descanso, vitória e semana tranquila; cai com cansaço alto, pressão e saudade. Mental de carta forte segura a fase alta. Fase agora: ${life?.mind ?? 60} de 100.`}><dt>Mental</dt><dd class:low={mentalPhase < 0} class:high={mentalPhase > 0}>{myPlayer?.mental ?? '—'}{#if mentalPhase}<small class="phase">{mentalPhase > 0 ? '+' : '−'}{Math.abs(mentalPhase)}</small>{/if}</dd><span class="fat-bar" aria-hidden="true"><i class="phase-bar" class:low={(life?.mind ?? 60) < 40} style={`width:${life?.mind ?? 60}%`}></i></span></div>
-              <div class="value" title="Campeonato e treino cansam; cada semana recupera 12 sozinha e descanso recupera mais. Com 70+ o treino rende metade; com 60+ você perde overall em quadra. Férias na virada da temporada."><dt>Cansaço</dt><dd class:low={fatigue >= TIRED_AT} class:high={fatigue < 30}>{fatigue}</dd><span class="fat-bar" aria-hidden="true"><i style={`width:${fatigue}%`} class:hot={fatigue >= TIRED_AT}></i></span></div>
-              <div title="Condição física: cai com cansaço alto, volta com descanso. Baixa deixa o corpo reclamar (dor, lesão)."><dt>Corpo</dt><dd class:low={(life?.condition ?? 80) < 50} class:high={(life?.condition ?? 80) >= 80}>{life?.condition ?? 80}</dd></div>
-            </dl>
-          </div>
-          <div class="frow">
-            <span class="frow-label">Imagem</span>
-            <dl class="facts">
-              <div title="Seguidores: títulos, MVPs, jogadas e acontecimentos. Com 20 mil fãs, +1 de Mental em quadra; com 100 mil, +2."><dt>Fãs</dt><dd>{fame.toLocaleString('pt-BR')}</dd></div>
-              <div title="Imagem com times, imprensa e torcida. Sobe e desce com as suas escolhas nos acontecimentos."><dt>Reputação</dt><dd class:low={(career.reputation ?? 50) < 35} class:high={(career.reputation ?? 50) >= 70}>{career.reputation ?? 50}</dd></div>
-              <div title="Pressão de fora: sobe com o tier, os fãs e cair cedo; volta sozinha para o normal do seu tier a cada campeonato. Alivia com título, final, psicólogo, sair das redes, folga, família e atividades de Mental na semana. Com 80 ou mais derruba a fase do Mental."><dt>Pressão</dt><dd class:low={(life?.pressure ?? 30) >= 80} class:high={(life?.pressure ?? 30) < 35}>{life?.pressure ?? 30}</dd></div>
-            </dl>
-          </div>
-          <div class="frow" class:home={!abroad}>
-            <span class="frow-label">Casa</span>
-            <dl class="facts">
-              <div title="Saudade de casa: só sobe morando fora, com o tempo longe e o isolamento. Cai com visita, amigos no time e idioma. Com 70 ou mais tira moral."><dt>Saudade</dt><dd class:low={(life?.homesick ?? 0) >= 70} class:high={abroad && (life?.homesick ?? 0) < 30}>{life?.homesick ?? 0}</dd></div>
-              <div title="Adaptação ao país e ao time: em casa é 100; fora, cresce com as semanas, o idioma e os amigos."><dt>Adaptação</dt><dd class:low={(life?.adaptation ?? 100) < 50} class:high={abroad && (life?.adaptation ?? 100) >= 80}>{life?.adaptation ?? 100}</dd></div>
-              <div title={abroad ? 'Semanas sem visitar a família. Visita (semana ou dilema) zera.' : 'Você joga no seu país.'}><dt>{abroad ? 'Sem visita' : 'Onde'}</dt><dd class="small-dd">{abroad ? `${life?.weeksSinceVisit ?? 0} sem.` : 'Em casa'}</dd></div>
-            </dl>
-          </div>
-        </div>
-
-        {#if coach && career.orgId !== 'lan-house'}
-          <section class="rail-coach" aria-label="Coach">
-            <div class="rc-top">
-              <span class="rc-ovr">{coach.overall}</span>
-              <div class="rc-who">
-                <span class="label">Coach</span>
-                <b>{coach.name}</b>
-                <span class="rc-meta">{#if myCoach}{career.year - myCoach.born} anos{myCoach.formerPlayer ? ' · ex-jogador' : ''}{/if}</span>
-              </div>
-              <button class="secondary-btn small rc-talk" disabled={!talksLeft} on:click={talkCoachCard} title="3 conversas por temporada">Conversar {talksLeft}/3</button>
-            </div>
-            <ul class="rc-attrs">
-              {#each COACH_ATTRS as attribute}
-                <li title={`${attribute.label} ${coach[attribute.key]}`}><span>{attribute.label}</span><i style={`--v:${coach[attribute.key]}%`}></i><b>{coach[attribute.key]}</b></li>
-              {/each}
-            </ul>
-            {#if life}
-              <div class="rc-trust" title="Confiança do coach em você: sobe com as conversas e as respostas que ele gosta.">
-                <span>Confia em você</span><i class:low={life.coachTrust < 35} class:high={life.coachTrust >= 70} style={`--v:${life.coachTrust}%`}></i><b class:low={life.coachTrust < 35} class:high={life.coachTrust >= 70}>{life.coachTrust}</b>
-              </div>
+      {#if top}
+        <HubNext {...top} onRival={openOpponent}>
+          <svelte:fragment slot="extra">
+            {#if arcNow && currentEntry && (arcNow.phase !== 'normal' || arcNow.study > 0)}
+              <button type="button" class="arc-line" aria-expanded={arcHelp} on:click={() => (arcHelp = !arcHelp)}>
+                {#if arcNow.phase !== 'normal'}<span class="phase-{arcNow.phase}">Fase {arcNow.phase} do time</span>{/if}
+                {#if arcNow.study > 0}<span class="study">Rivais estudando vocês: +{arcNow.study.toLocaleString('pt-BR')}</span>{/if}
+              </button>
+              {#if arcHelp}<p class="arc-help">{phaseTip(arcNow)}{#if arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>{/if}
             {/if}
-          </section>
-        {/if}
+          </svelte:fragment>
+          <svelte:fragment slot="report">
+            {#if report}<HubReport {...report} />{/if}
+          </svelte:fragment>
+        </HubNext>
+      {/if}
 
-        <ol class="pyramid" aria-label="A pirâmide da cena">
-          {#each PYRAMID as rung}
-            <li class:here={rung.level === currentLevel} class:been={rung.level !== currentLevel && visitedLevels.has(rung.level)} aria-current={rung.level === currentLevel ? 'step' : undefined} title={rung.about}>
-              <span class="rung-label">{rung.label}</span><span class="rung-short" aria-hidden="true">{rung.short}</span>
-              {#if rung.level === currentLevel}
-                <b class="rung-org">{orgOf(career.orgId).name}</b>
-              {:else if visitedLevels.has(rung.level)}
-                <span class="rung-mark">já passou</span>
-              {/if}
-            </li>
-          {/each}
-        </ol>
-        <p class="rung-here"><span>{PYRAMID.find((rung) => rung.level === currentLevel)?.label ?? ''}</span> {orgOf(career.orgId).name}</p>
-        {#if career.loan}
-          <p class="contract-line" title="Emprestado pela base: no fim da temporada você volta (ou sobe, se brilhar).">
-            <b>Emprestado pela {orgOf(career.loan.fromOrgId).name}</b> até {yearOfSeason(career, career.loan.until)}{#if career.contract} · contrato com a base até {yearOfSeason(career, career.contract.until)}{/if}
-          </p>
-        {:else if career.contract}
-          <p class="contract-line" title="Sob contrato, o fim da temporada só abre para quem paga a multa. No último ano, o time renova ou você fica livre.">
-            {#if academyParentOf(career.orgId)}<b>Base do {orgOf(academyParentOf(career.orgId) ?? '').name}</b>{' · '}{/if}<b>Contrato até {yearOfSeason(career, career.contract.until)}</b> · US$ {career.contract.salaryUsd.toLocaleString('pt-BR')}/mês · multa US$ {moneyLabel(career.contract.buyoutUsd)}
-          </p>
-        {:else if career.orgId !== 'lan-house'}
-          <p class="contract-line">Sem contrato</p>
-        {/if}
-        <details class="tier-guide">
-          <summary>O que é cada tier</summary>
-          <dl>
-            {#each TIER_GUIDE as guide (guide.tier)}
-              <div class:here={teamTierLabel(currentLevel) === guide.label}><dt>{guide.label}</dt><dd>{guide.about}</dd></div>
-            {/each}
-          </dl>
-        </details>
-
-        {#if currentSeat}
-          <p class="seat-line">Você tomou a vaga de <button class="seat-link" on:click={() => currentSeat && openScout(currentSeat.nick)} title="Ver onde ele está">{currentSeat.nick}</button>{#if seatMove}, que foi para a <b>{seatMove.toName}</b>{/if}.</p>
-        {/if}
-
-        {#if career.history.length}
-          <div class="rail-seasons">
-            <p class="label">Temporadas</p>
-            <ol>
-              {#each career.history.slice(-4) as log (log.seasonNumber)}
-                <li><span>T{log.seasonNumber} · {log.orgName}</span><b>{log.seasonRating.toFixed(2)}</b><span class="num">{seasonSwing(log).start}→{log.overallAfter}</span></li>
-              {/each}
-            </ol>
+      {#snippet you()}
+        {#if myPlayer && career}
+          <div class="self">
+            <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} />
+            {#if live || career.pendingOffers}{@render file()}{/if}
           </div>
         {/if}
-      </aside>
+      {/snippet}
+      {#snippet file()}
+        {#if career}
+          <HubTabs career={careerRows} team={teamRows} image={imageRows} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} />
+        {/if}
+      {/snippet}
+
+      <div class="floor" class:playing={Boolean(live)} class:deciding={Boolean(career.pendingOffers)} class:idle={!live && !career.calendar && !career.pendingOffers}>
+      {#if !live && !career.pendingOffers}{@render you()}{/if}
 
       <div class="stage">
-        {#if eventError}
-          <div class="alert" role="alert">
-            <b>Campeonato não abriu</b>
-            <span>{eventError}</span>
-            {#if currentEntry}<button class="secondary-btn" on:click={() => currentEntry && enterEvent(currentEntry.index)}>Tentar de novo</button>{/if}
-          </div>
-        {/if}
-
         {#if career.pendingOffers}
           {#if lastLog}
             {@const swing = seasonSwing(lastLog)}
@@ -1846,12 +1942,9 @@
                 <div class="note"><span>{lastLog.agingNote}</span></div>
               {/if}
             </section>
-            {#if lastLog.hltvTop?.length}
-              <CareerHltvTop year={lastLog.year} top={lastLog.hltvTop} rookie={lastLog.rookie ?? null} myRank={lastLog.hltvRank ?? null} myRating={lastLog.seasonRating} />
-            {/if}
           {/if}
 
-          <section aria-label="Janela de mercado">
+          <section class="offers-panel" id="propostas" tabindex="-1" aria-label="Janela de mercado">
             <div class="section-head">
               <h2 class="display h2">{career.sold ? 'Você foi vendido' : career.pendingOffers.some((offer) => offer.kind === 'promotion') ? 'O time principal te chama' : career.pendingOffers.some((offer) => offer.kind === 'loan') ? 'A base quer te emprestar' : career.pendingOffers.some((offer) => offer.kind === 'return') ? 'Fim do empréstimo' : career.pendingOffers.some((offer) => offer.kind === 'buyout') ? 'Querem pagar a sua multa' : 'Janela de mercado'}</h2>
               <span>Hoje: {orgOf(career.orgId).name} · {teamTierTitle(currentLevel)}{#if career.contract && career.contract.until >= career.seasonNumber && !career.released && !career.sold} · contrato até {yearOfSeason(career, career.contract.until)}{:else if career.contract && !career.released && !career.sold} · contrato acabou{/if}</span>
@@ -1867,7 +1960,7 @@
                   {#if offer.kind === 'loan'}<span class="ln">Contrato segue com a <b>{orgOf(career.orgId).name}</b>: você volta no fim da temporada</span>
                   {:else if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
                   {#if offer.buyoutUsd}<span class="ln">{offer.kind === 'sale' ? 'Pagou a multa' : 'Paga a sua multa'} de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
-                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · você {fluencyLabel(offerFluency)}</span>{/if}
+                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
                   <span class="ln">Campeonatos <b>{eventsFor(offer.orgId, career)} / temporada</b></span>
                   <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
                 </button>
@@ -1894,20 +1987,20 @@
               {/if}
             </div>
           </section>
+          {#if lastLog?.hltvTop?.length}
+            <CareerHltvTop year={lastLog.year} top={lastLog.hltvTop} rookie={lastLog.rookie ?? null} myRank={lastLog.hltvRank ?? null} myRating={lastLog.seasonRating} />
+          {/if}
         {:else if live}
-          <div class="live-strip" class:done={liveOver}>
-            <span class="live-badge"><i></i>{liveOver ? 'ENCERRADO' : 'AO VIVO'}</span>
-            <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
-            {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
-            {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
-            <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
-          </div>
-          {#if liveOver}
-            <div class="finish">
-              <p class="series">{live.run.champion ? 'Campeão' : live.finished ? placementLabel(live.run.placement) : 'Você saiu'}{live.finished ? '' : ' · o resto roda ao fechar'}</p>
-              <button class="cta" on:click={closeEvent}>Fechar campeonato</button>
-            </div>
+          {#if over}
+            <HubNext {...over} />
           {:else}
+            <div class="live-strip">
+              <span class="live-badge"><i></i>AO VIVO</span>
+              <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
+              {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
+              {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
+              <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
+            </div>
             <div class="run-controls">
               <div class="speed-group">
                 <span>Velocidade</span>
@@ -1973,7 +2066,7 @@
                         <span class="side-cell right"><span class="money">{money(board.right.money)}</span><b class="side side-{board.right.side}">{sideLabel(board.right.side)}</b></span>
                       </div>
                       <div class="clutch-q">
-                        <p class="eyebrow">Sua call{#if clutchMoment} · <span class="moment" class:planted={clutchMoment.planted}>{clutchMoment.text}</span>{/if}</p>
+                        <p class="eyebrow">Sua call {#if clutchMoment}· <span class="moment" class:planted={clutchMoment.planted}>{clutchMoment.text}</span>{/if}</p>
                         <h2 class="display">{clutch.situation.text}</h2>
                         <p class="clutch-ctx" class:hints-only={!clutchCtx}>
                           {#if clutchCtx}
@@ -2066,210 +2159,13 @@
                 {#if lastLog.retireHint}<p class="warn"><b>O corpo pede para parar.</b> Dá para seguir até os 40.</p>{/if}
                 {#if !lastLog.ageDecline && !lastLog.injury && !lastLog.moves?.length && !lastLog.retireHint && !lastLog.orgChange && !lastLog.hltvRank && !lastLog.rookieEligible && !lastLog.trainingGain && !lastLog.ceilingBlocked}<p>{lastLog.agingNote ?? 'Temporada fechada.'}</p>{/if}
               </div>
-              {#if sceneProspects.length}
-                <div class="ss-market ss-prospects">
-                  <p class="label">Promessas da cena · até 21 anos</p>
-                  <ul>
-                    {#each sceneProspects as kid (kid.nick)}
-                      <li><b>{kid.nick}</b> {kid.age} anos · {kid.orgName} ({teamTierLabel(currentLevelOf(career, kid.orgId))}) <span>· overall {kid.overall}{kid.delta > 0 ? ` (+${kid.delta})` : kid.delta < 0 ? ` (−${Math.abs(kid.delta)})` : ''}{kid.curated ? ' · base real' : ''}</span></li>
-                    {/each}
-                  </ul>
-                </div>
-              {/if}
-              {#if sceneMarket.length || sceneRetired.length}
-                <div class="ss-market">
-                  <p class="label">Mercado da cena · {career.year}</p>
-                  <ul>
-                    {#each sceneRetired as retired}
-                      <li><b>{retired.nick}</b> pendurou o mouse aos {retired.age} ({retired.orgName}) <span>· entra {retired.replacement}</span></li>
-                    {/each}
-                    {#each sceneMarket as move}
-                      <li><b>{move.nick}</b> {move.fromName} → {move.toName} <span>(troca com {move.swappedNick})</span></li>
-                    {/each}
-                  </ul>
-                </div>
-              {/if}
             </section>
           {/if}
-          <div class="hub" class:has-calendar={Boolean(career.calendar)}>
-            <section class="next" aria-label={currentEntry ? 'Próximo campeonato' : 'Próxima temporada'}>
-              <div class="next-copy">
-                {#if currentEntry}
-                  <p class="eyebrow">Próximo · {currentEntry.month ? MONTH_FULL[currentEntry.month - 1] : `etapa ${currentEntry.index + 1}`} · {entryKind(currentEntry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(currentEntry.tier, currentLevel)}{currentEntry.format === 'major' ? ` · ${nextMajorStage ? `entra no ${STAGE_NAME[nextMajorStage]}` : 'sem vaga pelo ranking'}` : currentEntry.format === 'swiss16' ? ' · suíça de 16' : ''}{currentEntry.location ? ` · ${currentEntry.location}` : ''}</p>
-                  <h2 class="display">{eventName(currentEntry.name)}</h2>
-                  {#if arcNow}
-                    <button type="button" class="arc-line" aria-expanded={arcHelp} on:click={() => (arcHelp = !arcHelp)} title={`${phaseTip(arcNow)}${arcNow.study > 0 ? ` ${studyTip(arcNow.study)}` : ''}`}>
-                      <span class="arc-chip phase-{arcNow.phase}">Fase: {arcNow.phase}</span>
-                      {#if arcNow.study > 0}<span class="arc-chip study">Rivais estudando vocês: +{arcNow.study.toLocaleString('pt-BR')}</span>{/if}
-                    </button>
-                    {#if arcHelp}
-                      <p class="arc-help">{phaseTip(arcNow)}{#if arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>
-                    {/if}
-                  {/if}
-                {:else if !career.calendar}
-                  <p class="eyebrow">Entre temporadas · {career.year}</p>
-                  <h2 class="display">Temporada {career.seasonNumber}</h2>
-                {:else}
-                  <p class="eyebrow">Temporada {career.seasonNumber}</p>
-                  <h2 class="display">Temporada completa</h2>
-                {/if}
-              </div>
-              {#if lastEventReport}
-                <div class="report place-{placeKey(lastEventReport.placement)}" aria-label="Último campeonato">
-                  <span class="place-badge">{lastEventReport.placement}</span>
-                  <span class="report-copy">
-                    <span class="label">Último · {lastEventReport.name}</span>
-                    <span class="report-line">{#if lastEventReport.result.benched}No banco: o time ficou em {lastEventReport.placement}, sem você{:else if lastEventReport.placement === 'Não classificado'}Sem vaga no Major pelo ranking{:else}{lastEventReport.wins}W–{lastEventReport.losses}L · rating <b>{lastEventReport.rating.toFixed(2)}</b>{/if}</span>
-                    {#if lastEventReport.rivalLine}<span class="report-mvp rival-line">{lastEventReport.rivalLine}</span>{/if}
-                    {#if lastEventReport.result.mvp}
-                      <span class="report-mvp" class:you={lastEventReport.result.mvp.you}>{lastEventReport.result.mvp.you ? 'Você foi o MVP' : `MVP ${lastEventReport.result.mvp.nick} · ${lastEventReport.result.mvp.team}`} · {lastEventReport.result.mvp.rating.toFixed(2)}{#if lastEventReport.result.plays?.aces} · {lastEventReport.result.plays.aces} ace{lastEventReport.result.plays.aces > 1 ? 's' : ''}{/if}</span>
-                    {/if}
-                  </span>
-                  <span class="report-links">
-                    {#if lastEventReport.result.bracket?.length}<button class="link-btn" on:click={() => lastEventReport && openEvent(lastEventReport.index)}>Chave</button>{/if}
-                    {#if lastEventReport.stats.length}<button class="link-btn" on:click={openStats}>Stats</button>{/if}
-                  </span>
-                </div>
-              {/if}
-              {#if currentEntry}
-                {#if (career.benchedEvents ?? 0) > 0}<p class="bench-note">No banco: você fica de fora deste campeonato e o substituto joga no seu lugar.</p>{/if}
-                <div class="next-actions">
-                  <button class="cta" on:click={() => currentEntry && begin(currentEntry.index, nextPace === 'live' ? 'live' : 'pace')}>{(career.benchedEvents ?? 0) > 0 ? 'Ver o time jogar' : PACE_CTA[nextPace]}</button>
-                  {#if nextPace === 'live'}
-                    <button class="link-btn" on:click={() => currentEntry && begin(currentEntry.index, 'sim')}>Só simular</button>
-                  {:else}
-                    <button class="link-btn" on:click={() => currentEntry && begin(currentEntry.index, 'live')}>Jogar ao vivo</button>
-                  {/if}
-                </div>
-                {#if waitingCircuit}<p class="circuit-wait" role="status">O mundo ainda joga os campeonatos de antes deste ({$circuitProgress.pending}). O seu começa sozinho em seguida.</p>{/if}
-              {:else if seasonClosing}
-                <p class="circuit-wait" role="status">Fechando a temporada: o mundo termina os últimos campeonatos do ano ({$circuitProgress.pending}).</p>
-              {:else if !career.calendar}
-                <button class="cta" on:click={openSeason}>Abrir temporada · {eventsFor(career.orgId, career)} camps</button>
-              {/if}
-            </section>
-
-            {#if myPlayer}
-              <section class="squad" aria-label="Elenco">
-                <div class="section-head">
-                  <p class="label" title="Relação acima de 70 dá +1 de overall em quadra; abaixo de 35 tira 1.">Elenco · {orgOf(career.orgId).name}{#if langFit}{' · '}<span class="lang-chip" class:warn={langFit.penalty > 0} title={langFit.penalty ? `Call em ${LANGUAGE_LABEL[langFit.language]}: os parceiros perdem ${langFit.penalty} de overall em quadra e as conversas rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.` : 'Você fala o idioma da call.'}>call em {LANGUAGE_LABEL[langFit.language]} · você {fluencyLabel(langFit.fluency)}{langFit.penalty ? ` · −${langFit.penalty} sinergia` : ''}</span>{/if}</p>
-                  <span class="squad-actions">
-                    {#if benchReserve}<button class="secondary-btn small squad-btn bench-btn" on:click={() => (promoteOpen = true)} title="Quem está no banco. Clique para pôr no time.">Banco: {benchReserve.nick} · {ROLE_SHORT[benchReserve.role]} {benchReserve.overall}</button>{/if}
-                    {#if canChangeRole(career)}<button class="secondary-btn small squad-btn" on:click={() => (roleSheetOpen = true)} title="Uma vez por temporada. Pode subir ou derrubar o seu overall.">Trocar de função</button>{/if}
-                    {#if canRequestTransfer(career)}<button class="secondary-btn small squad-btn transfer-btn" on:click={askTransfer} title="Uma vez por temporada. O elenco não gosta de saber.">Procurar outro time</button>{/if}
-                  </span>
-                </div>
-                <div class="squad-strip">
-                  <CareerCard player={myPlayer} me={true} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você · ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} onOpen={openMySheet} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} />
-                  {#each squadMates as mate (mate.player.id)}
-                    {@const bump = synergyBump(mate.relationship)}
-                    <CareerCard player={mate.player} roleLabel={ROLE_SHORT[mate.player.role as PlayerRole] ?? ''} profile={myCardInfo?.(mate.player) ?? null} caption={myCardInfo ? '' : orgOf(career.orgId).name} honors={honorsFor(honorIndex, mate.player.nickname)} onOpen={() => openMateSheet(mate)} notice={cardNotice?.id === mate.player.id ? cardNotice : null} onNoticeClose={dismissNotice}>
-                      <div class="mate-foot">
-                        <div class="bond">
-                          <div class="bond-bar" role="img" aria-label={`Relação ${mate.relationship} de 100`}><i class:high={mate.relationship >= 70} class:low={mate.relationship < 35} style={`width:${mate.relationship}%`}></i></div>
-                          <span class="bond-num" class:high={mate.relationship >= 70} class:low={mate.relationship < 35} title={`Relação ${mate.relationship} de 100${bump !== 0 ? `. Em quadra: ${bump > 0 ? '+' : '−'}${Math.abs(bump)} de overall` : ''}`}>rel {mate.relationship}{bump !== 0 ? ` · ${bump > 0 ? '+' : '−'}${Math.abs(bump)}` : ''}</span>
-                        </div>
-                        <button class="secondary-btn small" on:click={() => chat(mate.player.id)} aria-label={`Conversar com ${mate.player.nickname}`}>Conversar</button>
-                      </div>
-                    </CareerCard>
-                  {/each}
-
-                </div>
-              </section>
-            {/if}
-
-            {#if career.calendar && currentEntry && myPlayer}
-              <section class="week" aria-label="Semana até o próximo campeonato">
-                <div class="section-head">
-                  <p class="label">Semana até o próximo campeonato · {outlook?.need ?? 3} treinos = +1 overall</p>
-                  <div class="week-meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
-                    <span class="wm-pips" aria-hidden="true">{#each Array(weekTotal) as _, blockIndex}{@const usedBlock = blockIndex >= weekLeft}{@const previewBlock = !usedBlock && hoverCost > 0 && blockIndex >= weekLeft - hoverCost && hoverCost <= weekLeft}<i class:used={usedBlock} class:preview={previewBlock} class:over={hoverCost > weekLeft && !usedBlock}></i>{/each}</span>
-                    <span class="wm-text">{#if hoverCost > 0}{hoverCost > weekLeft ? `Não cabe: precisa de ${hoverCost}` : `Usa ${hoverCost} · sobra ${weekLeft - hoverCost}`}{:else}<b>{weekLeft}</b> de {weekTotal} blocos livres{/if}</span>
-                  </div>
-                  <span class="train-line" class:done={Boolean(weekLine)} class:alert={!weekLine && Boolean(career.knock || fatigue >= TIRED_AT)} aria-live="polite">{weekLine ?? career.knock ?? (fatigue >= TIRED_AT ? `Cansaço ${fatigue}: treino rende metade. Descansar ajuda.` : canTrain ? (weekLeft < weekTotal ? `Ainda cabe${weekLeft > 1 ? 'm' : ''} ${weekLeft} bloco${weekLeft > 1 ? 's' : ''} nesta semana.` : 'Monte um treino ou escolha até 3 atividades.') : 'Semana decidida. A próxima abre depois do campeonato.')}{#if weekChips.length}<span class="week-chips">{#each weekChips as chip}<i class:neg={chip.kind === 'fatigue' ? chip.value > 0 : chip.value < 0}>{chipText(chip)}</i>{/each}</span>{/if}</span>
-                </div>
-                <div class="week-grid">
-                  <div class="free-train">
-                    <div class="ft-head"><b>Treino livre</b><span>{FREE_TRAINING_COST} blocos · até 4</span></div>
-                    <div class="skills-pick" role="group" aria-label="Habilidades para treinar">
-                      {#each TRAINABLE as attribute}
-                        <button type="button" aria-pressed={pickedSkills.includes(attribute)} class:on={pickedSkills.includes(attribute)} class:tip={coachTips.includes(attribute)} disabled={!canTrain} on:click={() => toggleSkill(attribute)} title={coachTips.includes(attribute) ? 'O coach indicou treinar' : undefined}>
-                          <span>{attribute === 'consistency' ? 'Consist.' : ATTR_LABEL[attribute]}</span>
-                          {#if splitPreview[attribute]}<b>+{splitPreview[attribute]}</b>{/if}
-                        </button>
-                      {/each}
-                    </div>
-                    <div class="ft-actions">
-                      <button class="secondary-btn" disabled={!canTrain || freeDone || weekLeft < FREE_TRAINING_COST || !pickedSkills.length} on:click={trainFree} on:mouseenter={() => (hoverCost = freeDone ? 0 : FREE_TRAINING_COST)} on:mouseleave={() => (hoverCost = 0)} on:focus={() => (hoverCost = freeDone ? 0 : FREE_TRAINING_COST)} on:blur={() => (hoverCost = 0)} title={`Ocupa ${FREE_TRAINING_COST} blocos${career && diminishOf(career, 'treino') < 1 ? `. Muito treino seguido: rende ${Math.round(diminishOf(career, 'treino') * 100)}%` : ''}`}>{freeDone ? 'Treino feito' : pickedSkills.length ? `Treinar (${pickedSkills.length})` : 'Treinar'}</button>
-                    </div>
-                  </div>
-                  <div class="week-right">
-                  <div class="week-cards">
-                    {#each weekCards as card (card.id)}
-                      {@const cost = costOf(card)}
-                      {@const done = career ? pickedThisWeek(career, card.id) : false}
-                      {@const contact = career ? contactOf(career, card) : null}
-                      {@const factor = career ? diminishOf(career, card.category) : 1}
-                      <button class="wcard" class:done class:nofit={!done && cost > weekLeft} disabled={!canTrain || done || cost > weekLeft} on:click={() => { chooseWeek(card.id); hoverCost = 0; }} on:mouseenter={() => (hoverCost = done ? 0 : cost)} on:mouseleave={() => (hoverCost = 0)} on:focus={() => (hoverCost = done ? 0 : cost)} on:blur={() => (hoverCost = 0)} title={`${card.text.replace(/\.?$/, '.')}${contact ? ` Com ${contact.nick} (${contact.org}).` : ''}${factor < 1 ? ` Você repetiu esse tipo: rende ${Math.round(factor * 100)}%.` : ''}`} aria-label={`${card.title}: ${card.text.replace(/\.?$/, '.')} Ocupa ${cost} bloco${cost > 1 ? 's' : ''}.`}>
-                        <span class="wcat">{CATEGORY_LABEL[card.category]}{#if card.risk}<em>risco</em>{/if}<span class="wcost" title={`Ocupa ${cost} bloco${cost > 1 ? 's' : ''}`}>{#each Array(cost) as _}<i></i>{/each}<em>{cost}</em></span></span>
-                        <b>{card.title}</b>
-                        {#if contact}<span class="wcontact">com {contact.nick} · {contact.org}</span>{/if}
-                        {#if done}<span class="wdone">Feito</span>{:else if cost > weekLeft && canTrain}<span class="wdim">não cabe</span>{:else if factor < 1}<span class="wdim">rende {Math.round(factor * 100)}%</span>{/if}
-                        <span class="wchips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chip.kind === 'fatigue' ? chip.value > 0 : chip.value < 0}>{chipText(chip)}</i>{/each}</span>
-                      </button>
-                    {/each}
-                  </div>
-                  <div class="map-train">
-                    <div class="map-chips" role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
-                      {#each myMaps as map, mapIndex (map.mapId)}
-                        <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map-chip" class:on={mapPick === map.mapId} class:top={mapIndex < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!canTrainMap} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${mapIndex < 3 ? ' · um dos seus 3 picks' : ''}`}>
-                          <b>{map.name}</b>
-                          <span class="mc-score">{map.score}{#if map.affinity !== 'EVEN'}<i>{map.affinity}</i>{/if}</span>
-                          <span class="mc-bar" aria-hidden="true"><i style={`width:${map.score}%`}></i></span>
-                        </button>
-                      {/each}
-                    </div>
-                    <button class="secondary-btn map-go" disabled={!canTrainMap || !mapPick} on:click={doTrainMap}>{canTrainMap ? `Treinar ${myMaps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
-                  </div>
-                  {#if coachLine}<p class="coach-line"><b>Coach:</b> {coachLine}</p>{:else if coachTips.length}<p class="coach-line"><b>Coach indicou:</b> {coachTips.map((tip) => ATTR_LABEL[tip]).join(' e ')}</p>{/if}
-                  </div>
-                </div>
-              </section>
-            {/if}
-
-            {#if career.calendar}
-              <section class="calendar" aria-label="Calendário da temporada">
-                <div class="section-head">
-                  <p class="label">Temporada {career.seasonNumber} · {career.calendar.length - qualifierCount} campeonatos{qualifierCount ? ` · ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}</p>
-                  <div class="pace">
-                    <span>Como jogar</span>
-                    <div class="pace-pick" role="group" aria-label="Como jogar a temporada">
-                      {#each PLAY_MODE_OPTIONS as option}
-                        <button type="button" aria-pressed={playMode === option.value} class:on={playMode === option.value} on:click={() => setPlayMode(option.value)}>{option.label}</button>
-                      {/each}
-                    </div>
-                  </div>
-                </div>
-                <ol class="events-row">
-                  {#each career.calendar as entry, index}
-                    {@const parts = eventParts(eventName(entry.name))}
-                    <li>
-                      <button class="ev place-{placeKey(entry.result?.placement)}" class:now={currentEntry?.index === index} class:played={Boolean(entry.result)} on:click={() => openEvent(index)} aria-label={`${entry.name}: ver detalhes`}>
-                        <span class="ev-top">
-                          <span class="ev-n">{entry.month ? MONTH_LABEL[entry.month - 1] : index + 1}{#if !entry.result || entry.tier === 'Major'}<small class:major={entry.tier === 'Major'}>{eventTierLabel(entry.tier, currentLevel)}</small>{/if}</span>
-                          {#if entry.result}
-                            <span class="ev-place">{entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement}</span>
-                          {/if}
-                        </span>
-                        <b class="ev-name">{parts.circuit}</b>
-                        <span class="ev-sub">{parts.stage}{#if entry.result} · <em class:hot={entry.result.rating >= 1.1}>{entry.result.rating.toFixed(2)}</em>{/if}</span>
-                      </button>
-                    </li>
-                  {/each}
-                </ol>
-              </section>
-            {/if}
-          </div>
+          <HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} />
+          {#if career.calendar && currentEntry && myPlayer}
+            <HubWeek {career} need={outlook?.need ?? 3} maps={myMaps} line={weekLine} chips={weekChips} {coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} />
+          {/if}
+          {@render file()}
 
           {#if !career.calendar && career.history.length}
             <div class="retire-zone">
@@ -2278,6 +2174,19 @@
             </div>
           {/if}
         {/if}
+      </div>
+
+      {#if live || career.pendingOffers}{@render you()}{/if}
+
+      {#if !live}
+        <div class="standing"><HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} /></div>
+        <aside class="flank" aria-label="Temporada e mundo">
+          {#if career.calendar}
+            <HubCalendar paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => (entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel))} nameOf={eventName} placeOf={(entry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null)} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} size={wide ? 12 : 7} />
+          {/if}
+          <HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} />
+        </aside>
+      {/if}
       </div>
     </div>
   {/if}
@@ -2346,7 +2255,7 @@
         </header>
         <h2 class="display event-title" id="event-title">{eventName(sheetEntry.name)}</h2>
         <p class="event-where">
-          {[sheetEntry.month ? MONTH_FULL[sheetEntry.month - 1] : null, sheetEntry.location, sheetEntry.organizer].filter(Boolean).join(' · ')}
+          {[sheetEntry.month ? MONTH_FULL[sheetEntry.month - 1] : null, sheetEntry.location ? placePt(sheetEntry.location) : null, sheetEntry.organizer].filter(Boolean).join(' · ')}
           {#if sheetEntry.note}<span class="event-tag">Retorno</span>{/if}
           {#if !sheetEntry.result}<span class="event-tag soft">{currentEntry?.index === eventSheet ? 'Próximo a jogar' : 'Ainda vai acontecer'}</span>{/if}
         </p>
@@ -3008,7 +2917,7 @@
               <span class="label" class:up={offer.orgLevel < currentLevel}>{offer.orgLevel < currentLevel ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === currentLevel ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`}</span>
               <b class="display">{offer.orgName}</b>
               <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
-                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · você {fluencyLabel(offerFluency)}</span>{/if}
+                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
               {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
               {#if offer.buyoutUsd}<span class="ln">Paga a sua multa de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
               <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
@@ -3073,17 +2982,15 @@
     gap: 16px;
     font-family: var(--body);
   }
-  :global(:root[data-theme='light']) .page { --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1f63b8; --t: #8a5a00; }
+  /* No claro, os três tons do jogo um passo mais escuros: texto pequeno passa de 4,5:1 também em cima de --surface-2. */
+  :global(:root[data-theme='light']) .page { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --danger: #b4231c; --gold: #8a6210; --quarter: #59636e; --semi: #9a5420; --vice: #4b5560; --ct: #1b59a8; --t: #7d5200; }
   .page :global(button) { border-radius: 0; }
   .display { margin: 0; font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: .005em; line-height: .9; }
   .eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 12px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; }
   .eyebrow.small { margin-top: 20px; }
   .label { margin: 0 0 8px; color: var(--muted); font: 700 12px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; }
-  .lede { max-width: 64ch; margin: 0; color: var(--muted); line-height: 1.55; }
-  .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
   section { min-width: 0; }
   .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
-  .section-head .label { margin: 0; }
   .section-head > span { color: var(--muted); font-size: 13px; }
   .h2 { font-size: clamp(28px, 4vw, 40px); }
 
@@ -3098,81 +3005,166 @@
   .secondary-btn.small { min-height: 34px; padding: 0 8px; font-size: 12px; letter-spacing: .04em; }
   .danger-btn { min-height: 44px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line)); background: transparent; color: var(--danger); font: 700 13px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
   .danger-btn:hover, .danger-btn.solid { background: var(--danger); color: #140404; border-color: var(--danger); }
+  :global(:root[data-theme='light']) .danger-btn:hover, :global(:root[data-theme='light']) .danger-btn.solid { color: #fff; }
   .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
   .page :global(button:focus-visible), .page :global(a:focus-visible), .page :global(input:focus-visible), .page :global(select:focus-visible), .page :global(summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* Criação e sorteio */
-  .intro { display: grid; gap: 10px; padding: clamp(20px, 4vw, 40px); border: 1px solid var(--line); background: var(--surface); }
-  .intro h1 { font-size: clamp(48px, 9vw, 96px); margin-bottom: 6px; overflow-wrap: anywhere; }
+  /* Criação e sorteio: as mesmas peças da Central (hub.css). À esquerda você e o botão; à direita as escolhas. */
+  .intro { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); gap: 0; }
+  .intro h1 { font-size: clamp(44px, 5.4vw, 78px); margin-bottom: 2px; overflow-wrap: anywhere; }
+  .intro-lead { display: grid; align-content: start; gap: 16px; min-width: 0; padding: clamp(16px, 2.6vw, 32px); border-right: 1px solid var(--line); }
+  .intro-picks { display: grid; align-content: start; gap: 22px; min-width: 0; padding: clamp(16px, 2.6vw, 32px); }
+  .intro-go { display: grid; gap: 12px; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .intro-go p { display: grid; gap: 3px; min-width: 0; margin: 0; }
+  .intro-go b { overflow: hidden; font: 900 30px/1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .intro-go span { color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .lede { max-width: 58ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .nick-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .nick-row input { flex: 1; min-width: 0; }
+  legend { margin-bottom: 10px; padding: 0; }
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 6px 10px; min-width: 0; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
+  .choice.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
+  .choice b { font: 800 20px/1 var(--display); text-transform: uppercase; }
+  .choice.on b { color: var(--accent); }
+  .choice span { color: var(--muted); font: 600 13px/1.3 var(--body); }
+  .choice em { grid-column: 1 / -1; color: var(--muted); font-size: 14px; font-style: normal; line-height: 1.4; }
+
+  .draw { display: grid; gap: 12px; }
+  .hint { margin: 0; font-size: 15px; line-height: 1.45; }
+  .cards { display: grid; grid-template-columns: repeat(var(--options), minmax(0, 1fr)); gap: 12px; }
+  .card { display: grid; grid-template-rows: auto auto auto 1fr auto; align-content: start; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px/1.45 var(--body); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .card:active { transform: scale(.985); }
+  .card-top { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+  .card-level { display: grid; gap: 2px; min-width: 0; font: 700 14px/1.3 var(--body); }
+  .card-level small { font-weight: 500; }
+  .card > b { font: 900 30px/.95 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .card .seat b { color: var(--text); }
+  .card .seat, .card small, .card .num { color: var(--muted); font-size: 14px; }
+  .card .with { align-self: start; }
+  .card .num { align-self: end; padding-top: 10px; border-top: 1px solid var(--line); }
+  .card-cta { display: grid; place-items: center; min-height: 48px; background: var(--accent); color: #0c0f04; font: 900 19px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
+  :global(:root[data-theme='light']) .card-cta, :global(:root[data-theme='light']) .cta { color: #fff; }
+  .card.lan { border-style: dashed; }
+  .card.lan .card-cta { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 55%, var(--line)); color: var(--text); }
+  .deal { animation: deal-in 280ms cubic-bezier(.23, 1, .32, 1) backwards; animation-delay: var(--deal, 0ms); }
+  @keyframes deal-in { from { opacity: 0; transform: translateY(10px); } }
+
+  /* Central do jogador: quem é você e as ferramentas, o que vem agora, e embaixo você, o time e o mundo. */
+  .central { display: grid; gap: 12px; min-width: 0; }
+  .topline { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+  .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .who > div { min-width: 0; }
+  .nick { overflow: hidden; font-size: 38px; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { margin: 3px 0 0; overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-tools { display: flex; flex: none; gap: 6px; }
+  .rail-search, .rail-world { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 14px/1 var(--body); cursor: pointer; transition: border-color 160ms ease, color 160ms ease; }
+  .rail-search { color: var(--muted); font-weight: 600; }
+  .rail-search svg, .rail-world svg { flex: none; }
+
+  /* Uma coluna por padrão; as larguras maiores montam as colunas logo abaixo, cada faixa com as suas regras. */
+  .floor { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; }
+  .standing { min-width: 0; }
+  .self, .stage, .flank { display: grid; align-content: start; gap: 12px; min-width: 0; }
+  .floor.playing .stage, .floor.deciding .stage { gap: 20px; }
+
+  .arc-line { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-self: start; min-height: 32px; align-items: center; padding: 0; border: 0; background: none; color: var(--text); font: 700 13px/1.35 var(--body); text-align: left; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; cursor: pointer; }
+  .arc-line .phase-alta { color: var(--accent); }
+  .arc-line .phase-baixa, .arc-line .study { color: var(--accent-2); }
+  .arc-help { max-width: 70ch; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+  .season-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 24px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface); }
+  .offers-panel { scroll-margin-top: 84px; outline: none; }
+  .retire-zone { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .choice:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+    .card:hover { border-color: var(--accent); }
+    .rail-search:hover, .rail-world:hover { border-color: var(--accent); color: var(--accent); }
+  }
+
+  /* Desktop: você | o time e a semana | o calendário e o mundo. Ao vivo e nas propostas, o palco vem primeiro. */
+  @media (min-width: 1240px) {
+    .floor { grid-template-columns: 300px minmax(0, 1fr) 330px; grid-template-rows: auto 1fr; }
+    .self { grid-column: 1; grid-row: 1; }
+    .standing { grid-column: 1; grid-row: 2; }
+    .stage { grid-column: 2; grid-row: 1 / span 2; }
+    .flank { grid-column: 3; grid-row: 1 / span 2; }
+    .floor.playing { grid-template-columns: minmax(0, 1fr) 300px; }
+    .floor.deciding { grid-template-columns: minmax(0, 1fr) 300px 330px; }
+    .floor.playing .stage, .floor.deciding .stage { grid-column: 1; }
+    .floor.playing .self, .floor.deciding .self, .floor.deciding .standing { grid-column: 2; }
+    /* Entre temporadas não há calendário: o ranking abre a coluna da direita. */
+    .floor.idle .self { grid-row: 1 / span 2; }
+    .floor.idle .standing { grid-column: 3; grid-row: 1; }
+    .floor.idle .flank { grid-row: 2; }
+  }
+  /* 1024: você e a temporada à esquerda, o time e a semana à direita. */
+  @media (min-width: 961px) and (max-width: 1239px) {
+    .floor { grid-template-columns: 292px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+    .self { grid-column: 1; grid-row: 1; }
+    .standing { grid-column: 1; grid-row: 2; }
+    .flank { grid-column: 1; grid-row: 3; }
+    .stage { grid-column: 2; grid-row: 1 / span 3; }
+    .floor.playing, .floor.deciding { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .floor.playing > :global(*), .floor.deciding > :global(*) { grid-column: 1; grid-row: auto; }
+    .floor.playing .self, .floor.deciding .self, .floor.deciding .flank { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  }
+  @media (max-width: 1239px) {
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .choices.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* Tablet em pé: uma coluna; o mundo em duas. */
+  @media (max-width: 960px) {
+    .flank { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .intro { grid-template-columns: minmax(0, 1fr); }
+    .intro-lead { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+  @media (max-width: 760px) {
+    .flank { grid-template-columns: minmax(0, 1fr); }
+    /* O botão da criação fica preso embaixo: a escolha acontece com ele sempre à vista. */
+    .intro { margin-bottom: 104px; }
+    .intro-go { position: fixed; inset: auto 0 0; z-index: 40; gap: 8px; margin: 0; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+    .intro-go p { display: flex; align-items: baseline; gap: 10px; }
+    .intro-go b { flex: none; max-width: 45%; font-size: 20px; }
+    .intro-go span { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  @media (max-width: 680px) {
+    .central, .floor, .self, .stage, .flank { gap: 8px; }
+    .topline { gap: 8px; padding-inline: 10px; }
+    .who { gap: 8px; }
+    .who :global(.team-badge) { width: 34px; height: 34px; }
+    .nick { font-size: 28px; }
+    .sub { margin-top: 1px; font-size: 13px; }
+    .from { display: none; }
+    .rail-search span, .rail-world span { display: none; }
+    .rail-search, .rail-world { width: 44px; padding: 0; }
+    .intro h1 { font-size: clamp(44px, 15vw, 64px); }
+    .grid2, .cards { grid-template-columns: minmax(0, 1fr); }
+    .choices, .choices.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+    .choice { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+    .choice em { font-size: 13px; }
+    .card { grid-template-rows: none; gap: 7px; padding: 12px; }
+    .season-summary { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  }
+  @media (max-width: 340px) { .choices, .choices.three { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Formulários */
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 13px; }
   input, select { min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 500 15px/1.2 var(--body); }
-  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 0; }
-  .nick-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .nick-row input { flex: 1; min-width: 0; }
-  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
-  .choice { position: relative; display: grid; gap: 4px; min-width: 0; text-align: left; padding: 12px 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color .16s ease; }
-  .choice:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
-  .choice.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface-2)); }
-  .choice.on::after { content: 'Escolhido'; position: absolute; top: 10px; right: 10px; color: var(--accent); font: 800 10px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
-  .choice b { font: 800 20px/1 var(--display); text-transform: uppercase; padding-right: 70px; }
-  .choice span { color: var(--accent); font-size: 12px; font-weight: 600; }
-  .choice em { color: var(--muted); font-size: 13px; line-height: 1.4; font-style: normal; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin-top: 10px; }
-  .card { display: grid; gap: 6px; align-content: start; min-width: 0; text-align: left; padding: 18px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color .16s ease, transform .16s ease; }
-  .card:hover { border-color: var(--accent); transform: translateY(-3px); }
-  .card > b { font: 900 30px/.95 var(--display); text-transform: uppercase; overflow-wrap: break-word; }
-  .card-level { color: var(--muted); font: 700 12px/1.2 var(--body); letter-spacing: .1em; text-transform: uppercase; }
-  .card .num { color: var(--accent); font-size: 13px; font-weight: 600; }
-  .card small { color: var(--muted); font-size: 12px; line-height: 1.45; }
-  .card .seat { color: var(--muted); font-size: 14px; }
-  .card .seat b { color: var(--text); }
-  .card-cta { margin-top: 6px; color: var(--accent); font: 800 13px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
-  .card.lan { border-style: dashed; }
-  .deal { animation: deal-in 420ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: var(--deal, 0ms); }
-  @keyframes deal-in { from { opacity: 0; transform: translateY(18px) rotate(-1.5deg); } }
 
-  /* Carreira: trilho do jogador + palco */
-  .career { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0; border: 1px solid var(--line); background: var(--surface); }
-  .rail { display: flex; flex-direction: column; gap: 24px; padding: 28px 24px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, var(--surface)); min-width: 0; }
-  .rail-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
-  .who { min-width: 0; }
-  .nick { font-size: clamp(44px, 5vw, 60px); overflow-wrap: break-word; }
+  /* Menu */
   .menu { position: relative; flex: none; }
   .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; min-width: 260px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
   .menu-pop button { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: 600 14px/1.2 var(--body); text-align: left; cursor: pointer; }
   .menu-pop button:last-child { border-bottom: 0; }
   .menu-pop button:hover { background: var(--surface-2); }
   .menu-pop button.danger { color: var(--danger); }
-  .ovr { display: flex; align-items: flex-end; gap: 16px; }
-  .ovr-num { font: 900 104px/.78 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
-  .ovr-label { margin: 0 0 6px; }
-  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0; }
-  .contract-line { margin: 4px 0 0; color: var(--muted); font-size: .74rem; }
-  .contract-line b { color: var(--text); }
   .offer.renewal { border-color: var(--accent); }
-  .facts div { display: grid; gap: 4px; min-width: 0; padding: 6px 7px; border: 1px solid var(--line); background: var(--surface-2); }
-  .facts dt { overflow: hidden; color: var(--muted); font: 700 10px/1.2 var(--body); letter-spacing: .02em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; }
-  .facts dd { margin: 0; font: 800 22px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .facts dd.gold { color: var(--gold); }
-  .pyramid { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-  .pyramid li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 28px; padding: 6px 12px; border: 1px solid var(--line); color: var(--muted); font: 700 12px/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; }
-  .pyramid li.been { color: var(--text); border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
-  .pyramid li.here { flex-wrap: wrap; min-height: 44px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent); }
-  .rung-org { width: 100%; color: var(--text); font: 800 22px/1 var(--display); letter-spacing: .01em; overflow-wrap: break-word; }
-  .rung-mark { font-size: 11px; color: var(--muted); }
-  .rung-short { display: none; }
-  .tier-guide { margin: 0; color: var(--muted); font: 500 12px/1.4 var(--body); }
-  .tier-guide summary { display: flex; align-items: center; min-height: 32px; cursor: pointer; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
-  .tier-guide dl { display: grid; gap: 6px; margin: 4px 0 0; }
-  .tier-guide dl div { display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--line); }
-  .tier-guide dl div.here { border-color: var(--accent); }
-  .tier-guide dt { color: var(--text); font: 700 11px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; }
-  .tier-guide dl div.here dt { color: var(--accent); }
-  .tier-guide dd { margin: 0; overflow-wrap: break-word; }
-  .seat-line { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-  .seat-line b { color: var(--text); }
   .auto-off { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent); }
   .inline-off { min-height: 0; margin-left: 6px; padding: 0; font-size: 11px; }
   .clutch-ctx { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
@@ -3186,8 +3178,6 @@
   .read-line.read-good b { color: var(--accent); }
   .read-line.read-bad { border-left-color: var(--accent-2); }
   .read-line.read-bad b { color: var(--accent-2); }
-  .seat-link { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; }
-  .seat-link:hover { color: var(--accent); }
   .scout-modal { width: min(680px, calc(100vw - 32px)); }
   .scout-field { display: grid; gap: 6px; }
   .scout-field input { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 18px/1 var(--body); }
@@ -3226,15 +3216,11 @@
   .scout-history li { display: grid; grid-template-columns: 42px 1fr; gap: 8px; }
   .scout-history span { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
   .scout-team { justify-self: start; min-height: 32px; padding: 0; }
-  .stage { display: flex; flex-direction: column; gap: 26px; min-width: 0; padding: 28px clamp(16px, 3vw, 36px); }
 
   .alert { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
   .alert b { color: var(--danger); }
   .alert .secondary-btn { justify-self: start; margin-top: 4px; }
 
-  /* Último campeonato e próximo */
-  .place-badge { padding: 6px 12px; border: 1px solid var(--place, var(--line)); color: var(--place, var(--muted)); font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .place-badge.sm { padding: 3px 8px; font: 800 12px/1 var(--body); letter-spacing: .08em; }
   .place-Quartas { --place: var(--quarter); }
   .place-Semis { --place: var(--semi); }
   .place-Vice { --place: var(--vice); }
@@ -3242,59 +3228,11 @@
   .place-Suica { --place: color-mix(in srgb, var(--quarter) 70%, var(--muted)); }
   .place-Stage, .place-Fora { --place: var(--muted); }
   .stage-banner { margin: 0; padding: 10px 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); font-weight: 600; }
-  .ev-n small.major { color: var(--gold); }
 
-  /* Elenco */
-  /* As 5 cartas nunca encolhem abaixo do que a carta do jogo precisa: sem espaço, a faixa rola com snap. */
-  .bond { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); background: var(--surface-2); }
   .bond-bar { height: 6px; background: color-mix(in srgb, var(--line) 70%, var(--surface)); }
   .bond-bar i { display: block; height: 100%; background: var(--muted); }
   .bond-bar i.high { background: var(--accent); }
   .bond-bar i.low { background: var(--accent-2); }
-  .bond-num { color: var(--muted); font: 700 12px/1.2 var(--body); text-align: center; font-variant-numeric: tabular-nums; }
-  .bond-num.high { color: var(--accent); }
-  .bond-num.low { color: var(--accent-2); }
-
-  /* Treino */
-
-  /* Calendário e histórico */
-  .retire-zone { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 20px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
-
-
-  /* Hub entre campeonatos: cabe numa tela no desktop — próximo, elenco (+ coach), treino e calendário. */
-  .hub { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'next' 'calendar' 'squad' 'week'; gap: 10px; align-content: start; }
-  .hub:not(.has-calendar) { grid-template-areas: 'next' 'squad'; }
-  .next { grid-area: next; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(220px, 260px); gap: 10px 20px; align-items: center; padding: 12px 18px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); }
-  .next-copy { min-width: 0; }
-  .next-copy .eyebrow { margin-bottom: 6px; }
-  .arc-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; border: 0; background: none; cursor: help; text-align: left; }
-  .arc-chip { padding: 3px 7px; border: 1px solid var(--line); color: var(--muted); font: 700 10px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; }
-  .arc-chip.phase-alta { border-color: var(--accent); color: var(--accent); }
-  .arc-chip.phase-baixa, .arc-chip.study { border-color: var(--accent-2); color: var(--accent-2); }
-  .arc-help { margin: 6px 0 0; max-width: 46ch; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-  .next h2 { font-size: clamp(26px, 2.3vw, 36px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .next .cta { margin-top: 0; min-height: 48px; font-size: 20px; }
-  .next-actions .link-btn { min-height: 28px; }
-  .report { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; padding-left: 18px; border-left: 1px solid var(--line); }
-  .report .place-badge { font-size: 18px; }
-  .report-copy { display: grid; gap: 4px; min-width: 0; }
-  .report-copy .label { margin: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .report-line { font-size: 14px; font-variant-numeric: tabular-nums; }
-  .report-line b { color: var(--accent); }
-  .report-mvp { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .report-mvp.you { color: var(--gold); font-weight: 800; }
-  .report-links { display: flex; gap: 10px; margin-left: auto; }
-  /* Títulos no trilho: a célula inteira é o botão (área de toque de 44px), com troféu e acento dourado. */
-  .facts .trophy-fact { position: relative; min-height: 44px; border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 7%, var(--surface-2)); transition: border-color .14s ease, background-color .14s ease; }
-  .facts .trophy-fact:hover, .facts .trophy-fact:focus-within { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface-2)); }
-  .fact-rows .facts .trophy-fact dt { color: var(--gold); font-size: 10px; }
-  .trophy-btn { all: unset; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; min-width: 0; cursor: pointer; font: inherit; color: inherit; }
-  .trophy-btn::after { content: ''; position: absolute; inset: 0; }
-  .facts .trophy-btn:focus-visible { outline: none; }
-  .facts .trophy-btn:focus-visible::after { outline: 2px solid var(--gold); outline-offset: -2px; }
-  .trophy-ico { flex: none; color: var(--gold); }
-  .trophy-fact.gold dd { color: var(--gold); }
-  .trophy-btn small { color: var(--muted); font: 700 12px/1 var(--body); }
 
   /* Mata-mata do evento jogado: três colunas, a sua série marcada. */
   .bracket { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -3382,37 +3320,20 @@
   .room-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
   .room-tabs button:focus-visible { outline: 2px solid var(--accent); }
   .trophy-tiers div.has.major dt { color: var(--gold); }
-  .season-awards, .play-reel, .hltv-top { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .season-awards li, .play-reel li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .sa-year { font: 800 18px/1 var(--display); }
-  .sa-team, .pr-where { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+  .play-reel { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .play-reel li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .pr-where { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
   .pr-where b { color: var(--text); }
   .pr-event { color: var(--muted); font-size: 12px; text-align: right; }
   .play-reel { max-height: min(46vh, 420px); overflow-y: auto; }
-  .hltv-top { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .hltv-top li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 4px; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .hltv-top li.you { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .hltv-top li.you b { color: var(--accent); }
-  .ht-rank { color: var(--muted); font: 800 14px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .ht-team { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 560px) {
-    .hltv-top { grid-template-columns: minmax(0, 1fr); }
     .play-reel li { grid-template-columns: auto minmax(0, 1fr); }
     .pr-event { grid-column: 2; text-align: left; }
   }
   @media (max-width: 560px) { .bracket { grid-template-columns: minmax(0, 1fr); } }
   .link-btn { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: 800 12px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
-  .squad { grid-area: squad; display: grid; gap: 10px; min-width: 0; }
-  .squad .section-head { margin-bottom: 0; }
-  /* Você maior à esquerda, os 4 parceiros e o coach; sem espaço, a faixa rola (barra própria) com snap. */
-  .squad-strip { display: grid; grid-template-columns: minmax(176px, 1.2fr) repeat(4, minmax(150px, 1fr)) minmax(140px, .85fr); gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; }
-  .squad-strip > :global(*) { scroll-snap-align: start; }
   .opp-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-  .bond { display: grid; gap: 5px; }
-  .talk-line { color: var(--muted); font-size: 13px; line-height: 1.4; }
-  .talk-line b { color: var(--text); }
-  .bench-btn { border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); color: var(--gold); }
   .swap-roles { display: grid; gap: 6px; }
   .swap-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .promote-modal { width: min(520px, calc(100vw - 32px)); }
@@ -3422,35 +3343,6 @@
   .promote-pick b { font: 800 17px/1.1 var(--display); text-transform: uppercase; }
   .promote-pick span { color: var(--muted); font-size: 12px; }
 
-  .train-line { min-width: 0; color: var(--muted); font-size: 13px; }
-  .train-line.done { color: var(--accent); font-weight: 600; }
-
-  .calendar { grid-area: calendar; display: grid; gap: 10px; align-content: start; min-width: 0; }
-  .calendar .section-head { margin-bottom: 0; }
-
-  .events-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); gap: 6px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; }
-  .ev { display: grid; gap: 3px; overflow: hidden; width: 100%; height: 100%; min-height: 58px; padding: 6px 10px; border: 1px solid var(--place, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .14s ease, transform .14s ease; }
-  .ev:hover { border-color: var(--accent); transform: translateY(-2px); }
-  .ev.place-none:not(.now) { --place: var(--line); }
-  .ev.place-Campeão { background: color-mix(in srgb, var(--gold) 14%, var(--surface-2)); }
-  /* O campeonato da vez: sem selo, só destaque — borda dupla no accent, fundo aceso e brilho. */
-  .ev.now { --place: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent); }
-  .ev.now .ev-name { color: var(--accent); }
-  .ev-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .ev-n { display: flex; align-items: baseline; gap: 6px; color: var(--muted); font: 800 16px/1 var(--display); }
-  .ev-n small { font: 700 10px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-  .ev.now .ev-n { color: var(--accent); }
-  .ev-place { color: var(--place, var(--text)); font: 800 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-  .ev-name { font: 800 16px/1.05 var(--display); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev-sub em { font-style: normal; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-  .ev-sub em.hot { color: var(--accent); }
-  .ev.played:not(.place-Campeão) .ev-name { color: color-mix(in srgb, var(--text) 80%, var(--muted)); }
-
-  .next-actions { display: grid; gap: 4px; justify-items: center; }
-  .next-actions .cta { width: 100%; }
-  .pace { display: flex; align-items: center; gap: 10px; }
-  .pace > span { color: var(--muted); font: 700 11px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
   .path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
   .step { position: relative; display: grid; gap: 3px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface-2); }
   .step-stage { color: var(--muted); font: 800 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
@@ -3460,86 +3352,14 @@
   .step-won .step-state { color: var(--accent); }
   .step-lost { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
   .step-lost .step-state { color: var(--danger); }
-  .step-live { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .step-live { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent); }
   .step-live .step-stage, .step-live .step-state { color: var(--accent); }
-  .step-out, .step-next { opacity: .6; }
+  .step-out, .step-next { border-style: dashed; background: transparent; }
+  .step-out .step-opp, .step-next .step-opp { color: var(--muted); }
   .clutch-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
-  .skills-now { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; }
-  .skills-now div { display: flex; align-items: baseline; gap: 5px; padding: 4px 7px; border: 1px solid var(--line); background: var(--surface-2); }
-  .skills-now dt { color: var(--muted); font: 700 11px/1 var(--body); letter-spacing: .04em; }
-  .skills-now dd { margin: 0; font: 800 15px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .skills-now .mental { border-color: color-mix(in srgb, var(--accent-2) 50%, var(--line)); }
-  .skills-now .mental dd { color: var(--accent-2); }
-  .evolving { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 8px 0 0; font-size: 12px; }
-  .evolving span { color: var(--muted); font: 700 11px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
-  .evolving em { color: var(--muted); font-style: normal; }
-  .facts dd.low { color: var(--accent-2); }
-  .fat-bar { display: block; height: 4px; background: color-mix(in srgb, var(--line) 80%, transparent); }
-  .fat-bar i { display: block; height: 100%; background: var(--muted); }
-  .fat-bar i.hot { background: var(--accent-2); }
-  .train-line.alert { color: var(--accent-2); font-weight: 600; }
-  .facts dd.high { color: var(--accent); }
-  .facts .value { grid-column: span 1; }
-  .week { grid-area: week; display: grid; gap: 10px; min-width: 0; }
-  .week .section-head { margin-bottom: 0; }
-  .week-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 10px; align-items: start; }
-  .free-train { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 10px; border: 1px solid var(--line); background: var(--surface-2); }
-  .ft-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .ft-head b { font: 800 18px/1 var(--display); text-transform: uppercase; }
-  .ft-head span { color: var(--muted); font-size: 12px; }
-  .skills-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .skills-pick button { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-width: 0; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 600 13px/1 var(--body); cursor: pointer; }
-  .skills-pick button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .skills-pick button b { color: var(--accent); font: 800 15px/1 var(--display); }
-  .skills-pick button.tip::after { content: ''; flex: none; width: 6px; height: 6px; background: var(--accent-2); }
-  .skills-pick button.tip b { margin-left: auto; }
-  .skills-pick button.tip { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); }
-  .skills-pick button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
-  .skills-pick button:disabled { opacity: .5; cursor: not-allowed; }
-  .ft-actions .secondary-btn { min-height: 36px; }
-  .ft-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
-  .week-right { display: grid; gap: 3px; min-width: 0; }
-  .coach-hint, .coach-line { min-height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; }
-  .coach-hint { margin: 0; padding: 4px 8px; border-left: 2px solid var(--line); color: var(--muted); font-size: 12px; }
-  .coach-line { margin: 0; padding: 4px 8px; border-left: 2px solid var(--accent-2); background: color-mix(in srgb, var(--accent-2) 7%, transparent); font-size: 13px; line-height: 1.4; }
-  .coach-line b { color: var(--accent-2); }
-  .week-chips, .wchips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 0 8px; vertical-align: middle; }
-  .wchips { margin: 0; gap: 3px; }
-  .wchips i { padding: 2px 4px; font-size: 10px; }
-  .week-cards .wcard { padding: 6px 9px; gap: 3px; }
-  .week-chips i, .wchips i { padding: 3px 5px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); font: 700 11px/1 var(--body); font-style: normal; white-space: nowrap; }
-  .week-chips i.neg, .wchips i.neg { border-color: color-mix(in srgb, var(--accent-2) 40%, var(--line)); color: var(--accent-2); }
-  .week-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .wcard { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .14s ease, transform .14s ease; }
-  .wcard:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
-  .wcard:disabled { opacity: .5; cursor: not-allowed; }
-  .wcard.done { opacity: .75; border-color: var(--accent); }
-  .wcost { display: inline-flex; gap: 3px; margin-left: auto; padding-left: 8px; }
-  .wcost i { width: 7px; height: 7px; background: var(--accent); }
-  .wcontact { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-  .wdone { color: var(--accent); font: 700 11px/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; }
-  .wdim { color: var(--accent-2); font: 700 11px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; }
-  .wcat { display: flex; gap: 6px; color: var(--muted); font: 700 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
-  .wcat em { color: var(--accent-2); font-style: normal; }
-  .wcard b { font: 800 17px/1.05 var(--display); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wtext { color: var(--muted); font-size: 12px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pace-pick { display: flex; border: 1px solid var(--line); }
-  .pace-pick button { min-height: 32px; padding: 0 10px; border: 0; border-right: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-  .pace-pick button:last-child { border-right: 0; }
-  .pace-pick button.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .mate-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-  .mate-foot .bond { gap: 3px; }
-  .mate-foot .bond-num { text-align: left; white-space: nowrap; font-size: 11px; }
-  .mate-foot .secondary-btn.small { min-height: 32px; padding: 0 8px; font-size: 11px; }
-  .nick.long { font-size: 44px; }
-  .nick.xlong { font-size: 34px; }
-  .age-phase { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
-  .age-phase b { color: var(--text); font-weight: 700; margin-right: 4px; }
-  .age-phase.old b { color: var(--accent-2); }
   .note-btn { justify-self: start; margin-top: 6px; min-height: 36px; }
   .retire-offer { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
   .retire-offer > b { color: var(--danger); }
-  .season-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 24px; align-items: center; padding: 12px 18px; border: 1px solid var(--line); background: var(--surface-2); }
   .ss-delta { display: grid; gap: 4px; }
   .ss-delta .label { margin: 0; }
   .ss-delta b { font: 900 34px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -3547,35 +3367,16 @@
   .ss-delta b.down { color: var(--accent-2); }
   .ss-delta span:last-child { color: var(--muted); font-size: 13px; }
   .ss-notes { display: grid; gap: 4px; }
-  .ss-market { grid-column: 1 / -1; display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-  .ss-market .label { margin: 0; }
-  .ss-market ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 2px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
-  .ss-market b { color: var(--text); }
-  .ss-market li span { font-size: 12px; }
   .ss-notes p { margin: 0; font-size: 14px; color: var(--muted); }
   .ss-notes b { color: var(--text); }
   .ss-notes p.warn b { color: var(--accent-2); }
   .ss-notes p.up-note b { color: var(--accent); }
-  .rail-seasons ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .rail-seasons li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .rail-seasons li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rail-seasons b { color: var(--accent); font: 800 15px/1 var(--display); }
 
   /* Uma tela só no desktop: página larga, alturas contidas. */
   @media (min-width: 961px) {
     .page { width: min(1480px, calc(100% - 28px)); padding-block: 16px 20px; }
     /* A navbar acompanha a largura da carreira (só nesta página). */
     :global(body:has(.pc-page) .nav.shell) { width: min(1480px, calc(100% - 28px)); }
-    .career { min-height: calc(100dvh - 68px - 36px); }
-    .rail { gap: 11px; padding: 16px 20px; min-height: 0; max-height: calc(100dvh - 68px - 36px); overflow: hidden; }
-    /* A lista de temporadas cresce com a carreira: rola dentro do painel em vez de empurrar a página. */
-    .rail-seasons { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-    .ovr-num { font-size: 76px; }
-    .stage { padding: 16px 22px; gap: 12px; }
-  }
-  @media (max-width: 1180px) {
-    .next { grid-template-columns: minmax(0, 1fr) auto; }
-    .next .cta { grid-column: 1 / -1; }
   }
 
   /* Fechamento da temporada e mercado */
@@ -3589,7 +3390,7 @@
   .delta-meta b { color: var(--text); font: 800 26px/1 var(--display); text-transform: uppercase; }
   .season-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
   .season-strip li { display: grid; place-items: center; min-height: 40px; padding: 0 6px; border: 1px solid var(--place, var(--line)); color: var(--place, var(--muted)); font: 800 12px/1 var(--body); letter-spacing: .04em; text-transform: uppercase; }
-  .season-strip li.place-Campeão, .event.place-Campeão .place-badge { background: color-mix(in srgb, var(--gold) 16%, transparent); }
+  .season-strip li.place-Campeão { background: color-mix(in srgb, var(--gold) 16%, transparent); }
   .note { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
   .note.warn { border-color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 8%, var(--surface)); }
   .note.warn b { color: var(--accent-2); }
@@ -3598,56 +3399,15 @@
   .note .link-btn { justify-self: start; }
   .clutch-q .moment { color: var(--muted); letter-spacing: .06em; }
   .clutch-q .moment.planted { color: var(--accent-2); }
-  .squad-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: auto; }
-  .squad .section-head .talk-line:empty { display: none; }
-  @media (min-width: 960px) {
-    .squad .section-head { flex-wrap: nowrap; }
-    .squad .section-head > .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .squad .section-head .talk-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  }
-  @media (min-width: 960px) and (hover: hover) and (pointer: fine) { .squad .squad-actions .squad-btn { min-height: 26px; } }
-  .squad-actions .squad-btn { white-space: nowrap; }
-  .squad-actions { gap: 6px 8px; align-items: center; }
-  /* Os dois botões do elenco sempre lado a lado (nunca um em cima do outro). */
-  .squad-actions { flex-wrap: nowrap; flex: none; }
-  /* Tela média: o título do elenco fica em cima e os botões numa linha embaixo, à direita; o treino livre vira 4 por linha. */
-  @media (max-width: 1180px) {
-    .squad .section-head { flex-wrap: wrap; row-gap: 6px; }
-    .squad .section-head > .label { flex: 1 1 100%; }
-    .squad .squad-actions { margin-left: auto; }
-    .week .free-train .skills-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
-  .transfer-btn { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
-  .transfer-btn:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 10%, var(--surface-2)); }
   .kick-btn { justify-self: start; border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
   .kick-btn:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 10%, var(--surface-2)); }
   .role-sheet { width: min(520px, calc(100vw - 32px)); display: grid; gap: 12px; }
-  .bench-note { margin: 0; padding: 6px 10px; border-left: 3px solid var(--accent-2); color: var(--accent-2); font-size: 13px; font-weight: 700; }
-  .lang-chip { color: var(--muted); letter-spacing: .04em; }
   .live-overview-btn { margin-left: auto; white-space: nowrap; }
   .rival-chip { padding: 3px 8px; border: 1px solid var(--accent-2); color: var(--accent-2); font: 800 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
   .rival-quote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--accent-2); color: var(--text); font-size: 18px; font-style: italic; line-height: 1.4; }
   .happening-choice small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
-  .rival-line { color: var(--accent-2); }
   .overview-modal { width: min(1180px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
   .overview-awards { display: grid; gap: 8px; margin-top: 14px; }
-  /* Treino de mapa: cartões com a imagem do mapa, nota e afinidade; os 3 primeiros são os seus picks. */
-  .map-train { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 8px; min-width: 0; }
-  .map-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: 4px; min-width: 0; overflow-x: auto; }
-  .map-chip { all: unset; box-sizing: border-box; position: relative; display: grid; gap: 2px; min-width: 0; padding: 5px 7px; overflow: hidden; border: 1px solid var(--line); cursor: pointer;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent), color-mix(in srgb, var(--surface) 70%, transparent)), var(--map) center / cover; }
-  .map-chip b { overflow: hidden; color: var(--text); font: 800 12px/1 var(--display); letter-spacing: .04em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .map-chip .mc-score { display: flex; align-items: baseline; gap: 4px; color: var(--muted); font: 700 11px/1 var(--body); font-variant-numeric: tabular-nums; }
-  .map-chip .mc-score i { color: var(--accent); font-style: normal; letter-spacing: .02em; }
-  .map-chip .mc-bar { display: block; height: 3px; background: color-mix(in srgb, var(--line) 80%, transparent); }
-  .map-chip .mc-bar i { display: block; height: 100%; background: var(--muted); }
-  .map-chip.top .mc-bar i { background: var(--accent); }
-  .map-chip:first-child { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); animation: mapGlow 2.4s ease-in-out infinite; }
-  .map-chip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .map-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-  .map-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .map-chip:disabled { cursor: not-allowed; opacity: .55; }
-  .map-go { align-self: stretch; min-height: 0; padding: 0 14px; white-space: nowrap; }
   /* Mapas do adversário em ordem: o mais forte brilha, os outros vão apagando; o último é o que ele bane. */
   .opp-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
   .opp-map { position: relative; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); overflow: hidden;
@@ -3708,7 +3468,6 @@
   @media (prefers-reduced-motion: reduce) {
     .fire-frame.hot::before, .fire-frame.champion::before, .opp-map.best, .fire-banner { animation: none; }
   }
-  .lang-chip.warn { color: var(--accent-2); }
   .warn-text { color: var(--accent-2); }
   .offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
   .offer { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 16px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .16s ease, transform .16s ease; }
@@ -3716,8 +3475,8 @@
   .offer .label { margin: 0; }
   .offer .label.up { color: var(--accent); }
   .offer > b { font-size: 28px; overflow-wrap: break-word; }
-  .offer .ln { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 14px; }
-  .offer .ln b { color: var(--text); text-align: right; }
+  .offer .ln { color: var(--muted); font-size: 14px; }
+  .offer .ln b { color: var(--text); }
   .offer .ln b.accent { color: var(--accent); }
   .offer.stay { border-style: dashed; }
 
@@ -3727,14 +3486,10 @@
   .live-tag-tier { margin-left: auto; padding: 4px 8px; border: 1px solid var(--line); color: var(--muted); font: 800 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
   .live-badge { display: inline-flex; align-items: center; gap: 7px; color: var(--danger); font: 900 12px/1 var(--body); letter-spacing: .14em; white-space: nowrap; }
   .live-badge i { width: 8px; height: 8px; background: var(--danger); animation: pulse 1.2s infinite; }
-  .live-strip.done { border-color: var(--line); background: var(--surface-2); }
-  .live-strip.done .live-badge { color: var(--muted); }
-  .live-strip.done .live-badge i { background: var(--muted); animation: none; }
   .chip-note { display: inline-block; margin: 0; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 12px/1.3 var(--body); letter-spacing: .06em; text-transform: uppercase; }
   .run-controls { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .speed-group { display: grid; gap: 6px; }
   .speed-group > span { color: var(--muted); font: 800 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
-  .finish { display: grid; gap: 0; }
   .series { margin: 0; font: 900 32px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 
   /* Round decisivo: a decisão dentro do placar */
@@ -3936,28 +3691,15 @@
   .happening-chips li { padding: 4px 8px; border: 1px solid var(--line); font: 700 12px/1 var(--body); color: var(--muted); }
   .happening-chips li.up { border-color: var(--accent); color: var(--accent); }
   .happening-chips li.down { border-color: var(--accent-2); color: var(--accent-2); }
-  .facts .money dd { font-size: 15px; }
   .invites { margin: 0 0 8px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-  .circuit-wait { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
   .rank-move { font-size: 12px; font-weight: 700; }
   .rank-move.up { color: var(--accent); }
   .rank-move.down { color: var(--danger); }
   .invites b { color: var(--text); }
   .field li { display: grid; grid-template-columns: 28px minmax(0, 1.3fr) auto minmax(80px, 1fr) 36px; gap: 12px; align-items: center; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); background: var(--surface-2); }
-  .field li.mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
-  .field-rank { color: var(--muted); font: 800 18px/1 var(--display); }
-  .field-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 18px/1.1 var(--display); text-transform: uppercase; text-align: left; }
-  .field-name.link { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); text-underline-offset: 4px; }
-  .field-name.link:hover { color: var(--accent); }
-  .field-tags { display: flex; gap: 4px; }
   .tag { padding: 3px 6px; border: 1px solid var(--line); color: var(--muted); font: 800 10px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
   .tag.fav { border-color: var(--gold); color: var(--gold); }
   .tag.me { border-color: var(--accent); color: var(--accent); }
-  .field-bar { height: 6px; background: color-mix(in srgb, var(--line) 80%, transparent); }
-  .field-bar i { display: block; height: 100%; background: var(--muted); }
-  .field li.mine .field-bar i { background: var(--accent); }
-  .field li:first-child .field-bar i { background: var(--gold); }
-  .field-ovr { font: 900 20px/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
   .move-sheet { gap: 14px; }
   .move-sheet h2 { font-size: clamp(32px, 4vw, 48px); }
   .move-sheet.cut { border-color: var(--accent-2); }
@@ -3978,45 +3720,13 @@
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 
-  /* Tablet: o trilho vira cabeçalho */
-  @media (max-width: 960px) {
-    .career { grid-template-columns: minmax(0, 1fr); }
-    .rail { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 20px; padding: 18px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
-    .rail-head { grid-column: 1 / -1; }
-    .ovr-num { font-size: 76px; }
-    .pyramid { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-    .pyramid li { justify-content: center; text-align: center; min-height: 40px; padding: 4px; font-size: 11px; letter-spacing: .04em; }
-    .pyramid li.here { min-height: 40px; flex-wrap: nowrap; }
-    .rung-org, .rung-mark { display: none; }
-    .seat-line, .tier-guide { grid-column: 1 / -1; }
-  }
-
-  /* Celular: o elenco vira faixa com snap; nada estoura a largura */
+  /* Celular: nada estoura a largura */
   @media (max-width: 680px) {
-    .grid2 { grid-template-columns: minmax(0, 1fr); }
-    .season-summary { grid-template-columns: minmax(0, 1fr); }
-    .week-grid { grid-template-columns: minmax(0, 1fr); }
-    .skills-pick button { padding: 0 6px; font-size: 12px; min-height: 40px; }
-    .ft-actions { flex-wrap: wrap; }
-    .week-cards { grid-template-columns: minmax(0, 1fr); }
     .path { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
     .path .step { padding: 6px 8px; }
     .path .step-opp { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     .path .step-state { font-size: 11px; }
-    .pace { flex-wrap: wrap; }
     .field li { grid-template-columns: 22px minmax(0, 1fr) 32px; gap: 4px 10px; padding: 8px 10px; }
-    .field-tags { grid-column: 2 / -1; grid-row: 2; flex-wrap: wrap; }
-    .field-bar { display: none; }
-    .next { grid-template-columns: minmax(0, 1fr); }
-    .next h2 { white-space: normal; }
-    .report { padding-left: 0; border-left: 0; }
-    .squad-strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 164px; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; margin-inline: -14px; padding: 0 14px 8px; }
-    .rail { grid-template-columns: minmax(0, 1fr); }
-    .ovr { gap: 12px; }
-    .pyramid li { font-size: 11px; letter-spacing: .02em; }
-    .rung-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .rung-short { display: inline; }
-    .stage { padding: 20px 14px; gap: 22px; }
     .calls { grid-template-columns: minmax(0, 1fr); }
     .board { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .board .label { grid-column: 1 / -1; grid-row: 1; }
@@ -4025,196 +3735,31 @@
     .call .risk-hint { grid-column: 1 / -1; font-size: 13px; }
     .call b { font-size: 22px; }
     .retired-grid { grid-template-columns: minmax(0, 1fr); }
-    .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .live-tag-tier { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .deal, .delta-to, .clutch, .modal, .modal-backdrop { animation: none; }
-    .cta, .card, .offer, .call { transition: none; }
-    .cta:hover:not(:disabled), .card:hover, .offer:hover, .call:hover { transform: none; }
+    .delta-to, .clutch, .modal, .modal-backdrop { animation: none; }
+    .cta, .offer, .call { transition: none; }
+    .cta:hover:not(:disabled), .offer:hover, .call:hover { transform: none; }
   }
 
-  /* Busca sempre à mão, coach no trilho, pirâmide em faixa e medidor da semana. */
-  .rail-search { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 600 13px/1 var(--body); text-align: left; cursor: pointer; transition: border-color .14s ease, color .14s ease; }
-  .rail-search:hover, .rail-search:focus-visible { border-color: var(--accent); color: var(--text); }
-  /* Mundo ao lado da busca: as duas portas para o resto da cena. A linha estica os dois botões na mesma altura. */
-  .rail-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-  .rail-world { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); color: var(--text); font: 800 12px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: border-color .14s ease, color .14s ease; }
-  .rail-world svg { flex: none; color: var(--accent); }
-  .rail-world:hover, .rail-world:focus-visible { border-color: var(--accent); color: var(--accent); }
   /* Altura fixa: trocar de aba não faz o modal pular no meio da tela. */
   .world-modal { align-content: start; min-height: min(640px, calc(100dvh - 32px)); }
   @media (max-width: 680px) {
-    .rail-world { min-height: 40px; }
     .world-modal { padding: 14px 12px; }
   }
-  .rail-coach { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--accent-2) 45%, var(--line)); background: radial-gradient(130% 80% at 0% 0%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 60%), var(--surface-2); }
-  .rc-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
-  .rc-ovr { font: 900 32px/.85 var(--display); font-variant-numeric: tabular-nums; }
-  .rc-who { display: grid; gap: 2px; min-width: 0; }
-  .rc-who .label { margin: 0; color: var(--accent-2); font-size: 10px; }
-  .rc-who b { font: 800 15px/1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
-  .rc-meta { color: var(--muted); font-size: 11px; }
-  .rc-talk { min-height: 28px; padding: 0 9px; font-size: 11px; border-color: color-mix(in srgb, var(--accent-2) 50%, var(--line)); white-space: nowrap; }
-  .rc-attrs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; margin: 0; padding: 0; list-style: none; }
-  .rc-attrs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; color: var(--muted); font-size: 11px; }
-  .rc-attrs li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rc-attrs li i { grid-column: 1 / -1; grid-row: 2; height: 3px; background: linear-gradient(90deg, var(--accent-2) var(--v), color-mix(in srgb, var(--line) 80%, transparent) var(--v)); }
-  .rc-attrs li b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .rc-trust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--muted); font: 600 11px/1 var(--body); }
-  .rc-trust i { height: 5px; background: linear-gradient(90deg, var(--muted) var(--v), color-mix(in srgb, var(--line) 80%, transparent) var(--v)); }
-  .rc-trust i.high { background: linear-gradient(90deg, var(--accent) var(--v), color-mix(in srgb, var(--line) 80%, transparent) var(--v)); }
-  .rc-trust i.low { background: linear-gradient(90deg, var(--accent-2) var(--v), color-mix(in srgb, var(--line) 80%, transparent) var(--v)); }
-  .rc-trust b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .rc-trust b.high { color: var(--accent); }
-  .rc-trust b.low { color: var(--accent-2); }
-  .pyramid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
-  .pyramid li { justify-content: center; min-height: 28px; padding: 3px 2px; font-size: 10px; letter-spacing: .03em; text-align: center; }
-  .pyramid li.here { min-height: 28px; flex-wrap: nowrap; }
-  .rung-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .rung-short { display: inline; }
-  .rung-org, .rung-mark { display: none; }
-  .rung-here { margin: -4px 0 0; overflow: hidden; color: var(--text); font: 800 15px/1.1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .rung-here span { color: var(--accent); font: 700 10px/1 var(--body); letter-spacing: .08em; }
-  .squad-strip { grid-template-columns: minmax(170px, 1.15fr) repeat(4, minmax(140px, 1fr)); }
-  .bond-num { white-space: nowrap; }
-  .week .section-head { align-items: center; }
-  .week-meter { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px 3px 6px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface-2)); }
-  .wm-pips { display: inline-flex; gap: 3px; }
-  .wm-pips i { width: 20px; height: 10px; background: var(--accent); transition: background .12s ease, box-shadow .12s ease; }
-  .wm-pips i.used { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-  .wm-pips i.preview { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--accent); animation: pip-pulse .9s ease-in-out infinite alternate; }
-  .wm-pips i.over { background: transparent; box-shadow: inset 0 0 0 1px var(--accent-2); }
   @keyframes pip-pulse { from { opacity: 1; } to { opacity: .45; } }
-  .wm-text { color: var(--muted); font: 700 11px/1 var(--body); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
-  .wm-text b { color: var(--accent); font: 800 15px/1 var(--display); }
-  .wcost { align-items: center; gap: 2px; padding: 2px 4px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
-  .wcost i { width: 6px; height: 6px; }
-  .wcost em { margin-left: 2px; color: var(--accent); font: 800 10px/1 var(--body); font-style: normal; }
-  .wcard.nofit { opacity: .45; }
-  /* Números do trilho em linhas com sentido: carreira, time, jogador, imagem e casa. */
-  .fact-rows { display: grid; gap: 4px; }
-  .frow { display: grid; grid-template-columns: 49px minmax(0, 1fr); gap: 4px; align-items: stretch; }
-  .frow-label { display: flex; align-items: center; padding-left: 4px; border-left: 2px solid var(--line); color: var(--muted); font: 700 8px/1.1 var(--body); letter-spacing: .02em; text-transform: uppercase; }
-  .frow:first-child .frow-label { border-left-color: var(--gold); }
-  .frow:nth-child(2) .frow-label { border-left-color: var(--accent); }
-  .frow:nth-child(3) .frow-label { border-left-color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
-  .frow:nth-child(4) .frow-label { border-left-color: var(--muted); }
-  .frow:nth-child(5) .frow-label { border-left-color: var(--accent-2); }
-  .frow.home .facts dd { color: var(--muted); }
-  .fact-rows .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .fact-rows .facts div { gap: 2px; padding: 4px 5px; }
-  .fact-rows .facts dt { font-size: 8.5px; letter-spacing: 0; }
-  .fact-rows .facts dd { font-size: 18px; }
-  .fact-rows .facts .money dd, .fact-rows .facts dd.small-dd { font-size: 14px; }
-  .fact-rows .fat-bar { height: 3px; }
-  .fact-rows dd .phase { margin-left: 3px; font: 700 11px/1 var(--body); }
-  .fact-rows dd.high .phase { color: var(--accent); }
-  .fact-rows dd.low .phase { color: var(--accent-2); }
-  .fact-rows dd.low, .fact-rows dd.high { color: var(--text); }
-  .fat-bar i.phase-bar { background: var(--accent); }
-  .fat-bar i.phase-bar.low { background: var(--accent-2); }
   .scout-teams { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
   .scout-teams button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 13px/1 var(--body); cursor: pointer; }
   .scout-teams button:hover, .scout-teams button:focus-visible { border-color: var(--accent); }
   .scout-teams button span { color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
-  @media (prefers-reduced-motion: reduce) { .wm-pips i.preview { animation: none; } }
-  @media (min-width: 961px) {
-    .rail { gap: 9px; padding-inline: 16px; }
-    .ovr-num { font-size: 64px; }
-    .nick { font-size: clamp(38px, 3.6vw, 50px); }
-    .nick.long { font-size: 38px; }
-    .nick.xlong { font-size: 30px; }
-  }
 
-  /* Trilho virando cabeçalho (tablet e celular): overall ao lado do nome, o resto em largura cheia. */
-  @media (max-width: 960px) {
-    .rail > :global(*) { grid-column: 1 / -1; }
-    .rail > .rail-head { grid-column: 1; grid-row: 1; }
-    .rail > .ovr { grid-column: 2; grid-row: 1; flex-direction: column; align-items: flex-end; gap: 2px; padding-top: 18px; }
-  }
-
-  /* Tela média: a semana desce para baixo do treino livre para as 5 cartas caberem. */
-  @media (min-width: 681px) and (max-width: 1180px) {
-    .week-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (min-width: 681px) and (max-width: 860px) {
-    .week-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-
-  /* Celular: tudo compacto, como jogo de celular na vertical. */
+  /* Celular: a página encosta nas bordas. */
   @media (max-width: 680px) {
     .page { padding-inline: 0; }
-    .career { border-inline: 0; }
-    .rail { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; padding: 12px; }
-    .age-phase { display: none; }
-    .rail-head .eyebrow { font-size: 10px; }
-    .nick, .nick.long, .nick.xlong { font-size: 30px; }
-    .sub { margin-top: 2px; font-size: 12px; }
-    .age-phase { margin: 2px 0 0; font-size: 11px; }
-    .skills-now { gap: 3px; margin-top: 6px; }
-    .skills-now div { padding: 2px 5px; }
-    .skills-now dt { font-size: 9px; }
-    .skills-now dd { font-size: 12px; }
-    .evolving { margin-top: 4px; font-size: 10px; }
-    .evolving span { font-size: 9px; }
-    .rail-head .icon-btn { width: 32px; height: 32px; min-height: 32px; }
-    .ovr { gap: 8px; }
-    .ovr-num { font-size: 46px; }
-    .ovr-label { margin-bottom: 2px; font-size: 10px; }
-    .fact-rows { gap: 3px; }
-    .frow { grid-template-columns: 52px minmax(0, 1fr); }
-    .frow-label { font-size: 8px; }
-    .facts { gap: 3px; }
-    .facts div { gap: 1px; padding: 3px 6px; }
-    .facts dt { font-size: 8.5px; letter-spacing: 0; }
-    .facts dd { font-size: 15px; }
-    .facts .money dd, .facts dd.small-dd { font-size: 13px; }
-    .rail-search { min-height: 30px; font-size: 12px; }
-    .rail-coach { gap: 5px; padding: 7px 8px; }
-    .rc-ovr { font-size: 26px; }
-    .rc-who b { font-size: 14px; }
-    .rc-attrs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px 8px; }
-    .rc-attrs li { font-size: 9.5px; }
-    .pyramid li { min-height: 24px; font-size: 9px; }
-    .rung-here { margin-top: -2px; font-size: 13px; }
-    .stage { padding: 10px; gap: 10px; }
-    .section-head .label, .squad .section-head > .label { font-size: 10px; }
-    .next { gap: 6px 10px; padding: 10px 12px; }
-    .next .eyebrow { font-size: 10px; }
-    .next h2 { font-size: 21px; }
-    .next .cta { min-height: 40px; font-size: 16px; }
-    .calendar { zoom: .86; }
-    .squad-strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 128px; gap: 6px; margin-inline: -10px; padding: 0 10px 8px; scroll-padding-inline: 10px; }
-    .squad-strip > :global(*) { zoom: .78; }
-    .squad-actions .squad-btn { min-height: 30px; padding: 0 8px; font-size: 11px; }
-    .week-meter { padding: 2px 6px 2px 4px; }
-    .wm-pips i { width: 16px; height: 8px; }
-    .week-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-    .week-cards .wcard { padding: 6px 7px; }
-    .wcard b { font-size: 13px; }
-    .free-train { padding: 8px; }
-    .skills-pick button { min-height: 32px; font-size: 11px; }
-    .map-train { zoom: .86; }
-    .train-line { font-size: 12px; }
   }
 
-  /* Rodada 3: semana em faixas (treino livre numa linha, cartas largas, mapas embaixo) e trilho sem amassar. */
-  .week-grid { grid-template-columns: minmax(0, 1fr); }
-  .free-train { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px; }
-  .ft-head { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .ft-head b { font-size: 16px; }
-  .ft-head span { font-size: 11px; white-space: nowrap; }
-  .skills-pick { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .ft-actions .secondary-btn { min-width: 116px; }
-  .wcat { flex-wrap: wrap; row-gap: 3px; }
-  .wcard b { overflow: visible; font-size: 15px; line-height: 1.08; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
-  .wcontact { white-space: normal; }
-  .evolving { all: unset; box-sizing: border-box; display: block; width: 100%; overflow: hidden; margin: 6px 0 0; color: var(--accent); font: 700 10px/1.3 var(--body); letter-spacing: .08em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
-  .evolving:hover, .evolving:focus-visible { color: var(--text); }
-  .evolving:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .evolving i { margin-left: 6px; font-style: normal; }
   .evo-modal { width: min(560px, calc(100vw - 32px)); display: grid; gap: 12px; }
   .evo-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
   .evo-stages li { display: grid; gap: 3px; padding: 7px 6px; border: 1px solid var(--line); color: var(--muted); text-align: center; }
@@ -4232,45 +3777,11 @@
   .evo-skills li.neg i { background: var(--accent-2); }
   .evo-skills li b { font-variant-numeric: tabular-nums; text-align: right; }
   @media (max-width: 520px) { .evo-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } .evo-skills li { grid-template-columns: 80px minmax(0, 1fr) 70px; } }
-  .evolving span { margin-right: 6px; color: var(--muted); font-size: 10px; }
-  .evolving em { color: var(--muted); font-style: normal; }
-  .age-phase { display: none; }
-  .sub { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-  @media (min-width: 961px) {
-    .hub { gap: 6px; }
-    .stage { padding-block: 12px; }
-    .next { padding: 8px 16px; }
-    .next h2 { font-size: clamp(24px, 2vw, 30px); }
-    .next .cta { min-height: 40px; font-size: 18px; }
-    .calendar { gap: 6px; }
-    .events-row { zoom: .95; }
-    .squad-strip > :global(*) { zoom: .92; }
-    .week { gap: 6px; }
-    .free-train { padding: 5px 10px; }
-    .skills-pick button { min-height: 30px; }
-    .rail { gap: 7px; }
-    .rail-coach { gap: 5px; padding: 7px 9px; }
-    .seat-line { font-size: 12px; line-height: 1.4; }
-    .rail > * { flex-shrink: 0; }
-    .rail > .rail-seasons { flex-shrink: 1; }
-    .nick { font-size: clamp(30px, 2.8vw, 40px); }
-    .nick.long { font-size: 32px; }
-    .nick.xlong { font-size: 26px; }
-  }
   @media (max-width: 680px) {
-    .free-train { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
-    .free-train .skills-pick { grid-column: 1 / -1; grid-row: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .evolving { white-space: normal; }
-    .wcard b { font-size: 13px; }
-    /* Hub no celular: o último campeonato quebra linha; os botões do elenco descem para a linha de baixo e o do banco
-       ocupa a linha inteira (os dois de ação seguem lado a lado). */
-    .report-copy { flex: 1 1 160px; }
-    .report-copy .label { max-width: 100%; }
-    .squad-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-    .squad-actions .bench-btn { flex: 1 1 100%; white-space: normal; }
-    /* Ao vivo no celular: AO VIVO e o nome do campeonato na primeira linha; o rival e o botão da tabela embaixo. */
-    .live-strip { flex-wrap: wrap; gap: 8px 10px; }
-    .live-strip strong { flex: 1 1 140px; }
+    /* Ao vivo no celular: AO VIVO e o botão da tabela na primeira linha; o nome do campeonato e o rival embaixo. */
+    .live-strip { flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding-block: 6px 12px; }
+    .live-strip strong { flex: 1 0 100%; order: 1; }
+    .rival-chip { order: 2; }
     .rival-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     /* Sala de troféus: abas com 44px de toque (quebram em duas linhas). */
     .room-tabs button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 10px; }
@@ -4298,32 +3809,5 @@
     .clutch-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .clutch-foot .auto { gap: 8px; font-size: 12px; line-height: 1.25; }
     .clutch-foot .link-btn { max-width: 10em; padding: 0; font-size: 11px; letter-spacing: .06em; line-height: 1.25; text-align: right; }
-    /* Semana no celular: cabeçalho menor, treino livre em 2 linhas de 4, cartas em 2 colunas mais baixas (efeitos numa
-       linha, contato numa linha com reticências; o nome inteiro segue no title da carta) e a carta que sobra sozinha
-       ocupa a linha inteira. A semana inteira cabe numa tela de 375x667. */
-    .week { gap: 6px; }
-    .week .section-head { gap: 4px 8px; }
-    .week .section-head .label { font-size: 9.5px; letter-spacing: .06em; }
-    .week .train-line { flex: 1 1 100%; font-size: 11.5px; line-height: 1.3; }
-    .week-chips { margin-left: 6px; }
-    .week-chips i { padding: 2px 4px; font-size: 10px; }
-    .free-train { gap: 5px 8px; padding: 6px; }
-    .free-train .skills-pick { gap: 3px; }
-    .skills-pick button { min-height: 34px; }
-    .ft-head b { font-size: 14px; }
-    .ft-head span { font-size: 10px; }
-    .ft-actions .secondary-btn { min-width: 104px; min-height: 34px; }
-    .week-right { gap: 4px; }
-    .week-cards { gap: 4px; }
-    .week-cards .wcard { gap: 3px; padding: 5px 6px; }
-    .week-cards .wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .wcat { gap: 4px; font-size: 9px; letter-spacing: .06em; }
-    .wcost { padding: 1px 3px; }
-    .wcard b { font-size: 12.5px; line-height: 1.05; }
-    .wcontact { font-size: 10.5px; white-space: nowrap; }
-    .wdone, .wdim { font-size: 9.5px; }
-    .wchips { gap: 2px; }
-    .wchips i { padding: 1px 3px; font-size: 9.5px; letter-spacing: -.01em; }
-    .coach-line { min-height: 0; padding: 3px 6px; font-size: 12px; line-height: 1.3; }
   }
 </style>

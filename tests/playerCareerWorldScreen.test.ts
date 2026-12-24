@@ -67,7 +67,10 @@ describe('botão Mundo e cartas da página', () => {
 
   it('títulos e MVPs nas cartas do elenco, nas fichas, no elenco do time e na busca', () => {
     const page = source('src/routes/player-career/+page.svelte');
-    expect(page.match(/honors=\{honorsFor\(honorIndex, /g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+    expect(page.match(/honors=\{honorsFor\(honorIndex, /g)?.length ?? 0).toBeGreaterThanOrEqual(5);
+    // O quinteto da Central (HubSquad) recebe a busca das honras e passa uma para cada carta.
+    expect(page).toContain('honorsOf={(nick) => honorsFor(honorIndex, nick)}');
+    expect(source('src/lib/components/career/HubSquad.svelte')).toContain('honors={honorsOf(mate.player.nickname)}');
     expect(page).toContain('<CareerHonors honors={honorsFor(honorIndex, hit.nick)} />');
     expect(page).toContain("$: honorIndex = career?.status === 'ACTIVE' ? honorsIndex(career) : null;");
   });

@@ -1,0 +1,201 @@
+<script lang="ts">
+  // A semana até o próximo campeonato: treino livre, as 5 cartas da mesa e o treino de mapa. A regra mora em agenda.ts;
+  // aqui ficam só as escolhas em andamento (habilidades marcadas, mapa marcado, blocos em prévia).
+  import './hub.css';
+  import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import type { MapRating } from '$lib/game/playerCareer/careerMaps';
+  import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
+  import { trainingWindowOf } from '$lib/game/playerCareer/squad';
+  import type { MapId } from '$lib/game/types';
+
+  export let career: PlayerCareerState;
+  /** Semanas de treino para o próximo +1 de overall. */
+  export let need = 3;
+  export let maps: MapRating[];
+  /** O que a última escolha deu, e o último recado do coach. */
+  export let line: string | null = null;
+  export let chips: AgendaChip[] = [];
+  export let coachLine: string | null = null;
+  export let onTrain: (skills: TrainedAttribute[]) => void;
+  export let onCard: (id: string) => void;
+  export let onMap: (map: MapId) => void;
+
+  let picked: TrainedAttribute[] = [];
+  let mapPick: MapId | '' = '';
+  /** Blocos que a ação sob o mouse (ou com foco) vai usar: o medidor mostra antes do clique. */
+  let preview = 0;
+
+  $: trainingWindow = trainingWindowOf(career);
+  $: total = weekBlocks(career);
+  $: left = trainingWindow ? blocksLeft(career) : 0;
+  $: open = Boolean(trainingWindow && left > 0);
+  $: cards = drawAgenda(career);
+  $: tips = coachTipsOf(career);
+  $: freeDone = pickedThisWeek(career, 'treino-livre');
+  $: split = customTrainingSplit(picked);
+  $: fatigue = career.fatigue ?? 0;
+  $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
+  $: if (!mapPick && maps.length) mapPick = maps[maps.length - 1].mapId;
+  // Virou a semana: o que estava marcado não vale mais.
+  let seenWindow: string | null = null;
+  $: if (trainingWindow !== seenWindow) { seenWindow = trainingWindow; picked = []; preview = 0; }
+
+  $: message = line ?? career.knock ?? (fatigue >= TIRED_AT ? `Cansaço ${fatigue}: treino rende metade. Descansar ajuda.`
+    : !open ? 'Semana decidida. A próxima abre depois do campeonato.'
+    : left < total ? `Ainda cabe${left > 1 ? 'm' : ''} ${left} bloco${left > 1 ? 's' : ''} nesta semana.`
+    : 'Monte um treino ou escolha até 3 atividades.');
+  $: alarm = !line && Boolean(career.knock || fatigue >= TIRED_AT);
+
+  const chipText = (chip: AgendaChip) => `${chip.value > 0 ? '+' : '−'}${Math.abs(chip.value).toLocaleString('pt-BR')} ${chip.label}`;
+  const chipBad = (chip: AgendaChip) => (chip.kind === 'fatigue' ? chip.value > 0 : chip.value < 0);
+  const sentence = (text: string) => text.replace(/\.?$/, '.');
+
+  function toggle(attribute: TrainedAttribute) {
+    picked = picked.includes(attribute) ? picked.filter((item) => item !== attribute) : picked.length >= 4 ? picked : [...picked, attribute];
+  }
+  function train() {
+    onTrain(picked);
+    picked = [];
+    preview = 0;
+  }
+</script>
+
+<section class="week cx-panel" aria-label="Semana até o próximo campeonato">
+  <header class="cx-head">
+    <h2 class="cx-title">Semana de treino</h2>
+    <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
+      <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
+      <span>{#if preview > 0}{preview > left ? `Não cabe: precisa de ${preview}` : `Usa ${preview}, sobra ${left - preview}`}{:else}<b>{left}</b> de {total} blocos livres{/if}</span>
+    </div>
+  </header>
+
+  <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}<small>{need} treinos somam +1 de overall</small></p>
+
+  <div class="free">
+    <div class="free-head"><b>Treino livre</b><span>{FREE_TRAINING_COST} blocos, até 4</span></div>
+    <div class="skills" role="group" aria-label="Habilidades para treinar">
+      {#each TRAINABLE as attribute}
+        <button type="button" aria-pressed={picked.includes(attribute)} class:on={picked.includes(attribute)} class:tip={tips.includes(attribute)} disabled={!open} on:click={() => toggle(attribute)} title={tips.includes(attribute) ? 'O coach indicou treinar' : undefined}>
+          <span>{attribute === 'consistency' ? 'Consist.' : ATTR_LABEL[attribute]}</span>
+          {#if split[attribute]}<b>+{split[attribute]}</b>{/if}
+        </button>
+      {/each}
+    </div>
+    <button type="button" class="cx-btn go" disabled={!open || freeDone || left < FREE_TRAINING_COST || !picked.length} on:click={train} on:mouseenter={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = freeDone ? 0 : FREE_TRAINING_COST)} on:blur={() => (preview = 0)} title={`Ocupa ${FREE_TRAINING_COST} blocos${diminishOf(career, 'treino') < 1 ? `. Muito treino seguido: rende ${Math.round(diminishOf(career, 'treino') * 100)}%` : ''}`}>{freeDone ? 'Treino feito' : picked.length ? `Treinar (${picked.length})` : 'Treinar'}</button>
+  </div>
+
+  <div class="cards">
+    {#each cards as card (card.id)}
+      {@const cost = costOf(card)}
+      {@const done = pickedThisWeek(career, card.id)}
+      {@const contact = contactOf(career, card)}
+      {@const factor = diminishOf(career, card.category)}
+      <button type="button" class="wcard" class:done class:nofit={!done && cost > left} disabled={!open || done || cost > left} on:click={() => { onCard(card.id); preview = 0; }} on:mouseenter={() => (preview = done ? 0 : cost)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = done ? 0 : cost)} on:blur={() => (preview = 0)} title={`${sentence(card.text)}${contact ? ` Com ${contact.nick} (${contact.org}).` : ''}${factor < 1 ? ` Você repetiu esse tipo: rende ${Math.round(factor * 100)}%.` : ''}`} aria-label={`${card.title}: ${sentence(card.text)} Ocupa ${cost} bloco${cost > 1 ? 's' : ''}.`}>
+        <span class="wtop"><span>{CATEGORY_LABEL[card.category]}{#if card.risk}<em>risco</em>{/if}</span><span class="cost" title={`Ocupa ${cost} bloco${cost > 1 ? 's' : ''}`}>{#each Array(cost) as _}<i></i>{/each}</span></span>
+        <b>{card.title}</b>
+        {#if contact}<span class="contact">com {contact.nick} · {contact.org}</span>{/if}
+        {#if done}<span class="wstate ok">Feito</span>{:else if cost > left && open}<span class="wstate">não cabe</span>{:else if factor < 1}<span class="wstate">rende {Math.round(factor * 100)}%</span>{/if}
+        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>
+      </button>
+    {/each}
+  </div>
+
+  <div class="maps">
+    <div class="map-grid" role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
+      {#each maps as map, index (map.mapId)}
+        <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map" class:on={mapPick === map.mapId} class:top={index < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!mapOpen} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${index < 3 ? ', um dos seus 3 picks' : ''}`}>
+          <b>{map.name}</b><span>{map.score}</span>
+          <span class="cx-bar" class:good={index < 3} aria-hidden="true"><i style={`width: ${map.score}%`}></i></span>
+        </button>
+      {/each}
+    </div>
+    <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
+  </div>
+
+  {#if coachLine}<p class="coach"><b>Coach:</b> {coachLine}</p>{:else if tips.length}<p class="coach"><b>Coach indicou:</b> {tips.map((tip) => ATTR_LABEL[tip]).join(' e ')}</p>{/if}
+</section>
+
+<style>
+  .week { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+  .meter { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 600 13px/1.2 var(--body); }
+  .meter b { color: var(--text); font-weight: 800; }
+  .pips { display: flex; gap: 3px; }
+  .pips i { width: 20px; height: 10px; background: var(--accent); }
+  .pips i.used { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 60%, var(--line)); }
+  .pips i.preview { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pips i.over { background: transparent; box-shadow: inset 0 0 0 1px var(--accent-2); }
+
+  .message { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 9px 12px 0; font: 500 14px/1.4 var(--body); }
+  .message small { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .message.done > span:first-child { color: var(--accent); font-weight: 700; }
+  .message.alarm > span:first-child { color: var(--accent-2); font-weight: 700; }
+
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
+  .chips i { color: var(--accent); font: 700 12px/1.3 var(--body); font-style: normal; white-space: nowrap; }
+  .chips i.neg { color: var(--accent-2); }
+
+  .free { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 12px; }
+  .free-head { display: flex; align-items: baseline; gap: 10px; }
+  .free-head b { font: 800 17px/1 var(--display); text-transform: uppercase; }
+  .free-head span { color: var(--muted); font: 500 12px/1.2 var(--body); white-space: nowrap; }
+  .skills { display: grid; grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .skills button { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 13px/1 var(--body); cursor: pointer; }
+  .skills button span { overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .skills button b { color: var(--accent); font: 800 15px/1 var(--display); }
+  .skills button.tip::after { content: ''; flex: none; width: 6px; height: 6px; background: var(--accent-2); }
+  .skills button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .skills button:disabled { opacity: .55; cursor: default; }
+  .go { min-width: 128px; }
+
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0 12px; }
+  .wcard { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .wcard:active:not(:disabled) { transform: scale(.98); }
+  .wcard:disabled { cursor: default; }
+  .wcard.nofit, .wcard:disabled:not(.done) { opacity: .5; }
+  .wcard.done { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
+  .wtop { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 600 12px/1.3 var(--body); }
+  .wtop em { margin-left: 6px; color: var(--accent-2); font-style: normal; }
+  .cost { display: inline-flex; flex: none; gap: 2px; }
+  .cost i { width: 9px; height: 9px; background: var(--accent); }
+  .wcard > b { font: 800 17px/1.08 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .contact { overflow: hidden; color: var(--muted); font: 500 12px/1.35 var(--body); text-overflow: ellipsis; }
+  .wstate { color: var(--accent-2); font: 700 12px/1.2 var(--body); }
+  .wstate.ok { color: var(--accent); }
+
+  .maps { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 10px 12px; }
+  .map-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+  .map { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 5px 4px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 94%, transparent), color-mix(in srgb, var(--surface) 76%, transparent)), var(--map) center / cover; color: var(--text); text-align: left; cursor: pointer; }
+  .map b { overflow: hidden; font: 800 14px/1.1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .map > span { font: 700 12px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .map .cx-bar { grid-column: 1 / -1; height: 3px; }
+  .map.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .map:disabled { opacity: .7; cursor: default; }
+  .maps .go { min-width: 150px; }
+
+  .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }
+  .coach b { color: var(--accent-2); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .wcard:hover:not(:disabled), .map:hover:not(:disabled), .skills button:hover:not(:disabled) { border-color: var(--accent); }
+  }
+
+  @container (min-width: 780px) { .skills { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  @media (max-width: 960px) and (min-width: 681px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 680px), (pointer: coarse) {
+    .skills button, .map { min-height: 44px; }
+  }
+  @media (max-width: 680px) {
+    .pips i { width: 14px; }
+    .message, .free, .cards, .maps, .coach { padding-inline: 8px; }
+    .message small { margin-left: 0; }
+    .skills button { padding: 0 6px; font-size: 12.5px; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .wcard { gap: 5px; padding: 8px; }
+    .wcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .wcard > b { font-size: 16px; }
+    .contact { white-space: nowrap; }
+    .maps { grid-template-columns: minmax(0, 1fr); }
+    .map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .wcard { transition: none; } .wcard:active:not(:disabled) { transform: none; } }
+</style>
