@@ -572,7 +572,7 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
 
 /** Quem está na lista de transferências (com fonte, career-bench.game.json) é o primeiro a trocar de time: vai para um do
  *  mesmo nível ou vizinho, trocado por alguém da função com a força mais parecida. */
-function moveListed(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>) {
+function moveListed(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>, traded: Set<string>) {
   const { scene, season } = turn;
   for (const from of scene.orgs) for (const listed of [...(rosters.get(from.id) ?? [])]) {
     if (!listed.transferListed) continue;
@@ -592,6 +592,7 @@ function moveListed(turn: Turn, rng: () => number, rosters: Map<string, SceneRos
     rosters.set(pick.to.id, swapIn(rosters.get(pick.to.id) ?? [], pick.partner, player));
     moved.add(player.nick);
     moved.add(pick.partner.nick);
+    traded.add(from.id);
     transfers.push({ season, nick: memberNick(player), fromId: from.id, fromName: from.name, toId: pick.to.id, toName: pick.to.name, swappedNick: memberNick(pick.partner) });
   }
 }
@@ -818,8 +819,10 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   if (season === 2 && !real) placeProspects(turn, seed, rosters, dev, debuts);
   // 3) Olheiros: o jovem que estourou toma a vaga do mais fraco da mesma função um degrau acima.
   const moved = new Set<string>();
-  if (real) moveListed(turn, rng, rosters, transfers, moved);
-  promoteRisers(turn, rng, rosters, transfers, moved);
+  // Quem acabou de vender alguém da lista não perde também a estrela para o olheiro na mesma virada (m0NESY na Falcons).
+  const traded = new Set<string>();
+  if (real) moveListed(turn, rng, rosters, transfers, moved, traded);
+  promoteRisers(turn, rng, rosters, transfers, moved, traded);
   // Com a regra "só gente real", quem o olheiro subiu não gasta o limite das trocas entre times.
   const limit = TRANSFERS_PER_SEASON + (real ? transfers.length : 0);
   for (let attempt = 0; attempt < TRANSFERS_PER_SEASON * 4 && transfers.length < limit; attempt += 1) {
@@ -1188,10 +1191,9 @@ const REAL_RISER_AGE = 27;
 const REAL_RISERS_BY_LEVEL: Record<number, number> = { 1: 3, 2: 5, 3: 8, 4: 10 };
 
 /** O jovem que já joga mais que o pior da função no degrau de cima sobe. */
-function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>) {
+function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>, traded: Set<string>) {
   const { season, year, scene } = turn;
   const quota = { ...REAL_RISERS_BY_LEVEL };
-  const traded = new Set<string>();
   const byId = new Map(scene.orgs.map((org) => [org.id, org]));
   const risers: Array<{ org: SceneOrg; member: SceneRosterMember }> = [];
   for (const [id, roster] of rosters) {
