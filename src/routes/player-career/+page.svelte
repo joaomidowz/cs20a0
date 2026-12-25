@@ -2396,7 +2396,7 @@
                 {/if}
                 <span>Você tem {money(facts.money)}</span>
                 {#if clutch.cut && facts.scene && facts.alive}
-                  {#if isGenerated(clutch.situation.id) && facts.scene.place}<span>{placeText(facts.scene.place, $language, 'em')}</span>{/if}
+                  {#if isGenerated(clutch.situation.id) && facts.scene.place && !clutch.situation.text.includes(placeText(facts.scene.place, $language, 'em'))}<span>{placeText(facts.scene.place, $language, 'em')}</span>{/if}
                   <span>{facts.scene.hp} de vida</span>
                   <span>{facts.scene.mine.length ? nadeLine(facts.scene.mine) : 'sem granada'}</span>
                 {/if}
@@ -4301,6 +4301,7 @@
   .auto { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 14px; cursor: pointer; }
   .auto select { min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: var(--panel, var(--bg)); color: var(--text); font: 700 13px/1 var(--body); }
   .auto b { color: var(--text); }
+  .clutch h2 { text-wrap: balance; }
   .last-call { margin: 0; color: var(--muted); font: 700 13px/1.3 var(--body); letter-spacing: .04em; text-transform: uppercase; }
   .last-call.chip-note.won { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
   .last-call.resolving { color: var(--accent-2); animation: pulse 1.1s infinite; }

@@ -116,16 +116,16 @@ export const ADVERSITIES = {
     ['{hp} de vida depois da troca de tiro. Você está {p:em}.', "{hp} HP after that fight. You're {p:em}.", '{hp} de vida después del duelo. Estás {p:em}.']], { weight: 4 }),
   descoberto: row('*', 'omcp', 'reagrupa sincro muda ouvir avanca abre recua segura', ({ f }) => f.them >= 2, [
     ['Eles sabem que você está {p:em}.', "They know you're {p:em}.", 'Saben que estás {p:em}.'],
-    ['Viram você {p:em} e já devem ter passado a info.', "They spotted you {p:em} and the call must be out already.", 'Te vieron {p:em} y ya deben haber pasado la info.']]),
+    ['Viram você {p:em} e já devem ter passado a info.', "They spotted you {p:em} and the call must be out already.", 'Te vieron {p:em} y ya deben haber pasado la info.']], { weight: 0.6 }),
   isolado: row('*', 'omc', 'sincro vira barulho ouvir avanca abre segura flanco', (c) => c.f.us >= 2 && !onSite(c), [
     ['Você está sozinho {p:em}. O resto do time está longe.', "You're alone {p:em}. The rest of the team is far away.", 'Estás solo {p:em}. El resto del equipo está lejos.']]),
   preso: row('*', 'omc', 'flashparc isca flanco ouvir avanca abre smokefecha molo segura', ({ f, s }) => f.us >= 2 && f.them >= 2 && Boolean(s.near), [
     ['O seu parceiro ficou preso {q:em}, sem conseguir sair.', 'Your teammate is stuck {q:em} and can\'t get out.', 'Tu compañero quedó atrapado {q:em} y no puede salir.']]),
   cercado: row('*', 'mcp', 'cruzado isca muda ouvir abre avanca segura recua salva', ({ f }) => f.them >= 2, [
     ['Passos dos dois lados. Você está {p:em}.', "Footsteps on both sides. You're {p:em}.", 'Pasos de los dos lados. Estás {p:em}.'],
-    ['Eles estão fechando em você, {p:em}, por dois lados.', "They're closing in on you {p:em} from two sides.", 'Te están cerrando {p:em} por dos lados.']]),
+    ['Eles estão fechando em você, {p:em}, por dois lados.', "They're closing in on you {p:em} from two sides.", 'Te están cerrando {p:em} por dos lados.']], { weight: 0.8 }),
   costas: row('*', 'omcp', 'sincro passa abre segura isca', ({ f }) => f.them >= 2, [
-    ['Um deles passou de costas para você, {p:em}.', 'One of them walked past with his back to you, {p:em}.', 'Uno de ellos pasó de espaldas a ti, {p:em}.']]),
+    ['Um deles passou de costas para você, {p:em}.', 'One of them walked past with his back to you, {p:em}.', 'Uno de ellos pasó de espaldas a ti, {p:em}.']], { weight: 0.5 }),
   ouviu_rotacao: row('t', 'omcp', 'sincro cruzado junto corta avanca abre segura', ({ f }) => f.us >= 2 && f.them >= 2, [
     ['Você ouviu dois deles rodando. Você está {p:em}.', "You heard two of them rotating. You're {p:em}.", 'Escuchaste a dos rotando. Estás {p:em}.']]),
   rival_repetiu: row('c', 'om', 'rota cruzado flashparc muda ouvir passa abre avanca segura recua', ({ f, s }) => f.them >= 3 && s.repeats >= 2, [

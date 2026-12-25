@@ -32,6 +32,8 @@ const defend = (c: MoveContext) => CT(c) && !c.f.planted;
 const retaking = (c: MoveContext) => CT(c) && c.f.planted;
 const post = (c: MoveContext) => T(c) && c.f.planted;
 const has = (list: readonly Nade[], wanted: string) => list.some((nade) => wanted.includes(nade));
+/** De CT, sem C4 plantada e com o tempo acabando, ninguém guarda: o relógio já ganha o round. */
+const clockIsOurs = ({ f }: MoveContext): boolean => f.side === 'ct' && !f.planted && f.left < 30;
 const goodGun = ({ f }: MoveContext) => f.gunPrice >= 1800;
 const rushed = (c: MoveContext) => attack(c) && c.f.left <= 20;
 
@@ -207,11 +209,11 @@ export const MOVES = {
     order: [['Mandar largar o {site} e jogar o retake', 'Give up {site} and call the retake', 'Pedir que dejen {site} y jugar el retake']]
   },
   salva: {
-    type: 'save', intent: 'save', when: (c) => goodGun(c) && c.f.us < c.f.them && !c.f.noTomorrow,
+    type: 'save', intent: 'save', when: (c) => goodGun(c) && c.f.us < c.f.them && !c.f.noTomorrow && !clockIsOurs(c),
     say: [['Guardar a sua arma', 'Save your gun', 'Guardar tu arma']]
   },
   salvaTodos: {
-    type: 'save', intent: 'save', saveAll: true, when: (c) => c.igl && c.f.us < c.f.them && c.f.us >= 2 && c.f.teamGuns >= 1800 && !c.f.noTomorrow,
+    type: 'save', intent: 'save', saveAll: true, when: (c) => c.igl && c.f.us < c.f.them && c.f.us >= 2 && c.f.teamGuns >= 1800 && !c.f.noTomorrow && !clockIsOurs(c),
     say: [['Mandar todo mundo guardar', 'Call the full save', 'Pedir que todos guarden']], order: [['Mandar todo mundo guardar', 'Call the full save', 'Pedir que todos guarden']]
   }
 } satisfies Record<string, Move>;
