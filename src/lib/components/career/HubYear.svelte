@@ -1,10 +1,7 @@
-<script lang="ts" context="module">
-  export interface YearNote { key: string; tone: 'good' | 'bad' | ''; title: string; text: string }
-</script>
-
 <script lang="ts">
   // Como foi o ano que fechou: quanto você subiu, onde o time parou em cada campeonato e o que ficou para o próximo.
   import './hub.css';
+  import type { YearNote } from '$lib/game/playerCareer/yearReview';
 
   export let year: number;
   export let from: number;
@@ -14,12 +11,22 @@
   /** Os campeonatos do ano, com a colocação. No computador eles já estão na linha de cima. */
   export let places: Array<{ name: string; label: string; key: string }> = [];
   export let notes: YearNote[] = [];
+  /** Abre a notícia de uma nota na central. */
+  export let onNews: ((key: string) => void) | null = null;
   /** Abre o Top 20 da HLTV do ano. */
   export let onTop: (() => void) | null = null;
   export let onRetire: (() => void) | null = null;
   /** Os melhores do ano, quando sobra lugar na tela. */
   export let best: Array<{ nick: string; team: string; note: string; you: boolean }> = [];
   export let desk = false;
+
+  /** No celular a lista abre curta: as suas primeiras notas e as primeiras do mundo. O resto fica em "Ver mais". */
+  const PHONE_YOURS = 4;
+  const PHONE_WORLD = 2;
+  let all = false;
+  $: brief = [...notes.filter((note) => !note.world).slice(0, PHONE_YOURS), ...notes.filter((note) => note.world).slice(0, PHONE_WORLD)];
+  $: shown = desk || all ? notes : brief;
+  $: hidden = notes.length - shown.length;
 </script>
 
 <section class="year cx-panel" class:desk aria-label={`Como foi ${year}`}>
@@ -33,7 +40,15 @@
       {#if places.length}<ol class="places">{#each places as place}<li class={`place-${place.key}`} title={place.name}>{place.label}</li>{/each}</ol>{/if}
     {/if}
     {#if notes.length}
-      <ul>{#each notes as note (note.key)}<li><b class={note.tone ? `cx-${note.tone}` : ''}>{note.title}</b><span>{note.text}</span></li>{/each}</ul>
+      <ul>
+        {#each shown as note (note.key)}
+          <li>
+            {#if note.news && onNews}<button type="button" on:click={() => note.news && onNews?.(note.news)}><b class={note.tone ? `cx-${note.tone}` : ''}>{note.title}</b><span>{note.text}</span></button>
+            {:else}<b class={note.tone ? `cx-${note.tone}` : ''}>{note.title}</b><span>{note.text}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+      {#if hidden > 0}<button type="button" class="cx-link more" on:click={() => (all = true)}>Ver mais {hidden}</button>{/if}
     {:else}<p class="none">Um ano sem susto: nada pendente para o próximo.</p>{/if}
     {#if best.length}
       <h3>Os melhores do mundo em {year}</h3>
@@ -66,6 +81,12 @@
   .desk ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .desk ul li:nth-child(-n + 2) { border-top: 0; }
   .desk ul li:nth-child(even) { border-left: 1px solid var(--line); }
+  /* A nota que abre uma notícia ocupa a célula inteira: o dedo acerta em qualquer lugar dela. */
+  li button { display: grid; align-content: start; gap: 2px; min-height: 44px; margin: -9px -12px; padding: 9px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  li button b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  li button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .more { margin: 0 12px; }
+  @media (hover: hover) and (pointer: fine) { li button:hover b { color: var(--accent); } }
   ul b { font: 700 15px/1.35 var(--body); }
   ul span { color: var(--muted); font: 500 14px/1.4 var(--body); overflow-wrap: anywhere; }
   h3 { margin: 0; padding: 12px 12px 4px; border-top: 1px solid var(--line); color: var(--muted); font: 600 13px/1.3 var(--body); }

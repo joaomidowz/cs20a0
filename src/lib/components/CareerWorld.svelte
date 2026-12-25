@@ -64,7 +64,7 @@
     top = active === 'top' ? playerRankingView(current) : null;
     honors = active === 'top' ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
-    news = active === 'noticias' ? careerNews(current) : [];
+    news = active === 'noticias' ? careerNews(current, newsKey) : [];
     mine = active === 'numeros' ? myNumbersOf(current) : null;
     totals = active === 'numeros' ? seasonTotals(current, careerClock(current).season) : [];
   }

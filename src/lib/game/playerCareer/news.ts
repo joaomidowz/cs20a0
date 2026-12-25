@@ -91,8 +91,8 @@ function eventsOf(state: PlayerCareerState, season: number): NewsEvent[] {
 const onlyMine = (facts: EventFacts | undefined, mine: string): EventFacts | undefined =>
   facts && { matches: facts.matches.filter((match) => match.winner === mine || match.loser === mine), maps: facts.maps[mine] ? { [mine]: facts.maps[mine] } : {} };
 
-export function careerNews(state: PlayerCareerState): NewsItem[] {
-  const clock = circuitClock(state);
+/** Tudo o que dá para contar da temporada do relógio e da anterior, do mais novo ao mais velho. */
+function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
   const from = circuitFromOf(state);
   const seasons = [clock.season - 1, clock.season].filter((season) => season >= from);
   const events = seasons.flatMap((season) => eventsOf(state, season));
@@ -182,11 +182,20 @@ export function careerNews(state: PlayerCareerState): NewsItem[] {
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
-  const oldest = clock.season * 12 + clock.month - NEWS_MONTHS;
   const seen = new Set<string>();
-  return items.filter((item) => item.season * 12 + item.month > oldest && !seen.has(item.key) && Boolean(seen.add(item.key)))
+  return items.filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)))
     .sort((a, b) => clockValue(b) - clockValue(a) || b.weight - a.weight || a.key.localeCompare(b.key));
 }
+
+/** A central: os últimos 6 meses. `keep` é a notícia pedida por outra tela, que abre mesmo sendo mais velha. */
+export function careerNews(state: PlayerCareerState, keep: string | null = null): NewsItem[] {
+  const clock = circuitClock(state);
+  const oldest = clock.season * 12 + clock.month - NEWS_MONTHS;
+  return allNews(state, clock).filter((item) => item.season * 12 + item.month > oldest || item.key === keep);
+}
+
+/** As notícias de uma temporada inteira, para o "Como foi" do ano (yearReview.ts). */
+export const newsOfYear = (state: PlayerCareerState, season: number): NewsItem[] => allNews(state, circuitClock(state)).filter((item) => item.season === season);
 
 type Draft = Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName'> & { teams?: string[] };
 type Dated = Draft & { at: CircuitClock };

@@ -29,7 +29,8 @@
   import HubReport from '$lib/components/career/HubReport.svelte';
   import HubNews from '$lib/components/career/HubNews.svelte';
   import HubOffers, { type OfferCard } from '$lib/components/career/HubOffers.svelte';
-  import HubYear, { type YearNote } from '$lib/components/career/HubYear.svelte';
+  import HubYear from '$lib/components/career/HubYear.svelte';
+  import { yearReviewOf, type YearNote } from '$lib/game/playerCareer/yearReview';
   import CareerStart from '$lib/components/career/CareerStart.svelte';
   import HubGoal from '$lib/components/career/HubGoal.svelte';
   import HubGoals from '$lib/components/career/HubGoals.svelte';
@@ -1741,7 +1742,7 @@
     if (log.moves?.length) add('trocas', '', 'Trocas na temporada', `${log.moves.join('. ')}.`);
     return notes;
   }
-  $: yearNotes = career && lastLog && !career.calendar ? yearNotesOf(career, lastLog) : [];
+  $: yearNotes = career && lastLog && !career.calendar ? [...yearNotesOf(career, lastLog), ...yearReviewOf(career, lastLog.seasonNumber)] : [];
   $: yearSwing = lastLog ? seasonSwing(lastLog) : null;
   /** Os campeonatos do ano que fechou no formato da linha da temporada. */
   $: closedYear = !career?.calendar && lastLog ? lastLog.tournaments.map((result, index) => ({ index, name: result.name, month: result.month, tier: result.tier, result }) as unknown as CalendarEntry) : [];
@@ -2251,7 +2252,7 @@
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
 
       {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
-        <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
+        <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
       {/if}{/snippet}
       {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career)} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
       {#snippet year()}
