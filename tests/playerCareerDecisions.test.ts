@@ -1,6 +1,6 @@
 // tests/playerCareerDecisions.test.ts
-// Contrato da matriz de decisões do CS2 (45 situações por função + 60 gerais, 3 alternativas cada): textos verbatim, perfis de
-// consequência, sorteio determinístico sem repetição, edge com RNG seeded e o efeito real do edge no round do motor.
+// Contrato da matriz de decisões do CS2 (45 situações por função + 60 gerais, 3 alternativas cada): textos verbatim, perfis,
+// intenções, o medidor das escolhas e o fôlego no motor. O momento em que cada uma aparece está em playerCareerMidround.
 import { describe, expect, it } from 'vitest';
 import {
   armClutchCall,
@@ -24,11 +24,10 @@ import {
 import { createSeededRng } from '../src/lib/game/simulation';
 import type { ClutchIntent, CombatTeam, RoundDetail, TeamSide } from '../src/lib/game/types';
 import { getTeamPlayers, teams } from '../src/lib/game/data';
-import { DECISION_MATRIX, SHARED_SITUATIONS, drawClutchSituation, readOf, resolveClutchEdge, situationSide, situationsFor, starFactor, type ClutchProfile, type RoundContext } from '../src/lib/game/playerCareer/decisions';
+import { DECISION_MATRIX, SHARED_SITUATIONS, situationsFor, starFactor, type ClutchProfile } from '../src/lib/game/playerCareer/decisions';
 import { intentTableIds } from '../src/lib/game/playerCareer/intents';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from '../src/lib/game/playerCareer/tuning';
-import { CALL_CARRY_GOOD, clutchGate, comebackLiftFor, playClutchRound, roundContextOf, roundCriticality, startSceneEvent, stepSceneEvent, type SceneClutchContext } from '../src/lib/game/playerCareer/live';
-import { currentCampaignSeries } from '../src/lib/game/campaign-major';
+import { comebackLiftFor, playClutchRound, startSceneEvent, stepSceneEvent, type SceneClutchContext } from '../src/lib/game/playerCareer/live';
 import { chooseStartingOrg, createPlayerCareer, startSeason } from '../src/lib/game/playerCareer/engine';
 
 const ROLES = ['awper', 'rifler', 'entry', 'support', 'lurker', 'igl'] as const;
@@ -65,104 +64,6 @@ describe('matriz de decisões (6 funções × 45 + 60 gerais)', () => {
     expect(SHARED_SITUATIONS).toHaveLength(60);
     for (const situation of SHARED_SITUATIONS) check(situation);
     expect(allIds.size).toBe(6 * 45 + 60);
-  });
-
-  it('o sorteio é determinístico e não repete situação até esgotar a função', () => {
-    const first = drawClutchSituation('igl', 'seed-matriz');
-    expect(drawClutchSituation('igl', 'seed-matriz').id).toBe(first.id);
-    const used: string[] = [];
-    const seen = new Set<string>();
-    for (let draw = 0; draw < 10; draw += 1) {
-      const situation = drawClutchSituation('igl', `sorteio:${draw}`, used);
-      expect(seen.has(situation.id)).toBe(false);
-      seen.add(situation.id);
-      used.push(situation.id);
-    }
-    expect(used).toHaveLength(10); // 10 sorteios do IGL, sem repetir
-    for (const situation of used.map((id) => situationsFor('igl').find((candidate) => candidate.id === id)!)) expect(situation).toBeTruthy();
-  });
-
-  it('cada call tem uma leitura certa (+0.09 a +0.12), uma razoável e uma errada (−0.06 a −0.08), sempre no teto', () => {
-    for (const situation of [...DECISION_MATRIX.awper, ...SHARED_SITUATIONS].slice(0, 60)) {
-      const base = { situation, seed: 'edge-seed', opponentOverall: 92, matesOverall: 86, playerOverall: 88, chemistry: 70 };
-      const results = ([0, 1, 2] as const).map((choice) => resolveClutchEdge({ ...base, choice }));
-      expect(new Set(results.map((result) => result.quality))).toEqual(new Set(['good', 'ok', 'bad']));
-      for (const result of results) {
-        expect(Math.abs(result.edge)).toBeLessThanOrEqual(MAX_CLUTCH_EDGE);
-        expect(result.reason.length).toBeGreaterThan(10);
-        expect(result.reason).not.toMatch(/—/);
-        if (result.profile === 'gamble') continue; // a aposta ainda vira moeda
-        if (result.quality === 'good') expect(result.edge).toBeGreaterThanOrEqual(0.09);
-        if (result.quality === 'bad') expect(result.edge).toBeLessThanOrEqual(-0.06);
-      }
-      expect(results[results[0].best].quality).toBe('good');
-    }
-  });
-
-  it('a leitura segue o momento: atrás e sem dinheiro a aposta acerta mais; na frente, o seguro', () => {
-    const withBoth = [...DECISION_MATRIX.awper, ...DECISION_MATRIX.entry, ...SHARED_SITUATIONS]
-      .filter((situation) => situation.alternatives.some((alt) => alt.profile === 'gamble') && situation.alternatives.some((alt) => alt.profile === 'solid'));
-    const bestProfile = (round: RoundContext) => withBoth.map((situation) => {
-      const read = readOf({ situation, seed: 's', opponentOverall: 92, matesOverall: 86, playerOverall: 88, chemistry: 60, round });
-      return situation.alternatives[read.best].profile;
-    });
-    const trailing = bestProfile({ round: 20, us: 8, them: 11, winStreak: 0, lossStreak: 3, lastWon: false, money: 1500, theirMoney: 6000 });
-    const leading = bestProfile({ round: 20, us: 11, them: 8, winStreak: 3, lossStreak: 0, lastWon: true, money: 6000, theirMoney: 1500 });
-    const share = (list: string[], profile: string) => list.filter((value) => value === profile).length / list.length;
-    expect(share(trailing, 'gamble')).toBeGreaterThan(share(leading, 'gamble') + 0.2);
-    expect(share(leading, 'solid')).toBeGreaterThan(share(trailing, 'solid') + 0.2);
-  });
-
-  it('craque lê melhor e time forte joga melhor junto; a aposta vira dos dois lados', () => {
-    const situation = DECISION_MATRIX.awper[0];
-    const readChoice = situation.alternatives.findIndex((alt) => alt.profile === 'read') as 0 | 1 | 2;
-    const star = resolveClutchEdge({ situation, choice: readChoice, seed: 'r', opponentOverall: 92, matesOverall: 86, playerOverall: 99 });
-    const weak = resolveClutchEdge({ situation, choice: readChoice, seed: 'r', opponentOverall: 92, matesOverall: 86, playerOverall: 70 });
-    expect(star.edge).toBeGreaterThanOrEqual(weak.edge);
-    const teamSituation = DECISION_MATRIX.awper.find((candidate) => candidate.alternatives.some((alt) => alt.profile === 'team'))!;
-    const teamChoice = teamSituation.alternatives.findIndex((alt) => alt.profile === 'team') as 0 | 1 | 2;
-    const strong = resolveClutchEdge({ situation: teamSituation, choice: teamChoice, seed: 't', opponentOverall: 92, matesOverall: 97, playerOverall: 88, chemistry: 95 });
-    const loose = resolveClutchEdge({ situation: teamSituation, choice: teamChoice, seed: 't', opponentOverall: 92, matesOverall: 75, playerOverall: 88, chemistry: 30 });
-    expect(strong.edge).toBeGreaterThanOrEqual(loose.edge);
-    const gambleSituation = DECISION_MATRIX.awper.find((candidate) => candidate.alternatives.some((alt) => alt.profile === 'gamble'))!;
-    const gambleChoice = gambleSituation.alternatives.findIndex((alt) => alt.profile === 'gamble') as 0 | 1 | 2;
-    const coins = new Set(Array.from({ length: 40 }, (_, roll) => resolveClutchEdge({ situation: gambleSituation, choice: gambleChoice, seed: `g:${roll}`, opponentOverall: 92, matesOverall: 86, playerOverall: 88 }).coin));
-    expect(coins).toEqual(new Set(['heads', 'tails']));
-  });
-});
-
-describe('round crítico (close, virada, sequência)', () => {
-  /** Série fake a partir da sequência de vencedores: rounds acumulados como o motor guarda. */
-  const live = (winners: Array<'a' | 'b'>, pending = false) => {
-    let a = 0;
-    let b = 0;
-    const rounds = winners.map((winner) => {
-      if (winner === 'a') a += 1; else b += 1;
-      return { a, b };
-    });
-    return { phase: 'live', current: { index: 0, state: { scoreA: a, scoreB: b, rounds, pendingClutchCall: pending ? { side: 'a', edge: 0.1 } : null } } } as never;
-  };
-
-  it('match point vale 3; sequência de 3+ vale 2 (virada em andamento); mapa faca no fim vale 1; comum vale 0', () => {
-    expect(roundCriticality(live(['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'a', 'b']))).toBe(0); // 6-6 com 12 rounds: ainda é começo de mapa
-    expect(roundCriticality(live(Array.from({ length: 18 }, (_, index) => (index % 2 ? 'b' : 'a') as 'a' | 'b')))).toBe(1); // 9-9 alternado: mapa faca
-    expect(roundCriticality(live(['a', 'a', 'b', 'a', 'a', 'b', 'a', 'b', 'a']))).toBe(0); // 6-3 sem sequência: comum
-    expect(roundCriticality(live([...Array(7).fill('b'), ...Array(3).fill('a')]))).toBe(2); // 3-7 com A em sequência de 3
-    expect(roundCriticality(live([...Array(12).fill('a'), ...Array(5).fill('b')]))).toBe(3); // 12-5: match point
-    expect(roundCriticality(live([...Array(4).fill('a')], true))).toBe(0); // este round já tem call armada
-  });
-
-  it('portão: máximo 2 por mapa na regulagem (sequência/faca só como primeira); OT afrouxa o teto', () => {
-    expect(clutchGate(0, 0, false)).toBe(false);
-    expect(clutchGate(3, 0, false)).toBe(true); // match point sempre para
-    expect(clutchGate(3, 2, false)).toBe(false); // teto de 2 na regulagem
-    expect(clutchGate(2, 0, false)).toBe(true); // sequência como primeira
-    expect(clutchGate(2, 1, false)).toBe(false); // já gastou uma: só match point
-    expect(clutchGate(1, 0, false)).toBe(true);
-    expect(clutchGate(1, 1, false)).toBe(false);
-    expect(clutchGate(3, 5, true)).toBe(true); // OT: o close do bloco sempre para
-    expect(clutchGate(2, 5, true)).toBe(true); // OT: sequência também
-    expect(clutchGate(1, 0, true)).toBe(false); // OT não para em qualquer round apertado
   });
 });
 
@@ -213,7 +114,7 @@ describe('o edge decide no motor (RNG do round)', () => {
     // Leitura razoável não é acerto nem erro.
     expect(seeds.map((mapSeed) => callRound(80, 80, 0.015, 'ok', mapSeed)).every((round) => round.carry === 0 && round.rival === 0)).toBe(true);
 
-    // Acertos e erros andam no mesmo medidor: para em +5% em cima e −8% embaixo, nos dois sentidos.
+    // Acertos e erros andam no mesmo medidor: para no teto em cima e no piso embaixo, nos dois sentidos.
     const meter = (edge: number, quality: 'good' | 'bad', mapSeed: string, star = 0, powers: [number, number] = [70, 84]) => {
       const state = createMapState(team('a', powers[0]), team('b', powers[1]), { rng: createSeededRng(mapSeed), mode: 'dynasty' });
       const readings: number[] = [];
@@ -275,7 +176,7 @@ describe('o fôlego de quem está atrás (carreira)', () => {
     expect(lift(2, 5)).toBe(COMEBACK_LIFT_MAP[3]);
     expect(lift(2, 8)).toBe(COMEBACK_LIFT_MAP[6]);
     expect(lift(5, 5, 0, 1)).toBe(COMEBACK_LIFT_SERIES);
-    expect(lift(2, 8, 0, 1)).toBe(MAX_COMEBACK_LIFT); // 2,5% + 1% para no teto de 3%
+    expect(lift(2, 8, 0, 1)).toBeCloseTo(MAX_COMEBACK_LIFT, 8); // 0,8% + 1%: o teto
   });
 
   it('inclina o round de quem está atrás e o motor corta no teto', () => {
@@ -421,28 +322,11 @@ describe('situações com lado, intenção e o craque', () => {
     }
   });
 
-  it('o sorteio respeita o seu lado no round pelas duas fontes (texto e tabela)', () => {
-    for (const role of ROLES) {
-      for (let index = 0; index < 60; index += 1) {
-        const ct = drawClutchSituation(role, `lado-${role}-${index}`, [], 'ct');
-        expect(ct.side).not.toBe('t');
-        expect(situationSide(ct)).not.toBe('t');
-        const t = drawClutchSituation(role, `lado-${role}-${index}`, [], 't');
-        expect(t.side).not.toBe('ct');
-        expect(situationSide(t)).not.toBe('ct');
-      }
-    }
-  });
-
-  it('fator craque: 0 no nível dos parceiros, 1 com 12+ acima, e a call devolve a intenção da alternativa', () => {
+  it('fator craque: 0 no nível dos parceiros, 1 com 12+ acima', () => {
     expect(starFactor(80, 80)).toBe(0);
     expect(starFactor(84, 80)).toBe(0);
     expect(starFactor(88, 80)).toBeCloseTo(0.5, 5);
     expect(starFactor(95, 78)).toBe(1);
-    const situation = DECISION_MATRIX.rifler[0];
-    const resolved = resolveClutchEdge({ situation, choice: 0, playerOverall: 92, matesOverall: 78, opponentOverall: 88, seed: 'star' });
-    expect(resolved.star).toBe(1);
-    expect(resolved.intent).toBe(situation.alternatives[0].intent);
   });
 });
 
@@ -467,38 +351,15 @@ describe('a pausa no evento (série do usuário)', () => {
       clutches += 1;
       expect(step.clutch.situation.role).toBe('awper');
       expect(step.clutch.situation.alternatives).toHaveLength(3);
-      const outcome = playClutchRound(campaign, step.clutch, { choice: 0, playerOverall: 78, matesOverall: 72, opponentOverall: 70, playerId: `${career.seed}:me` });
+      const outcome = playClutchRound(campaign, step.clutch, { choice: 0 });
       campaign = outcome.campaign;
       ctx.usedSituationIds.push(step.clutch.situation.id);
-      // O que a call mandou fazer aconteceu com o SEU jogador no round.
-      if (outcome.intent === 'kill') expect(outcome.kills).toBeGreaterThanOrEqual(1);
-      if (outcome.intent === 'save') expect(outcome.survived).toBe(true);
-      if (outcome.intent === 'plant') expect(outcome.planted).toBe(true);
-      if (outcome.intent === 'defuse' && outcome.won) expect(outcome.defused).toBe(true);
+      // Guardar a arma é ficar vivo; o que a tela conta aconteceu no round.
+      if (outcome.intent === 'save' && step.clutch.cut) expect(outcome.survived).toBe(true);
+      expect(outcome.verdict.length).toBeGreaterThan(5);
+      expect(outcome.happened.length).toBeGreaterThan(0);
     }
     expect(campaign.finished).toBe(true);
     expect(clutches).toBeGreaterThanOrEqual(1); // com 7+ mapas BO3 na chave, o close existe
-  });
-
-  it('a leitura certa empurra só o round seguinte, e esse empurrão não é uma call nova', () => {
-    const career = careerAtRealOrg('clutch-follow');
-    let campaign = startSceneEvent(career, 0).campaign;
-    const ctx = ctxOf('awper');
-    let checked = 0;
-    for (let guard = 0; guard < 2000 && !campaign.finished && checked < 3; guard += 1) {
-      const step = stepSceneEvent(campaign, ctx);
-      campaign = step.campaign;
-      if (!step.clutch) continue;
-      ctx.usedSituationIds.push(step.clutch.situation.id);
-      const play = { playerOverall: 78, matesOverall: 72, opponentOverall: 70 };
-      const best = readOf({ ...play, situation: step.clutch.situation, seed: step.clutch.drawSeed, round: roundContextOf(campaign, step.clutch.series) }).best;
-      const outcome = playClutchRound(campaign, step.clutch, { ...play, choice: best });
-      campaign = outcome.campaign;
-      const map = currentCampaignSeries(campaign)?.current;
-      if (outcome.quality !== 'good' || !map || map.index !== step.clutch.mapIndex || map.state.finished) continue;
-      expect(map.state.pendingClutchCall).toMatchObject({ edge: CALL_CARRY_GOOD, followUp: true });
-      checked += 1;
-    }
-    expect(checked).toBeGreaterThan(0);
   });
 });

@@ -8,7 +8,7 @@ export interface CastLine { kills: number; deaths: number; /** Kills no round qu
 
 /** Kills e mortes de cada jogador no mapa até agora. `live` é o round que está rolando e `shown`, quantas kills dele já
  *  apareceram no feed: o placar de cada um anda junto com o feed, nunca na frente dele. */
-export function castLines(details: RoundDetail[], committed: number, live: RoundDetail | null, shown: number): Map<string, CastLine> {
+export function castLines(details: RoundDetail[], committed: number, live: Pick<RoundDetail, 'number' | 'kills'> | null, shown: number): Map<string, CastLine> {
   const lines = new Map<string, CastLine>();
   const line = (id: string) => {
     const known = lines.get(id);
@@ -57,7 +57,7 @@ export function castCells(rounds: RoundScore[], details: RoundDetail[], committe
 }
 
 const other = (side: TeamSide): TeamSide => (side === 'a' ? 'b' : 'a');
-export const mySideOf = (detail: RoundDetail, mine: TeamSide) => (mine === 'a' ? detail.sideA : detail.sideA === 'ct' ? 't' : 'ct');
+export const mySideOf = (detail: Pick<RoundDetail, 'sideA'>, mine: TeamSide) => (mine === 'a' ? detail.sideA : detail.sideA === 'ct' ? 't' : 'ct');
 
 export interface MapFacts {
   rounds: number; won: number;
@@ -139,12 +139,21 @@ export function streakOf(details: RoundDetail[], committed: number, mine: TeamSi
   return streak;
 }
 
+/** Virada é ganhar depois de estar 5 ou mais atrás; de 9 para cima ela é histórica. */
+export const COMEBACK = 5;
+export const HISTORIC_COMEBACK = 9;
+const gapOf = (from: string) => { const [us, them] = from.split('-').map(Number); return them - us; };
+/** O nome da virada no histórico: `from` é o pior placar, com o de vocês primeiro. */
+export const comebackLabel = (from: string) => `${gapOf(from) >= HISTORIC_COMEBACK ? 'Virada histórica' : 'Virada'} ${from}`;
+/** Quanto ela pesa entre as suas jogadas: a histórica fica logo abaixo do ace; a comum, perto de um clutch 1v2. */
+export const comebackWeight = (from: string) => (gapOf(from) >= HISTORIC_COMEBACK ? 95 : 62);
+
 /** A maior virada de vocês num mapa ganho: o pior placar que ele teve, com o de vocês primeiro. */
 export function comebackOf(rounds: RoundScore[], mine: TeamSide): [number, number] | null {
   const end = rounds.at(-1);
   if (!end || end[mine] <= end[other(mine)]) return null;
   const worst = rounds.reduce((low, round) => (round[mine] - round[other(mine)] < low[mine] - low[other(mine)] ? round : low), rounds[0]);
-  return worst[other(mine)] - worst[mine] >= 4 ? [worst[mine], worst[other(mine)]] : null;
+  return worst[other(mine)] - worst[mine] >= COMEBACK ? [worst[mine], worst[other(mine)]] : null;
 }
 
 export const castPlayer = (player: Pick<Player, 'id' | 'nickname'>, photo: string | null, me = false): CastPlayer => ({ id: player.id, nick: player.nickname ?? '?', photo, me });

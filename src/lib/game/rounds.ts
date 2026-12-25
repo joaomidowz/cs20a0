@@ -69,7 +69,7 @@ export interface MapStateOptions {
   clutchCarry?: Record<TeamSide, number>;
 }
 
-interface TeamRuntime {
+export interface TeamRuntime {
   team: CombatTeam;
   roster: Roster | null;
   awpers: Player[];
@@ -131,6 +131,8 @@ export interface MapState {
   clutchCarry?: Record<TeamSide, number>;
   /** Inclinação da carreira para o round (fôlego de quem está atrás), por `setCareerLift`. */
   careerLift?: { side: TeamSide; edge: number } | null;
+  /** O que a carreira liga por cima do motor neste mapa (carteiras, linha do tempo, embalo). Ausente nos outros modos. */
+  rules?: RoundRules | null;
   /** Round aberto e ainda não fechado (carreira, decisão no meio do round). Os outros modos abrem e fecham na mesma hora. */
   draft?: RoundDraft | null;
   finished: boolean;
@@ -190,7 +192,7 @@ const WINNER_KILL_WEIGHTS: Record<Exclude<RoundEnding, 'elimination'>, number[]>
 const HOT_HAND = [1, 0.62, 0.22, 0.3, 0.45];
 const STAR_HOT_HAND = [1, 0.75, 0.45, 0.6, 1];
 const STAR_OVERALL = 95;
-const hotHand = (player: Player, kills: number) => {
+export const hotHand = (player: Player, kills: number) => {
   const table = number(player.overall, 75) >= STAR_OVERALL ? STAR_HOT_HAND : HOT_HAND;
   return table[Math.min(table.length - 1, kills)];
 };
@@ -255,7 +257,7 @@ const HALF_ROUNDS = 12;
 const OVERTIME_HALF_ROUNDS = 3;
 const COMEBACK_DEFICIT = 4;
 
-const HEADSHOT_RATE: Record<Weapon, number> = {
+export const HEADSHOT_RATE: Record<Weapon, number> = {
   ak47: 0.45, m4a1: 0.42, famas: 0.4, galil: 0.4, awp: 0.08, usp: 0.52, glock: 0.48, deagle: 0.58,
   fiveseven: 0.5, p250: 0.5, tec9: 0.42, mac10: 0.33, mp9: 0.35, knife: 0
 };
@@ -281,16 +283,16 @@ const isAwper = (player: Player, roles?: Map<string, LineupSlotRole>) => {
   return getEligibleSlotRoles(player).includes('awper') || (player.awp ?? 0) >= 85;
 };
 
-const roleOf = (player: Player, roster: Roster | null): LineupSlotRole => roster?.roles?.get(player.id) ?? getEligibleSlotRoles(player)[0] ?? 'rifler';
+export const roleOf = (player: Player, roster: Roster | null): LineupSlotRole => roster?.roles?.get(player.id) ?? getEligibleSlotRoles(player)[0] ?? 'rifler';
 
-const killerWeight = (player: Player, holdsAwp: boolean, role: LineupSlotRole) => {
+export const killerWeight = (player: Player, holdsAwp: boolean, role: LineupSlotRole) => {
   const base = (player.firepower ?? 70) * 0.6 + (player.entry ?? 65) * 0.25 + (player.overall ?? 75) * 0.15;
   const awpBonus = holdsAwp ? (player.awp ?? 70) * 0.25 : 0;
   // Raised to a power so stars take a bigger share of the frags than role players, without the AWP running away with every round.
   return (Math.max(10, base + awpBonus) * ROLE_KILL_FACTOR[role]) ** 1.3;
 };
 
-const victimWeight = (player: Player) => Math.max(10, 115 - (player.consistency ?? 65) * 0.35 - (player.mental ?? 65) * 0.15);
+export const victimWeight = (player: Player) => Math.max(10, 115 - (player.consistency ?? 65) * 0.35 - (player.mental ?? 65) * 0.15);
 
 const rosterAverage = (roster: Roster | null, keys: Array<keyof Player>, fallback: number) => {
   if (!roster?.players.length) return fallback;
@@ -530,8 +532,8 @@ export {
 
 const clutchCarryOf = (state: MapState, side: TeamSide) => state.clutchCarry?.[side] ?? 0;
 
-/** Teto da inclinação da carreira por round (o fôlego de quem está atrás). */
-export const MAX_CAREER_LIFT = 0.05;
+/** Teto da inclinação da carreira por round: fôlego, embalo e a call de antes do round somados. */
+export const MAX_CAREER_LIFT = 0.25;
 
 /** Inclinação da carreira para o round que vai rolar: empurra `side` em `edge` até ser trocada (0 desliga). */
 export function setCareerLift(state: MapState, side: TeamSide, edge: number): void {
@@ -610,7 +612,7 @@ function roundProbabilityA(state: MapState, roundIndex: number, economy: { a: Te
     // por isso o fator de achatamento SOBE quando a escala desce (0,3 na escala 1; 0,45 na 0,5).
     probability = 0.5 + (base - 0.5) * (0.3 + 0.3 * (1 - state.varianceScale)) + pistolSkill + sideBias * 0.5 + tempoPistolEdge(a.team) - tempoPistolEdge(b.team) + balancedPistolEdge(a.team) - balancedPistolEdge(b.team);
   } else {
-    const economyEdge = BUY_EDGE[economy.a.buy] - BUY_EDGE[economy.b.buy];
+    const economyEdge = state.rules ? state.rules.edge('a') - state.rules.edge('b') : BUY_EDGE[economy.a.buy] - BUY_EDGE[economy.b.buy];
     // Gains scale for the tempo pace and the aggressive full streak; losses are damped for the resilient head
     // UNLESS the balanced plan is asking (o antídoto, 2026-09-24) — momentum cuts both ways.
     const momentumEdge = (team: typeof a, opponent: CombatTeam) => {
@@ -647,7 +649,7 @@ function roundProbabilityA(state: MapState, roundIndex: number, economy: { a: Te
 const PLANT_EARLIEST_SECOND = 30;
 
 /** O roteiro da call já resolvido para o round: lado de quem chamou e a intenção que de fato vale aqui. */
-interface RoundScript {
+export interface RoundScript {
   side: TeamSide;
   playerId: string;
   intent: ClutchIntent;
@@ -659,7 +661,9 @@ function buildKills(state: MapState, winner: TeamSide, ending: RoundEnding, econ
   const loser = other(winner);
   const gap = BUY_RANK[economy[winner].buy] - BUY_RANK[economy[loser].buy];
   const rosters = { a: state.teams.a.roster, b: state.teams.b.roster };
+  const rules = state.rules ?? null;
   const holderFor = (side: TeamSide): string | null => {
+    if (rules) return rules.awpHolder(side);
     const runtime = state.teams[side];
     if (economy[side].awpKept && runtime.awpHolderId) return runtime.awpHolderId;
     if (!economy[side].awp || !runtime.awpers.length) return null;
@@ -737,16 +741,16 @@ function buildKills(state: MapState, winner: TeamSide, ending: RoundEnding, econ
     const scriptedKiller = scripted && side === scripted.side && (killsBy.get(scripted.playerId) ?? 0) < scriptedKills
       ? alive[side].find((player) => player.id === scripted.playerId) ?? null
       : null;
-    const killer = scriptedKiller ?? pick(rng, alive[side].map((player) => [player, killerWeight(player, awpHolder[side] === player.id, roleOf(player, rosters[side])) * hotHand(player, killsBy.get(player.id) ?? 0)] as [Player, number]));
+    const killer = scriptedKiller ?? pick(rng, alive[side].map((player) => [player, killerWeight(player, awpHolder[side] === player.id, roleOf(player, rosters[side])) * hotHand(player, killsBy.get(player.id) ?? 0) * (rules ? rules.killFactor(side, player, kills) : 1)] as [Player, number]));
     const shielded = scripted && enemy === scripted.side && protectedNow() ? scripted.playerId : null;
     const targets = alive[enemy].filter((player) => player.id !== shielded);
     const victim = pick(rng, (targets.length ? targets : alive[enemy]).map((player) => [player, victimWeight(player)] as [Player, number]));
     alive[enemy] = alive[enemy].filter((player) => player.id !== victim.id);
-    const weapon = chooseWeapon(economy[side], sides[side], awpHolder[side] === killer.id, rng, star[side] === killer.id);
+    const { weapon, gun } = rules ? rules.weapon(side, killer, kills, rng) : { weapon: chooseWeapon(economy[side], sides[side], awpHolder[side] === killer.id, rng, star[side] === killer.id), gun: undefined };
     kills.push({
       killerId: killer.id, killerName: playerName(killer), killerSide: side,
       victimId: victim.id, victimName: playerName(victim),
-      weapon, headshot: rng() < HEADSHOT_RATE[weapon], second: Math.round(Math.min(115, second)),
+      weapon, ...(gun ? { gun } : {}), headshot: rng() < HEADSHOT_RATE[weapon], second: Math.round(Math.min(115, second)),
       ...killFlags(weapon, rng),
       ...assistFor(killer, alive[side], rosters[side], rng)
     });
@@ -820,7 +824,7 @@ function scriptedBomb(script: RoundScript, winner: TeamSide, ending: RoundEnding
 
 /** Rates of the CS2 feed events, per kill. Blind and wallbang kills need a gun; no-scopes need the AWP. */
 const KILL_FLAG_RATES = { noscope: 0.05, blind: 0.035, wallbang: 0.03, smoke: 0.045, airborne: 0.012 };
-function killFlags(weapon: Weapon, rng: SeededRng): Pick<RoundKill, 'noscope' | 'blind' | 'wallbang' | 'smoke' | 'airborne'> {
+export function killFlags(weapon: Weapon, rng: SeededRng): Pick<RoundKill, 'noscope' | 'blind' | 'wallbang' | 'smoke' | 'airborne'> {
   const flags: Pick<RoundKill, 'noscope' | 'blind' | 'wallbang' | 'smoke' | 'airborne'> = {};
   if (weapon === 'awp' && rng() < KILL_FLAG_RATES.noscope) flags.noscope = true;
   if (weapon !== 'knife' && rng() < KILL_FLAG_RATES.blind) flags.blind = true;
@@ -834,7 +838,7 @@ function killFlags(weapon: Weapon, rng: SeededRng): Pick<RoundKill, 'noscope' | 
 const ASSIST_RATE = 0.36;
 const FLASH_ASSIST_RATE = 0.11;
 const ASSIST_ROLE_WEIGHT: Record<LineupSlotRole, number> = { support: 1.7, igl: 1.4, rifler: 1, entry: 0.9, lurker: 0.6, awper: 0.7 };
-function assistFor(killer: Player, teammates: Player[], roster: Roster | null, rng: SeededRng): Pick<RoundKill, 'assistId' | 'assistName' | 'flashAssistId' | 'flashAssistName'> {
+export function assistFor(killer: Player, teammates: Player[], roster: Roster | null, rng: SeededRng): Pick<RoundKill, 'assistId' | 'assistName' | 'flashAssistId' | 'flashAssistName'> {
   const others = teammates.filter((player) => player.id !== killer.id);
   if (!others.length) return {};
   const weight = (player: Player) => ASSIST_ROLE_WEIGHT[roleOf(player, roster)] * (0.5 + number(player.support, 70) / 100);
@@ -862,7 +866,7 @@ const highlightRank = (highlight: RoundHighlight) => (highlight.kind === 'clutch
  * The single feat worth flashing for the round: ace > 1v3+ clutch > 4k > 1v2 clutch > 3k, the winner's feat first on
  * ties. Also returns the multi-kill tag for the best fragger of the round (either side).
  */
-function pickHighlight(kills: RoundKill[], winner: TeamSide, clutch: { player: Player; against: number; kills: number } | null): { highlight: RoundHighlight | null; multiKill: RoundTag | null } {
+export function pickHighlight(kills: RoundKill[], winner: TeamSide, clutch: { player: Player; against: number; kills: number } | null): { highlight: RoundHighlight | null; multiKill: RoundTag | null } {
   const lines = new Map<string, RoundHighlight>();
   for (const kill of kills) {
     const line = lines.get(kill.killerId) ?? { kind: 'triple', playerId: kill.killerId, playerName: kill.killerName, side: kill.killerSide, kills: 0 };
@@ -881,6 +885,31 @@ function pickHighlight(kills: RoundKill[], winner: TeamSide, clutch: { player: P
     .filter((entry): entry is RoundHighlight => entry !== null)
     .sort((left, right) => highlightRank(right) - highlightRank(left))[0] ?? null;
   return { highlight, multiKill };
+}
+
+/**
+ * What a mode plugs on top of the engine for one map. Only the player career does it (`playerCareer/midround/desk.ts`):
+ * each player's money and gun, the clock of every kill and the momentum. Without rules the engine is the usual one.
+ */
+export interface RoundRules {
+  /** First round of a half (or of an overtime half): everyone's money starts over. */
+  startHalf(state: MapState, overtime: boolean): void;
+  buy(state: MapState, side: TeamSide, mapSide: MapSide, pistolRound: boolean): TeamEconomy;
+  /** Round-win edge of what the team is carrying, in place of the average one of its buy. */
+  edge(side: TeamSide): number;
+  awpHolder(side: TeamSide): string | null;
+  /** How much the gun in hand weighs in the frag split (1 = a rifle). */
+  killFactor(side: TeamSide, player: Player, kills: RoundKill[]): number;
+  /** The gun of this kill: what the player bought, kept or picked up. `gun` is the exact model for the feed. */
+  weapon(side: TeamSide, killer: Player, kills: RoundKill[], rng: SeededRng): { weapon: Weapon; gun?: string };
+  /** Whether this side's coach stops the game before the next round. */
+  pause(state: MapState, side: TeamSide): boolean;
+  /** The round is open: put a clock on it. */
+  opened(state: MapState, draft: RoundDraft): void;
+  /** Pays the round to each player, in place of the team average. */
+  settle(state: MapState, draft: RoundDraft): void;
+  /** The round is written down. */
+  closed(state: MapState, detail: RoundDetail): void;
 }
 
 /** A round that has been played but not written down yet: the player career stops here to let the player choose. */
@@ -946,7 +975,11 @@ export function openRound(state: MapState): RoundDraft {
 
   const sideA = sideAFor(index, state.aStartsCt ?? true);
   const sides: Record<TeamSide, MapSide> = { a: sideA, b: sideA === 'ct' ? 't' : 'ct' };
-  const economy = { a: chooseBuy(a, pistolRound, rng), b: chooseBuy(b, pistolRound, rng) };
+  const rules = state.rules ?? null;
+  if (rules && (index === 0 || halfIndexOf(index) !== halfIndexOf(index - 1))) rules.startHalf(state, overtime);
+  const economy = rules
+    ? { a: rules.buy(state, 'a', sides.a, pistolRound), b: rules.buy(state, 'b', sides.b, pistolRound) }
+    : { a: chooseBuy(a, pistolRound, rng), b: chooseBuy(b, pistolRound, rng) };
   const momentumBefore = { a: a.momentum, b: b.momentum };
   const timeout = state.pendingTimeout;
   const timeoutTimingUsed = state.pendingTimeoutTiming;
@@ -971,7 +1004,9 @@ export function openRound(state: MapState): RoundDraft {
   else if (script?.intent === 'defuse') ending = winner === script.side ? 'defuse' : rng() < 0.65 ? 'bomb' : 'elimination';
   else if (script?.intent === 'save' && winner !== script.side) ending = sides[script.side] === 't' ? 'time' : 'bomb';
   const built = buildKills(state, winner, ending, economy, sides, script);
-  return { index, overtime, pistolRound, sideA, sides, economy, momentumBefore, timeout, timeoutTimingUsed, deficitBefore, probability, winner, ending, script, ...built };
+  const draft: RoundDraft = { index, overtime, pistolRound, sideA, sides, economy, momentumBefore, timeout, timeoutTimingUsed, deficitBefore, probability, winner, ending, script, ...built };
+  rules?.opened(state, draft);
+  return draft;
 }
 
 /** Writes an opened round down: score, economy, tags, half and map end, and what comes before the next round. */
@@ -990,18 +1025,21 @@ export function closeRound(state: MapState, draft: RoundDraft): RoundDetail {
   const killIncome = (side: TeamSide) => kills.filter((kill) => kill.killerSide === side).reduce((sum, kill) => sum + KILL_REWARD[kill.weapon], 0) / 5;
   const winnerRuntime = state.teams[winner];
   const loserRuntime = state.teams[loser];
-  // Survivors keep their guns: the winner only replaces utility and what its fallen players carried.
-  const winnerSpend = spend(winner) * Math.min(1, WINNER_REBUY_BASE + winnerDeaths / 5);
-  winnerRuntime.money = Math.min(MAX_MONEY, Math.max(0, winnerRuntime.money - winnerSpend) + WIN_REWARD[ending] + killIncome(winner));
-  // The T side losing a pistol round starts on the second loss-bonus step; T survivors of a time-out get nothing.
-  const bonusStep = Math.min(pistolRound && sides[loser] === 't' ? Math.max(1, loserRuntime.lossStreak) : loserRuntime.lossStreak, LOSS_BONUS.length - 1);
-  const loserDeaths = kills.filter((kill) => kill.killerSide === winner).length;
-  const timeOutShare = ending === 'time' && sides[loser] === 't' ? loserDeaths / 5 : 1;
-  const bonus = LOSS_BONUS[bonusStep] * timeOutShare;
-  const plantBonus = ending === 'defuse' && sides[loser] === 't' ? 800 : 0;
-  loserRuntime.money = Math.min(MAX_MONEY, Math.max(0, loserRuntime.money - spend(loser)) + bonus + plantBonus + killIncome(loser));
-  // Quem salvou a arma não precisa comprar outra: o time chega mais rico no round seguinte.
-  if (script?.intent === 'save' && loser === script.side) loserRuntime.money = Math.min(MAX_MONEY, loserRuntime.money + SAVED_WEAPON_MONEY);
+  if (state.rules) state.rules.settle(state, draft);
+  else {
+    // Survivors keep their guns: the winner only replaces utility and what its fallen players carried.
+    const winnerSpend = spend(winner) * Math.min(1, WINNER_REBUY_BASE + winnerDeaths / 5);
+    winnerRuntime.money = Math.min(MAX_MONEY, Math.max(0, winnerRuntime.money - winnerSpend) + WIN_REWARD[ending] + killIncome(winner));
+    // The T side losing a pistol round starts on the second loss-bonus step; T survivors of a time-out get nothing.
+    const bonusStep = Math.min(pistolRound && sides[loser] === 't' ? Math.max(1, loserRuntime.lossStreak) : loserRuntime.lossStreak, LOSS_BONUS.length - 1);
+    const loserDeaths = kills.filter((kill) => kill.killerSide === winner).length;
+    const timeOutShare = ending === 'time' && sides[loser] === 't' ? loserDeaths / 5 : 1;
+    const bonus = LOSS_BONUS[bonusStep] * timeOutShare;
+    const plantBonus = ending === 'defuse' && sides[loser] === 't' ? 800 : 0;
+    loserRuntime.money = Math.min(MAX_MONEY, Math.max(0, loserRuntime.money - spend(loser)) + bonus + plantBonus + killIncome(loser));
+    // Quem salvou a arma não precisa comprar outra: o time chega mais rico no round seguinte.
+    if (script?.intent === 'save' && loser === script.side) loserRuntime.money = Math.min(MAX_MONEY, loserRuntime.money + SAVED_WEAPON_MONEY);
+  }
   loserRuntime.lossStreak += 1;
   winnerRuntime.lossStreak = Math.max(0, winnerRuntime.lossStreak - 1);
   loserRuntime.consecutiveLosses += 1;
@@ -1101,10 +1139,14 @@ export function closeRound(state: MapState, draft: RoundDraft): RoundDetail {
       }
     }
     const loserRuntimeAfterRound = state.teams[loser];
-    if (state.controllers[loser] === 'bot' && botShouldTimeout(loserRuntimeAfterRound.consecutiveLosses, loserRuntimeAfterRound.timeoutsRemaining)) {
+    const wantsTimeout = state.rules
+      ? state.rules.pause(state, loser)
+      : botShouldTimeout(loserRuntimeAfterRound.consecutiveLosses, loserRuntimeAfterRound.timeoutsRemaining, loserRuntimeAfterRound.team.timeoutAfter);
+    if (state.controllers[loser] === 'bot' && wantsTimeout) {
       requestTimeout(state, loserRuntimeAfterRound.team.id, true);
     }
   }
+  state.rules?.closed(state, detail);
   return detail;
 }
 

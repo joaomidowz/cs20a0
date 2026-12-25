@@ -6,9 +6,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { circuitCatalog, MONTH_LABEL, TIER_LABEL } from '../src/lib/game/playerCareer/calendar';
-import { DECISION_MATRIX, SHARED_SITUATIONS, STORIES, situationWhen, type ClutchProfile, type ClutchSituation } from '../src/lib/game/playerCareer/decisions';
+import { DECISION_MATRIX, SHARED_SITUATIONS, type ClutchProfile, type ClutchSituation } from '../src/lib/game/playerCareer/decisions';
+import { playWhen } from '../src/lib/game/playerCareer/midround/plays';
 import { HAPPENINGS, BENCH_MOVE_LABEL, CALENDAR_MOVE_LABEL, NEED_LABEL, benchMoveOf, benchOf, calendarMoveOf, roleMoveOf, triggerOf, TRIGGER_LABEL, type HappeningEffect } from '../src/lib/game/playerCareer/happenings';
-import { AGENDA, CATEGORY_LABEL } from '../src/lib/game/playerCareer/agenda';
+import { AGENDA, CATEGORY_LABEL, countsForOverall } from '../src/lib/game/playerCareer/agenda';
 import { TALK_LINES } from '../src/lib/game/playerCareer/squad';
 import { TRASH_TALK } from '../src/lib/game/playerCareer/rivals';
 
@@ -30,11 +31,11 @@ describe.skipIf(!process.env.CAREER_EXPORT)('exportar conteúdo da carreira (CAR
 
     const situations: ClutchSituation[] = [...Object.values(DECISION_MATRIX).flat(), ...SHARED_SITUATIONS];
     writeFileSync(join(dir, 'situacoes-round-decisivo.csv'), csv(
-      ['id', 'funcao', 'situacao', 'alternativa_1', 'estilo_1', 'alternativa_2', 'estilo_2', 'alternativa_3', 'estilo_3', 'lado', 'bomba', 'quando'],
+      ['id', 'funcao', 'situacao', 'alternativa_1', 'estilo_1', 'alternativa_2', 'estilo_2', 'alternativa_3', 'estilo_3', 'lado', 'momento', 'precisa'],
       situations.map((situation) => {
-        const when = situationWhen(situation);
+        const when = playWhen(situation);
         return [situation.id, ROLE_PT[situation.role] ?? situation.role, situation.text,
-          ...situation.alternatives.flatMap((alternative) => [alternative.text, PROFILE_PT[alternative.profile]]), when.side, when.bomb, when.moment];
+          ...situation.alternatives.flatMap((alternative) => [alternative.text, PROFILE_PT[alternative.profile]]), when.side, when.moment, when.needs];
       })
     ));
 
@@ -65,7 +66,7 @@ describe.skipIf(!process.env.CAREER_EXPORT)('exportar conteúdo da carreira (CAR
       action.team ? `relação com o time ${action.team > 0 ? '+' : ''}${action.team}` : null,
       action.fatigue ? `cansaço ${action.fatigue > 0 ? '+' : ''}${action.fatigue}` : null,
       action.lang ? `idioma (${action.lang.target === 'en' ? 'inglês' : 'do time'}) +${action.lang.amount}` : null,
-      action.trainStep ? 'conta como treino' : null
+      countsForOverall({ effects: action }) ? 'conta para o overall' : null
     ].filter(Boolean).join('; ');
     writeFileSync(join(dir, 'semana.csv'), csv(
       ['id', 'categoria', 'titulo', 'texto', 'efeitos', 'frase_depois', 'risco_chance', 'risco_efeitos', 'risco_frase', 'so_aparece_se'],
@@ -76,11 +77,7 @@ describe.skipIf(!process.env.CAREER_EXPORT)('exportar conteúdo da carreira (CAR
 
     const lines: unknown[][] = [
       ...Object.entries(TALK_LINES).flatMap(([kind, list]) => list.map((text) => ['conversa com parceiro', kind === 'good' ? 'conversa boa (55%)' : kind === 'neutral' ? 'conversa neutra (30%)' : 'atrito (15%)', text])),
-      ...TRASH_TALK.map((make) => ['provocação de rival', 'antes do campeonato (18% a 40%)', make('{rival}', '{voce}')]),
-      ...(Object.entries(STORIES) as Array<[ClutchProfile, { won: string[]; lost: string[] }]>).flatMap(([profile, story]) => [
-        ...story.won.map((text) => ['história da call', `${PROFILE_PT[profile]} · round ganho`, text]),
-        ...story.lost.map((text) => ['história da call', `${PROFILE_PT[profile]} · round perdido`, text])
-      ])
+      ...TRASH_TALK.map((make) => ['provocação de rival', 'antes do campeonato (18% a 40%)', make('{rival}', '{voce}')])
     ];
     writeFileSync(join(dir, 'falas.csv'), csv(['tipo', 'quando', 'texto'], lines));
 

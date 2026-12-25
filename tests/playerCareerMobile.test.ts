@@ -206,19 +206,13 @@ describe('criação em páginas', () => {
 });
 
 describe('round decisivo cabe na tela do celular', () => {
-  it('a dica de cada call fica atrás de um toque no celular (e no title da call); no computador o botão some', () => {
+  it('o motivo de cada opção fica à vista, sem toque nem número, no celular e no computador', () => {
     const page = source(PAGE);
-    expect(page).toContain('let callHints = false;');
-    expect(page).toContain('<p class="clutch-ctx" class:hints-only={!clutchCtx || liveFixed}>');
-    expect(page).toContain('<button type="button" class="hints-btn" aria-expanded={callHints} aria-controls="clutch-calls" on:click={() => (callHints = !callHints)}>');
-    expect(page).toContain('<div class="calls" class:hints-open={callHints} id="clutch-calls">');
-    expect(page).toContain('title={RISK[alternative.profile].hint}');
-    expect(page).toContain('.hints-btn, .clutch-ctx.hints-only { display: none; }');
-    const block = lastPhoneBlock(page);
-    expect(block).toContain('.call .risk-hint { display: none; font-size: 12px; line-height: 1.3; }');
-    expect(block).toContain('.calls.hints-open .call .risk-hint { display: block; }');
-    expect(block).toContain('.clutch-ctx.hints-only { display: flex; }');
-    expect(block).toMatch(/\.hints-btn \{ display: inline-flex;[^}]*min-height: 44px;/);
+    expect(page).toContain('{#each option.reasons as reason (reason.text)}');
+    expect(page).toContain('{PLAY_TYPE[option.type]}');
+    expect(page).not.toMatch(/callHints|hints-btn/);
+    expect(page).not.toMatch(/\{option\.fit|\{option\.reasons[^}]*value/);
+    expect(lastPhoneBlock(page)).toContain('.call .why { gap: 1px; font-size: 12px; line-height: 1.2; }');
   });
 
   it('calls com 52px de toque, situação menor e lados com dinheiro numa linha só', () => {
@@ -249,7 +243,7 @@ describe('semana de treino no celular', () => {
   it('diz quanto falta para +1 de overall e quais cartas contam', () => {
     const week = hub('HubWeek.svelte');
     expect(week).toContain('para +1 de overall');
-    expect(week).toContain('{#if climbing && card.effects.trainStep}');
+    expect(week).toContain('{#if climbing && countsForOverall(card)}');
   });
 
   it('os quadradinhos do próximo +1 não somem quando o teto do ano chega, nem com recado ou cansaço', () => {

@@ -10,7 +10,17 @@
 // 24 seeds × 5 temporadas no arco e 20 × 2 no azarão. Antes → depois: auge 91 best 53 → 57 (C1 ✓), auge 95 best 61 → 66
 // (C2 ✓), pós-auge 34 → 36 (C3, 1 ponto acima: ruído aceito pelo plano), seca 19 → 16 (C4 ✓), voltas 0 → 7 (C5: passou a
 // valer), auge seguido máx 2/3 → 3/3 (C6 ✓), random 34 → 39 contra best 57 (C7 ✓), azarão best 47 → 49 e com 2+ calls
-// ganhas 58 → 57 (C8 ✓). Para medir uma troca sem mexer no jogo:
+// ganhas 58 → 57 (C8 ✓).
+// Recalibrado em 2026-12-25 (escolha no meio do round e embalo do round decisivo). O embalo novo (RUN_EDGE) faz a virada
+// dos dois lados, então o medidor e o fôlego ficaram pequenos. Medido em times iguais de 80, 5 a 24 mil mapas por linha:
+//   sem escolha 50,4% a 51,3% · 3 certas 55% a 57% conforme a função (58% a 60% com overall 95) · no chute 51% a 52% ·
+//   3 erradas 46% a 47%. Cada escolha certa sobe a chance do round: AWPer 6,3 pontos, suporte 5,4 (6,9 se estudou o
+//   rival), rifler 5,0, entry 4,9, lurker 4,8, IGL 3,3 (ele ainda tem eco e timeout).
+//   títulos com a Vitality, overall 91: acertando tudo 45% (antes 46%), no chute 34%, sem escolha 24%,
+//   errando tudo 21%; overall 95: 57%. Azarão, em séries: 28% sem escolha, 41% acertando. Já com a pausa de cada coach
+//   viradas sem escolha: 5-12 2,3% · 1-12 0,8% · 3-9 11,4% · 2-10 6,7%
+//   guardar a arma: com o round em 6% o seguinte sobe de 41% para 44%; com o round em 45% custa 8 pontos de mapa
+// Para medir uma troca sem mexer no jogo:
 //   CAREER_ARC=1 npx vitest run tests/playerCareerArcCalibration.test.ts -t "temporadas seguidas"
 //   CAREER_UNDERDOG=1 npx vitest run tests/playerCareerArcCalibration.test.ts -t "rival 3 a 6"
 // (o arco aceita números de teste por CAREER_ARC_TUNING='{"seasonFloor":0.4}'; o embalo só trocando o valor aqui).
@@ -19,12 +29,12 @@
 // │ Número                       │ Valor  │ O que faz                                                                │
 // ├──────────────────────────────┼────────┼──────────────────────────────────────────────────────────────────────────┤
 // │ EMBALO DAS CALLS (rounds.ts, vale só para a call da Carreira): um medidor só, do ponto de vista de quem chama      │
-// │ CLUTCH_CARRY_STEP            │ 0.015  │ acerto (leitura certa que ganhou o round) do favorito ou no jogo parelho │
-// │ CLUTCH_CARRY_UNDERDOG_STEP   │ 0.08   │ acerto do azarão cheio (rival bem mais forte); no meio, proporcional     │
-// │ CLUTCH_CARRY_MISS_STEP       │ 0.03   │ erro (leitura errada que perdeu o round): tira o dobro do acerto         │
-// │ MAX_CLUTCH_CARRY             │ 0.03   │ teto do medidor do favorito ou no jogo parelho (chance de round)         │
-// │ MIN_CLUTCH_CARRY             │ -0.08  │ piso do medidor: errar tudo custa até 8% por round                       │
-// │ UNDERDOG_CARRY_CAP_BONUS     │ 0.1    │ azarão cheio: o teto sobe até 13% (é ele que vira a série, C8)           │
+// │ CLUTCH_CARRY_STEP            │ 0.002  │ escolha certa que ganhou o round, do favorito ou no jogo parelho         │
+// │ CLUTCH_CARRY_UNDERDOG_STEP   │ 0.03   │ a mesma, do azarão cheio (rival bem mais forte); no meio, proporcional   │
+// │ CLUTCH_CARRY_MISS_STEP       │ 0.004  │ escolha errada que perdeu o round: tira o dobro do acerto                │
+// │ MAX_CLUTCH_CARRY             │ 0.006  │ teto do medidor do favorito ou no jogo parelho (chance de round)         │
+// │ MIN_CLUTCH_CARRY             │ -0.02  │ piso do medidor: errar tudo custa até 2% por round                       │
+// │ UNDERDOG_CARRY_CAP_BONUS     │ 0.1    │ azarão cheio: o teto sobe até 10,6% (é ele que vira a série, C8)         │
 // │ STAR_CARRY_STEP_BONUS        │ 0      │ craque (fator 1): desligado; ligado, o 95 da elite dominava (C2, C6)     │
 // │ STAR_CARRY_CAP_BONUS         │ 0      │ craque (fator 1): desligado; o embalo do azarão já carrega o time menor  │
 // │ CLUTCH_CARRY_SERIES_SHARE    │ 0.5    │ fração do medidor do mapa que passa para o mapa seguinte da série        │
@@ -32,9 +42,9 @@
 // │ de graça quando você decidiu certo.                                                                              │
 // ├──────────────────────────────┼────────┼──────────────────────────────────────────────────────────────────────────┤
 // │ FÔLEGO DE QUEM ESTÁ ATRÁS (live.ts, só o seu time e só ao vivo)                                                   │
-// │ COMEBACK_LIFT_MAP            │ .015/.025 │ 3+ rounds atrás no mapa empurra 1,5%; 6+ atrás, 2,5%                  │
+// │ COMEBACK_LIFT_MAP            │ .004/.008 │ 3+ rounds atrás no mapa empurra 0,4%; 6+ atrás, 0,8%                     │
 // │ COMEBACK_LIFT_SERIES         │ 0.01   │ atrás no placar de mapas soma 1%                                         │
-// │ MAX_COMEBACK_LIFT            │ 0.03   │ teto do fôlego: dá pra buscar, a virada não vem de presente              │
+// │ MAX_COMEBACK_LIFT            │ 0.018  │ teto do fôlego: dá pra buscar, a virada não vem de presente              │
 // ├──────────────────────────────┼────────┼──────────────────────────────────────────────────────────────────────────┤
 // │ ARCO DA CARREIRA (ARC_TUNING, form.ts: fase do time por bloco e estudo dos rivais)                                │
 // │ phasePower                   │ 1.5    │ força que a fase alta soma (e a baixa tira) do seu time no campeonato    │
@@ -55,17 +65,17 @@
 
 // ── Embalo das calls ────────────────────────────────────────────────────────────────────────────────────────────────
 /** Acerto na call (favorito ou confronto parelho): o medidor sobe este passo. */
-export const CLUTCH_CARRY_STEP = 0.015;
+export const CLUTCH_CARRY_STEP = 0.002;
 /** Acerto do azarão: quanto mais forte o adversário, mais a call certa vale (até este passo). É o que deixa o azarão
  *  que lê bem virar a série (C8 do plano 07) sem dar ao rival a virada de graça. */
-export const CLUTCH_CARRY_UNDERDOG_STEP = 0.08;
+export const CLUTCH_CARRY_UNDERDOG_STEP = 0.03;
 /** Erro na call (leitura errada que perdeu o round): o medidor desce o dobro do acerto. Confiança cai mais rápido do que sobe. */
-export const CLUTCH_CARRY_MISS_STEP = 0.03;
-/** Teto do medidor das calls do favorito (ou no jogo parelho): acertar tudo vale no máximo +3% por round. Com 5% o 95 da
+export const CLUTCH_CARRY_MISS_STEP = 0.004;
+/** Teto do medidor das calls do favorito (ou no jogo parelho): acertar tudo vale no máximo +0,6% por round. Com 5% o 95 da
  *  elite passava de 68% de títulos no auge (C2) sem a virada de graça do rival que antes o segurava. */
-export const MAX_CLUTCH_CARRY = 0.03;
-/** Piso do medidor das calls: errar tudo custa até −8% por round. */
-export const MIN_CLUTCH_CARRY = -0.08;
+export const MAX_CLUTCH_CARRY = 0.006;
+/** Piso do medidor das calls: errar tudo custa até −2% por round. */
+export const MIN_CLUTCH_CARRY = -0.02;
 /** Azarão cheio acertando: o teto do medidor sobe este tanto (proporcional ao quanto ele é azarão). */
 export const UNDERDOG_CARRY_CAP_BONUS = 0.1;
 /** Craque acertando (fator craque 1): cada acerto soma este tanto a mais, proporcional. Desligado (0): medido, o 95 da elite
@@ -78,12 +88,58 @@ export const STAR_CARRY_CAP_BONUS = 0;
 export const CLUTCH_CARRY_SERIES_SHARE = 0.5;
 
 // ── Fôlego de quem está atrás ───────────────────────────────────────────────────────────────────────────────────────
-/** Fôlego no mapa: 3+ rounds atrás empurra o round em 1,5%; 6+ atrás, 2,5%. */
-export const COMEBACK_LIFT_MAP = { 3: 0.015, 6: 0.025 } as const;
+/** Fôlego no mapa: 3+ rounds atrás empurra o round em 0,4%; 6+ atrás, 0,8%. */
+export const COMEBACK_LIFT_MAP = { 3: 0.004, 6: 0.008 } as const;
 /** Fôlego na série: atrás no placar de mapas soma 1%. */
 export const COMEBACK_LIFT_SERIES = 0.01;
 /** Teto do fôlego: o bastante para sentir que dá pra buscar, nunca a virada de presente. */
-export const MAX_COMEBACK_LIFT = 0.03;
+export const MAX_COMEBACK_LIFT = 0.018;
+
+// ── Embalo do round decisivo (midround/momentum.ts, os dois lados) ──────────────────────────────────────────────────
+/** Quanto o primeiro round depois de um round decisivo ganho sobe; os seguintes levam a fração de RUN_FADE. */
+export const RUN_EDGE = 0.14;
+export const RUN_FADE = [1, 0.75, 0.5] as const;
+/** Chance de o outro lado responder e o embalo nem começar: 33% no parelho, de 15% a 55% conforme a força. */
+export const RUN_REPLY = { base: 0.33, perPoint: 0.03, min: 0.15, max: 0.55 } as const;
+/** Fôlego, embalo e call passada somados: teto por round. */
+export const MAX_ROUND_PUSH = 0.2;
+
+// ── A escolha no meio do round (midround/odds.ts) ───────────────────────────────────────────────────────────────────
+/** Quanto a escolha certa move a chance no round mais aberto (50%) com nível 80; perto de 0% ou 100% move menos. */
+export const CHOICE_SWING = 0.075;
+/** A escolha razoável custa quase nada; a errada custa sempre o mesmo, com qualquer nível. */
+export const CHOICE_OK = -0.1;
+export const CHOICE_BAD = -1.1;
+/** Quanto o encaixe da jogada (entrosamento, Mira, Mental, vantagem) soma por si, qualquer que seja a nota dela. */
+export const CHOICE_FIT = 0.1;
+/** Impacto do acerto por nível: 0,7 vez com 65, 1 vez com 80, 2,2 vezes com 95. Com 1,35 o craque que acertava tudo
+ *  ganhava 35% dos títulos na Vitality; com 2,2 ganha 41% (sem escolha, 23%). */
+export const LEVEL_IMPACT = { low: 65, mid: 80, high: 95, atLow: 0.7, atMid: 1, atHigh: 2.2 } as const;
+/** Peso da função no acerto, por tipo de jogada: cada uma brilha no que faz de melhor, e o AWPer com a AWP na mão é quem
+ *  mais muda o round quando decide bem. Vale só para a escolha certa. */
+export const ROLE_IMPACT = {
+  awper: { duel: 1.8, read: 1.65, team: 1.2, safe: 1.4 },
+  entry: { duel: 1.2, team: 1.1, read: 0.9, safe: 0.85 },
+  lurker: { read: 1.25, duel: 1.05, safe: 1, team: 0.8 },
+  support: { team: 1.2, safe: 1.1, read: 1, duel: 0.75 },
+  rifler: { duel: 1.1, team: 1.05, safe: 1.05, read: 1 },
+  igl: { team: 1.2, read: 1.1, safe: 1, duel: 0.8 }
+} as const;
+/** O AWPer sem a AWP (eco, força): ainda decide bem, mas menos. */
+export const AWPER_NO_AWP = 1.3;
+/** Nível, função e estudo multiplicados param aqui: no round de 50%, o acerto leva a no máximo uns 74%. */
+export const MAX_GOOD_IMPACT = 3.2;
+/** Quem estudou o rival na semana acerta mais fundo na leitura e na jogada em time; o suporte é quem mais aproveita. */
+export const STUDY_IMPACT = { support: 1.25, others: 1.12 } as const;
+/** A escolha certa ainda ajuda o round seguinte; a errada atrapalha. */
+export const FOLLOW_GOOD = 0.012;
+export const FOLLOW_BAD = 0.012;
+/** Quando o rival acerta a call dele, sobra esta parte do seu ganho. */
+export const REPLY_KEEPS = 0.4;
+/** Escolhas por mapa: 3, uma guardada para round decisivo; na prorrogação, mais 1 por bloco. */
+export const MOMENTS_PER_MAP = 3;
+/** Guardar a sua arma com parceiros vivos: quanto da chance do round sobra para eles. */
+export const SAVE_KEEPS = 0.3;
 
 // ── Arco da carreira ────────────────────────────────────────────────────────────────────────────────────────────────
 /** Os números do arco, num lugar só: a calibração (calibration.ts) mede variações deles sem mexer no jogo. */
@@ -118,3 +174,10 @@ export const ARC_TUNING: ArcTuning = {
   studySeason: 10,
   seasonFloor: 0.4
 };
+
+/** Quantos coaches pedem a pausa depois de cada número de rounds perdidos em sequência (pesos somam 100). */
+export const PAUSE_HABIT = [
+  { after: 1, weight: 10 }, { after: 2, weight: 26 }, { after: 3, weight: 26 }, { after: 4, weight: 12 }, { after: 5, weight: 15 }, { after: 6, weight: 11 }
+] as const;
+/** Chance de o coach pedir um round antes do costume num half, e a mesma de esperar um a mais. */
+export const PAUSE_SHIFT = 0.2;

@@ -1,0 +1,512 @@
+// tests/playerCareerMidround.test.ts
+// A escolha no meio do round, do motor para fora: o round para num momento que aconteceu, continua com quem está vivo e
+// nunca faz o impossível; quem não é o IGL não passa call de time; dinheiro e arma são de cada jogador; o embalo vale
+// para os dois lados; e as 330 situações conseguem aparecer.
+import { describe, expect, it, vi } from 'vitest';
+import { autoDecide, createMapState, pendingDecision, playNextRound, type MapState } from '../src/lib/game/rounds';
+import { calculateHistoricalTeamPower, createSeededRng } from '../src/lib/game/simulation';
+import type { HistoricalTeam, MapId, Roster, RoundDetail, RoundKill, RoundScore, TeamSide } from '../src/lib/game/types';
+import { DECISION_MATRIX, SHARED_SITUATIONS, situationsFor, type ClutchSituation } from '../src/lib/game/playerCareer/decisions';
+import type { PlayerRole } from '../src/lib/game/playerCareer/engine';
+import { enginePlayer, SLOTS } from '../src/lib/game/playerCareer/live';
+import { chanceNow } from '../src/lib/game/playerCareer/midround/chance';
+import { clockAt, clockText, feedEvents } from '../src/lib/game/playerCareer/midround/clock';
+import { CareerDesk, type DeskMoment } from '../src/lib/game/playerCareer/midround/desk';
+import type { MomentFacts } from '../src/lib/game/playerCareer/midround/facts';
+import { decisiveFor, replyChance, runAfter, runEdge } from '../src/lib/game/playerCareer/midround/momentum';
+import { judgeCall, levelImpact, plainProfile, roleImpact, weighOptions, type CallProfile, type OptionView, type PlayType } from '../src/lib/game/playerCareer/midround/odds';
+import { pauseAfterFor, pauseHabitOf, pauseThisHalf } from '../src/lib/game/playerCareer/midround/pause';
+import { effectOf, forRole, playFits, playRuleIds, playsFor, playWhen } from '../src/lib/game/playerCareer/midround/plays';
+import { verdictLine } from '../src/lib/game/playerCareer/midround/story';
+import { aliveSteps } from '../src/lib/game/playerCareer/midround/timeline';
+import { buyRound, freshKit, isRifle, LOSS_BONUS, MAX_MONEY, settleRound, START_MONEY, type BuyContext, type Kit } from '../src/lib/game/playerCareer/midround/wallet';
+import { MAX_ROUND_PUSH, MOMENTS_PER_MAP, RUN_EDGE } from '../src/lib/game/playerCareer/tuning';
+
+const ROLES: PlayerRole[] = ['awper', 'rifler', 'entry', 'support', 'lurker', 'igl'];
+const ALL = [...Object.values(DECISION_MATRIX).flat(), ...SHARED_SITUATIONS];
+const MAPS: MapId[] = ['mirage', 'inferno', 'nuke', 'ancient', 'anubis', 'dust2'];
+
+function squad(id: string, overall: number, seed: string, mine: PlayerRole | null) {
+  const roles = [...SLOTS] as PlayerRole[];
+  if (mine && !roles.includes(mine)) roles[4] = mine;
+  const players = roles.map((role) => {
+    const mineNow = role === mine;
+    return enginePlayer(mineNow ? `${id}:me` : `${id}:${role}`, mineNow ? 'eu' : `${id}-${role}`, overall, role, createSeededRng(`${seed}:${id}:${role}`));
+  });
+  const base: HistoricalTeam = { id, name: id, year: null, players: players.map((player) => player.id), tier: 'contender', teamPowerPreview: overall, style: null } as never;
+  const roster: Roster = { players, roles: new Map(players.map((player) => [player.id, player.role])) } as never;
+  return { combat: calculateHistoricalTeamPower(base, players), players, roster };
+}
+
+/** Um mapa da carreira com a mesa do lado A. */
+function table(seed: string, role: PlayerRole, overall = 80, gap = 0) {
+  const a = squad('A', overall, seed, role);
+  const b = squad('B', overall + gap, seed, null);
+  const state = createMapState(a.combat, b.combat, {
+    rng: createSeededRng(seed), mapId: MAPS[Math.floor(createSeededRng(`${seed}:m`)() * MAPS.length)], mode: 'premier',
+    rosterA: a.roster, rosterB: b.roster, controllers: { a: 'human', b: 'bot' }
+  } as never);
+  const desk = new CareerDesk(seed, 'a', 'A:me', { a: a.roster, b: b.roster });
+  state.rules = desk;
+  return { state, desk, ids: { a: a.players.map((player) => player.id), b: b.players.map((player) => player.id) } };
+}
+
+type Table = ReturnType<typeof table>;
+type Pick3 = (moment: DeskMoment) => 0 | 1 | 2;
+const dice: Pick3 = (moment) => Math.floor(createSeededRng(`${moment.seed}:p`)() * 3) as 0 | 1 | 2;
+const ranked = (moment: DeskMoment) => ([0, 1, 2] as Array<0 | 1 | 2>).sort((x, y) => moment.options[y].fit - moment.options[x].fit);
+
+/** Joga o mapa inteiro. Sem `pick`, ninguém para. */
+function playMap({ state, desk }: Table, role: PlayerRole, pick: Pick3 | null, on: { moment?: (moment: DeskMoment) => void; round?: (detail: RoundDetail, moment: DeskMoment | null) => void } = {}): MapState {
+  const used: string[] = [];
+  const context = { role, me: plainProfile(80, 80, 60, role === 'igl'), usedSituationIds: used };
+  while (!state.finished) {
+    if (pendingDecision(state)) { autoDecide(state); continue; }
+    const moment = desk.advance(state, { context: pick ? context : null, comeback: 0, autoPause: role !== 'igl' });
+    if (!moment || !pick) {
+      const detail = playNextRound(state);
+      on.round?.(detail, null);
+      continue;
+    }
+    on.moment?.(moment);
+    used.push(moment.situation.id);
+    const { detail } = desk.play(state, pick(moment), () => { playNextRound(state); })!;
+    on.round?.(detail!, moment);
+  }
+  return state;
+}
+
+/** O que não pode acontecer num round, nunca. */
+function broken(detail: RoundDetail, ids: Table['ids']): string[] {
+  const out: string[] = [];
+  const t: TeamSide = detail.sideA === 't' ? 'a' : 'b';
+  const ct: TeamSide = t === 'a' ? 'b' : 'a';
+  const alive = { a: new Set(ids.a), b: new Set(ids.b) };
+  const plant = detail.bomb?.plantSecond;
+  let last = 0;
+  for (const kill of detail.kills) {
+    const victims = kill.killerSide === 'a' ? 'b' : 'a';
+    if (!alive[kill.killerSide].has(kill.killerId)) out.push('morto matou');
+    if (!alive[victims].has(kill.victimId)) out.push('morreu duas vezes');
+    if (kill.second < last) out.push('kill fora de ordem');
+    if (kill.second > (plant === undefined ? 115 : plant + 40)) out.push('kill depois do fim');
+    if (plant !== undefined && kill.second < plant && kill.victimId === detail.bomb!.plantedById) out.push('morto plantou');
+    last = kill.second;
+    alive[victims].delete(kill.victimId);
+  }
+  if (detail.ending === 'bomb' && (plant === undefined || !alive[ct].size || detail.winner !== t)) out.push('C4 explodiu errado');
+  if (detail.ending === 'defuse' && (plant === undefined || !alive[ct].has(detail.bomb?.defusedById ?? '') || detail.bomb!.defuseSecond! > plant + 40)) out.push('defuse impossível');
+  if (detail.ending === 'elimination' && alive[detail.winner === 'a' ? 'b' : 'a'].size) out.push('eliminação com gente viva');
+  if (detail.ending === 'time' && (plant !== undefined || !alive[t].size || detail.winner !== ct)) out.push('tempo errado');
+  return out;
+}
+
+describe('o round para, você escolhe e ele continua', () => {
+  it.each([['rifler', 0], ['igl', 1000], ['awper', 2000]] as Array<[PlayerRole, number]>)('nada impossível em 500 mapas de %s, com qualquer escolha', (role, from) => {
+    const wrong = new Set<string>();
+    let stops = 0;
+    for (let index = from; index < from + 500; index += 1) {
+      const game = table(`mapa-${index}`, role);
+      playMap(game, role, dice, {
+        moment: ({ facts, cut, kills, options }) => {
+          stops += 1;
+          expect(options).toHaveLength(3);
+          if (!cut) return;
+          // O que a tela diz é o que aconteceu: vivos, C4 e relógio.
+          const step = aliveSteps(kills)[kills.length];
+          expect([facts.us, facts.them, facts.planted]).toEqual([step.a, step.b, cut.planted]);
+          expect(facts.left).toBeGreaterThan(0);
+          expect(facts.left).toBeLessThanOrEqual(cut.planted ? 40 : 115);
+        },
+        round: (detail, moment) => {
+          for (const problem of broken(detail, game.ids)) wrong.add(problem);
+          // O que já tinha acontecido antes da escolha não muda.
+          if (moment?.cut) expect(detail.kills.slice(0, moment.kills.length).map((kill) => [kill.killerId, kill.victimId, kill.second])).toEqual(moment.kills.map((kill) => [kill.killerId, kill.victimId, kill.second]));
+          for (const kit of [...game.desk.kits.a, ...game.desk.kits.b]) if (kit.money < 0 || kit.money > MAX_MONEY) wrong.add(`dinheiro ${kit.money}`);
+        }
+      });
+    }
+    expect([...wrong]).toEqual([]);
+    expect(stops).toBeGreaterThan(1000);
+  }, 30_000);
+
+  it('pular a escolha deixa o round terminar como já ia terminar', () => {
+    for (let index = 0; index < 60; index += 1) {
+      const plain = playMap(table(`pular-${index}`, 'rifler'), 'rifler', null);
+      const game = table(`pular-${index}`, 'rifler');
+      while (!game.state.finished) {
+        if (pendingDecision(game.state)) { autoDecide(game.state); continue; }
+        game.desk.advance(game.state, { context: { role: 'rifler', usedSituationIds: [] }, comeback: 0, autoPause: true });
+        game.desk.skip(game.state);
+        if (!game.state.draft) continue;
+        playNextRound(game.state);
+      }
+      expect(game.state.rounds).toEqual(plain.rounds);
+      expect(game.state.details.map((detail) => detail.kills)).toEqual(plain.details.map((detail) => detail.kills));
+    }
+  });
+
+  it('até 3 momentos por mapa, o terceiro só num round decisivo; a pergunta de dinheiro do IGL é no máximo 1 por half', () => {
+    let third = 0;
+    for (let index = 0; index < 300; index += 1) {
+      const game = table(`limite-${index}`, 'igl');
+      let spent = 0;
+      const money = { first: 0, second: 0 };
+      playMap(game, 'igl', dice, {
+        moment: ({ roundNumber, free, facts }) => {
+          if (roundNumber > 24) return;
+          if (free) { money[roundNumber <= 12 ? 'first' : 'second'] += 1; return; }
+          spent += 1;
+          if (spent === MOMENTS_PER_MAP) { third += 1; expect(facts.decisive).toBe(true); }
+        }
+      });
+      expect(spent).toBeLessThanOrEqual(MOMENTS_PER_MAP);
+      expect(Math.max(money.first, money.second)).toBeLessThanOrEqual(1);
+    }
+    expect(third).toBeGreaterThan(50);
+  }, 30_000);
+
+  it('guardar: você sai vivo e a arma fica com você; com o round ganhável, custa caro', () => {
+    let saves = 0;
+    let winnable = 0;
+    let won = 0;
+    for (let index = 0; index < 700; index += 1) {
+      const game = table(`guardar-${index}`, 'rifler');
+      let gun: string | null = null;
+      const saveOf = (moment: DeskMoment) => moment.options.findIndex((option) => option.type === 'save');
+      playMap(game, 'rifler', (moment) => (moment.cut && saveOf(moment) >= 0 ? saveOf(moment) as 0 | 1 | 2 : ranked(moment)[0]), {
+        moment: (moment) => { gun = game.desk.myKit(moment.kills)?.gun ?? null; },
+        round: (detail, moment) => {
+          if (!moment?.cut || saveOf(moment) < 0) return;
+          saves += 1;
+          expect(detail.kills.some((kill) => kill.victimId === 'A:me')).toBe(false);
+          if (gun && detail.number !== 12 && detail.number < 24 && !game.state.finished) expect(game.desk.myKit()?.gun).toBeTruthy();
+          if (moment.facts.chance > 0.3) { winnable += 1; if (detail.winner === 'a') won += 1; }
+        }
+      });
+    }
+    expect(saves).toBeGreaterThan(30);
+    expect(won / winnable).toBeLessThan(0.3);
+  }, 30_000);
+});
+
+describe('as 330 situações', () => {
+  /** Tudo o que apareceu na mesa: os fatos de cada instante em que o round podia parar. */
+  function factsSeen(role: PlayerRole, maps: number, seen: (facts: MomentFacts) => void, done: () => boolean) {
+    for (let index = 0; index < maps && !done(); index += 1) {
+      const game = table(`fatos-${role}-${index}`, role, 80, [0, -6, 6][index % 3]);
+      const spy = vi.spyOn(game.desk, 'factsAt');
+      const used: string[] = [];
+      while (!game.state.finished) {
+        if (pendingDecision(game.state)) { autoDecide(game.state); continue; }
+        game.desk.used = 0; // sem limite: o teste quer ver todos os rounds
+        const moment = game.desk.advance(game.state, { context: { role, usedSituationIds: used }, comeback: 0, autoPause: role !== 'igl' || index % 2 === 0 });
+        if (moment) game.desk.play(game.state, dice(moment), () => { playNextRound(game.state); });
+        else playNextRound(game.state);
+      }
+      for (const result of spy.mock.results) if (result.type === 'return') seen(result.value);
+      spy.mockRestore();
+    }
+  }
+
+  it('todas têm regra, texto de quando aparecem, e conseguem aparecer num momento de verdade', () => {
+    expect(ALL).toHaveLength(330);
+    expect([...playRuleIds()].sort()).toEqual(ALL.map((situation) => situation.id).sort());
+    for (const situation of ALL) expect(playWhen(situation).moment.length).toBeGreaterThan(3);
+    const missing = new Set(ALL.map((situation) => situation.id));
+    for (const role of ROLES) {
+      const mine = situationsFor(role).filter((situation) => missing.has(situation.id));
+      const left = () => mine.filter((situation) => missing.has(situation.id));
+      factsSeen(role, 500, (facts) => { for (const situation of left()) if (facts.us && facts.them && playFits(situation, facts, role)) missing.delete(situation.id); }, () => !left().some((situation) => situation.role !== 'any' || role === 'igl'));
+    }
+    expect([...missing]).toEqual([]);
+  }, 60_000);
+
+  it('eco, forçar, timeout e "guarda todo mundo" são só do IGL; morto, só ele fala; sem round seguinte, ninguém guarda', () => {
+    const count = { dead: 0, last: 0 };
+    for (const role of ROLES) {
+      factsSeen(role, 40, (facts) => {
+        const plays = playsFor(role, facts).map((play) => forRole(play, role));
+        if (!facts.us || !facts.them) return;
+        const effects = (play: ClutchSituation) => ([0, 1, 2] as const).map((choice) => effectOf(play.id, choice, role)?.kind ?? null);
+        if (role !== 'igl') for (const play of plays) for (const kind of effects(play)) expect(kind === null || kind === 'own', `${role} ${play.id} ${kind}`).toBe(true);
+        if (facts.kind !== 'buy' && !facts.alive) { count.dead += 1; if (role !== 'igl') expect(plays).toEqual([]); }
+        if (facts.kind !== 'buy' && facts.noTomorrow) {
+          count.last += 1;
+          for (const play of plays) {
+            expect(play.alternatives.some((alternative) => alternative.intent === 'save'), play.id).toBe(false);
+            expect(effects(play).some((kind) => kind === 'save-all' || kind === 'save-guns'), play.id).toBe(false);
+          }
+        }
+      }, () => false);
+    }
+    expect(count.dead).toBeGreaterThan(100);
+    expect(count.last).toBeGreaterThan(100);
+  }, 30_000);
+});
+
+describe('o que faz a escolha dar certo', () => {
+  const facts: MomentFacts = {
+    kind: 'mid', side: 'ct', planted: false, second: 50, left: 65, us: 3, them: 3, alive: true, myKills: 0, first: 'us', last: 'them', entryDown: false,
+    gun: 'm4a1', gunModel: 'm4a4', gunPrice: 3000, teamGuns: 3000, armor: true, defuser: true, money: 2000, soloRifle: false, dropped: false, picked: false, poorMate: false,
+    awp: false, mateAwp: false, theirAwp: false, awpDown: false, theirAwpDown: false, ourBuy: 'full', theirBuy: 'full',
+    score: { round: 9, us: 4, them: 4, winStreak: 1, lossStreak: 0, lastWon: true, money: 4000, theirMoney: 4000 },
+    noTomorrow: false, decisive: false, timeoutLeft: true, afterTimeout: false, diedFirst: false, myPace: 0.7, theirAwpPace: 0.7, entryPace: 0.7, badCall: false, doubt: false, chance: 0.5
+  };
+  const typed = (type: PlayType): ClutchSituation => {
+    const [profile, intent] = ({ team: ['team', 'support'], read: ['read', 'hold'], duel: ['gamble', 'kill'], safe: ['solid', 'hold'], save: ['solid', 'save'] } as const)[type];
+    const alternative = { text: 'x', profile, intent };
+    return { id: 'x-1', role: 'any', side: 'any', text: 'x', alternatives: [alternative, alternative, alternative] };
+  };
+  const fit = (type: PlayType, me: Partial<CallProfile>, on: Partial<MomentFacts> = {}) => weighOptions(typed(type), { ...plainProfile(80, 80, 60), ...me }, { ...facts, ...on }, 80)[0].fit;
+
+  it('entrosamento e fase sobem a jogada em time; Mira, Mental, Clutch, forma e constância sobem a solo e a segura', () => {
+    expect(fit('team', { bond: 90 })).toBeGreaterThan(fit('team', { bond: 40 }) + 0.3);
+    expect(fit('team', { phase: 1 })).toBeGreaterThan(fit('team', { phase: -1 }) + 0.2);
+    expect(fit('team', { speaks: false })).toBeLessThan(fit('team', {}));
+    expect(fit('duel', { aim: 95 })).toBeGreaterThan(fit('duel', { aim: 70 }) + 0.3);
+    expect(fit('duel', { form: 3 })).toBeGreaterThan(fit('duel', { form: -3 }));
+    expect(fit('duel', { fatigue: 90 })).toBeLessThan(fit('duel', {}));
+    expect(fit('duel', { awp: 95 }, { awp: true })).toBeGreaterThan(fit('duel', { awp: 70 }, { awp: true }));
+    expect(fit('read', { mental: 95 })).toBeGreaterThan(fit('read', { mental: 65 }) + 0.3);
+    expect(fit('read', { clutch: 95 }, { us: 1 })).toBeGreaterThan(fit('read', { clutch: 65 }, { us: 1 }) + 0.3);
+    expect(fit('safe', { consistency: 95 })).toBeGreaterThan(fit('safe', { consistency: 65 }));
+    expect(fit('safe', {}, { us: 5 })).toBeGreaterThan(fit('safe', {}, { us: 1 }));
+    // Mira não muda a jogada em time, entrosamento não muda o duelo.
+    expect(fit('team', { aim: 95 })).toBe(fit('team', { aim: 70 }));
+    expect(fit('duel', { bond: 90 })).toBe(fit('duel', { bond: 40 }));
+  });
+
+  it('guardar só é boa ideia com o round quase perdido e uma arma cara', () => {
+    expect(fit('save', {}, { chance: 0.05 })).toBeGreaterThan(fit('save', {}, { chance: 0.4 }) + 0.8);
+    expect(fit('save', {}, { chance: 0.05 })).toBeGreaterThan(fit('save', {}, { chance: 0.05, gunPrice: 500 }));
+  });
+
+  const view = (type: PlayType, value: number): OptionView => ({ type, fit: value, reasons: [] });
+  const judge = (level: number, choice: 0 | 1 | 2, chance = 0.5, seed = 'sem-resposta', rival = -40) => judgeCall({
+    options: [view('duel', 0.5), view('safe', 0.2), view('read', -0.4)], choice, me: plainProfile(level, level, 60), facts: { ...facts, chance }, rival, seed, money: false, givesUp: false
+  });
+
+  it('nível maior amplia o acerto e não amplia o erro; nada chega a 100% nem a 0%', () => {
+    const seed = Array.from({ length: 50 }, (_, index) => `s${index}`).find((candidate) => !judge(80, 0, 0.5, candidate).answered)!;
+    const gain = (level: number) => { const { before, after } = judge(level, 0, 0.5, seed); return after - before; };
+    expect(gain(65)).toBeGreaterThan(0);
+    expect(gain(80)).toBeGreaterThan(gain(65));
+    expect(gain(95)).toBeGreaterThan(gain(80) * 1.5);
+    const loss = (level: number) => { const { before, after } = judge(level, 2, 0.5, seed); return before - after; };
+    expect(loss(80)).toBeGreaterThan(0);
+    expect(loss(95)).toBeCloseTo(loss(65), 8);
+    for (const chance of [0.02, 0.1, 0.5, 0.9, 0.98]) for (const choice of [0, 1, 2] as const) {
+      const { after } = judge(99, choice, chance, seed);
+      expect(after).toBeGreaterThanOrEqual(0.02);
+      expect(after).toBeLessThanOrEqual(0.98);
+    }
+    expect(levelImpact(80)).toBe(1);
+  });
+
+  it('o rival também responde: corta parte do ganho, e o mais forte responde mais', () => {
+    const seeds = Array.from({ length: 300 }, (_, index) => `r${index}`);
+    const answered = (rival: number) => seeds.filter((seed) => judge(80, 0, 0.5, seed, rival).answered);
+    expect(answered(8).length).toBeGreaterThan(answered(-6).length);
+    const hit = judge(80, 0, 0.5, answered(0)[0], 0);
+    const free = judge(80, 0, 0.5, seeds.find((seed) => !answered(0).includes(seed))!, 0);
+    expect(hit.after).toBeLessThan(free.after);
+    expect(hit.after).toBeGreaterThan(hit.before);
+    expect([replyChance(-50), replyChance(0), replyChance(50)]).toEqual([0.15, 0.33, 0.55]);
+  });
+
+  it('cada função tem o seu peso: o AWPer com a AWP é quem mais muda o round, e o suporte que estudou rende mais em time', () => {
+    const of = (role: PlayerRole, type: PlayType, on: Partial<MomentFacts> = {}, studied = false) => roleImpact(type, { role, studied }, { ...facts, ...on });
+    const top = (role: PlayerRole, on: Partial<MomentFacts> = {}) => Math.max(...(['duel', 'read', 'team', 'safe'] as const).map((type) => of(role, type, on)));
+    for (const role of ROLES) if (role !== 'awper') expect(top('awper', { awp: true })).toBeGreaterThan(top(role));
+    expect(of('awper', 'duel', { awp: true })).toBeGreaterThan(of('awper', 'duel'));
+    // Cada um brilha no que é dele.
+    expect(of('entry', 'duel')).toBeGreaterThan(of('entry', 'read'));
+    expect(of('lurker', 'read')).toBeGreaterThan(of('lurker', 'team'));
+    expect(of('support', 'team')).toBeGreaterThan(of('support', 'duel'));
+    expect(of('igl', 'team')).toBeGreaterThan(of('igl', 'duel'));
+    expect(of('support', 'team', {}, true)).toBeGreaterThan(of('support', 'team'));
+    expect(of('support', 'team', {}, true) / of('support', 'team')).toBeGreaterThan(of('rifler', 'team', {}, true) / of('rifler', 'team'));
+    // A tela diz o motivo: função e estudo entram no encaixe.
+    expect(fit('duel', { role: 'entry' }, { kind: 'open' })).toBeGreaterThan(fit('duel', {}, { kind: 'open' }));
+    expect(fit('team', { role: 'support', support: 95 })).toBeGreaterThan(fit('team', { role: 'support', support: 70 }) + 0.2);
+    expect(fit('read', { studied: true })).toBeGreaterThan(fit('read', {}));
+    // Nem o AWPer de 99 com tudo a favor chega perto de garantir o round.
+    const seed = Array.from({ length: 50 }, (_, index) => `s${index}`).find((candidate) => !judge(80, 0, 0.5, candidate).answered)!;
+    const { after } = judgeCall({ options: [view('duel', 0.5), view('safe', 0.2), view('read', -0.4)], choice: 0, me: { ...plainProfile(99, 80, 90), role: 'awper', studied: true }, facts: { ...facts, awp: true }, rival: -40, seed, money: false, givesUp: false });
+    expect(after).toBeLessThan(0.78);
+  });
+
+  it('quase empate não é erro, e "escolha ruim" só quando fica longe da melhor', () => {
+    const quality = (fits: [number, number, number], choice: 0 | 1 | 2) => judgeCall({
+      options: [view('duel', fits[0]), view('safe', fits[1]), view('read', fits[2])], choice, me: plainProfile(80, 80, 60), facts, rival: 0, seed: 'q', money: false, givesUp: false
+    }).quality;
+    expect(quality([0.5, 0.46, 0.1], 1)).toBe('good');
+    expect(quality([0.5, 0.42, 0.38], 2)).toBe('ok');
+    expect(quality([0.5, 0.42, 0.1], 2)).toBe('bad');
+    expect(verdictLine('good', { type: 'duel', fit: 1, reasons: [{ text: 'Sua Mira é melhor que a deles', good: true, strong: true }] }, { text: 'X', view: view('duel', 1) })).toBe('Sua Mira é melhor que a deles.');
+  });
+
+  it('acertar tudo ganha mais mapas que chutar, e chutar ganha mais que errar tudo', () => {
+    const wins = (pick: Pick3) => Array.from({ length: 900 }, (_, index) => playMap(table(`peso-${index}`, 'rifler'), 'rifler', pick).winner === 'a').filter(Boolean).length / 900;
+    const [best, random, worst] = [wins((moment) => ranked(moment)[0]), wins(dice), wins((moment) => ranked(moment)[2])];
+    expect(best).toBeGreaterThan(random + 0.02);
+    expect(random).toBeGreaterThan(worst + 0.02);
+    expect(best).toBeLessThan(0.62);
+    expect(worst).toBeGreaterThan(0.38);
+  }, 30_000);
+});
+
+describe('a pausa de cada coach', () => {
+  const coach = (id: string, discipline = 75, aggression = 80) => ({ id: `coach:${id}`, discipline, aggression });
+
+  it('uns param no primeiro round perdido, a maioria espera 2 ou 3, outros deixam 5 ou 6; o mesmo coach mantém o costume', () => {
+    const count = [0, 0, 0, 0, 0, 0, 0];
+    for (let index = 0; index < 3000; index += 1) {
+      const habit = pauseHabitOf('carreira', coach(`c${index}`));
+      expect(habit).toBe(pauseHabitOf('carreira', { ...coach(`c${index}`), id: `coach:outro-time:c${index}` }));
+      count[habit] += 1;
+    }
+    expect(count[0]).toBe(0);
+    for (const after of [1, 2, 3, 4, 5, 6]) expect(count[after], `${after}`).toBeGreaterThan(120);
+    expect(count[2] + count[3]).toBeGreaterThan(count[5] + count[6]);
+    // Coach agressivo deixa jogar mais que o disciplinado.
+    const mean = (discipline: number, aggression: number) => Array.from({ length: 800 }, (_, index) => pauseHabitOf('x', coach(`m${index}`, discipline, aggression))).reduce((sum, value) => sum + value, 0) / 800;
+    expect(mean(70, 90)).toBeGreaterThan(mean(90, 70) + 0.4);
+  });
+
+  it('a fase do time mexe na conta, e o half varia um round para cada lado, sempre entre 1 e 6', () => {
+    expect([pauseAfterFor(3, -1), pauseAfterFor(3, 0), pauseAfterFor(3, 1)]).toEqual([2, 3, 4]);
+    expect([pauseAfterFor(1, -1), pauseAfterFor(6, 1)]).toEqual([1, 6]);
+    expect([pauseThisHalf(3, 0.05), pauseThisHalf(3, 0.5), pauseThisHalf(3, 0.95)]).toEqual([2, 3, 4]);
+  });
+
+  it('no mapa, os dois lados pedem na conta do próprio coach; nunca na virada de lado, e no match point ninguém guarda a pausa', () => {
+    const seen = { early: 0, late: 0, mine: 0, theirs: 0 };
+    for (let index = 0; index < 160; index += 1) {
+      const game = table(`pausa-${index}`, 'rifler');
+      const after = { a: 1 + (index % 6), b: 1 + ((index + 3) % 6) };
+      for (const side of ['a', 'b'] as const) game.state.teams[side].team = { ...game.state.teams[side].team, timeoutAfter: after[side] };
+      const { details, rounds } = playMap(game, 'rifler', dice);
+      for (const detail of details) {
+        if (!detail.timeout) continue;
+        const side = detail.timeout;
+        const before = details.slice(0, detail.number - 1);
+        let lost = 0;
+        for (let at = before.length - 1; at >= 0 && before[at].winner !== side; at -= 1) lost += 1;
+        expect([1, 13]).not.toContain(detail.number);
+        const foe = rounds[detail.number - 2][side === 'a' ? 'b' : 'a'];
+        if (foe !== 12 && detail.number < 24) expect(lost, `round ${detail.number}`).toBeGreaterThanOrEqual(Math.max(1, after[side] - 1));
+        seen[side === 'a' ? 'mine' : 'theirs'] += 1;
+        if (lost <= 1) seen.early += 1;
+        if (lost >= 5) seen.late += 1;
+      }
+    }
+    for (const value of Object.values(seen)) expect(value).toBeGreaterThan(10);
+  }, 30_000);
+});
+
+describe('embalo e viradas', () => {
+  const score = (text: string): RoundScore[] => { let a = 0; let b = 0; return [...text].map((letter) => (letter === 'a' ? { a: ++a, b, overtime: false } : { a, b: ++b, overtime: false })); };
+
+  it('round decisivo: match point, três derrotas seguidas ou cinco atrás', () => {
+    expect(decisiveFor(score('ababab'), 'a')).toBeNull();
+    expect(decisiveFor(score('aabbb'), 'a')).toBe('streak');
+    expect(decisiveFor(score('bbbbabbab'), 'a')).toBe('behind');
+    expect(decisiveFor(score('aaaaaaaaaaaab'), 'b')).toBe('match-point');
+  });
+
+  it('o embalo nasce de round decisivo ganho, encolhe em três rounds, acaba na derrota e nunca nasce se o rival responde', () => {
+    const before = score('aabbb');
+    const born = runAfter(null, before, 'a', 0, 0.99);
+    expect(born).toEqual({ side: 'a', left: 3 });
+    expect(runAfter(null, before, 'a', 0, 0.01)).toBeNull();
+    const pushes = [3, 2, 1].map((left) => runEdge({ side: 'a', left }, 'a'));
+    expect(pushes[0]).toBe(RUN_EDGE);
+    expect(pushes[0]).toBeGreaterThan(pushes[1]);
+    expect(pushes[1]).toBeGreaterThan(pushes[2]);
+    expect(runEdge(born, 'b')).toBe(-RUN_EDGE);
+    expect(runAfter(born, score('aabbba'), 'b', 0, 0.99)).toBeNull();
+    expect(RUN_EDGE).toBeLessThan(MAX_ROUND_PUSH);
+  });
+
+  it('viradas de 5-12 e 2-10 acontecem para os dois lados, e quem está na frente continua ganhando quase sempre', () => {
+    const seen: Record<string, [number, number]> = { '5-12': [0, 0], '2-10': [0, 0], '3-9': [0, 0] };
+    const sides = new Set<TeamSide>();
+    for (let index = 0; index < 2500; index += 1) {
+      const { rounds, winner } = playMap(table(`virada-${index}`, 'rifler'), 'rifler', null);
+      for (const { a, b } of rounds) for (const [side, key] of [['a', `${a}-${b}`], ['b', `${b}-${a}`]] as Array<[TeamSide, string]>) {
+        if (!seen[key]) continue;
+        seen[key][1] += 1;
+        if (winner === side) { seen[key][0] += 1; sides.add(side); }
+      }
+    }
+    const rate = (key: string) => seen[key][0] / seen[key][1];
+    expect([...sides].sort()).toEqual(['a', 'b']);
+    expect(rate('5-12')).toBeGreaterThan(0.005);
+    expect(rate('5-12')).toBeLessThan(0.05);
+    expect(rate('2-10')).toBeGreaterThan(0.02);
+    expect(rate('2-10')).toBeLessThan(0.12);
+    expect(rate('3-9')).toBeLessThan(0.18);
+  }, 30_000);
+});
+
+describe('dinheiro e arma de cada jogador', () => {
+  const context = (over: Partial<BuyContext> = {}): BuyContext => ({ side: 't', pistolRound: false, allIn: false, plan: null, savedForBuy: false, awpers: [], seed: 'w', rng: createSeededRng('w'), ...over });
+  const five = (side: 'a' | 'b', money: number, map: 'ct' | 't' = 't'): Kit[] => Array.from({ length: 5 }, (_, index) => freshKit(`${side}${index}`, map, money));
+  const kill = (killer: string, victim: string, second = 20): RoundKill => ({ killerId: killer, killerName: killer, killerSide: killer[0] as TeamSide, victimId: victim, victimName: victim, weapon: 'ak47', headshot: false, second }) as RoundKill;
+  const luck = () => 1;
+
+  it('eco é eco: ninguém compra rifle; com dinheiro sai compra cheia; forçar gasta o que tem', () => {
+    const eco = five('a', 2400);
+    expect(buyRound(eco, context({ plan: 'eco' })).economy.buy).toBe('eco');
+    expect(eco.some((kit) => isRifle(kit.gun))).toBe(false);
+    const full = five('a', 5200);
+    expect(buyRound(full, context()).economy.buy).toBe('full');
+    expect(full.filter((kit) => isRifle(kit.gun)).length).toBeGreaterThanOrEqual(4);
+    const force = five('a', 2400);
+    buyRound(force, context({ plan: 'force' }));
+    expect(force.reduce((sum, kit) => sum + kit.money, 0)).toBeLessThan(eco.reduce((sum, kit) => sum + kit.money, 0));
+    for (const kit of [...eco, ...full, ...force]) expect(kit.money).toBeGreaterThanOrEqual(0);
+  });
+
+  it('quem sobrevive fica com a arma; quem morre perde; derrota seguida paga mais; TR vivo no fim do tempo não recebe', () => {
+    const kits = { a: five('a', 4500), b: five('b', 4500, 'ct') };
+    for (const side of ['a', 'b'] as const) buyRound(kits[side], context({ side: side === 'a' ? 't' : 'ct' }));
+    const money = kits.a.map((kit) => kit.money);
+    const steps = settleRound(kits, { a: 1, b: 1 }, { winner: 'b', ending: 'time', sides: { a: 't', b: 'ct' }, kills: [kill('b0', 'a0')] }, luck);
+    expect(kits.a[0].gun).toBeNull();
+    expect(kits.a[1].gun).not.toBeNull();
+    expect(kits.a[0].money).toBe(money[0] + LOSS_BONUS[1]);
+    expect(kits.a[1].money).toBe(money[1]);
+    expect(steps).toEqual({ a: 2, b: 0 });
+  });
+
+  it('cada half começa com $800 por jogador', () => {
+    const game = table('half', 'rifler');
+    game.desk.startHalf(game.state, false);
+    for (const kit of [...game.desk.kits.a, ...game.desk.kits.b]) expect([kit.money, kit.gun]).toEqual([START_MONEY, null]);
+  });
+});
+
+describe('o relógio e o feed', () => {
+  it('a C4 conta 40 segundos do plant de verdade', () => {
+    expect(clockAt(30)).toEqual({ planted: false, left: 85 });
+    expect(clockAt(80, 70)).toEqual({ planted: true, left: 30 });
+    expect(clockText(72)).toBe('1:12');
+    expect(clockText(9)).toBe('0:09');
+  });
+
+  it('o feed põe o plant e o fim do round na hora certa, só na carreira', () => {
+    const kills = [{ second: 20 }, { second: 90 }] as RoundKill[];
+    const round = { kills, ending: 'bomb' as const, bomb: { plantSecond: 70 } };
+    expect(feedEvents(round, true).map((event) => event.mark ?? 'kill')).toEqual(['kill', 'plant', 'kill', 'bomb']);
+    expect(feedEvents(round, false).map((event) => event.mark ?? 'kill')).toEqual(['kill', 'kill']);
+  });
+
+  it('a chance na tela segue vivos, C4 e lado', () => {
+    expect(chanceNow(0.5, 'ct', false, 60, 5, 3)).toBeGreaterThan(chanceNow(0.5, 'ct', false, 60, 3, 5));
+    expect(chanceNow(0.5, 'ct', true, 30, 3, 3)).toBeLessThan(chanceNow(0.5, 'ct', false, 60, 3, 3));
+    expect(chanceNow(0.5, 't', true, 30, 1, 3) + chanceNow(0.5, 'ct', true, 30, 3, 1)).toBeCloseTo(1, 5);
+  });
+});

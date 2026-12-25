@@ -18,7 +18,8 @@
   import { WEAPON_ICONS } from '$lib/game/sandbox/weaponIcons';
   import { LAST_ROUND_FEED_FACTOR, getCommittedRounds, getDecidedMaps, shouldCommitInstantly } from '$lib/game/seriesPresentation';
   import { mapImageSrc } from '$lib/game/visuals/maps';
-  import { castCells, castLines, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
+  import { castCells, castLines, COMEBACK, comebackOf, HISTORIC_COMEBACK, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
+  import { clockAt, clockText, feedEvents, type FeedEvent, type OpenRound } from '$lib/game/playerCareer/midround/clock';
   import type { BuyType, Language, RoundDetail, RoundEnding, SeriesResult, TeamSide } from '$lib/game/types';
 
   export let series: SeriesResult;
@@ -30,7 +31,11 @@
   export let finished = false;
   /** Milissegundos por round: as kills caem ao longo de 85% dele. Abaixo de 400 aparecem de uma vez. */
   export let delay = 1500;
-  /** Só na hora da call: o lado e o dinheiro por jogador antes da compra. */
+  /** Carreira: o round que parou para você escolher, só com o que já aconteceu. O feed roda até ali e fica na tela. */
+  export let open: OpenRound | null = null;
+  /** Carreira: cada kill tem o segundo de verdade. O feed mostra a C4 na hora dela e o relógio anda junto. */
+  export let timed = false;
+  /** Só na hora de uma escolha antes do round: o lado e o dinheiro por jogador antes da compra. */
   export let board: { side: 'ct' | 't' | null; ours: number | null; theirs: number | null } | null = null;
   export let decisionOpen = false;
   /** O resultado da call ocupa o quadro inteiro: o feed sai para o texto ficar no centro. */
@@ -77,15 +82,27 @@
   $: mapId = map?.mapId ?? decided[activeMap]?.mapId;
   $: mapName = getMapName(mapId, activeMap + 1, copy.map);
   $: details = (map?.details ?? []).filter((detail): detail is RoundDetail => Boolean(detail));
-  $: shown = visibleRounds > 0 ? details.find((detail) => detail.number === visibleRounds) ?? null : null;
+  type ShownRound = Pick<RoundDetail, 'number' | 'sideA' | 'economy' | 'kills'> & Partial<Pick<RoundDetail, 'ending' | 'bomb'>>;
+  $: opened = open && open.number === visibleRounds ? open : null;
+  $: shown = (opened ?? (visibleRounds > 0 ? details.find((detail) => detail.number === visibleRounds) ?? null : null)) as ShownRound | null;
+  $: events = shown ? feedEvents(shown, timed) : [];
   // O último round do mapa roda mais devagar: dá para ver a última kill antes de o mapa fechar.
   $: pace = map?.winnerId && visibleRounds >= map.rounds.length ? delay * LAST_ROUND_FEED_FACTOR : delay;
-  let shownKills = 0;
+  let shownEvents = 0;
+  $: shownKills = events.slice(0, shownEvents).filter((event) => event.kill).length;
   let timers: number[] = [];
+  let ticker = 0;
+  /** O segundo do round que está na tela. */
+  let second = 0;
+  /** Onde o round parou para a sua escolha: depois dela o feed segue dali. */
+  let held = { map: -1, round: 0, events: 0, second: 0 };
   let feedCursor = '';
   let resolved = { map: -1, round: 0 };
-  $: reveal(shown ? `${activeMap}:${shown.number}:${shown.kills.length}` : '', shown, pace);
-  $: committed = finished ? visibleRounds : getCommittedRounds(visibleRounds, resolved.map === activeMap ? resolved.round : 0, Boolean(shown?.kills.length), shouldCommitInstantly({ delay }));
+  $: reveal(shown ? `${activeMap}:${shown.number}:${opened ? 'open' : shown.kills.length}` : '', shown, events, pace);
+  $: waiting = Boolean(opened && !(held.map === activeMap && held.round === opened.number));
+  $: asking = decisionOpen && !waiting;
+  $: clock = timed && shown && (opened || rolling) ? clockAt(second, shown.bomb?.plantSecond) : null;
+  $: committed = finished ? visibleRounds : opened ? opened.number - 1 : getCommittedRounds(visibleRounds, resolved.map === activeMap ? resolved.round : 0, Boolean(shown?.kills.length), shouldCommitInstantly({ delay }));
   $: rolling = !finished && committed < visibleRounds;
   $: last = committed > 0 ? map?.rounds[committed - 1] ?? null : null;
   /** Quem abriu a transmissão no meio do mapa não tem os rounds de antes: sem todos, o total de cada um não aparece. */
@@ -95,7 +112,7 @@
   /** Na hora da call o round ainda não rolou: os dez de pé, com os números até o round anterior. */
   $: lines = castLines(details, committed, board ? null : shown, shownKills);
   $: alive = { us: us.players.filter((player) => !lines.get(player.id)?.dead).length, them: them.players.filter((player) => !lines.get(player.id)?.dead).length };
-  $: cells = castCells(map?.rounds ?? [], details, committed, decisionOpen && board ? visibleRounds + 1 : rolling ? visibleRounds : null, mine);
+  $: cells = castCells(map?.rounds ?? [], details, committed, asking && board ? visibleRounds + 1 : rolling ? visibleRounds : null, mine);
   $: streak = streakOf(details, committed, mine);
   $: side = board?.side ?? (shown ? mySideOf(shown, mine) : nextSide);
   $: where = [
@@ -110,7 +127,10 @@
     : shown ? { us: shown.economy[mine], them: shown.economy[other] } : null;
   $: lastDetail = committed > 0 ? details.find((detail) => detail.number === committed) ?? null : null;
   $: observe(series.id, activeMap, committed, lastDetail, mapOver, finished);
-  $: bomb = shown && shownKills >= shown.kills.length ? bombLine(shown) : null;
+  $: bomb = shown?.ending && !timed && shownEvents >= events.length ? bombLine(shown) : null;
+  /** Virada de 5 ou mais (histórica de 9 para cima): o fim do mapa conta de onde vocês saíram. */
+  $: comeback = timed && mapOver && map ? comebackOf(map.rounds, mine) : null;
+  $: historic = Boolean(comeback && comeback[1] - comeback[0] >= HISTORIC_COMEBACK);
   /** Sem nenhum detalhe do mapa (o online em alguns estados), o placar ainda diz quem levou o round. */
   $: before = committed > 1 ? map?.rounds[committed - 2] ?? null : null;
   $: roundWinner = lastDetail ? lastDetail.winner : last && !details.length ? (last.a > (before?.a ?? 0) ? 'a' : 'b') : null;
@@ -121,6 +141,7 @@
       sub: neutral ? copy.neutral.seriesWon(named(yes.series)) : !yes.series ? copy.yours.seriesLost(them.name) : names ? copy.yours.seriesWon : copy.yours.passed,
       good: yes.series
     }
+    : mapOver && comeback ? { title: historic ? copy.yours.historicComeback : copy.yours.comeback, sub: copy.yours.comebackFrom(`${mapName} ${score.us}-${score.them}`, `${comeback[0]}-${comeback[1]}`), good: true }
     : mapOver ? { title: `${mapName} ${score.us}-${score.them}`, sub: neutral ? copy.neutral.mapWon(named(yes.map)) : yes.map ? copy.yours.mapWon : copy.yours.mapLost, good: yes.map }
       : moment ? { title: moment.title, sub: moment.subtitle, good: moment.side === mine }
         : roundWinner && !rolling ? {
@@ -130,22 +151,47 @@
           }
           : idle && visibleRounds === 0 ? { ...idle, good: true } : null;
 
-  function reveal(cursor: string, detail: RoundDetail | null, roundDelay: number) {
+  /** Quantos rounds atrás este lado já esteve no mapa: com menos de 5 ninguém fala em virada. */
+  const worstGap = (side: TeamSide, round: number) => Math.max(0, ...(map?.rounds ?? []).slice(0, round).map((score) => (side === 'a' ? score.b - score.a : score.a - score.b)));
+
+  function reveal(cursor: string, round: ShownRound | null, list: FeedEvent[], roundDelay: number) {
     if (cursor === feedCursor) return;
     feedCursor = cursor;
+    stopFeed();
+    if (!round) { shownEvents = 0; return; }
+    const cut = round.ending === undefined && opened ? opened.second : null;
+    const end = cut ?? Math.max(1, list.at(-1)?.second ?? 1);
+    const from = held.map === activeMap && held.round === round.number ? held : null;
+    const finish = () => {
+      window.clearInterval(ticker);
+      second = end;
+      if (cut === null) resolve(round.number);
+      else held = { map: activeMap, round: round.number, events: list.length, second: cut };
+    };
+    if (roundDelay < 400 || typeof window === 'undefined') { shownEvents = list.length; second = end; finish(); return; }
+    shownEvents = from ? Math.min(from.events, list.length) : 0;
+    const start = from ? Math.min(from.second, end - 1) : 0;
+    const step = roundDelay * 0.85 / Math.max(1, end - start);
+    const ahead = list.slice(shownEvents);
+    second = start;
+    if (!ahead.length && cut === null && !from) { finish(); return; }
+    ahead.forEach((event, index) => {
+      timers.push(window.setTimeout(() => {
+        shownEvents = list.length - ahead.length + index + 1;
+        if (index === ahead.length - 1 && cut === null) finish();
+      }, Math.round((event.second - start) * step)));
+    });
+    if (cut !== null || !ahead.length) timers.push(window.setTimeout(finish, Math.round(roundDelay * 0.85)));
+    if (timed) {
+      const began = performance.now();
+      ticker = window.setInterval(() => { second = Math.min(end, start + (performance.now() - began) / step); }, 100);
+    }
+  }
+
+  function stopFeed() {
     timers.forEach((timer) => window.clearTimeout(timer));
     timers = [];
-    if (!detail) { shownKills = 0; return; }
-    if (roundDelay < 400 || typeof window === 'undefined') { shownKills = detail.kills.length; resolve(detail.number); return; }
-    shownKills = 0;
-    const lastSecond = Math.max(1, detail.kills.at(-1)?.second ?? 1);
-    if (!detail.kills.length) resolve(detail.number);
-    detail.kills.forEach((kill, index) => {
-      timers.push(window.setTimeout(() => {
-        shownKills = index + 1;
-        if (shownKills >= detail.kills.length) resolve(detail.number);
-      }, Math.round(roundDelay * 0.85 * kill.second / lastSecond)));
-    });
+    if (typeof window !== 'undefined') window.clearInterval(ticker);
   }
 
   function resolve(round: number) {
@@ -163,6 +209,7 @@
     if (key !== momentKey) {
       momentKey = key;
       moment = track(id, mapIndex, round, detail, language);
+      if (timed && moment?.kind === 'comeback' && worstGap(moment.side, round) < COMEBACK) moment = null;
       if (sound && (moment?.kind === 'ace' || moment?.kind === 'clutch' || moment?.kind === 'comeback')) playGameSound(moment.kind);
     }
     const known = baseline;
@@ -173,13 +220,16 @@
   }
 
   /** A C4 no feed: quem plantou e quem desarmou, quando o round registrou. */
-  function bombLine(detail: RoundDetail): { text: string; good: boolean } | null {
+  function bombLine(detail: Pick<ShownRound, 'sideA' | 'ending' | 'bomb'>): { text: string; good: boolean } | null {
     const attack = detail.sideA === 't' ? 'a' : 'b';
     if (detail.ending === 'bomb') return { text: copy.bomb.exploded(detail.bomb?.plantedByName), good: attack === mine };
     if (detail.ending === 'defuse') return { text: copy.bomb.defused(detail.bomb?.defusedByName), good: attack !== mine };
     if (detail.ending === 'time') return { text: copy.bomb.time, good: attack !== mine };
     return detail.bomb?.plantedByName ? { text: copy.bomb.planted(detail.bomb.plantedByName), good: attack === mine } : null;
   }
+
+  /** A C4 na hora dela (plantou, explodiu, desarmou, o tempo acabou). */
+  $: markLine = (mark: NonNullable<FeedEvent['mark']>, round: ShownRound) => bombLine({ sideA: round.sideA, bomb: round.bomb, ending: mark === 'plant' ? undefined : mark });
 
   let inspected: RoundInspection | null = null;
   let trigger: HTMLElement | null = null;
@@ -201,7 +251,7 @@
   const initials = (nick: string) => nick.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   let broken: Record<string, boolean> = {};
 
-  onDestroy(() => timers.forEach((timer) => window.clearTimeout(timer)));
+  onDestroy(stopFeed);
 </script>
 
 {#snippet roster(team: CastTeam, foe: boolean)}
@@ -244,12 +294,14 @@
       <button type="button" class="crest" aria-label={copy.see(them.name)} on:mouseenter={() => onTeamHover('them')} on:mouseleave={onTeamHoverEnd} on:click={() => onTeam('them')}><TeamBadge id={them.crest} name={them.name} size="xl" /></button>
     </header>
 
-    <div class="stage" class:asking={decisionOpen && !feedOff} class:answered={feedOff} data-lance>
+    <div class="stage" class:asking={asking && !feedOff} class:split={asking && Boolean(opened)} class:answered={feedOff} data-lance>
       {#if mapImageSrc(mapId)}<i class="art" style={`background-image: url(${mapImageSrc(mapId)})`} aria-hidden="true"></i>{/if}
       <p class="where"><b>{mapName}</b><span>{where}</span></p>
       {#if shown && !feedOff && !board}
         <ul class="feed" aria-label={copy.roundKills(shown.number)}>
-          {#each simple ? [] : shown.kills.slice(0, shownKills) as kill, index (`${activeMap}-${shown.number}-${index}`)}
+          {#each simple ? [] : events.slice(0, shownEvents) as event, index (`${activeMap}-${shown.number}-${index}`)}
+            {#if event.kill}
+            {@const kill = event.kill}
             {@const ours = kill.killerSide === mine}
             {@const flags = killFlags(kill)}
             {@const gun = shownWeapon(kill, shown)}
@@ -262,14 +314,18 @@
               {#each flags.filter((flag) => flag !== 'blind' && flag !== 'airborne') as flag (flag)}<i class="flag" role="img" aria-label={FLAGS[flag]} title={FLAGS[flag]}>{@html KILL_FLAG_ICONS[flag]}</i>{/each}
               <b class="gone">{kill.victimName}</b>
             </li>
+            {:else}
+              {@const told = markLine(event.mark, shown)}
+              {#if told}<li class="bomb" class:ours={told.good}><i class="c4" aria-hidden="true">C4</i><span>{told.text}</span></li>{/if}
+            {/if}
           {/each}
           {#if bomb}<li class="bomb" class:ours={bomb.good}><i class="c4" aria-hidden="true">C4</i><span>{bomb.text}</span></li>{/if}
         </ul>
       {/if}
-      {#if decisionOpen}
+      {#if asking}
         <div class="ask">{#if decision}{@render decision()}{/if}</div>
       {:else if rolling}
-        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span>{copy.aliveIn(visibleRounds)}</span></p>
+        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span class:planted={clock?.planted}>{clock ? copy.clock(clockText(clock.left), clock.planted, visibleRounds) : copy.aliveIn(visibleRounds)}</span></p>
       {:else if headline}
         <p class="now told" class:good={headline.good} role="status"><b>{headline.title}</b><span>{headline.sub}</span></p>
       {/if}
@@ -402,11 +458,16 @@
   .feed .bomb.ours { color: #c8ff32; }
   .c4 { padding: 3px 5px; background: #ff9c94; color: #14060a; font: 900 .8em/1 var(--body); }
   .ours .c4 { background: #c8ff32; color: #0c0f04; }
+  /* A escolha no meio do round: o feed fica na tela, com lugar para as nove linhas que cabem até ali. */
+  .split .feed { --row: clamp(16px, calc(56cqh / 9 - 4px), 30px); max-width: 45%; }
+  .split .help { display: none; }
+  @media (max-width: 679px) { .split .feed { display: none; } }
   @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 
   .now { position: absolute; inset: auto 0 clamp(10px, 4cqh, 26px); display: grid; justify-items: center; gap: clamp(2px, 1cqh, 8px); margin: 0; padding: 0 16px; text-align: center; }
   .now b { font: 900 clamp(30px, 13cqh, 84px)/.92 var(--display); font-variant-numeric: tabular-nums; text-transform: uppercase; }
   .now span { color: #ced6da; font: 600 clamp(12.5px, 3cqh, 18px)/1.25 var(--body); }
+  .now span.planted { color: #ff9c5a; font-weight: 700; }
   .now.told b { color: #ff8f86; font-size: clamp(28px, 11cqh, 68px); }
   .now.told.good b { color: #c8ff32; }
   .versus i { margin: 0 .22em; color: #98a2a9; font-size: .62em; font-style: normal; }

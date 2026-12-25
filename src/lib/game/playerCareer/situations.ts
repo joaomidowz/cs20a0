@@ -29,7 +29,7 @@ export const SHARED_ROWS: SituationRow[] = parse([
   'O adversário está rushando o seu lado|Recuar e pedir rotação:t|Segurar o choke com utilitária:s|Pegar o duelo de frente:g',
   'Compra no round depois do pistol|Comprar SMG e jogar perto:s|Fazer força total com rifles:g|Ir de pistola boa e granadas:r',
   'Bomba no chão e ninguém perto|Ir buscar com cobertura:t|Deixar a bomba e jogar no meio:r|Correr sozinho para pegar:g',
-  'Placar empatado no último round do half|Repetir a tática que deu certo:s|Trocar para o lado que eles esqueceram:r|Partir para o tudo ou nada:g',
+  'Placar apertado no último round do half|Repetir a tática que deu certo:s|Trocar para o lado que eles esqueceram:r|Partir para o tudo ou nada:g',
   'Seu time perdeu três rounds seguidos|Pedir pausa e acalmar o time:t|Jogar seguro e trocar kills:s|Tentar uma jogada maluca:g',
   'Adversário com AWP no meio|Smokar a linha e cruzar:s|Esperar ele trocar de posição:r|Pegar o duelo com flash:g',
   'Retake 3v3 com pouco tempo|Entrar todos juntos com flash:t|Esperar o kit e entrar por um lado:s|Fingir num lado e entrar no outro:r',

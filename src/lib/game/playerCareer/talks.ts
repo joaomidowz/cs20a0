@@ -385,11 +385,36 @@ export function dismissTalk(state: PlayerCareerState): PlayerCareerState {
   };
 }
 
+/** O round que acabou de fechar, para a fala do parceiro não citar o que não houve. */
+export interface DecisiveRound {
+  overtime: boolean;
+  matchPoint: boolean;
+  /** O mapa acabou neste round. */
+  mapOver: boolean;
+  side: 'ct' | 't';
+  planted: boolean;
+  /** O round acabou no relógio. */
+  onTime: boolean;
+}
+
+/** O que a fala cita precisa ter acontecido: prorrogação, match point, fim de mapa, retake, entrada, bombsite. */
+export function lineFits(text: string, round: DecisiveRound): boolean {
+  if (/overtime/i.test(text) && !round.overtime) return false;
+  if (/match point/i.test(text) && !round.matchPoint) return false;
+  if (/fecharam o mapa|próximo mapa|mapa seguinte|próximo adversário/i.test(text) && !round.mapOver) return false;
+  if (/ainda temos mapa|próximo armado|antes do próximo|Fecha o mapa/i.test(text) && round.mapOver) return false;
+  if (/retake|clutch começou/i.test(text) && !(round.side === 'ct' && round.planted)) return false;
+  if (/bombsite|setup|aguentei o avanço|smoke segurou/i.test(text) && round.side !== 'ct') return false;
+  if (/entrada|lurk\b/i.test(text) && round.side !== 't') return false;
+  if (/no relógio|o relógio acabou/i.test(text) && !round.onTime) return false;
+  return true;
+}
+
 /**
- * Depois da sua call no round decisivo, alguém do time comenta (career-lines: 48 falas de round decisivo).
- * Lines sobre overtime só no overtime. Mesmo cooldown das conversas.
+ * Depois da sua escolha num round decisivo, alguém do time comenta (career-lines: 48 falas de round decisivo).
+ * Só entram as falas que cabem no round (lineFits). Mesmo cooldown das conversas.
  */
-export function decisiveLine(state: PlayerCareerState, won: boolean, overtime: boolean, salt: string): { who: string; text: string; key: string } | null {
+export function decisiveLine(state: PlayerCareerState, won: boolean, round: DecisiveRound, salt: string): { who: string; text: string; key: string } | null {
   if (state.orgId === 'lan-house') return null;
   const memory = memoryOf(state);
   const situation = won ? 'round_decisivo_vitoria' : 'round_decisivo_derrota';
@@ -397,7 +422,7 @@ export function decisiveLine(state: PlayerCareerState, won: boolean, overtime: b
   const coach = coachOf(state);
   const people = [...mates.map((mate) => ({ name: mate.player.nickname ?? 'Parceiro', role: (mate.player.role as string) ?? 'rifler', rel: mate.relationship })), { name: coach.name, role: 'coach', rel: lifeOf(state).coachTrust }];
   const pool = DECISIVE_LINES.flatMap((line, index) => {
-    if (line.situation !== situation || (!overtime && /overtime/i.test(line.text))) return [];
+    if (line.situation !== situation || !lineFits(line.text, round)) return [];
     if (memory.n - (memory.used[`r${index}`] ?? -999) < line.cooldown) return [];
     const person = people.find((candidate) => speakerKeys(candidate.role as TalkSpeaker['role']).includes(line.speaker) && candidate.rel >= line.relMin && candidate.rel <= line.relMax);
     return person ? [{ person, line, key: `r${index}` }] : [];

@@ -8,7 +8,7 @@ import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
 import { orgOf, playedCount, type PlayerCareerState, type PlayerRole, type TrainedAttribute, type TrainedBonus } from './engine';
-import { countTrainingSession } from './growth';
+import { countTrainingSession, trainingOutlook } from './growth';
 import { coachOf, matesOf, myLanguageFit, myPlayerOf, relationshipOf, TRAIN_CAP, trainingWindowOf } from './squad';
 import { LANGUAGE_LABEL, learn, myFluency, NON_NATIVE_MAX } from './language';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
@@ -223,6 +223,17 @@ export function weekBlocks(state: PlayerCareerState): number {
 /** O treino livre ocupa 2 blocos. */
 export const FREE_TRAINING_COST = 2;
 const COST_OVERRIDE: Record<string, number> = { 'bootcamp-europa': 3, 'treino-maratona': 2, 'stream-maratona': 2, folga: 2, familia: 2, 'mudar-playbook': 2 };
+
+/** Conta para o overall? Todo treino e toda atividade que dá habilidade (PUG, posição, scrim, bootcamp, coach…). Uma por
+ *  semana, no mesmo ritmo e com o mesmo teto do treino (growth.ts). */
+export const countsForOverall = (action: Pick<AgendaAction, 'effects'>): boolean =>
+  Boolean(action.effects.trainStep) || Object.values(action.effects.attrs ?? {}).some((value) => (value ?? 0) > 0);
+
+/** Depois de uma semana que contou: quanto falta para o próximo +1. */
+function overallNote(state: PlayerCareerState): string | null {
+  const { stage, left } = trainingOutlook(state);
+  return stage === 'sobe' || stage === 'fura' ? `Contou para o overall: ${left === 1 ? 'falta 1 semana' : `faltam ${left} semanas`} para o +1.` : null;
+}
 
 /** Quanto tempo a ação ocupa: 1 bloco; scrim, viagem curta e visita 2; viagem longa e bootcamp 3. */
 export function costOf(action: AgendaAction): number {
@@ -557,9 +568,9 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
   const rng = createSeededRng(`${state.seed}:agenda:${window}:${action.id}`);
   const riskHit = Boolean(action.risk && rng() < action.risk.chance + busy * 0.05);
   if (riskHit && action.risk) next = applyEffects(next, action.risk.effects, chips);
-  // A sessão de treino (de 1 a 6 semanas por +1 de overall, pela idade e pela boa sequência) conta uma vez por semana.
+  // A semana que conta para o overall (de 1 a 6 por +1, pela idade e pela boa sequência) conta uma vez só.
   const stepped = state.week?.window === window && state.week.trainStepped;
-  const trainStep = Boolean(action.effects.trainStep && !tired && !stepped);
+  const trainStep = countsForOverall(action) && !tired && !stepped;
   const session = trainStep ? countTrainingSession(next) : null;
   const overallUp = Boolean(session?.overallUp);
   next = spend(session?.state ?? next, window, action.id, action.category, cost, trainStep, drawAgenda(state).map((card) => card.id));
@@ -572,7 +583,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? 'Furou o teto: overall +1.' : 'Treino em dia: overall +1.') : null,
-    session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : null
+    session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null
   ].filter(Boolean).join(' ');
   return { state: next, action, line, chips: merged, riskHit, overallUp };
 }
@@ -622,7 +633,7 @@ export function applyCustomTraining(state: PlayerCareerState, attributes: Traine
   const capped = !chips.some((chip) => chip.kind === 'attr') ? ' Essas habilidades já estão no teto do treino.' : '';
   const tiredLine = tired ? ' Cansado: rendeu metade e não contou para o overall.' : '';
   const repeatLine = factor < 1 ? ` Muito treino seguido: rendeu ${Math.round(factor * 100)}%.` : '';
-  const overallLine = overallUp ? (session?.aboveCeiling ? ' Furou o teto: overall +1.' : ' Treino em dia: overall +1.') : session?.seasonCapped ? ' O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : '';
+  const overallLine = overallUp ? (session?.aboveCeiling ? ' Furou o teto: overall +1.' : ' Treino em dia: overall +1.') : session?.seasonCapped ? ' O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session ? ` ${overallNote(next) ?? ''}`.trimEnd() : '';
   return { state: next, action: null, line: `Treino: ${list}.${tiredLine}${repeatLine}${capped}${overallLine}`, chips: mergeChips(chips), riskHit: false, overallUp };
 }
 

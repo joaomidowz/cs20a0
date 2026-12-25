@@ -126,7 +126,7 @@ export interface TournamentResult {
 /** A linha de um jogador no campeonato, na mesma régua de rating do MVP (Rating 3.0 contra o campeonato inteiro). */
 export interface EventLine { nick: string; orgId: string; rating: number; rounds: number }
 
-export interface PlayHighlight { kind: 'ace' | 'quad' | 'triple' | 'clutch'; kills: number; against?: number; map: string; round: number; opponent: string }
+export interface PlayHighlight { kind: 'ace' | 'quad' | 'triple' | 'clutch' | 'comeback'; kills: number; against?: number; /** Virada: o pior placar do mapa, o seu primeiro ("3-10"). */ from?: string; map: string; round: number; opponent: string }
 
 /** Tier de um resultado antigo (antes do calendário real): pelo nível do time na temporada. */
 

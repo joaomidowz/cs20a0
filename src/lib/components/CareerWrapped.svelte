@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte';
   import TeamBadge from './TeamBadge.svelte';
   import type { Retrospective } from '$lib/game/playerCareer/retrospective';
+  import { comebackLabel } from '$lib/game/playerCareer/broadcast';
   import { teamTierLabel } from '$lib/game/playerCareer/tiers';
 
   export let retro: Retrospective;
@@ -103,7 +104,7 @@
   }
 
   const PLAY_LABEL = (play: Retrospective['topPlays'][number]) =>
-    play.kind === 'ace' ? 'Ace' : play.kind === 'quad' ? '4K' : play.kind === 'clutch' ? `Clutch 1v${play.against ?? 1}` : `${play.kills}K`;
+    play.kind === 'comeback' ? comebackLabel(play.from ?? '') : play.kind === 'ace' ? 'Ace' : play.kind === 'quad' ? '4K' : play.kind === 'clutch' ? `Clutch 1v${play.against ?? 1}` : `${play.kills}K`;
   $: curvePoints = (() => {
     const values = retro.curve.map((point) => point.overall);
     if (values.length < 2) return '';

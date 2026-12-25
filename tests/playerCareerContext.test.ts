@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, seatToTake, startSeason, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
-import { drawClutchSituation, situationFits, situationsFor, type RoundContext } from '../src/lib/game/playerCareer/decisions';
+import { situationFits, situationsFor, type RoundContext } from '../src/lib/game/playerCareer/decisions';
 import { HAPPENING_BY_ID, resolveHappening, rollHappening } from '../src/lib/game/playerCareer/happenings';
 
 const winning: RoundContext = { round: 7, us: 5, them: 1, winStreak: 3, lossStreak: 0, lastWon: true, money: 5370, theirMoney: 1500 };
@@ -13,9 +13,9 @@ describe('situação do round com o placar real', () => {
   it('ganhando de 5 a 1 com dinheiro, nunca cai "perderam três rounds", eco nosso, pistol ou último round do half', () => {
     const banned = /perde(ram|u) (três|3) rounds|perdeu o pistol|pistol round|último round do half|cinco rounds atrás|eco round|está no eco|dinheiro curto|sem dinheiro|12 a 12|prorrogação/i;
     for (const role of ['awper', 'igl', 'entry', 'lurker', 'support'] as const) {
-      for (let index = 0; index < 120; index += 1) {
-        expect(drawClutchSituation(role, `ctx-${role}-${index}`, [], null, winning).text).not.toMatch(banned);
-      }
+      const open = situationsFor(role).filter((situation) => situationFits(situation, winning));
+      expect(open.length).toBeGreaterThan(60);
+      for (const situation of open) expect(situation.text).not.toMatch(banned);
     }
   });
 

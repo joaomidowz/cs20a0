@@ -3,7 +3,7 @@
   // aqui ficam só as escolhas em andamento (habilidades marcadas, mapa marcado, blocos em prévia).
   import './hub.css';
   import type { Snippet } from 'svelte';
-  import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
   import { STREAK_EVENTS, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
@@ -134,7 +134,7 @@
         <b>{card.title}</b>
         {#if contact}<span class="contact">com {contact.nick} · {contact.org}</span>{/if}
         {#if done}<span class="wstate ok">Feito</span>{:else if cost > left && open}<span class="wstate">não cabe</span>{:else if factor < 1}<span class="wstate">rende {Math.round(factor * 100)}%</span>{/if}
-        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}{#if climbing && card.effects.trainStep}<i class="counts" title="Conta como a semana de treino que sobe o overall">Conta p/ overall</i>{/if}</span>
+        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}{#if climbing && countsForOverall(card)}<i class="counts" title="Dá habilidade, então conta como a semana que sobe o overall (uma por semana)">Conta p/ overall</i>{/if}</span>
       </button>
     {/each}
   </div>
@@ -176,7 +176,7 @@
     {#if maxedYear}
       <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
-      <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : cards.some((card) => card.effects.trainStep) ? 'Vale o treino livre ou uma carta marcada.' : 'Agora só o treino livre conta.'}</p>
+      <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : 'Vale treino, PUG, scrim e tudo o que dá habilidade.'}</p>
     {:else if outlook.stage === 'espera' && steps}
       <p><b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.</p>
     {:else}

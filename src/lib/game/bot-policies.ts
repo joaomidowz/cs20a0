@@ -35,5 +35,5 @@ export const defaultHumanEcoCall = (style: OrgStyle | undefined, money = 0): 'fo
 /** Lost rounds in a row that call for a tactical timeout (bots, and players with the pause on automatic). */
 export const TIMEOUT_LOSS_STREAK = 4;
 
-/** Bots burn their tactical timeout after four straight lost rounds. */
-export const botShouldTimeout = (lossStreak: number, timeoutsRemaining: number) => lossStreak >= TIMEOUT_LOSS_STREAK && timeoutsRemaining > 0;
+/** Bots burn their tactical timeout after four straight lost rounds (`after`: the player career has a number per coach). */
+export const botShouldTimeout = (lossStreak: number, timeoutsRemaining: number, after: number = TIMEOUT_LOSS_STREAK) => lossStreak >= after && timeoutsRemaining > 0;

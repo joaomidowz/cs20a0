@@ -7,7 +7,7 @@ import { createPlayerCareer, startSeason, type PlayerCareerState } from '../src/
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { addReserve, matesOf } from '../src/lib/game/playerCareer/squad';
 import { DEFAULT_LIFE } from '../src/lib/game/playerCareer/life';
-import { CONTEXT_LINES, answerEffects, answerTalk, decisiveLine, dismissTalk, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, type Talk } from '../src/lib/game/playerCareer/talks';
+import { CONTEXT_LINES, answerEffects, answerTalk, decisiveLine, lineFits, dismissTalk, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, type Talk } from '../src/lib/game/playerCareer/talks';
 import { tickLife } from '../src/lib/game/playerCareer/tick';
 
 const at = (seed: string, orgName = 'FURIA'): PlayerCareerState => {
@@ -122,12 +122,20 @@ describe('conversas', () => {
     expect(startTalk(withReserve, speaker)?.situation).toBe('mental_baixo');
   });
 
-  it('fala de round decisivo: sobre overtime só no overtime', () => {
+  it('fala de round decisivo: só cita o que aconteceu no round', () => {
     const state = warm(at('talk-10'));
-    for (let i = 0; i < 30; i += 1) {
-      const said = decisiveLine(state, i % 2 === 0, false, `s${i}`);
-      if (said) expect(said.text).not.toMatch(/overtime/i);
+    const plain = { overtime: false, matchPoint: false, mapOver: false, side: 't' as const, planted: false, onTime: false };
+    let heard = 0;
+    for (let i = 0; i < 60; i += 1) {
+      const said = decisiveLine(state, i % 2 === 0, plain, `s${i}`);
+      if (!said) continue;
+      heard += 1;
+      expect(said.text).not.toMatch(/overtime|match point|fecharam o mapa|próximo mapa|retake|relógio/i);
     }
+    expect(heard).toBeGreaterThan(10);
+    expect(lineFits('Esse retake foi lindo.', { ...plain, side: 'ct', planted: true })).toBe(true);
+    expect(lineFits('Esse retake foi lindo.', { ...plain, side: 'ct' })).toBe(false);
+    expect(lineFits('Match point na mão e a gente fechou.', { ...plain, matchPoint: true })).toBe(true);
   });
 
   it('save antigo (sem vida nem memória) funciona, e o tempo anda a vida', () => {

@@ -2,7 +2,7 @@
   import type { Tone } from './hubView';
   /** Um número da ficha com o que ele faz escrito embaixo (no celular não existe dica ao passar o mouse). */
   export interface FactRow { key: string; label: string; value: string; tone?: Tone; meaning: string; fill?: number; action?: { label: string; run: () => void } }
-  export interface CoachView { name: string; overall: number; meta: string; attrs: Array<{ label: string; value: number }>; trust: number | null; talksLeft: number }
+  export interface CoachView { name: string; overall: number; meta: string; attrs: Array<{ label: string; value: number }>; trust: number | null; talksLeft: number; /** Depois de quantos rounds perdidos ele costuma pedir timeout (null: quem pede é você, o IGL). */ pause: number | null }
   export interface RungView { level: number; label: string; short: string; about: string; here: boolean; been: boolean }
   export interface SeasonRow { key: number; label: string; rating: string; swing: string }
   export type HubTab = 'carreira' | 'time' | 'imagem' | 'vida';
@@ -73,6 +73,7 @@
         </div>
         <ul>
           {#each coach.attrs as attribute}<li><span>{attribute.label}</span><b>{attribute.value}</b><span class="cx-bar" aria-hidden="true"><i style={`width: ${attribute.value}%`}></i></span></li>{/each}
+          {#if coach.pause}<li class="trust" title="Em má fase ele para antes; em boa fase, espera mais."><span>Costuma pedir timeout</span><b>depois de {coach.pause} {coach.pause === 1 ? 'round perdido' : 'rounds perdidos'}</b></li>{/if}
           {#if coach.trust !== null}
             {@const tone = coach.trust >= 70 ? 'good' : coach.trust < 35 ? 'bad' : ''}
             <li class="trust"><span>Confia em você</span><b class={tone ? `cx-${tone}` : ''}>{coach.trust}</b><span class="cx-bar {tone}" aria-hidden="true"><i style={`width: ${coach.trust}%`}></i></span></li>

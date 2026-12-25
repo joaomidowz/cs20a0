@@ -22,6 +22,8 @@ export interface CastCopy {
   perPlayer: string;
   roundKills: (round: number) => string;
   aliveIn: (round: number) => string;
+  /** Com o relógio do round na tela (Carreira). */
+  clock: (left: string, planted: boolean, round: number) => string;
   mapRounds: string;
   seriesMaps: string;
   yourCall: string;
@@ -39,6 +41,10 @@ export interface CastCopy {
     passed: string;
     seriesWon: string;
     seriesLost: (them: string) => string;
+    /** Virada de 5 ou mais num mapa ganho; de 9 para cima, histórica. */
+    comeback: string;
+    historicComeback: string;
+    comebackFrom: (score: string, from: string) => string;
     mapWon: string;
     mapLost: string;
     roundWon: string;
@@ -108,6 +114,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     perPlayer: 'por jogador',
     roundKills: (round) => `Kills do round ${round}`,
     aliveIn: (round) => `vivos no round ${round}`,
+    clock: (left, planted, round) => (planted ? `C4 explode em ${left} · round ${round}` : `${left} no relógio · round ${round}`),
     mapRounds: 'Rounds do mapa',
     seriesMaps: 'Mapas da série',
     yourCall: 'sua call',
@@ -129,6 +136,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       passed: 'Vocês passaram',
       seriesWon: 'Vocês ganharam a série',
       seriesLost: (them) => `Deu ${them}`,
+      comeback: 'Virada',
+      historicComeback: 'Virada histórica',
+      comebackFrom: (score, from) => `${score}, depois de estar ${from}`,
       mapWon: 'Mapa de vocês',
       mapLost: 'Mapa deles',
       roundWon: 'Round de vocês',
@@ -173,6 +183,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     perPlayer: 'por jugador',
     roundKills: (round) => `Kills de la ronda ${round}`,
     aliveIn: (round) => `vivos en la ronda ${round}`,
+    clock: (left, planted, round) => (planted ? `La C4 explota en ${left} · ronda ${round}` : `${left} en el reloj · ronda ${round}`),
     mapRounds: 'Rondas del mapa',
     seriesMaps: 'Mapas de la serie',
     yourCall: 'tu call',
@@ -194,6 +205,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       passed: 'Ustedes pasaron',
       seriesWon: 'Ustedes ganaron la serie',
       seriesLost: (them) => `Ganó ${them}`,
+      comeback: 'Remontada',
+      historicComeback: 'Remontada histórica',
+      comebackFrom: (score, from) => `${score}, después de ir ${from}`,
       mapWon: 'Mapa de ustedes',
       mapLost: 'Mapa de ellos',
       roundWon: 'Ronda de ustedes',
@@ -238,6 +252,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     perPlayer: 'per player',
     roundKills: (round) => `Kills of round ${round}`,
     aliveIn: (round) => `alive in round ${round}`,
+    clock: (left, planted, round) => (planted ? `C4 explodes in ${left} · round ${round}` : `${left} on the clock · round ${round}`),
     mapRounds: 'Rounds of the map',
     seriesMaps: 'Maps of the series',
     yourCall: 'your call',
@@ -259,6 +274,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       passed: 'You go through',
       seriesWon: 'You won the series',
       seriesLost: (them) => `${them} won`,
+      comeback: 'Comeback',
+      historicComeback: 'Historic comeback',
+      comebackFrom: (score, from) => `${score}, after being ${from} down`,
       mapWon: 'Your map',
       mapLost: 'Their map',
       roundWon: 'Your round',

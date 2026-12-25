@@ -1,11 +1,10 @@
 // tests/playerCareerPlaytest2.test.ts
-// Bugs da revisão de design (playtest 2): carreira que trava ao virar o ano, vaga tomada de quem continua em
-// quadra e história do clutch que conta kills do time como suas.
+// Bugs da revisão de design (playtest 2): carreira que trava ao virar o ano e vaga tomada de quem continua em
+// quadra.
 import { describe, expect, it } from 'vitest';
 import { chooseStartingOrg, createPlayerCareer, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
 import { rotationAt } from '../src/lib/game/playerCareer/mapRotation';
 import { runSceneEvent, startSceneEvent } from '../src/lib/game/playerCareer/live';
-import { clutchStory, DECISION_MATRIX, SHARED_SITUATIONS } from '../src/lib/game/playerCareer/decisions';
 import { matesOf } from '../src/lib/game/playerCareer/squad';
 
 function careerAtRealOrg(seed: string): PlayerCareerState {
@@ -37,24 +36,6 @@ describe('a vaga tomada', () => {
       expect(nicks).not.toContain(seat.nick);
       expect(nicks).toHaveLength(4);
     }
-  });
-});
-
-describe('história do round decisivo', () => {
-  it('conjuga a call: nunca "você" + infinitivo', () => {
-    for (const situation of [...Object.values(DECISION_MATRIX).flat(), ...SHARED_SITUATIONS]) {
-      for (const alternative of situation.alternatives) {
-        for (const won of [true, false]) {
-          const story = clutchStory(alternative.profile, alternative.text, won, 1);
-          expect(story).not.toMatch(/[Vv]ocê [a-zà-ú]+(ar|er|ir)\b/);
-        }
-      }
-    }
-  });
-
-  it('kills do time não viram "suas"', () => {
-    const story = clutchStory('solid', 'Segurar o retake', true, 0);
-    expect(story).not.toMatch(/eliminaç/);
   });
 });
 

@@ -8,7 +8,7 @@ import {
   marketValueUsd, orgOf, recordEventResult, retire, seatToTake, startSeason, stayAtOrg, acceptOffer,
   type PlayerCareerState
 } from '../src/lib/game/playerCareer/engine';
-import { playClutchRound, runSceneEvent, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
+import { callSceneTimeout, deskOf, playClutchRound, runSceneEvent, sceneTimeoutOf, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 
 const PLACEMENT_LABELS = ['Quartas', 'Semis', 'Vice', 'Campeão'];
@@ -122,6 +122,38 @@ describe('temporada camp a camp (motor de Major)', () => {
 });
 
 describe('clutch no close (matriz de decisões)', () => {
+  it('o timeout do IGL sempre vale: com o round deles já marcado, o seu entra na fila e sai no round seguinte', () => {
+    const career = startSeason(careerAtRealOrg('timeout-igl', 'igl'));
+    let campaign = startSceneEvent(career, 0).campaign;
+    const ctx = { role: 'igl' as const, seed: career.seed, usedSituationIds: [] as string[] };
+    let queued = 0;
+    for (let guard = 0; guard < 4000 && !queued && !campaign.finished; guard += 1) {
+      const table = deskOf(campaign);
+      const mine = table?.desk.mine;
+      const theirs = Boolean(table && table.map.pendingTimeout && table.map.pendingTimeout !== mine);
+      if (table && theirs && !table.desk.pending && !table.desk.pauseNext && sceneTimeoutOf(campaign) === 'ready') {
+        const { map } = table;
+        const from = map.details.length;
+        expect(callSceneTimeout(campaign)).toBe(true);
+        expect(sceneTimeoutOf(campaign)).toBe('asked');
+        expect(callSceneTimeout(campaign)).toBe(false);
+        while (map.details.length < from + 2 && !map.finished) {
+          const step = stepSceneEvent(campaign, ctx);
+          campaign = step.clutch ? playClutchRound(campaign, step.clutch, { choice: 0 }).campaign : step.campaign;
+        }
+        if (map.details.length < from + 2) continue;
+        expect(map.details[from].timeout).not.toBe(mine);
+        // Virada de lado limpa o pedido: fora dela, o seu timeout sai logo depois do deles.
+        if (map.details[from + 1].timeout !== mine) continue;
+        queued += 1;
+        continue;
+      }
+      const step = stepSceneEvent(campaign, ctx);
+      campaign = step.clutch ? playClutchRound(campaign, step.clutch, { choice: 0 }).campaign : step.campaign;
+    }
+    expect(queued).toBe(1);
+  }, 30_000);
+
   it('runSceneEvent: o campeonato CORRE sozinho, para no round decisivo com a situação da sua função e o RNG joga o round', () => {
     const career = startSeason(careerAtRealOrg('autorun1'));
     let campaign = startSceneEvent(career, 0).campaign;
@@ -134,7 +166,7 @@ describe('clutch no close (matriz de decisões)', () => {
       ranRounds += result.roundsPlayed;
       if (result.clutch) {
         pauses += 1;
-        const outcome = playClutchRound(campaign, result.clutch, { choice: 1, playerOverall: career.overall, matesOverall: 70, opponentOverall: 70 });
+        const outcome = playClutchRound(campaign, result.clutch, { choice: 1 });
         campaign = outcome.campaign;
         expect(typeof outcome.won).toBe('boolean');
         ctx.usedSituationIds.push(result.clutch.situation.id);

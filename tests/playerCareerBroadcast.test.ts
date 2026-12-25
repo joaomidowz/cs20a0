@@ -1,7 +1,7 @@
 // tests/playerCareerBroadcast.test.ts
 // A partida como transmissão e a tela do fim: os números da tela são os do motor, e "o que você leva" é o que fechar dá.
 import { afterEach, describe, expect, it } from 'vitest';
-import { castCells, castLines, coachCastLine, coachOverLine, comebackOf, ECO_MONEY, mapFacts, mySideOf, streakOf } from '../src/lib/game/playerCareer/broadcast';
+import { castCells, castLines, coachCastLine, coachOverLine, comebackLabel, comebackOf, comebackWeight, ECO_MONEY, mapFacts, mySideOf, streakOf } from '../src/lib/game/playerCareer/broadcast';
 import { clearWorldCache } from '../src/lib/game/playerCareer/circuit';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { createPlayerCareer, prizeShare, startSeason, trophyCase, type CalendarEntry, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
@@ -99,10 +99,15 @@ describe('a partida como transmissão', () => {
 
   it('a virada só aparece quando houve virada', () => {
     const at = (list: string) => list.split(' ').map((pair) => { const [a, b] = pair.split('-').map(Number); return { a, b, overtime: false }; });
-    expect(comebackOf(at('0-1 0-2 0-3 0-4 1-4 5-4 13-4'), 'a')).toEqual([0, 4]);
-    expect(comebackOf(at('0-1 0-2 0-3 1-3 13-3'), 'a')).toBeNull();
+    expect(comebackOf(at('0-1 0-4 0-5 1-5 5-5 13-5'), 'a')).toEqual([0, 5]);
+    expect(comebackOf(at('0-1 0-2 0-3 0-4 1-4 13-4'), 'a')).toBeNull();
     expect(comebackOf(at('0-1 0-5 1-13'), 'a')).toBeNull();
-    expect(comebackOf(at('4-0 4-13'), 'b')).toEqual([0, 4]);
+    expect(comebackOf(at('5-0 5-13'), 'b')).toEqual([0, 5]);
+    // De 9 para cima é histórica, e pesa mais que um clutch 1v4.
+    expect(['3-9', '2-10', '5-12'].map(comebackLabel)).toEqual(['Virada 3-9', 'Virada 2-10', 'Virada 5-12']);
+    expect(['0-9', '1-12'].map(comebackLabel)).toEqual(['Virada histórica 0-9', 'Virada histórica 1-12']);
+    expect(comebackWeight('1-12')).toBeGreaterThan(88);
+    expect(comebackWeight('3-9')).toBeLessThan(76);
   });
 
   it('no fim o coach aponta o mapa perdido e só manda treinar quando dá', () => {

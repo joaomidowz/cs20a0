@@ -152,6 +152,8 @@ export interface RoundKill {
   victimId: string;
   victimName: string;
   weapon: Weapon;
+  /** Carreira: o modelo exato da arma comprada ou guardada, quando não é o próprio `weapon` (UMP, Scout, Dual Berettas…). */
+  gun?: string;
   headshot: boolean;
   /** Seconds into the round. */
   second: number;
@@ -345,6 +347,8 @@ export interface CombatTeam {
   coachSidePreference?: number;
   /** Multiplier of this team's tactical timeout edge. */
   timeoutFactor?: number;
+  /** Player career: straight losses this team's coach takes before the tactical timeout. Absent = `TIMEOUT_LOSS_STREAK`. */
+  timeoutAfter?: number;
   /**
    * Sensitivity of the scale `power` is on, for `getWinProbability`. Absent means the raw engine scale; the online
    * modes stamp `COURT_WIN_DIVISOR` when they hand the match levels instead (`courtPower.ts`).

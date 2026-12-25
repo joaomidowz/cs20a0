@@ -17,11 +17,17 @@ import {
   type CampaignMajorState
 } from '../campaign-major';
 import type { LiveSeriesState } from '../online/live-series';
-import { armClutchCall, getCurrentSideA, setCareerLift } from '../rounds';
-import type { ClutchProfile, ClutchSituation } from './decisions';
-import { drawClutchSituation, readOf, resolveClutchEdge, type ReadQuality, type RoundContext } from './decisions';
+import { requestTimeout, type MapState } from '../rounds';
+import type { ClutchProfile, ClutchSituation, ReadQuality } from './decisions';
+import { CareerDesk, startsHalf, type DeskMoment } from './midround/desk';
+import { plainProfile, type CallProfile, type PlayType } from './midround/odds';
+import type { PlayEffect } from './midround/plays';
+import { pauseAfterFor, pauseHabitOf } from './midround/pause';
+import { callProfileOf } from './midround/profile';
+import { gunName, verdictLine, whatHappened } from './midround/story';
 import { MAP_NAMES } from '../maps';
-import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, SelectedPlayer, SeriesResult, TeamSide } from '../types';
+import { comebackOf, comebackWeight } from './broadcast';
+import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
@@ -42,7 +48,8 @@ import { careerMonth, careerPool } from './mapRotation';
 import { arcPowerOf, eventArcOf, type EventArc } from './form';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
-import { matesOf, myPlayerOf, realArrival } from './squad';
+import { coachOfOrg } from './coaches';
+import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
@@ -453,59 +460,25 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
   const arcPower = arcPowerOf(arc);
   const userEngineOrg = campaign.engine.byId.get(campaign.userTeamId);
   if (arcPower && userEngineOrg) userEngineOrg.team = { ...userEngineOrg.team, power: userEngineOrg.team.power + arcPower };
+  // A pausa de cada coach (midround/pause.ts), com a fase do time: a sua vem do arco; a deles, da forma no campeonato.
+  for (const org of campaign.engine.byId.values()) {
+    const mine = org.id === campaign.userTeamId;
+    const form = formOf(org.id);
+    const mood = mine ? (arc.phase === 'alta' ? 1 : arc.phase === 'baixa' ? -1 : 0) : form > EVENT_FORM_SWING / 2 ? 1 : form < -EVENT_FORM_SWING / 2 ? -1 : 0;
+    org.team = { ...org.team, timeoutAfter: pauseAfterFor(pauseHabitOf(state.seed, mine ? careerCoachOf(state) : coachOfOrg(state.seed, state.seasonNumber, org.id)), mood) };
+  }
   for (const standing of campaign.engine.standings) if (standing.organizationId === campaign.userTeamId) standing.name = userName;
   const openSeries = currentCampaignSeries(campaign);
   if (openSeries) {
     const synced = (team: typeof openSeries.config.teamA) => {
       const current = campaign.engine.byId.get(team.id)?.team;
-      return team.id === campaign.userTeamId ? { ...team, ...level, power: current?.power ?? team.power } : current ? { ...team, power: current.power } : team;
+      return team.id === campaign.userTeamId ? { ...team, ...level, power: current?.power ?? team.power, timeoutAfter: current?.timeoutAfter } : current ? { ...team, power: current.power, timeoutAfter: current.timeoutAfter } : team;
     };
     openSeries.config.teamA = synced(openSeries.config.teamA);
     openSeries.config.teamB = synced(openSeries.config.teamB);
   }
   // As séries já jogadas voltam depois do ajuste das forças: os jogos dos outros saem iguais aos da primeira vez.
   return { campaign: played && !oldRestore ? restoreCampaignSeries(campaign, played as never) : campaign, userPlayers };
-}
-
-/** Quão crítico é o round que vai rolar: 3 fecha o mapa; 2 é sequência de 3+ em andamento (virada/ataque);
- *  1 é mapa faca no fim (rounds 16+ a até 2 de diferença); 0 é round comum, a simulação segue sozinha. */
-export type RoundCriticality = 0 | 1 | 2 | 3;
-
-export function roundCriticality(live: LiveSeriesState): RoundCriticality {
-  if (!live?.current || live.phase !== 'live') return 0;
-  const map = live.current.state;
-  if (map.pendingClutchCall) return 0; // este round já tem call armada
-  const rounds = map.rounds.length;
-  const diff = Math.abs(map.scoreA - map.scoreB);
-  if (rounds >= 24) {
-    // Prorrogação: bloco de 6, primeiro a 4 — 3 no bloco é o match point do bloco.
-    const blockStart = 24 + Math.floor((rounds - 24) / 6) * 6;
-    const before = map.rounds[blockStart - 1];
-    return map.scoreA - (before?.a ?? 0) === 3 || map.scoreB - (before?.b ?? 0) === 3 ? 3 : 0;
-  }
-  if (map.scoreA === 12 || map.scoreB === 12) return 3; // match point do mapa
-  if (rounds >= 6) {
-    const winnerOf = (index: number): 'a' | 'b' => (map.rounds[index].a > (index > 0 ? map.rounds[index - 1].a : 0) ? 'a' : 'b');
-    let streak = 1;
-    for (let index = rounds - 2; index >= 0; index -= 1) {
-      if (winnerOf(index) === winnerOf(rounds - 1)) streak += 1;
-      else break;
-    }
-    if (streak >= 3 && diff <= 5) return 2; // quebra a sequência ou ela vira virada
-  }
-  if (rounds >= 16 && diff <= 2) return 1; // mapa faca: qualquer round desses inclina o mapa
-  return 0;
-}
-
-/**
- * O portão da decisão: no máximo 2 situações por mapa na regulagem — a crítica de sequência/virada e a de
- * mapa faca só valem como PRIMEIRA; o match point sempre para (até o teto). Na prorrogação o teto afrouxa:
- * todo 3-no-bloco e toda sequência param.
- */
-export function clutchGate(criticality: RoundCriticality, used: number, overtime: boolean): boolean {
-  if (criticality <= 0) return false;
-  if (overtime) return criticality >= 2;
-  return criticality === 3 ? used < 2 : used < 1;
 }
 
 const isUserSeries = (campaign: CampaignMajorState, live: LiveSeriesState) =>
@@ -524,72 +497,48 @@ export function comebackLiftFor(live: LiveSeriesState, userSide: TeamSide): numb
   return Math.min(MAX_COMEBACK_LIFT, mapLift + (seriesDeficit > 0 ? COMEBACK_LIFT_SERIES : 0));
 }
 
-/** Arma o fôlego do round que vai rolar na sua série (recalculado a cada round pelo placar). */
-function armComebackLift(campaign: CampaignMajorState): void {
-  const live = currentCampaignSeries(campaign);
-  if (!live?.current || !isUserSeries(campaign, live)) return;
-  const userSide: TeamSide = live.config.teamA.id === campaign.userTeamId ? 'a' : 'b';
-  setCareerLift(live.current.state, userSide, comebackLiftFor(live, userSide));
-}
-
-/** O que a temporada sabe sobre você no momento do clutch: função, seed da carreira e situações já usadas. */
+/** O que a temporada sabe sobre você na hora da escolha: função, você no dia do jogo e as situações já usadas. */
 export interface SceneClutchContext {
   role: PlayerRole;
   seed: string;
   usedSituationIds: string[];
+  /** Sem ele, os atributos saem da sua carta no elenco (forma, fase e entrosamento ficam neutros). */
+  profile?: CallProfile;
+  /** O IGL é você, mas ninguém está na tela para pedir timeout (medição): o time pede sozinho. */
+  autoTimeout?: boolean;
 }
 
-/** A pausa do round decisivo: a situação sorteada da sua função, na sua série, no round que fecha o mapa. */
-export interface SceneClutchMoment {
-  situation: ClutchSituation;
+/** O round parou para você: a situação da sua função, os fatos na tela e o que pesa em cada opção. */
+export interface SceneClutchMoment extends Omit<DeskMoment, 'context' | 'seed'> {
   series: LiveSeriesState;
   mapIndex: number;
-  roundNumber: number;
   /** Seed do sorteio/resolve: mesma carreira, mesmo round, mesma consequência. */
   drawSeed: string;
 }
 
 export interface SceneStepResult {
   campaign: CampaignMajorState;
-  /** Decisão sua pendente no round decisivo (o bot NÃO decide por você no close). */
+  /** Escolha sua pendente (o time NÃO decide por você). */
   clutch: SceneClutchMoment | null;
 }
 
-/** O lado do seu time no próximo round da série (CT ou TR). */
-function userSideOf(campaign: CampaignMajorState, live: LiveSeriesState): 't' | 'ct' | null {
-  const map = live.current?.state;
-  if (!map) return null;
-  const sideA = getCurrentSideA(map);
-  if (!sideA) return null;
-  const userIsA = live.config.teamA.id === campaign.userTeamId;
-  return userIsA ? sideA : sideA === 'ct' ? 't' : 'ct';
+/** A mesa do mapa que está rolando na sua série (midround/desk.ts): criada antes do primeiro round de cada mapa. */
+export function deskOf(campaign: CampaignMajorState): { desk: CareerDesk; map: MapState; live: LiveSeriesState } | null {
+  const live = currentCampaignSeries(campaign);
+  const map = live?.current?.state;
+  if (!live || !map || !isUserSeries(campaign, live)) return null;
+  if (map.rules instanceof CareerDesk) return { desk: map.rules, map, live };
+  const { a, b } = map.teams;
+  if (map.rounds.length || !a.roster || !b.roster) return null;
+  const side: TeamSide = live.config.teamA.id === campaign.userTeamId ? 'a' : 'b';
+  // No banco quem joga é o substituto: o mapa roda igual, sem escolha sua.
+  const me = map.teams[side].roster?.players.find((player) => player.id.endsWith(':me'))?.id ?? null;
+  const desk = new CareerDesk(`${live.config.seed}:desk:${live.current!.index}`, side, me, { a: a.roster, b: b.roster });
+  map.rules = desk;
+  return { desk, map, live };
 }
 
-/** O momento do mapa para a call: round, placar, sequência e dinheiro de cada lado (do ponto de vista do seu time). */
-export function roundContextOf(campaign: CampaignMajorState, live: LiveSeriesState): RoundContext | null {
-  const map = live.current?.state;
-  if (!map) return null;
-  const mine: 'a' | 'b' = live.config.teamA.id === campaign.userTeamId ? 'a' : 'b';
-  const theirs: 'a' | 'b' = mine === 'a' ? 'b' : 'a';
-  const won = map.rounds.map((round, index) => round[mine] > (map.rounds[index - 1]?.[mine] ?? 0));
-  const streak = (value: boolean) => {
-    let count = 0;
-    for (let index = won.length - 1; index >= 0 && won[index] === value; index -= 1) count += 1;
-    return count;
-  };
-  return {
-    round: map.rounds.length + 1,
-    us: mine === 'a' ? map.scoreA : map.scoreB,
-    them: mine === 'a' ? map.scoreB : map.scoreA,
-    winStreak: streak(true),
-    lossStreak: streak(false),
-    lastWon: won.length ? won[won.length - 1] : null,
-    money: map.teams[mine]?.money ?? null,
-    theirMoney: map.teams[theirs]?.money ?? null
-  };
-}
-
-/** Um passo do evento: rounds das outras séries rodam sozinhos; a sua anda um round por vez. */
+/** Um passo do evento: as outras séries rodam sozinhas; a sua anda um round por vez e para quando a escolha é sua. */
 export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchContext): SceneStepResult {
   let next = campaign;
   for (let guard = 0; guard < 40; guard += 1) {
@@ -599,53 +548,73 @@ export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchCo
   }
   const live = currentCampaignSeries(next);
   if (live && live.phase !== 'finished') {
-    const criticality = roundCriticality(live);
-    const map = live.current?.state;
-    if (ctx && map && isUserSeries(next, live) && clutchGate(criticality, map.clutchCallsUsed, map.rounds.length >= 24)) {
-      const roundNumber = map.rounds.length + 1;
-      const drawSeed = `${ctx.seed}:${live.config.id}:R${roundNumber}`;
-      return {
-        campaign: next,
-        clutch: {
-          situation: drawClutchSituation(ctx.role, drawSeed, ctx.usedSituationIds, userSideOf(next, live), roundContextOf(next, live)),
-          series: live,
-          mapIndex: live.current?.index ?? 0,
-          roundNumber,
-          drawSeed
-        }
-      };
+    const table = live.phase === 'live' ? deskOf(next) : null;
+    if (table) {
+      const { desk, map } = table;
+      const moment = desk.advance(map, {
+        context: ctx ? { role: ctx.role, usedSituationIds: ctx.usedSituationIds, ...(ctx.profile ? { me: ctx.profile } : {}) } : null,
+        comeback: ctx ? comebackLiftFor(live, desk.mine) : 0,
+        // Quem não é o IGL (ou está simulando) tem um IGL que pede timeout na hora dele.
+        autoPause: !ctx || ctx.role !== 'igl' || Boolean(ctx.autoTimeout)
+      });
+      if (moment) {
+        const { context: _, seed, ...view } = moment;
+        return { campaign: next, clutch: { ...view, series: live, mapIndex: live.current?.index ?? 0, drawSeed: seed } };
+      }
     }
-    if (ctx) armComebackLift(next);
-    next = stepCampaignSeries(next);
-    return { campaign: next, clutch: null };
+    return { campaign: stepCampaignSeries(next), clutch: null };
   }
   return { campaign: advanceCampaignMajor(next), clutch: null };
 }
 
-export interface SceneClutchPlay {
-  choice: 0 | 1 | 2;
-  /** Id do seu jogador no motor: a história só conta as kills dele, não as do time. */
-  playerId?: string;
-  playerOverall: number;
-  matesOverall: number;
-  opponentOverall: number;
-  /** Relação média com os parceiros (0-100). */
-  chemistry?: number | null;
+/** O IGL pede timeout: vale no próximo round. Com um round em andamento, fica pedido para o seguinte. */
+export function callSceneTimeout(campaign: CampaignMajorState): boolean {
+  const table = deskOf(campaign);
+  if (!table) return false;
+  const { desk, map } = table;
+  if (map.finished || map.pendingTimeout === desk.mine || desk.pauseNext || map.teams[desk.mine].timeoutsRemaining <= 0) return false;
+  // Com o round em andamento, ou com o timeout deles já marcado, o seu entra na fila e vale no round seguinte.
+  if (map.draft || map.pendingTimeout) desk.pauseNext = true;
+  else return requestTimeout(map, map.teams[desk.mine].team.id);
+  return true;
 }
+
+/** O timeout do IGL agora: dá para pedir, já foi pedido ou acabou neste half (null fora do mapa ou no banco). */
+export function sceneTimeoutOf(campaign: CampaignMajorState): 'ready' | 'asked' | 'gone' | null {
+  const table = deskOf(campaign);
+  if (!table || !table.desk.meId || table.map.finished) return null;
+  const { desk, map } = table;
+  if (desk.pauseNext || map.pendingTimeout === desk.mine) return 'asked';
+  return map.teams[desk.mine].timeoutsRemaining > 0 ? 'ready' : 'gone';
+}
+
+/** Você passou a vez: o round segue como já ia seguir. */
+export function skipSceneClutch(campaign: CampaignMajorState): void {
+  const table = deskOf(campaign);
+  table?.desk.skip(table.map);
+}
+
+export interface SceneClutchPlay { choice: 0 | 1 | 2 }
 
 export interface SceneClutchOutcome {
   campaign: CampaignMajorState;
-  /** O round decisivo foi seu? O RNG do motor respondeu. */
+  /** O round foi do seu time? */
   won: boolean;
+  /** O tipo da jogada escolhida (em time, na leitura, no duelo, segura ou guardar). */
+  type: PlayType;
   profile: ClutchProfile;
-  edge: number;
-  coin: 'heads' | 'tails' | null;
-  /** Suas eliminações no round decisivo (do kill feed real, só as do SEU jogador). */
+  /** Suas eliminações no round, e quantas vieram depois da escolha. */
   kills: number;
-  /** A leitura foi certa, razoável ou errada; qual era a certa e por quê. */
+  killsAfter: number;
+  /** A escolha foi certa, razoável ou errada; qual era a certa e por quê. */
   quality: ReadQuality;
   best: 0 | 1 | 2;
   reason: string;
+  /** O rival acertou a resposta dele e cortou parte do seu ganho. */
+  answered: boolean;
+  /** Sem a sua escolha o round acabava do outro jeito. */
+  flipped: 'won' | 'lost' | null;
+  effect: PlayEffect | null;
   /** O que a escolha mandou você fazer, e o que de fato aconteceu com você no round. */
   intent: ClutchIntent;
   survived: boolean;
@@ -653,46 +622,41 @@ export interface SceneClutchOutcome {
   defused: boolean;
   /** Seu utilitário abriu a kill de um parceiro. */
   assisted: boolean;
+  /** Para a tela: por que a escolha foi boa ou ruim, e o que aconteceu no round. */
+  verdict: string;
+  happened: string[];
+  detail: RoundDetail | null;
 }
 
-/** O embalo da call no round seguinte: leitura certa ajuda, errada atrapalha. */
-export const CALL_CARRY_GOOD = 0.05;
-export const CALL_CARRY_BAD = 0.03;
-
-/** Sua call no round decisivo: arma o edge na probabilidade do round e ele roda no motor — RNG decide. */
+/** A sua escolha: o round continua dali (ou começa, quando ela é de antes do round) e fecha. */
 export function playClutchRound(campaign: CampaignMajorState, moment: SceneClutchMoment, play: SceneClutchPlay): SceneClutchOutcome {
-  const live = currentCampaignSeries(campaign);
-  if (!live?.current) return { campaign, won: false, profile: 'solid', edge: 0, coin: null, kills: 0, quality: 'ok', best: 0, reason: '', intent: 'hold', survived: true, planted: false, defused: false, assisted: false };
-  const userSide: TeamSide = live.config.teamA.id === campaign.userTeamId ? 'a' : 'b';
-  const resolve = resolveClutchEdge({ ...play, situation: moment.situation, seed: moment.drawSeed, round: roundContextOf(campaign, live) });
-  // Sem o id do seu jogador o motor não sabe quem obrigar: a call ainda inclina o round, só não vira roteiro.
-  const script = play.playerId ? { playerId: play.playerId, intent: resolve.intent, ...(resolve.kills ? { kills: resolve.kills } : {}) } : undefined;
-  armComebackLift(campaign);
-  armClutchCall(live.current.state, userSide, resolve.edge, { star: resolve.star, quality: resolve.quality, ...(script ? { script } : {}) });
-  const stepped = stepCampaignSeries(campaign);
-  const after = currentCampaignSeries(stepped) ?? live;
-  // A leitura certa embala o time no round seguinte; a errada abala (sem gastar call: só o round que vem). Vai marcado
-  // como followUp: não é call, então não dá o embalo do resto do mapa (rounds.ts) uma segunda vez.
-  const carry = resolve.quality === 'good' ? CALL_CARRY_GOOD : resolve.quality === 'bad' ? -CALL_CARRY_BAD : 0;
-  if (carry && after.current && after.current.index === moment.mapIndex && !after.current.state.finished && !after.current.state.pendingClutchCall) after.current.state.pendingClutchCall = { side: userSide, edge: carry, followUp: true };
-  const detail = after.current ? after.current.state.details.at(-1) : after.maps.at(-1)?.details?.at(-1) ?? null;
-  const kills = detail ? detail.kills.filter((kill) => kill.killerSide === userSide && (!play.playerId || kill.killerId === play.playerId)).length : 0;
-  const mine = (id: string | undefined) => Boolean(play.playerId && id === play.playerId);
+  const table = deskOf(campaign);
+  let stepped = campaign;
+  const played = table?.desk.play(table.map, play.choice, () => { stepped = stepCampaignSeries(campaign); }) ?? null;
+  const intent = moment.situation.alternatives[play.choice].intent;
+  if (!table || !played) return { campaign, won: false, type: 'safe', profile: 'solid', kills: 0, killsAfter: 0, quality: 'ok', best: 0, reason: '', answered: false, flipped: null, effect: null, intent, survived: true, planted: false, defused: false, assisted: false, verdict: '', happened: [], detail: null };
+  const { detail, verdict, effect, flipped, brokeRun } = played;
+  const mine = (id: string | undefined) => id !== undefined && id === table.desk.meId;
+  const kills = detail?.kills.filter((kill) => mine(kill.killerId)).length ?? 0;
+  const { desk, map } = table;
+  const { best } = verdict;
+  const hand = desk.myKit();
+  const sameHalf = !map.finished && !startsHalf(map.rounds.length);
+  const happened = detail ? whatHappened({
+    meId: desk.meId ?? '', mine: desk.mine, detail, seen: moment.kills.length, intent, effect, flipped, answered: verdict.answered, brokeRun,
+    inside: moment.cut !== null, wasAlive: moment.facts.alive,
+    next: sameHalf ? { money: Math.round(map.teams[desk.mine].money), gun: hand?.gun ? gunName(hand.model ?? hand.gun) : null } : null
+  }) : [];
   return {
     campaign: stepped,
-    won: detail ? detail.winner === userSide : false,
-    profile: resolve.profile,
-    edge: resolve.edge,
-    coin: resolve.coin,
-    kills,
-    quality: resolve.quality,
-    best: resolve.best,
-    reason: resolve.reason,
-    intent: detail?.call?.intent ?? resolve.intent,
-    survived: !detail || !detail.kills.some((kill) => mine(kill.victimId)),
+    won: detail?.winner === table.desk.mine,
+    type: verdict.type, profile: verdict.profile, quality: verdict.quality, best: verdict.best, reason: verdict.reason, answered: verdict.answered, flipped, effect, intent,
+    kills, killsAfter: kills - moment.kills.filter((kill) => mine(kill.killerId)).length,
+    survived: !detail?.kills.some((kill) => mine(kill.victimId)),
     planted: mine(detail?.bomb?.plantedById),
     defused: mine(detail?.bomb?.defusedById),
-    assisted: Boolean(detail?.kills.some((kill) => mine(kill.flashAssistId)))
+    assisted: Boolean(detail?.kills.some((kill) => mine(kill.flashAssistId))),
+    verdict: verdictLine(verdict.quality, moment.options[play.choice], { text: moment.situation.alternatives[best].text, view: moment.options[best] }), happened, detail
   };
 }
 
@@ -702,8 +666,8 @@ export interface SceneRunResult extends SceneStepResult {
 }
 
 /**
- * O fluxo do 13a0: o campeonato CORRE sozinho, round a round, e só PARA no round decisivo do mapa — a
- * situação da sua função chega com 3 alternativas e o RNG decide o round. Sem ctx (bots), roda até o fim.
+ * O fluxo do 13a0: o campeonato CORRE sozinho, round a round, e PARA no meio do round quando a escolha é sua. Sem ctx
+ * (simulação), roda até o fim.
  */
 export function runSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchContext, maxRounds = 4000): SceneRunResult {
   let current = campaign;
@@ -832,7 +796,7 @@ export function pickEventMvp<T extends { teamId: string; rating: number }>(ranke
 }
 
 const HIGHLIGHT_WEIGHT = (highlight: PlayHighlight) =>
-  highlight.kind === 'ace' ? 100 : highlight.kind === 'clutch' ? 40 + (highlight.against ?? 1) * 12 : highlight.kind === 'quad' ? 50 : 20;
+  highlight.kind === 'ace' ? 100 : highlight.kind === 'comeback' ? comebackWeight(highlight.from ?? '0-0') : highlight.kind === 'clutch' ? 40 + (highlight.against ?? 1) * 12 : highlight.kind === 'quad' ? 50 : 20;
 
 /** As suas melhores jogadas do evento: tipo, mapa, round e contra quem (ace primeiro, depois clutch difícil, quad). */
 function playHighlights(series: SeriesResult[], playerId: string, campaign: CampaignMajorState, myTeam: string): PlayHighlight[] {
@@ -840,6 +804,12 @@ function playHighlights(series: SeriesResult[], playerId: string, campaign: Camp
   for (const item of series) {
     const opponent = isUserTeam(campaign, item.teamA.id) ? item.teamB.name : isUserTeam(campaign, item.teamB.id) ? item.teamA.name : null;
     if (!opponent) continue;
+    const side: TeamSide = isUserTeam(campaign, item.teamA.id) ? 'a' : 'b';
+    for (const map of item.maps) {
+      const from = comebackOf(map.rounds, side);
+      if (!from || !map.details?.some((round) => round.kills.some((kill) => kill.killerId === playerId || kill.victimId === playerId))) continue;
+      list.push({ kind: 'comeback', kills: 0, from: from.join('-'), map: map.mapId ? MAP_NAMES[map.mapId] ?? map.mapId : `Mapa ${map.map}`, round: from[0] + from[1], opponent });
+    }
     for (const map of item.maps) for (const round of map.details ?? []) {
       const highlight = round.highlight;
       if (!highlight || highlight.playerId !== playerId) continue;
@@ -896,7 +866,7 @@ export function sceneEventResult(state: PlayerCareerState, eventIndex: number, c
   return { result: entry && entryKind(entry) === 'qualifier' ? asQualifierResult(state, entry, full) : full, stats, players };
 }
 
-/** Roda o resto do campeonato sem pausas (o time decide os rounds decisivos sozinho). */
+/** Roda o resto do campeonato sem pausas (os rounds seguem sem escolha sua). */
 export function finishSceneEvent(campaign: CampaignMajorState, maxSteps = 8000, calls?: HeadlessCalls): CampaignMajorState {
   let current = campaign;
   if (!calls || calls.policy === 'none') {
@@ -905,11 +875,12 @@ export function finishSceneEvent(campaign: CampaignMajorState, maxSteps = 8000, 
   }
   // Com política: o campeonato para nas suas calls e a política escolhe (medição/calibração, sem tela).
   const used: string[] = [];
+  const profile = calls.profile ?? plainProfile(calls.playerOverall, calls.matesOverall, calls.chemistry, calls.role === 'igl');
   for (let guard = 0; guard < maxSteps && !current.finished; guard += 1) {
-    const step = stepSceneEvent(current, { role: calls.role, seed: calls.seed, usedSituationIds: used });
+    const step = stepSceneEvent(current, { role: calls.role, seed: calls.seed, usedSituationIds: used, profile, autoTimeout: true });
     if (!step.clutch) { current = step.campaign; continue; }
     used.push(step.clutch.situation.id);
-    const outcome = playClutchRound(step.campaign, step.clutch, { ...headlessPlay(calls, step.campaign, step.clutch) });
+    const outcome = playClutchRound(step.campaign, step.clutch, { choice: headlessChoice(calls, step.clutch) });
     calls.onCall?.({ seriesId: step.clutch.series.config.id, won: outcome.won });
     current = outcome.campaign;
   }
@@ -925,35 +896,33 @@ export interface HeadlessCalls {
   playerOverall: number;
   matesOverall: number;
   chemistry: number | null;
+  /** Você no dia do jogo; sem ele, sai dos três números acima. */
+  profile?: CallProfile;
   /** Para 'style': o perfil que você sempre escolhe. */
   style?: ClutchSituation['alternatives'][number]['profile'];
   /** Medição: avisa cada call jogada (a série e se o round foi seu). */
   onCall?: (call: { seriesId: string; won: boolean }) => void;
 }
 
-function headlessPlay(calls: HeadlessCalls, campaign: CampaignMajorState, moment: SceneClutchMoment): SceneClutchPlay {
-  const opponent = moment.series.config.teamA.id === campaign.userTeamId ? moment.series.config.teamB : moment.series.config.teamA;
-  const base = { playerOverall: calls.playerOverall, matesOverall: calls.matesOverall, opponentOverall: Math.round(opponent.power), chemistry: calls.chemistry };
-  const read = readOf({ ...base, situation: moment.situation, seed: moment.drawSeed, round: roundContextOf(campaign, moment.series) });
-  const alternatives = moment.situation.alternatives;
-  let choice: 0 | 1 | 2 = 0;
-  if (calls.policy === 'best') choice = read.best;
-  else if (calls.policy === 'worst') choice = read.worst;
-  else if (calls.policy === 'style') choice = Math.max(0, alternatives.findIndex((alternative) => alternative.profile === (calls.style ?? 'solid'))) as 0 | 1 | 2;
-  else choice = Math.floor(createSeededRng(`${moment.drawSeed}:policy`)() * 3) as 0 | 1 | 2;
-  return { ...base, choice };
+function headlessChoice(calls: HeadlessCalls, moment: SceneClutchMoment): 0 | 1 | 2 {
+  const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => moment.options[right].fit - moment.options[left].fit);
+  if (calls.policy === 'best') return order[0];
+  if (calls.policy === 'worst') return order[2];
+  if (calls.policy === 'style') return Math.max(0, moment.situation.alternatives.findIndex((alternative) => alternative.profile === (calls.style ?? 'solid'))) as 0 | 1 | 2;
+  return Math.floor(createSeededRng(`${moment.drawSeed}:policy`)() * 3) as 0 | 1 | 2;
 }
 
 /** Simula um campeonato inteiro (ou o resto dele, a partir de um save) e devolve o fechamento. */
 export function simulateSceneEvent(state: PlayerCareerState, eventIndex: number, played?: Record<string, unknown>, fromStage: MajorStageKey | null = null, carry: StageCarry = { wins: 0, losses: 0 }, calls?: HeadlessCalls, arc: EventArc = eventArcOf(state, eventIndex)): SceneEventOutcome & { campaign: CampaignMajorState | null } {
   const entry = state.calendar?.[eventIndex];
+  const policy = calls && calls.policy !== 'none' && !calls.profile ? { ...calls, profile: callProfileOf(state, arc) } : calls;
   if (entry?.format === 'major') {
     const stage: MajorStageKey | null = fromStage ?? majorEntryStage(state, eventIndex);
     if (!stage) return { ...notQualified(state, eventIndex), campaign: null };
-    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, calls);
+    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, policy);
     return { ...sceneEventResult(state, eventIndex, campaign, stage, carry), campaign };
   }
-  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, calls);
+  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, policy);
   return { ...sceneEventResult(state, eventIndex, campaign), campaign };
 }
 

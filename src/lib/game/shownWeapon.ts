@@ -54,7 +54,17 @@ function optionsFor(weapon: Weapon, buy: BuyType, side: 'ct' | 't'): Options | n
   }
 }
 
+/** The exact gun behind the engine's weapon for someone who bought it: the player career decides it at the buy, so a gun
+ *  that is kept stays the same gun round after round. */
+export function gunBought(weapon: Weapon, buy: BuyType, side: 'ct' | 't', playerId: string, seed: string): ShownWeapon {
+  if (weapon === 'm4a1') return roll(`${seed}:${playerId}:m4`) < 0.03 ? 'aug' : roll(`${playerId}:m4`) < 0.4 ? 'm4a4' : 'm4a1';
+  if (weapon === 'usp') return roll(`${playerId}:pistol`) < 0.1 ? 'p2000' : 'usp';
+  const options = optionsFor(weapon, buy, side);
+  return options ? choose(options, roll(`${seed}:${playerId}:${weapon}`)) : weapon;
+}
+
 export function shownWeapon(kill: RoundKill, round: ShownRound): ShownWeapon {
+  if (kill.gun) return kill.gun as ShownWeapon;
   const team: TeamSide = kill.killerSide;
   const side = team === 'a' ? round.sideA : round.sideA === 'ct' ? 't' : 'ct';
   // A player keeps the same M4 and the same starting pistol for life.

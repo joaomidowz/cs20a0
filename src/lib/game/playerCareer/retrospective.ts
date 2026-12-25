@@ -1,6 +1,7 @@
 // src/lib/game/playerCareer/retrospective.ts
 // A retrospectiva da carreira (ao pendurar o mouse): as eras em cada time, os números de tudo, a melhor temporada,
 // os Majors, as melhores jogadas e a curva de overall. Puro: lê o histórico salvo e devolve o que a tela anima.
+import { comebackWeight } from './broadcast';
 import type { EventTier } from './calendar';
 import { isYourEvp, type PlayerCareerState, type PlayHighlight, type TournamentResult } from './engine';
 import { legacyEventTier, seasonLevelOf } from './tiers';
@@ -52,7 +53,7 @@ export interface Retrospective {
 }
 
 const isTitle = (result: TournamentResult) => result.placement === 'Campeão';
-const playWeight = (play: PlayHighlight) => (play.kind === 'ace' ? 100 : play.kind === 'clutch' ? 40 + (play.against ?? 1) * 12 : play.kind === 'quad' ? 50 : 30);
+const playWeight = (play: PlayHighlight) => (play.kind === 'ace' ? 100 : play.kind === 'comeback' ? comebackWeight(play.from ?? '0-0') : play.kind === 'clutch' ? 40 + (play.against ?? 1) * 12 : play.kind === 'quad' ? 50 : 30);
 
 /** Nível de uma era: o nível em que a maioria das temporadas dela foi jogada; empate fica com o mais recente. */
 export function eraLevel(levels: number[]): number {
