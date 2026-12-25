@@ -38,7 +38,7 @@
 {#if open}
   <article class="open">
     <button type="button" class="cx-link" on:click={() => show(null)}>Voltar para as notícias</button>
-    <div class="top"><NewsFace item={open} big /><div><small>{open.when}</small><h3>{open.title}</h3></div></div>
+    <div class="top"><NewsFace item={open} big /><div><small>{open.when}</small>{#if open.tag}<i class="nw-tag {open.tag.tone}">{open.tag.text}</i>{/if}<h3>{open.title}</h3></div></div>
     <p>{open.text}</p>
     {#if open.score}<strong class="score">{open.score.replace('-', ' a ')}</strong>{/if}
     <dl>{#each open.numbers as [label, value] (label)}<div><dt>{label}</dt><dd>{value}</dd></div>{/each}</dl>
@@ -53,11 +53,11 @@
   {#if cover}
     <button type="button" class="cover" on:click={() => cover && show(cover.key)}>
       <NewsFace item={cover} big />
-      <span><small>{cover.when}</small><b>{cover.title}</b><span>{cover.text}</span></span>
+      <span><small>{cover.when}</small>{#if cover.tag}<i class="nw-tag {cover.tag.tone}">{cover.tag.text}</i>{/if}<b>{cover.title}</b><span>{cover.text}</span></span>
     </button>
     <ul>
       {#each rest as item (item.key)}
-        <li><button type="button" on:click={() => show(item.key)}><NewsFace {item} /><span><b>{item.title}</b><span>{item.text}</span></span><small>{item.when}</small></button></li>
+        <li><button type="button" on:click={() => show(item.key)}><NewsFace {item} /><span>{#if item.tag}<i class="nw-tag {item.tag.tone}">{item.tag.text}</i>{/if}<b>{item.title}</b><span>{item.text}</span></span><small>{item.when}</small></button></li>
       {/each}
     </ul>
   {:else}
@@ -81,7 +81,8 @@
   li span span { color: var(--muted); font: 500 13px/1.45 var(--body); overflow-wrap: anywhere; }
   .open { display: grid; justify-items: start; gap: 14px; min-width: 0; }
   .top { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px; }
-  h3 { margin: 4px 0 0; font: 900 clamp(24px, 6vw, 38px)/1.02 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .top > div { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+  h3 { margin: 0; font: 900 clamp(24px, 6vw, 38px)/1.02 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .open > p { max-width: 62ch; margin: 0; font: 500 16px/1.55 var(--body); }
   .score { font: 900 46px/1 var(--display); font-variant-numeric: tabular-nums; }
   dl { display: grid; width: 100%; margin: 0; }

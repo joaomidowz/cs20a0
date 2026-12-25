@@ -75,7 +75,7 @@
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
-  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
+  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
@@ -100,11 +100,12 @@
   import { majorStickers, medalCount, savePick, settlePicks } from '$lib/game/playerCareer/pickem';
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
-  import { circuitReady } from '$lib/game/playerCareer/circuit';
   import { entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
   import { freezeRanking, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking } from '$lib/game/playerCareer/playerRanking';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
+  import { advanceDiary, worldReady } from '$lib/game/playerCareer/living';
+  import { teamStatusOf } from '$lib/game/playerCareer/livingNews';
   import { cardInfoFor, scoutPlayers, type ScoutHit } from '$lib/game/playerCareer/scout';
   import { MONTH_LABEL, TIER_LABEL, type EventTier } from '$lib/game/playerCareer/calendar';
   import { CROWD_LABEL, crowdOf } from '$lib/game/playerCareer/crowd';
@@ -317,6 +318,8 @@
   // deles (antes de qualquer leitura de elenco).
   $: if (career) registerCareerWorld(career);
   $: if (career) persist(career);
+  // O diário do mundo fecha os meses que o circuito terminou de jogar (living.ts); o próximo mês já joga com ele.
+  $: if (career && !live && $circuitProgress.tick >= 0) { const next = advanceDiary(career); if (next !== career) career = next; }
   // O circuito do mundo joga em segundo plano o que já aconteceu até o mês do seu próximo campeonato.
   $: if (career) scheduleCircuit(career);
 
@@ -510,11 +513,11 @@
   /** O que espera o circuito do mundo fechar os campeonatos de antes do mês (a chave sai do ranking do mês anterior). */
   let waitingCircuit: (() => void) | null = null;
   function circuitGate(retry: () => void): boolean {
-    if (!career || circuitReady(career)) return true;
+    if (!career || worldReady(career)) return true;
     waitingCircuit = retry;
     return false;
   }
-  $: if (waitingCircuit && career && $circuitProgress.tick >= 0 && circuitReady(career)) {
+  $: if (waitingCircuit && career && $circuitProgress.tick >= 0 && worldReady(career)) {
     const retry = waitingCircuit;
     waitingCircuit = null;
     retry();
@@ -528,21 +531,21 @@
     if (next) stageBanner = `Convidado pelo ranking: vaga direta no ${qualifierTargetName(state, next)}.`;
     career = resolved;
   }
-  $: if (career && !live && $circuitProgress.tick >= 0 && circuitReady(career)) autoInvite(career);
+  $: if (career && !live && $circuitProgress.tick >= 0 && worldReady(career)) autoInvite(career);
   $: qualifierCount = career?.calendar?.filter((entry) => entryKind(entry) === 'qualifier').length ?? 0;
 
   /** Fecha a temporada quando o circuito do mundo terminou o ano: o ranking final entra no acesso do seu time. */
   let seasonClosing = false;
   function closeSeason(state: PlayerCareerState) {
     career = state;
-    seasonClosing = !circuitReady(state);
+    seasonClosing = !worldReady(state);
     // O Top 20 HLTV do ano é o mesmo ranking de jogadores da tela Mundo, fechado: a posição não pula no prêmio.
     // O diário do mundo anota o ano antes de fechar: depois da virada o cache já pode não ter mais estes campeonatos.
     if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state));
   }
   // O palpite do Major é conferido assim que o Major termina no mundo.
   $: if (career && !live && $circuitProgress.tick >= 0) { const settled = settlePicks(career); if (settled !== career) career = settled; }
-  $: if (seasonClosing && career && $circuitProgress.tick >= 0 && circuitReady(career)) closeSeason(career);
+  $: if (seasonClosing && career && $circuitProgress.tick >= 0 && worldReady(career)) closeSeason(career);
 
   /** Antes de cada campeonato pode rolar um acontecimento; ele espera a sua escolha e o campeonato segue depois. */
   function begin(index: number, mode: 'pace' | 'live' | 'sim') {
@@ -1403,8 +1406,9 @@
   $: viewingOwn = Boolean(career && opponentOrgId === career.orgId);
   // O seu time: você e os 4 parceiros (com sinergia); adversário: o elenco da temporada no mundo da carreira.
   $: opponentRoster = career && opponentOrg
-    ? viewingOwn ? userEnginePlayers(career) : sceneOrgEnginePlayers(orgIn(career.seed, career.seasonNumber, opponentOrg.id) ?? opponentOrg, `${career.seed}:season:${career.seasonNumber}`)
+    ? viewingOwn ? userEnginePlayers(career) : sceneOrgEnginePlayers(rivalOrgOf(career, opponentOrg, currentEntry?.index ?? -1), `${career.seed}:season:${career.seasonNumber}`)
     : [];
+  $: oppStatus = career && opponentOrg ? teamStatusOf(career, opponentOrg.id) : [];
   $: oppRecord = career && opponentOrg && !viewingOwn ? headToHead(career).find((head) => head.team === opponentOrg?.name) ?? null : null;
   $: oppFormer = Boolean(career && opponentOrg && !viewingOwn && formerTeams(career).has(opponentOrg.name));
   $: oppRank = career && opponentOrg ? teamRankOf(career, opponentOrg.id) : null;
@@ -2936,6 +2940,9 @@
             <CareerCard {player} me={player.id === `${career.seed}:me`} roleLabel={ROLE_SHORT[player.role as PlayerRole] ?? ''} profile={oppCardInfo?.(player) ?? null} honors={honorsFor(honorIndex, player.nickname)} caption={oppCardInfo ? '' : player.id === `${career.seed}:me` ? `Você · ${opponentOrg.name}` : opponentOrg.name} />
           {/each}
         </div>
+        {#if oppStatus.length}
+          <ul class="opp-status" aria-label="Como o time está agora">{#each oppStatus as line (line.nick)}<li class:risk={line.tone === 'risk'}><b>{line.nick}</b> {line.text}</li>{/each}</ul>
+        {/if}
         <section class="opp-bench" aria-labelledby="opp-bench-title">
           <h3 class="opp-bench-title" id="opp-bench-title">Banco</h3>
           {#if oppBench.length}
@@ -3962,6 +3969,9 @@
   .scout-hit.status-livre { border-left-color: var(--muted); }
   .scout-recruit { justify-self: start; }
   .scout-recruit-note { margin: 0; color: var(--muted); font-size: .74rem; }
+  .opp-status { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--muted); font: 500 14px/1.45 var(--body); }
+  .opp-status b { color: var(--accent); }
+  .opp-status .risk b { color: var(--accent-2); }
   .opp-bench { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
   .opp-bench-title { margin: 0; color: var(--muted); font-size: .66rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
   .opp-bench ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

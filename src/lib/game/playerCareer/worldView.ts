@@ -300,7 +300,7 @@ function overallsIn(seed: string, season: number): Map<string, number> {
   return overalls;
 }
 
-export type WorldMoveKind = 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
+export type WorldMoveKind = 'julho' | 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
 export interface WorldMoveLine {
   key: string;
   nick: string;
@@ -318,7 +318,7 @@ export interface WorldMoveLine {
 }
 export interface WorldMoveGroup { kind: WorldMoveKind; label: string; lines: WorldMoveLine[] }
 
-const MOVE_LABEL: Record<WorldMoveKind, string> = { vaga: 'Sua vaga', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
+const MOVE_LABEL: Record<WorldMoveKind, string> = { vaga: 'Sua vaga', julho: 'Janela de julho', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
 const UNRANKED = 999;
 /** Overall de craque: a mudança dele é notícia em qualquer tier. */
 export const STAR_OVERALL = 88;
@@ -347,7 +347,11 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
       key: `vaga:${move.nick}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
       detail: `${move.fromName} → ${move.toName}`, note: `Abriu a vaga para você. Troca com ${move.standIn}.`, rank: best(move.fromId, move.toId)
     }))],
-    ['troca', history.transfers.map((move) => ({
+    ['julho', history.transfers.filter((move) => move.month !== undefined).map((move) => ({
+      key: `julho:${move.nick}:${move.fromId}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
+      detail: `${move.fromName} → ${move.toName}`, note: `Troca com ${move.swappedNick}.`, rank: best(move.fromId, move.toId)
+    }))],
+    ['troca', history.transfers.filter((move) => move.month === undefined).map((move) => ({
       key: `troca:${move.nick}:${move.fromId}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
       detail: `${move.fromName} → ${move.toName}`, note: `Troca com ${move.swappedNick}.`, rank: best(move.fromId, move.toId),
       ...news(move.nick, `${move.nick} troca ${move.fromName} por ${move.toName}`, move.fromId, move.toId)

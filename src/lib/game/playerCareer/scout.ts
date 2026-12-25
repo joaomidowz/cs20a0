@@ -234,11 +234,12 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
     for (let season = 2; season <= state.seasonNumber; season += 1) {
       for (const change of coachWorld(state.seed, season).changes) {
         if (change.in.toLowerCase() === key) lines.push({ year: yearOfSeason(season), text: `Assumiu como coach da ${change.orgName}${change.formerPlayer ? ', logo depois de parar de jogar' : ''}.` });
-        if (change.out.toLowerCase() === key) lines.push({ year: yearOfSeason(season), text: `Parou de treinar aos ${change.outAge} anos, na ${change.orgName}.` });
+        if (change.out.toLowerCase() === key) lines.push({ year: yearOfSeason(season), text: change.month ? `Demitido da ${change.orgName}.` : `Parou de treinar aos ${change.outAge} anos, na ${change.orgName}.` });
       }
     }
     return lines.sort((a, b) => b.year - a.year);
   };
+  const coaching = new Set([...coachWorld(state.seed, state.seasonNumber).coaches.values()].map((coach) => coach.name.toLowerCase()));
   for (const [orgId, coach] of coachWorld(state.seed, state.seasonNumber).coaches) {
     if (!norm(coach.name).includes(q)) continue;
     const org = sceneOrgById.get(orgId);
@@ -250,9 +251,10 @@ export function scoutPlayers(state: PlayerCareerState, query: string, limit = 8)
   for (let season = state.seasonNumber; season >= 2; season -= 1) {
     for (const change of coachWorld(state.seed, season).changes) {
       if (!norm(change.out).includes(q)) continue;
+      if (coaching.has(change.out.toLowerCase())) continue;
       push({
         nick: change.out, orgId: null, orgName: change.orgName, level: null, role: null, age: change.outAge + (state.seasonNumber - season), overall: null,
-        flag: null, spoken: '', status: 'aposentado', note: `Coach aposentado desde ${yearOfSeason(season)} (último time: ${change.orgName}).`, history: coachLines(change.out)
+        flag: null, spoken: '', status: change.month ? 'livre' : 'aposentado', note: change.month ? `Coach sem time desde ${yearOfSeason(season)} (último time: ${change.orgName}).` : `Coach aposentado desde ${yearOfSeason(season)} (último time: ${change.orgName}).`, history: coachLines(change.out)
       });
     }
   }

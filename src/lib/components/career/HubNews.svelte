@@ -53,10 +53,10 @@
     </div>
   {/if}
   {#if cover}
-    <button type="button" class="cover" on:click={() => cover && onNews(cover.key)}><NewsFace item={cover} big /><span><small>{cover.when}</small><b>{cover.title}</b><span>{cover.text}</span></span></button>
+    <button type="button" class="cover" on:click={() => cover && onNews(cover.key)}><NewsFace item={cover} big /><span><small>{cover.when}</small>{#if cover.tag}<i class="nw-tag {cover.tag.tone}">{cover.tag.text}</i>{/if}<b>{cover.title}</b><span>{cover.text}</span></span></button>
     <ul class="news">
       {#each news as item (item.key)}
-        <li><button type="button" on:click={() => onNews(item.key)}><NewsFace {item} /><span><b>{item.title}</b><span>{item.text}</span></span></button></li>
+        <li><button type="button" on:click={() => onNews(item.key)}><NewsFace {item} /><span>{#if item.tag}<i class="nw-tag {item.tag.tone}">{item.tag.text}</i>{/if}<b>{item.title}</b><span>{item.text}</span></span></button></li>
       {/each}
     </ul>
   {/if}

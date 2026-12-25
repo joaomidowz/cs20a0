@@ -45,3 +45,9 @@
   .cx-cta, .cx-btn { transition: none; }
   .cx-cta:active:not(:disabled), .cx-btn:active:not(:disabled) { transform: none; }
 }
+
+/* O selo da notícia: boato, confirmado ou o que não se confirmou. */
+.nw-tag { justify-self: start; padding: 3px 7px; border: 1px solid currentColor; font: 800 11px/1.2 var(--body); letter-spacing: .04em; text-transform: uppercase; }
+.nw-tag.risk { color: var(--accent-2); }
+.nw-tag.good { color: var(--accent); }
+.nw-tag.muted { color: var(--muted); }

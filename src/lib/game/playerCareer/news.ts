@@ -13,6 +13,7 @@ import { sceneOrgById } from './data';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
+import { dynastyNews, livingNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
@@ -22,7 +23,7 @@ import { worldMovesView } from './worldView';
 import { yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
-export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista' | 'palpite';
+export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista' | 'palpite' | 'mundo';
 export interface NewsItem {
   key: string;
   kind: NewsKind;
@@ -40,6 +41,8 @@ export interface NewsItem {
   /** De quem é a foto, quando a notícia é de um jogador. */
   nick?: string;
   you?: boolean;
+  /** O selo: boato (laranja), confirmado (verde) ou o que não se confirmou. */
+  tag?: { text: string; tone: 'risk' | 'good' | 'muted' };
   /** O placar grande da notícia aberta. */
   score?: string;
   /** Os números da notícia aberta. */
@@ -193,6 +196,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
   }
 
   for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
+  for (const item of [...livingNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
@@ -211,7 +215,7 @@ export function careerNews(state: PlayerCareerState, keep: string | null = null)
 /** As notícias de uma temporada inteira, para o "Como foi" do ano (yearReview.ts). */
 export const newsOfYear = (state: PlayerCareerState, season: number): NewsItem[] => allNews(state, circuitClock(state)).filter((item) => item.season === season);
 
-type Draft = Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName'> & { teams?: string[] };
+export type Draft = Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName'> & { teams?: string[] };
 type Dated = Draft & { at: CircuitClock };
 
 /** Troca no topo do ranking de times (mês a mês) e do de jogadores (a cada bloco de campeonatos fechado). */
@@ -357,7 +361,9 @@ function previewNews(state: PlayerCareerState, clock: CircuitClock, events: News
 
 /** O mercado da virada: as manchetes que a tela Mundo já separa (worldView.ts), com as despedidas. */
 function marketNews(state: PlayerCareerState): Draft[] {
-  const seen = new Set<string>();
+  // A troca que era boato e a de julho têm a notícia delas (livingNews.ts).
+  const told = (state.diary?.log ?? []).filter((entry) => entry.s === state.seasonNumber && ((entry.k === 'fim' && entry.b === 'troca' && entry.y === 1) || entry.k === 'troca'));
+  const seen = new Set<string>(told.flatMap((entry) => [entry.n!, ...(entry.w ? [entry.w] : [])]));
   return worldMovesView(state).flatMap((group) => group.lines.map((line) => ({ line, goodbye: group.kind === 'aposentadoria' })))
     .filter(({ line }) => line.headline && !seen.has(line.nick) && Boolean(seen.add(line.nick)))
     .sort((a, b) => (b.line.weight ?? 0) - (a.line.weight ?? 0))
