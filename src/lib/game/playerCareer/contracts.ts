@@ -23,7 +23,11 @@ export interface CareerContract {
   buyoutUsd: number;
   /** Contratado para aprender com um veterano. */
   project?: CareerProject;
+  /** A organização acabou no meio desta temporada e você ficou com o elenco: ela só deve estes meses do ano. */
+  owed?: { season: number; months: number };
 }
+/** O que o clube paga no fim da temporada. */
+export const yearSalary = (contract: CareerContract, season: number): number => contract.salaryUsd * (contract.owed?.season === season ? contract.owed.months : 12);
 
 /** O projeto que vale agora: neste time e nesta temporada. */
 export const projectOf = (state: { contract?: CareerContract | null; orgId: string; seasonNumber: number }): CareerProject | null => {

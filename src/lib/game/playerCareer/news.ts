@@ -13,12 +13,13 @@ import { sceneOrgById } from './data';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
-import { dynastyNews, livingNews, whereNews } from './livingNews';
+import { dynastyNews, livingNews, tierNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { moveReasons, moveStory } from './moveStory';
 import { rankOrderAt } from './ranking';
+import { teamNameOf } from './startScene';
 import { LEADERS } from './worldNumbers';
 import { worldMovesView } from './worldView';
 import { seatMovesOf, yearOfSeason } from './world';
@@ -108,13 +109,16 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
   const seasons = [clock.season - 1, clock.season].filter((season) => season >= from);
   const events = seasons.flatMap((season) => eventsOf(state, season));
   const items: NewsItem[] = [];
-  const nameOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? orgOf(orgId).name;
+  // O time pode ter mudado de nome nesta carreira: cada notícia usa o do mês dela.
+  let when = clock;
+  const nameAt = (orgId: string, at: CircuitClock) => teamNameOf(orgId, { seed: state.seed, ...at }) ?? orgOf(orgId).name;
+  const nameOf = (orgId: string) => nameAt(orgId, when);
   const mineAt = (at: CircuitClock) => userOrgAt(state, at.season, at.month);
   const add = (at: CircuitClock, item: Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName' | 'filters'> & { filters: NewsFilter[]; teams?: string[] }) => {
     const { teams = item.orgId ? [item.orgId] : [], ...rest } = item;
     const mine = item.you || teams.includes(mineAt(at));
     items.push({
-      ...rest, season: at.season, month: at.month, when: whenOf(at), orgName: item.orgId ? nameOf(item.orgId) : '',
+      ...rest, season: at.season, month: at.month, when: whenOf(at), orgName: item.orgId ? nameAt(item.orgId, at) : '',
       filters: mine ? ['time', ...item.filters] : item.filters, weight: item.weight + (mine ? 25 : 0)
     });
   };
@@ -124,6 +128,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
   const knocked = new Map<string, number>();
   for (const event of events) {
     const at = { season: event.season, month: event.month };
+    when = at;
     const rank = (orgId: string) => event.ranks.get(orgId) ?? 999;
     const ranked = (orgId: string) => `${nameOf(orgId)} (${rank(orgId)}º)`;
     const base: Array<[string, string]> = [['Campeonato', event.name]];
@@ -198,8 +203,9 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
     }
   }
 
+  when = clock;
   for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
-  for (const item of [...livingNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
+  for (const item of [...livingNews(state, seasons, nameOf), ...tierNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state, every, keep, nameOf)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 

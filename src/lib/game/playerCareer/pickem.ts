@@ -3,6 +3,7 @@
 // semifinalistas e o campeão. O autógrafo é a lembrança de cada Major que você jogou, e sai do histórico, sem save.
 import { circuitClock, worldEventByKey, worldEventsOf, worldResultsUntil, type WorldEvent } from './circuit';
 import { sceneOrgById } from './data';
+import { teamNameOf } from './startScene';
 import type { PlayerCareerState } from './engine';
 import { playedEvents } from './milestones';
 import { teamRanking } from './ranking';
@@ -41,7 +42,7 @@ export function pickBoard(state: PlayerCareerState): PickBoard | null {
   const teams = teamRanking(state, circuitClock(state)).slice(0, event.invites).map((team, index) => ({ orgId: team.orgId, name: team.name, rank: index + 1, mine: team.orgId === mine }));
   const pick = state.pickem?.find((item) => item.key === event.key) ?? null;
   // Quem você escolheu e saiu dos convidados continua no quadro, para dar para trocar.
-  for (const orgId of pick?.semis ?? []) if (!teams.some((team) => team.orgId === orgId)) teams.push({ orgId, name: sceneOrgById.get(orgId)?.name ?? orgId, rank: 0, mine: orgId === mine });
+  for (const orgId of pick?.semis ?? []) if (!teams.some((team) => team.orgId === orgId)) teams.push({ orgId, name: teamNameOf(orgId) ?? orgId, rank: 0, mine: orgId === mine });
   return { key: event.key, event: event.name, year: yearOfSeason(event.season), month: event.month, teams, pick };
 }
 
@@ -86,6 +87,6 @@ export interface MajorSticker { key: string; event: string; year: number; orgId:
 export function majorStickers(state: PlayerCareerState): MajorSticker[] {
   return playedEvents(state).filter(({ result }) => result.tier === 'Major' && result.placement !== 'Não classificado').map(({ season, orgId, result }) => {
     const team = result.orgId ?? orgId;
-    return { key: `${season}:${result.name}`, event: result.name.replace(/ \d{4}$/, ''), year: yearOfSeason(season), orgId: team, team: sceneOrgById.get(team)?.name ?? '', placement: result.placement, champion: result.placement === 'Campeão' };
+    return { key: `${season}:${result.name}`, event: result.name.replace(/ \d{4}$/, ''), year: yearOfSeason(season), orgId: team, team: teamNameOf(team, { seed: state.seed, season, month: result.month ?? 12 }) ?? '', placement: result.placement, champion: result.placement === 'Campeão' };
   }).reverse();
 }

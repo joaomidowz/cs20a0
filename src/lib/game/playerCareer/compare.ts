@@ -1,7 +1,7 @@
 // src/lib/game/playerCareer/compare.ts
 // Dois jogadores lado a lado e a evolução do seu rating por mês e por temporada. Só leitura: mundo até o relógio e save.
 import { MONTH_LABEL } from './calendar';
-import { sceneOrgById } from './data';
+import { teamNameOf } from './startScene';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { playedEvents } from './milestones';
 import { SHEET_NOTES, sheetField } from './playerSheet';
@@ -36,7 +36,7 @@ export function comparePlayers(state: PlayerCareerState, left: string | null, ri
     const values: [string, string] = [format(x), format(y)];
     return { label, ...(about ? { about } : {}), values, best: values[0] === values[1] ? null : x > y ? 0 : 1 };
   };
-  const side = (player: PlayerTotals): CompareSide => ({ nick: player.nick, orgId: player.orgId, orgName: sceneOrgById.get(player.orgId)?.name ?? '', you: player.nick.toLowerCase() === state.nick.toLowerCase() });
+  const side = (player: PlayerTotals): CompareSide => ({ nick: player.nick, orgId: player.orgId, orgName: teamNameOf(player.orgId) ?? '', you: player.nick.toLowerCase() === state.nick.toLowerCase() });
   const score = sheetField(state)!.score;
   const [noteA, noteB] = [score(a.s), score(b.s)];
   return {

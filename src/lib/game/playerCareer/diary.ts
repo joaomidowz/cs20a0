@@ -4,14 +4,18 @@
 // a anotação. Aqui ficam o formato e a leitura; quem sorteia é living.ts.
 import { memberCatalogOverall, memberNick, type SceneOrg, type SceneRosterMember } from './data';
 import { createSeededRng } from '../simulation';
-import { benchIn, freeAgentsIn, registerMidYear, type MidMove } from './world';
+import { openShirts } from './shirts';
+import { benchIn, freeAgentsIn, registerMidYear, registerShirts, type MidMove } from './world';
 
 /** Fica fora (outro joga no lugar): lesao, banco, pausa, visto. Mexe no rendimento: alta, baixa, funcao, deslumbre, briga,
  *  atraso, polemica. `volta`: saiu da fase ruim antes da hora. `risco`, `alivio` e `coach`: o cargo em risco, salvo e perdido. `boato` e `fim`: o boato e o
- *  desfecho dele. `troca` e `retorno`: a janela de julho. */
+ *  desfecho dele. `troca` e `retorno`: a janela de julho. As organizações (orgLife.ts): `crise` e `firme`, o futuro do time em
+ *  dúvida e o alívio; `acaba`, a organização sai e os cinco seguem com nome provisório; `compra`, outra fica com eles; `desfaz`,
+ *  ninguém comprou e cada um vai para o mercado; `posto`, a posição no fim do ano (só memória, não vira notícia). */
 export type DiaryKind =
   | 'lesao' | 'banco' | 'pausa' | 'visto' | 'alta' | 'baixa' | 'funcao' | 'deslumbre' | 'briga' | 'atraso' | 'polemica' | 'volta'
-  | 'risco' | 'alivio' | 'coach' | 'boato' | 'fim' | 'troca' | 'retorno';
+  | 'risco' | 'alivio' | 'coach' | 'boato' | 'fim' | 'troca' | 'retorno'
+  | 'crise' | 'firme' | 'acaba' | 'compra' | 'desfaz' | 'posto';
 /** De que é o boato: uma troca, o cargo do coach, alguém indo para o banco, ou você. */
 export type RumourKind = 'troca' | 'coach' | 'banco' | 'voce';
 
@@ -25,9 +29,9 @@ export interface DiaryEntry {
   o?: string;
   /** De quem é: o nick do jogador ou o nome do coach. */
   n?: string;
-  /** Quem entra: quem cobre a vaga, o coach novo ou quem veio na troca. */
+  /** Quem entra: quem cobre a vaga, o coach novo, quem veio na troca ou o nome novo do time. */
   w?: string;
-  /** O time de destino. */
+  /** O time de destino. Na `compra`, o id de catálogo de quem é o escudo (sem ele, o escudo é gerado). */
   t?: string;
   /** Último mês em que vale (diaryAt). */
   u?: number;
@@ -39,13 +43,18 @@ export interface DiaryEntry {
   y?: 0 | 1;
   /** Coach novo: a idade, e se é ex-jogador ('ex'), estava sem time ('livre') ou é nome novo ('novo'). No desfecho do boato de banco, 'saiu': mudou de time antes. */
   a?: number;
-  f?: 'ex' | 'livre' | 'novo' | 'saiu';
+  /** Nas organizações: 'base' (acabou junto com o time principal), 'elenco' (um time que já existia comprou os cinco), 'vendeu'
+   *  (a vaga que esse time deixou) e 'volta' (uma que tinha acabado nesta carreira). */
+  f?: 'ex' | 'livre' | 'novo' | 'saiu' | 'base' | 'elenco' | 'vendeu' | 'volta';
 }
 export interface WorldDiary {
   /** Até que mês o mundo já foi anotado (diaryAt). */
   upTo: number;
   log: DiaryEntry[];
 }
+
+/** O nome de cada mês no meio de uma frase. */
+export const MONTH_WORDS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** Um mês da carreira num número só: a ordem dos meses é a ordem dos números. */
 export const diaryAt = (season: number, month: number): number => season * 12 + month;
@@ -68,12 +77,16 @@ const isWish = (entry: DiaryEntry) => entry.k === 'boato' && entry.b === 'troca'
 
 /** Registra o diário do save: as trocas de julho e os boatos certos mudam os elencos do mundo. Repetir é de graça. */
 export function registerDiary(seed: string, log: DiaryEntry[] = NONE): void {
+  openShirts(seed);
   if (diaryOf(seed) === log) return;
   if (log.length) diaries.set(seed, log);
   else diaries.delete(seed);
   registerMidYear(seed,
     log.filter((entry) => entry.k === 'troca' || entry.k === 'retorno').map(midMoveOf),
     log.filter(isWish).map((entry) => ({ ...midMoveOf(entry), season: entry.s + 1 })));
+  registerShirts(seed,
+    log.filter((entry) => entry.k === 'acaba' || entry.k === 'compra' || entry.k === 'desfaz').map((entry) => ({ orgId: entry.o!, at: entryAt(entry), name: entry.w!, ...(entry.t ? { logo: entry.t } : {}) })),
+    log.filter((entry) => entry.k === 'desfaz').map((entry) => ({ season: entry.s + 1, orgId: entry.o! })));
 }
 
 /** O que vale num mês: por jogador (nick em minúsculas) e por time. */

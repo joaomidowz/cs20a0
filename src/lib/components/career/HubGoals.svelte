@@ -13,6 +13,8 @@
   export let tight = false;
   /** Celular: as duas lado a lado; tocar abre os detalhes. */
   export let phone = false;
+  /** A organização em risco ou já acabada (engine.ts, crisisLine). */
+  export let crisis: { short: string; text: string } | null = null;
   export let onPick: (goal: PersonalGoal) => void;
   export let onOpen: () => void;
 
@@ -33,7 +35,7 @@
 {#if phone && (goal || progress || options.length)}
   <section class="pair cx-panel" class:solo={!goal || !(progress || options.length)} aria-label="Suas metas" data-tour="metas">
     {#if goal}
-      <button type="button" on:click={onOpen}><span>Meta do clube: rating {target}</span><b class={tone}>{warning ? `Prazo: ${warning.left} ${warning.left > 1 ? 'campeonatos' : 'campeonato'}` : average !== null ? `Você tem ${average.toFixed(2)}` : 'Ainda sem jogo'}</b></button>
+      <button type="button" on:click={onOpen}><span>Meta do clube: rating {target}</span><b class={crisis ? 'cx-bad' : tone}>{crisis ? crisis.short : warning ? `Prazo: ${warning.left} ${warning.left > 1 ? 'campeonatos' : 'campeonato'}` : average !== null ? `Você tem ${average.toFixed(2)}` : 'Ainda sem jogo'}</b></button>
     {/if}
     {#if progress}
       <button type="button" on:click={onOpen}><span>Sua: {progress.goal.text.charAt(0).toLowerCase()}{progress.goal.text.slice(1)}</span><b class:cx-good={progress.tone === 'good'}>{progress.line}</b></button>
@@ -47,7 +49,7 @@
     {#if goal}
       <div class="row">
         <p class="what"><b>Clube: rating {target}</b>{#if average !== null}<span class="now {tone}">{average.toFixed(2)}</span>{/if}</p>
-        {#if !tight && !options.length || warning}<p class={warning || goal.status === 'risco' ? 'cx-bad' : ''}>{line}</p>{/if}
+        {#if crisis}<p class="cx-bad">{tight ? crisis.short : crisis.text}</p>{:else if !tight && !options.length || warning}<p class={warning || goal.status === 'risco' ? 'cx-bad' : ''}>{line}</p>{/if}
       </div>
     {/if}
     {#if progress}

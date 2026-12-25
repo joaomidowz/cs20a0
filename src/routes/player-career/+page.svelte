@@ -71,7 +71,7 @@
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
-    ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
+    ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
@@ -101,9 +101,10 @@
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
-  import { freezeRanking, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
+  import { freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking } from '$lib/game/playerCareer/playerRanking';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
+  import { circuitClock } from '$lib/game/playerCareer/circuit';
   import { advanceDiary, worldReady } from '$lib/game/playerCareer/living';
   import { teamStatusOf } from '$lib/game/playerCareer/livingNews';
   import { cardInfoFor, scoutPlayers, type ScoutHit } from '$lib/game/playerCareer/scout';
@@ -541,7 +542,7 @@
     seasonClosing = !worldReady(state);
     // O Top 20 HLTV do ano é o mesmo ranking de jogadores da tela Mundo, fechado: a posição não pula no prêmio.
     // O diário do mundo anota o ano antes de fechar: depois da virada o cache já pode não ter mais estes campeonatos.
-    if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state));
+    if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state), rankOrderAt(state, circuitClock(state)));
   }
   // O palpite do Major é conferido assim que o Major termina no mundo.
   $: if (career && !live && $circuitProgress.tick >= 0) { const settled = settlePicks(career); if (settled !== career) career = settled; }
@@ -871,6 +872,8 @@
     if (moved.calendar?.length && moved.calendar.every((entry) => entry.status === 'PLAYED')) closeSeason(moved);
     else career = moved;
   }
+  /** A reunião sobre o futuro do clube: ficar, ou sair sem multa. */
+  function meetClub(answer: 'fica' | 'sai') { if (career) career = answerMeeting(career, answer); }
   function refuseMove() { if (career) career = declineMove(career); }
   function hangTheMouse() { if (career) career = retire(career); }
   function reset() {
@@ -2271,9 +2274,9 @@
               {#if phone && coachView && !deciding}<HubCoach coach={coachView} kind="row" tip={tipNow} onTalk={talkCoachCard} />{/if}
             </HubPlayer>
             {#if desk || phone}
-              <HubGoals {phone} state={career} {goal} teamName={orgOf(career.orgId).name} tight={viewHeight < (canPickGoal(career) ? 990 : 925)} onPick={(aim) => career && (career = pickGoal(career, aim))} onOpen={() => (goalsOpen = true)} />
+              <HubGoals {phone} state={career} {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} tight={viewHeight < (canPickGoal(career) ? 990 : 925)} onPick={(aim) => career && (career = pickGoal(career, aim))} onOpen={() => (goalsOpen = true)} />
             {:else}
-            {#if goal && !live && !career.pendingOffers}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+            {#if goal && !live && !career.pendingOffers}<HubGoal {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} />{/if}
             {#if !live && !career.pendingOffers}<HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />{/if}
             {/if}
             {#if (live && !liveDesk) || (deciding && !desk && !phone)}{@render file()}{/if}
@@ -2323,7 +2326,7 @@
                 <span class="eyebrow" id="goals-title">Suas metas em {career.year}</span>
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (goalsOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
-              {#if goal}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+              {#if goal}<HubGoal {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} />{/if}
               <HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />
             </div>
           </div>
@@ -3493,13 +3496,27 @@
     </div>
   {/if}
 
+  {#if career && !live && crisisOf(career)?.stage === 'reuniao' && !career.pendingMove && !career.pendingHappening && !happeningResult && !career.pendingTalk && !talkResult && !career.pendingDilemma && !dilemmaResult && !career.pendingRival && !rivalResult && !career.pendingInterview && !interviewResult}
+    <div class="modal-backdrop" role="presentation">
+      <div class="modal wide happening" role="alertdialog" aria-modal="true" aria-labelledby="club-title" aria-describedby="club-text" use:focusInside>
+        <span class="eyebrow">Reunião com a diretoria</span>
+        <h2 class="display" id="club-title">O futuro do {orgOf(career.orgId).name} está em dúvida</h2>
+        <p class="happening-line" id="club-text">A organização estuda deixar o CS e quer saber o que você vai fazer. Se ela sair, o elenco pode seguir junto até alguém comprar os cinco.</p>
+        <div class="happening-choices">
+          <button class="happening-choice" data-autofocus on:click={() => meetClub('fica')}>Fico com o time<small>Elenco +{MEETING_BOND}, confiança do coach +{MEETING_TRUST}</small></button>
+          <button class="happening-choice" disabled={!canLeaveCrisis(career)} on:click={() => meetClub('sai')}>Quero sair<small>{canLeaveCrisis(career) ? 'O clube te libera sem multa e o agente procura time' : 'Você já trocou de time nesta temporada, ou ela já acabou'}</small></button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if career?.pendingMove && !live}
     {@const move = career.pendingMove}
     <div class="modal-backdrop" role="presentation">
-      <div class="modal wide move-sheet" class:cut={move.kind === 'cut'} role="alertdialog" aria-modal="true" aria-labelledby="move-title" aria-describedby="move-reason" use:focusInside>
-        <p class="eyebrow">{move.kind === 'cut' ? 'Mercado · corte' : move.kind === 'request' ? 'Mercado · você pediu para sair' : 'Mercado · proposta no meio da temporada'}</p>
-        <h2 class="display" id="move-title">{move.kind === 'cut' ? `O ${orgOf(career.orgId).name} te cortou` : move.kind === 'request' ? (move.offers.length ? 'Quem quer você' : 'Ninguém fez proposta') : `${move.offers[0]?.orgName ?? 'Um time de cima'} quer você agora`}</h2>
-        <p class="move-reason" id="move-reason">{move.reason}{move.kind === 'cut' ? ' Escolha para onde ir. A temporada continua no time novo.' : move.offers.length ? ' Se aceitar, você joga o resto da temporada lá.' : ''}</p>
+      <div class="modal wide move-sheet" class:cut={move.kind === 'cut' || move.kind === 'folded'} role="alertdialog" aria-modal="true" aria-labelledby="move-title" aria-describedby="move-reason" use:focusInside>
+        <p class="eyebrow">{move.kind === 'cut' ? 'Mercado · corte' : move.kind === 'folded' ? 'Mercado · o seu time acabou' : move.kind === 'request' ? 'Mercado · você pediu para sair' : 'Mercado · proposta no meio da temporada'}</p>
+        <h2 class="display" id="move-title">{move.kind === 'cut' ? `O ${orgOf(career.orgId).name} te cortou` : move.kind === 'folded' ? 'Seu time ficou sem organização' : move.kind === 'request' ? (move.offers.length ? 'Quem quer você' : 'Ninguém fez proposta') : `${move.offers[0]?.orgName ?? 'Um time de cima'} quer você agora`}</h2>
+        <p class="move-reason" id="move-reason">{move.reason}{move.kind === 'cut' ? ' Escolha para onde ir. A temporada continua no time novo.' : move.kind === 'folded' ? (move.offers.length ? ' Se assinar com outro time, você joga o resto da temporada lá.' : ' Nenhum outro time fez proposta agora.') : move.offers.length ? ' Se aceitar, você joga o resto da temporada lá.' : ''}</p>
         <div class="offers">
           {#each move.offers as offer}
             {@const target = orgIn(career.seed, career.seasonNumber, offer.orgId)}
@@ -3519,6 +3536,18 @@
           {#if move.kind === 'cut'}
             <button class="offer stay" on:click={() => takeMove('lan-house')}>
               <span class="label">Recomeçar</span>
+              <b class="display">Voltar para a Lan House</b>
+              <span class="ln">Terminar a temporada no grind</span>
+            </button>
+          {:else if move.kind === 'folded'}
+            <button class="offer" on:click={refuseMove}>
+              <span class="label">Seguir junto</span>
+              <b class="display">Ficar com o elenco</b>
+              <span class="ln">Sem salário até alguém comprar os cinco</span>
+              <span class="ln">Elenco <b class="accent">+{TOGETHER_BOND}</b> · moral <b class="accent">+5</b></span>
+            </button>
+            <button class="offer stay" on:click={() => takeMove('lan-house')}>
+              <span class="label">Ficar livre</span>
               <b class="display">Voltar para a Lan House</b>
               <span class="ln">Terminar a temporada no grind</span>
             </button>
@@ -4466,6 +4495,7 @@
   .happening-choices { display: grid; gap: 8px; }
   .happening-choice { all: unset; box-sizing: border-box; cursor: pointer; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 16px/1.3 var(--body); }
   .happening-choice:hover, .happening-choice:focus-visible { border-color: var(--accent); }
+  .happening-choice:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; }
   .happening-odds { margin: 0; color: var(--muted); font-size: 13px; }
   .happening-odds b { color: var(--text); }
   .happening-line { margin: 0; font-size: 16px; line-height: 1.45; }

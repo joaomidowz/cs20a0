@@ -9,7 +9,8 @@ import { applyAging } from '../career/aging';
 import { createSeededRng } from '../simulation';
 import { regionOf } from './calendar';
 import { announcedRetirementYear, guaranteedUntil, calibration, coreCountryOf, isAgeEstimated, keepsIdentity, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, REAL_ONLY_LEVEL, sceneOrgById, withEstimates, type SceneOrg, type SceneRosterMember } from './data';
-import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRealSceneStart, usesRealScene, type StartScene } from './startScene';
+import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRealSceneStart, usesRealScene, type StartScene, sceneStamp, setSceneLevels, setSceneShirts, teamNameOf, type SceneLevels } from './startScene';
+import type { Shirt } from './shirts';
 import type { CareerMember } from './engine';
 
 export interface SceneTransfer {
@@ -331,7 +332,7 @@ const gateStamp = (seed: string): string =>
   `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}:${orgLifeStart.get(seed) ?? '-'}`;
 
 /** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
-export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
+export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${sceneStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
 
 /**
  * O meio do ano (living.ts, o diário do mundo): em julho alguns times trocam titulares. O elenco da temporada tem então duas
@@ -416,6 +417,31 @@ export function registerOrgLife(seed: string, from: number | undefined) {
   else orgLifeStart.set(seed, from);
   forgetWorld(seed);
 }
+
+/** A página registra os times que mudaram de nível em cada virada: os mundos de antes da primeira mudança continuam valendo. */
+export function registerSceneLevels(seed: string, bySeason: SceneLevels | undefined) {
+  const since = setSceneLevels(seed, bySeason);
+  if (since !== null) forgetWorld(seed, since);
+}
+
+/** Os elencos que se desfizeram na virada (a organização acabou e ninguém comprou os cinco): temporada que começa -> times. */
+const folds = new Map<string, { signature: string; bySeason: Map<number, string[]> }>();
+/** O diário registra as camisas e os elencos desfeitos: tudo vale do começo da temporada seguinte à anotação. */
+export function registerShirts(seed: string, shirts: readonly Shirt[], folded: ReadonlyArray<{ season: number; orgId: string }>) {
+  const since = setSceneShirts(seed, shirts);
+  const signature = folded.map(({ season, orgId }) => `${season}@${orgId}`).join('|');
+  const before = folds.get(seed);
+  const changed = (before?.signature ?? '') !== signature;
+  if (changed) {
+    const bySeason = new Map<number, string[]>();
+    for (const { season, orgId } of folded) bySeason.set(season, [...(bySeason.get(season) ?? []), orgId]);
+    if (signature) folds.set(seed, { signature, bySeason });
+    else folds.delete(seed);
+  }
+  // O elenco desfeito sempre vem com uma camisa nova no mesmo mês: a primeira camisa que mudou já cobre os dois.
+  if (since !== null || changed) forgetWorld(seed, since ?? 1);
+}
+const foldedIn = (seed: string, season: number): string[] => folds.get(seed)?.bySeason.get(season) ?? [];
 
 const NOBODY: ReadonlySet<string> = new Set();
 /** Quem não sai do time nesta temporada: o elenco de 2026 de quem o garantiu, menos quem já não está mais lá. */
@@ -797,6 +823,19 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
   return market.free;
 }
 
+/** Os cinco de uma organização que acabou vão para o mercado, sem time; a vaga de cada um é preenchida pela regra comum. */
+function foldTeam(turn: Turn, market: Market, org: SceneOrg): BenchEntry[] {
+  const five = [...(market.rosters.get(org.id) ?? [])];
+  for (const member of five) market.leaving.add(member);
+  const gone: BenchEntry[] = [];
+  for (const member of five) {
+    if (!fillSeat(turn, market, org, member)) continue; // ninguém para a vaga: ele fica com a organização nova
+    if (!isInvented(member) || !turn.bornBelow(org)) gone.push({ member, since: turn.season, level: org.level });
+  }
+  market.ranked = undefined;
+  return [...market.free, ...gone];
+}
+
 /** Quem está na lista de transferências (com fonte, career-bench.game.json) é o primeiro a trocar de time: vai para um do
  *  mesmo nível ou vizinho, trocado por alguém da função com a força mais parecida. */
 function moveListed(turn: Turn, rng: () => number, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], moved: Set<string>, traded: Set<string>) {
@@ -951,8 +990,9 @@ const withOverall = (rosters: Map<string, SceneRosterMember[]>, dev: Map<string,
 /** O mundo na temporada N da carreira (a 1 é a cena coletada, sem trocas). Evolui pelo nível BASE do catálogo
  *  (`org.level`), nunca pelo nível desta carreira (a fonte única de tiers.ts): aposentadoria, trocas entre níveis
  *  vizinhos, olheiros e a vaga de quem cede o lugar a você dependem só da seed, então uma temporada não depende do
- *  resultado da outra (D6). A exceção é o seu time na janela de transferências: a posição e o nível dele ficam gravados
- *  no save a cada virada (squadHolds). Quem mostra o mundo na tela é que passa o nível de hoje (headlineTransfers). */
+ *  resultado da outra (D6). As exceções ficam gravadas no save a cada virada: o seu time na janela de transferências
+ *  (squadHolds) e os times que subiram ou caíram de nível (sceneFor, orgLife.ts). Quem mostra o mundo na tela é que passa
+ *  o nível de hoje (headlineTransfers). */
 export function sceneWorld(seed: string, season: number): WorldSeason {
   const key = `${seed}:${season}:${gateStamp(seed)}`;
   const cached = cache.get(key);
@@ -1016,6 +1056,11 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   const taken = nicksOf(rosters);
   // Com o banco ligado, o jovem gerado também não pode repetir o nick de quem está no banco ou sem time.
   if (contractsOn || real) for (const entry of [...[...benches.values()].flat(), ...freeAgents]) taken.add(entry.member.nick.toLowerCase());
+  // 0b) A organização acabou e ninguém comprou os cinco: cada um vai para o mercado e a nova dona da vaga monta outro time.
+  if (real) for (const orgId of foldedIn(seed, season)) {
+    const org = scene.get(orgId);
+    if (org) freeAgents = foldTeam(turn, { rosters, benches, free: freeAgents, dev, taken, moves: benchMoves, rng: createSeededRng(`${seed}:fim:${season}:${orgId}`), market: active, leaving: new Set() }, org);
+  }
   // 1) Aposentadorias: veterano sai; entra o melhor da mesma função de um time de baixo (só se o time mantém a
   //    identidade com ele dentro), e esse time sobe um jovem da base do país do núcleo dele.
   if (real) freeAgents = realTurn(turn, { rosters, benches, free: freeAgents, dev, taken, moves: benchMoves, rng, market: active, leaving: new Set() }, retirements);
@@ -2059,7 +2104,7 @@ export function orgIn(seed: string, season: number, orgId: string, month?: numbe
   const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
   const power = orgPowerIn(seed, season, org.id, month);
-  return { ...org, roster: rosterIn(seed, season, org.id, month), season, ...(power !== undefined ? { power } : {}) };
+  return { ...org, name: teamNameOf(org.id, { seed, season, month: month ?? 12 })!, roster: rosterIn(seed, season, org.id, month), season, ...(power !== undefined ? { power } : {}) };
 }
 
 /**
@@ -2074,7 +2119,7 @@ export function worldOrgIn(seed: string, season: number, orgId: string, month?: 
   const start = topFive(org.roster, org);
   const now = topFive(roster, org);
   const power = org.power === undefined || season <= 1 || start === null || now === null ? org.power : Math.round((org.power + (now - start)) * 10) / 10;
-  return { ...org, roster, season, ...(power !== undefined ? { power } : {}) };
+  return { ...org, name: teamNameOf(org.id, { seed, season, month: month ?? 12 })!, roster, season, ...(power !== undefined ? { power } : {}) };
 }
 
 /** As trocas mais chamativas da temporada: times de tier mais alto primeiro. `levelOf` é o nível que a tela mostra

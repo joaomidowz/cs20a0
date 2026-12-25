@@ -1,7 +1,7 @@
 // src/lib/game/playerCareer/yearReview.ts
 // A parte do mundo na tela "Como foi {ano}" (HubYear.svelte): os seus marcos, as notícias mais fortes do ano, quem
 // terminou em primeiro e os líderes. Entra na mesma lista de notas do ano; o toque abre a notícia na central.
-import { sceneOrgById } from './data';
+import { teamNameOf } from './startScene';
 import { orgOf, type PlayerCareerState } from './engine';
 import { milestoneText, milestoneTitle, milestonesOf } from './milestones';
 import { AWARD_LABEL } from './monthAwards';
@@ -25,7 +25,7 @@ const HEADLINE_KINDS: NewsKind[] = ['campeao', 'mvp', 'zebra', 'virada', 'sequen
 const REVIEW_LEADERS: LeaderKey[] = ['rating', 'adr', 'awp', 'clutch'];
 
 export function yearReviewOf(state: PlayerCareerState, season: number): YearNote[] {
-  const nameOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? orgOf(orgId).name;
+  const nameOf = (orgId: string) => teamNameOf(orgId, { seed: state.seed, season, month: 12 }) ?? orgOf(orgId).name;
   const notes: YearNote[] = [];
 
   const marks = milestonesOf(state).filter((mark) => mark.season === season);

@@ -8,7 +8,7 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerOrgLife, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
 import { randomNick } from './extraTeams';
@@ -218,6 +218,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerTransferWindow(state.seed, state.windowFrom, state.squadHolds);
   registerGuaranteed(state.seed, state.guaranteedFrom);
   registerOrgLife(state.seed, state.orgLifeFrom);
+  registerSceneLevels(state.seed, state.orgTiers);
   registerDiary(state.seed, state.diary?.log);
   // Quem você trouxe sem time (no banco ou já no time) sai do mercado do mundo.
   const reserve = state.squadPlan?.reserve;

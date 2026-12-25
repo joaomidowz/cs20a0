@@ -5,13 +5,16 @@
 import { canonicalOrgId, worldResultsUntil, type CircuitClock } from './circuit';
 import { coachWorld } from './coaches';
 import { memberNick, sceneOrgById } from './data';
-import { diaryAt, entryAt, isPhase, livingAt, monthOfAt, type DiaryEntry } from './diary';
+import { diaryAt, entryAt, isPhase, livingAt, MONTH_WORDS, monthOfAt, type DiaryEntry } from './diary';
 import { orgOf, type PlayerCareerState } from './engine';
 import { fiveOf } from './honors';
 import { NEW_COACH_TRUST } from './living';
 import { moveStory } from './moveStory';
 import type { Draft } from './news';
+import { isGiant, TIER_A_LAST } from './orgLife';
 import { rankOrderAt } from './ranking';
+import { sceneFor, teamNameOf } from './startScene';
+import { teamTierLabel } from './tiers';
 import { createSeededRng } from '../simulation';
 import { isInvented, MID_YEAR_MONTH, npcContractIn, rosterIn, worldHistory, worldOrgOfNick, yearOfSeason } from './world';
 
@@ -23,8 +26,7 @@ const CERTO = { text: 'Confirmado', tone: 'good' } as const;
 const ERRADO = { text: 'Não se confirmou', tone: 'muted' } as const;
 
 /** Até quando vale, dito como mês de volta. */
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const backIn = (until: number) => MONTHS[monthOfAt(until + 1) - 1];
+const backIn = (until: number) => MONTH_WORDS[monthOfAt(until + 1) - 1];
 /** Uma das frases possíveis, sempre a mesma para a mesma anotação. */
 const oneOf = (key: string, lines: string[]) => lines[Math.floor(createSeededRng(`frase:${key}`)() * lines.length)];
 
@@ -46,7 +48,7 @@ function reasonOf(state: PlayerCareerState, log: DiaryEntry[], entry: DiaryEntry
   return `A ${nameOf(entry.o!)} vem abaixo do esperado.`;
 }
 
-export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: NameOf): LivingDraft[] {
+export function livingNews(state: PlayerCareerState, seasons: number[], nameToday: NameOf): LivingDraft[] {
   const log = state.diary?.log;
   if (!log?.length) return [];
   const you = state.nick.toLowerCase();
@@ -58,7 +60,9 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
     return ranks.get(at)!.get(orgId) ?? 999;
   };
   log.forEach((entry, index) => {
-    if (!seasons.includes(entry.s)) return;
+    if (!seasons.includes(entry.s) || entry.k === 'posto') return;
+    // O nome de cada time naquele mês: a organização pode ter mudado depois.
+    const nameOf: NameOf = (id) => teamNameOf(id, { seed: state.seed, season: entry.s, month: entry.m }) ?? nameToday(id);
     const orgId = entry.o ?? entry.t!;
     const org = nameOf(orgId);
     const rank = Math.min(rankIn(entry, orgId), entry.t ? rankIn(entry, entry.t) : 999);
@@ -103,6 +107,24 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
         return add(yours ? `Seu coach caiu: ${entry.n} sai da ${org}` : `${org} demite ${entry.n}`, yours ? `${who} O trabalho com você começa do zero, com confiança de no máximo ${NEW_COACH_TRUST}.` : `Os resultados ficaram abaixo do esperado. ${who}`, 58,
           { ...market, nick: undefined, numbers: [['Sai', entry.n!], ['Entra', entry.w!], ...(entry.a ? [['Idade', `${entry.a} anos`] as [string, string]] : [])], ...(rumour?.b === 'coach' && rumour.y === 1 ? { tag: CERTO } : {}) });
       }
+      // As organizações (orgLife.ts). `size` já faz o time de cima pesar mais.
+      case 'crise': {
+        const last = entry.m === 12 && isGiant(log.slice(0, index), orgId) && rank < 999 ? `Fechou o ano em ${rank}º no ranking. ` : '';
+        return add(`Futuro da ${org} em dúvida`, `${last}A organização estuda deixar o CS.`, last ? 70 : 34, { ...market, tag: BOATO });
+      }
+      case 'firme': return add(`${org} segue no CS`, 'A organização garantiu o time e o assunto acabou.', 30, { ...market, tag: { text: 'Garantido', tone: 'good' } });
+      case 'acaba': {
+        if (entry.f === 'vendeu') return add(`${org} troca de elenco inteiro`, `Ficou com cinco jogadores de outro time. Os antigos seguem juntos como ${entry.w}.`, 48, market);
+        const base = entry.f === 'base';
+        return add(`${org} encerra o time de CS`, `${base ? 'A base acaba junto com o time principal. ' : ''}Os cinco seguem juntos como ${entry.w} até alguém comprar o elenco.`, base ? 24 : 62, { ...market, numbers: [['Acaba', org], ['Jogam como', entry.w!], ...(rank < 999 ? [['Ranking', `${rank}º`] as [string, string]] : [])] });
+      }
+      case 'compra': {
+        const numbers: Array<[string, string]> = [['Antes', org], ['Agora', entry.w!]];
+        if (entry.f === 'elenco') return add(`${entry.w} compra o elenco da ${org}`, 'Os cinco seguem juntos no time novo.', 60, { ...market, tag: CERTO, numbers });
+        if (entry.f === 'volta') return add(`${entry.w} está de volta ao CS`, `Tinha encerrado o time e volta com os cinco da ${org}.`, 60, { ...market, tag: CERTO, numbers });
+        return add(`${entry.w} entra no CS com os cinco da ${org}`, 'Organização nova, elenco e pontos no ranking iguais.', 52, { ...market, tag: CERTO, numbers });
+      }
+      case 'desfaz': return add(`Ninguém compra o elenco da ${org}`, `Cada um dos cinco procura time. A vaga fica com a ${entry.w}, que ${entry.f === 'volta' ? 'volta ao CS e ' : ''}monta outro elenco.`, 50, { ...market, numbers: [['Acaba', org], ['Entra', entry.w!]] });
       case 'troca': return add(`${entry.n} troca ${org} por ${nameOf(entry.t!)}`, story(entry, MID_YEAR_MONTH).text, 48, { ...market, orgId: entry.t!, teams: [orgId, entry.t!], numbers: story(entry, MID_YEAR_MONTH).numbers, ...(rumour?.b === 'troca' && rumour.y === 1 ? { tag: CERTO } : {}) });
       case 'retorno': return add(`${entry.n} volta a jogar`, `Tinha parado na virada do ano e fecha com a ${org} no lugar de ${entry.w}.`, 65, { ...market, numbers: [['Time', org], ['Sai', entry.w!]] });
       case 'boato': {
@@ -146,6 +168,25 @@ const coachName = (state: PlayerCareerState, entry: DiaryEntry) => {
   const name = later?.n ?? coachWorld(state.seed, entry.s).coaches.get(entry.o!)?.name;
   return name ? `O coach ${name}` : 'O coach';
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Quem mudou de tier na virada (orgLife.ts, nextOrgTiers).
+
+/** Em janeiro, os times que passaram do Tier A para o B e do B para o A. O seu time tem a nota dele no fim do ano. */
+export function tierNews(state: PlayerCareerState, seasons: number[], nameOf: NameOf): LivingDraft[] {
+  const mine = canonicalOrgId(state.orgId);
+  return seasons.flatMap((season) => Object.entries(state.orgTiers?.[season] ?? {}).flatMap(([orgId, level]): LivingDraft[] => {
+    const before = sceneFor(state.seed, season - 1).get(orgId)?.level;
+    if (before === undefined || orgId === mine || (before <= 2) === (level <= 2)) return [];
+    const up = level <= 2;
+    const giant = (sceneOrgById.get(orgId)?.level ?? 9) <= 1;
+    return [{
+      at: { season, month: 1 }, key: `tier:${season}:${orgId}`, kind: 'mundo', title: `${nameOf(orgId)} ${up ? 'sobe para o Tier A' : 'cai para o Tier B'}`,
+      text: `Fechou ${yearOfSeason(season - 1)} ${up ? 'entre os' : 'fora dos'} ${TIER_A_LAST} melhores do ranking.`,
+      filters: ['resultados'], weight: giant ? 82 : 32, orgId, numbers: [['Antes', teamTierLabel(before)], ['Agora', teamTierLabel(level)]]
+    }];
+  }));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Dinastia e queda: contas dentro do ano, para o passado nunca mudar de um ano para o outro.

@@ -7,6 +7,8 @@
 
   export let goal: ClubGoal;
   export let teamName: string;
+  /** A organização em risco ou já acabada (engine.ts, crisisLine). */
+  export let crisis: { short: string; text: string } | null = null;
 
   const num = (value: number) => value.toFixed(2);
   $: warning = goal.warning;
@@ -30,6 +32,7 @@
     <div class="track" aria-hidden="true"><span class="cx-bar {tone}"><i style={`width: ${fillOf(current, target)}%`}></i></span></div>
   {/if}
   <p>{#if current !== null}<b class={tone === 'good' ? 'cx-good' : tone === 'bad' ? 'cx-bad' : ''}>Você está em {num(current)}.</b>{' '}{/if}{line}</p>
+  {#if crisis}<p class="cx-bad">{crisis.text}</p>{/if}
 </section>
 
 <style>
@@ -43,4 +46,5 @@
   .track::after { content: ''; position: absolute; inset: -3px auto -3px 66.67%; width: 2px; background: var(--text); }
   p { margin: 0; color: var(--muted); font: 500 13px/1.45 var(--body); }
   p b { color: var(--text); }
+  p.cx-bad { color: var(--accent-2); }
 </style>
