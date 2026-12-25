@@ -1,0 +1,212 @@
+<script lang="ts">
+  // A aba Táticas da ficha: os mapas da rotação, as 4 jogadas de TR e as 3 de CT de cada um, e a ficha da jogada
+  // escolhida (desenho, passos, a sua parte, domínio e o placar dela). A regra mora em playbook.ts.
+  import './hub.css';
+  import type { PlayerCareerState, PlayerRole } from '$lib/game/playerCareer/engine';
+  import { playedCount } from '$lib/game/playerCareer/engine';
+  import { careerPool } from '$lib/game/playerCareer/mapRotation';
+  import { careerCoachOf } from '$lib/game/playerCareer/squad';
+  import { canStudyTactic, canSwapTactic, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { MAP_NAMES } from '$lib/game/maps';
+  import type { Language, MapId } from '$lib/game/types';
+  import TacticDrawing from './TacticDrawing.svelte';
+
+  export let career: PlayerCareerState;
+  export let language: Language = 'pt-BR';
+  /** Os times mais fortes do próximo campeonato: aparecem com as preferidas deles depois das demos. */
+  export let rivals: Array<{ orgId: string; name: string }> = [];
+  export let onChange: (next: PlayerCareerState) => void;
+
+  const COPY = {
+    'pt-BR': {
+      maps: 'Mapa', tr: 'TR', ct: 'CT', levels: { nova: 'Nova', treinada: 'Treinada', decorada: 'Decorada' }, burned: 'Manjada',
+      burnedWhy: 'Os rivais já conhecem esta jogada. Ela descansa em 2 campeonatos.', never: 'Ainda não usada', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'vezes'}, ganhou ${wins}`,
+      mine: 'A sua parte', studied: { nova: 'Você ainda não decorou', treinada: 'Você já estudou', decorada: 'Você sabe de cor' }, steps: 'Passo a passo', others: 'A parte de cada função', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
+      study: 'Estudar a sua parte', studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
+      swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
+      empty: 'Ainda não há táticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} assumiu` : 'Coach novo'}: jogadas refeitas neste mapa`, parceiro: 'Parceiro novo no time: o domínio caiu um pouco.', time: 'Time novo, caderno novo.' },
+      rivals: 'Pelas demos, eles mais fazem', known: 'Você conhece do tempo no time', closed: 'Abre na próxima semana de treino', scheme: 'Esquema fora de escala',
+      roles: { entry: 'Entry', support: 'Suporte', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
+    },
+    en: {
+      maps: 'Map', tr: 'T', ct: 'CT', levels: { nova: 'New', treinada: 'Practiced', decorada: 'Mastered' }, burned: 'Read',
+      burnedWhy: 'Rivals already know this play. It cools off after 2 events.', never: 'Not used yet', used: (uses: number, wins: number) => `Used ${uses} ${uses === 1 ? 'time' : 'times'}, won ${wins}`,
+      mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
+      study: 'Study your part', studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
+      swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
+      empty: 'No tactics written for this map yet.', news: { coach: (name: string) => `${name ? `${name} took over` : 'New coach'}: plays reworked on this map`, parceiro: 'New teammate: the team lost a bit of practice.', time: 'New team, new playbook.' },
+      rivals: 'From the demos, they mostly run', known: 'You know from your time there', closed: 'Opens in the next training week', scheme: 'Sketch, not to scale',
+      roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
+    },
+    es: {
+      maps: 'Mapa', tr: 'TR', ct: 'CT', levels: { nova: 'Nueva', treinada: 'Entrenada', decorada: 'De memoria' }, burned: 'Leída',
+      burnedWhy: 'Los rivales ya conocen esta jugada. Descansa en 2 torneos.', never: 'Sin usar todavía', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'veces'}, ganó ${wins}`,
+      mine: 'Tu parte', studied: { nova: 'Todavía no la sabes de memoria', treinada: 'Ya la estudiaste', decorada: 'La sabes de memoria' }, steps: 'Paso a paso', others: 'La parte de cada rol', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molo' },
+      study: 'Estudiar tu parte', studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
+      swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
+      empty: 'Todavía no hay tácticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} asumió` : 'Coach nuevo'}: jugadas rehechas en este mapa`, parceiro: 'Compañero nuevo: el dominio bajó un poco.', time: 'Equipo nuevo, cuaderno nuevo.' },
+      rivals: 'Según las demos, lo que más hacen', known: 'Lo conoces de tu paso por el equipo', closed: 'Abre en la próxima semana de entrenamiento', scheme: 'Esquema fuera de escala',
+      roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
+    }
+  };
+  const SIDES: TacticSide[] = ['tr', 'ct'];
+  const ROLES: PlayerRole[] = ['entry', 'support', 'rifler', 'awper', 'lurker', 'igl'];
+  const PIPS: Record<TacticLevel, number> = { nova: 1, treinada: 2, decorada: 3 };
+
+  let map: MapId | null = null;
+  let openId: string | null = null;
+  /** O que a última troca pedida deu, só na ficha em que ela foi pedida. */
+  let answer: { id: string; text: string } | null = null;
+
+  $: t = COPY[language] ?? COPY['pt-BR'];
+  $: maps = careerPool(career).maps;
+  $: if (!map || !maps.includes(map)) map = maps[0] ?? null;
+  $: book = playbookOf(career);
+  $: views = map ? tacticsOf(map).map((tactic) => tacticView(career, tactic, career.role, book)) : [];
+  $: open = views.find((view) => view.tactic.id === openId) ?? views[0] ?? null;
+  $: news = book.news && book.news.at === playedCount(career) ? book.news : null;
+  $: remade = news?.kind === 'coach' ? views.filter((view) => news.ids?.includes(view.tactic.id)).map((view) => view.tactic.name[language]) : [];
+  $: newsLine = !news ? null : news.kind === 'coach' ? (remade.length ? `${t.news.coach(news.name ?? '')}: ${remade.join(', ')}.` : null) : t.news[news.kind];
+  $: favorites = map && sawDemos(career) ? rivals.map((rival) => ({ name: rival.name, plays: SIDES.flatMap((side) => rivalFavorite(career, rival.orgId, map!, side) ?? []) })).filter((rival) => rival.plays.length) : [];
+  $: remembered = map ? rivals.map((rival) => ({ name: rival.name, plays: knownFrom(career, rival.orgId).filter((tactic) => tactic.map === map) })).filter((rival) => rival.plays.length) : [];
+  $: studyOpen = canStudyTactic(career);
+  $: swapOpen = canSwapTactic(career);
+  $: ongoing = Boolean(career.calendar?.some((entry) => entry.status === 'UPCOMING'));
+  $: direct = career.role === 'igl' || !careerCoachOf(career);
+  $: nades = open ? [...new Set(open.tactic.nades.map((nade) => nade.kind))] : [];
+
+  function pickMap(next: MapId) {
+    map = next;
+    openId = null;
+    answer = null;
+  }
+  function swap(id: string) {
+    const result = swapTactic(career, id);
+    if (result.result === 'fechada') return;
+    answer = { id, text: result.result === 'trocada' ? t.swapped : t.refused };
+    onChange(result.state);
+  }
+</script>
+
+<div class="book" lang={language}>
+  <div class="maps" role="group" aria-label={t.maps}>
+    {#each maps as id (id)}<button type="button" aria-pressed={map === id} on:click={() => pickMap(id)}>{MAP_NAMES[id]}</button>{/each}
+  </div>
+
+  {#if newsLine}<p class="note"><b>{newsLine}</b></p>{/if}
+  {#each favorites as rival (rival.name)}<p class="note">{t.rivals}: <b>{rival.name}</b>, {rival.plays.map((tactic) => `${t[tactic.side]} ${tactic.name[language]}`).join(', ')}.</p>{/each}
+  {#each remembered as rival (rival.name)}<p class="note">{t.known} <b>{rival.name}</b>: {rival.plays.map((tactic) => tactic.name[language]).join(', ')}.</p>{/each}
+
+  {#if !views.length}
+    <p class="note">{t.empty}</p>
+  {:else}
+    <div class="cols">
+      <div class="lists">
+        {#each SIDES as side (side)}
+          <section aria-label={t[side]}>
+            <h3>{t[side]}</h3>
+            <ul>
+              {#each views.filter((view) => view.tactic.side === side) as view (view.tactic.id)}
+                <li><button type="button" class="play" aria-pressed={open?.tactic.id === view.tactic.id} on:click={() => (openId = view.tactic.id)}>
+                  <b>{view.tactic.name[language]}</b>
+                  <span class="lvl">{#if view.burned}<em>{t.burned}</em>{/if}{t.levels[view.level]}<i class="pips" aria-hidden="true">{#each [1, 2, 3] as step (step)}<i class:on={step <= PIPS[view.level]}></i>{/each}</i></span>
+                </button></li>
+              {/each}
+            </ul>
+          </section>
+        {/each}
+      </div>
+
+      {#if open}
+        <article class="sheet" aria-label={open.tactic.name[language]}>
+          <header>
+            <h3>{open.tactic.name[language]}</h3>
+            <p>{t[open.tactic.side]}, {t.levels[open.level].toLowerCase()}. {open.uses ? t.used(open.uses, open.wins) : t.never}.</p>
+            {#if open.burned}<p class="hot"><b>{t.burned}.</b> {t.burnedWhy}</p>{/if}
+          </header>
+          <div class="draw">
+            <TacticDrawing tactic={open.tactic} {language} />
+            <p class="key">{#each nades as kind (kind)}<span class={kind}><i aria-hidden="true"></i>{t.nades[kind]}</span>{/each}<span>{t.scheme}</span></p>
+          </div>
+          <div class="mine">
+            <h4>{t.mine} <span>{t.roles[career.role]}</span></h4>
+            <p>{open.part[language]}</p>
+            <small>{t.studied[open.partLevel]}</small>
+          </div>
+          <div class="steps">
+            <h4>{t.steps}</h4>
+            <ol>{#each open.tactic.steps as step}<li>{step[language]}</li>{/each}</ol>
+          </div>
+          <details>
+            <summary>{t.others}</summary>
+            <dl>{#each ROLES.filter((role) => role !== career.role) as role (role)}<div><dt>{t.roles[role]}</dt><dd>{open.tactic.parts[role][language]}</dd></div>{/each}</dl>
+          </details>
+          <div class="acts">
+            <button type="button" class="cx-btn" disabled={!studyOpen} on:click={() => open && onChange(studyTactic(career, open.tactic.id))}>{studyOpen ? (career.role === 'igl' ? t.studyIgl : t.study) : ongoing ? t.studyDone : t.closed}</button>
+            {#if ongoing}<button type="button" class="cx-btn" disabled={!swapOpen} on:click={() => open && swap(open.tactic.id)}>{swapOpen ? (direct ? t.swap : t.suggest) : t.swapDone}</button>{/if}
+          </div>
+          <p class="after" aria-live="polite">{#if answer?.id === open.tactic.id}<b>{answer.text}</b>{:else if swapOpen}{t.swapWhy}{/if}</p>
+        </article>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .book { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 4px; }
+  .maps button { min-width: 0; min-height: 44px; padding: 0 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 800 15px/1 var(--display); text-transform: uppercase; cursor: pointer; }
+  .maps button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
+  .note { margin: 0; color: var(--muted); font: 500 13px/1.45 var(--body); }
+  .note b { color: var(--text); }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lists { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
+  h3 { margin: 0; font: 800 17px/1.1 var(--display); text-transform: uppercase; }
+  .lists h3 { margin-bottom: 4px; color: var(--muted); }
+  ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .play { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+  .play b { min-width: 0; font: 700 14px/1.25 var(--body); overflow-wrap: anywhere; }
+  .play[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .lvl { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--muted); font: 600 12px/1.2 var(--body); }
+  .lvl em { color: var(--accent-2); font-style: normal; font-weight: 700; }
+  .pips { display: inline-flex; gap: 2px; }
+  .pips i { width: 8px; height: 8px; background: color-mix(in srgb, var(--muted) 30%, var(--surface)); }
+  .pips i.on { background: var(--accent); }
+
+  .sheet { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); }
+  .sheet h3 { font-size: 24px; }
+  .sheet header { display: grid; gap: 4px; }
+  .sheet header p { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--body); }
+  .sheet .hot b { color: var(--accent-2); }
+  .draw { display: grid; gap: 6px; width: 100%; max-width: 420px; margin: 0 auto; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--muted); font: 500 12px/1.3 var(--body); }
+  .key span { display: inline-flex; align-items: center; gap: 5px; }
+  .key i { width: 9px; height: 9px; background: var(--muted); }
+  .key .flash i { background: var(--gold); }
+  .key .molotov i { background: var(--accent-2); }
+  h4 { margin: 0 0 4px; color: var(--muted); font: 700 13px/1.3 var(--body); }
+  .mine { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); }
+  .mine h4 span { color: var(--accent); }
+  .mine p { margin: 0; font: 700 16px/1.4 var(--body); }
+  .mine small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
+  ol { display: grid; gap: 4px; margin: 0; padding-left: 20px; font: 500 14px/1.45 var(--body); }
+  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font: 600 13px/1.2 var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  dl { display: grid; gap: 8px; margin: 0; }
+  dl div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
+  dt { color: var(--muted); font: 700 13px/1.4 var(--body); }
+  dd { margin: 0; font: 500 13px/1.4 var(--body); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acts .cx-btn { flex: 1 1 160px; }
+  .after { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--body); }
+  .after b { color: var(--text); }
+  .after:empty { display: none; }
+
+  @container (min-width: 720px) {
+    .cols { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); }
+    .sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 18px; }
+    .sheet header, details, .acts, .after { grid-column: 1 / -1; }
+    .draw { grid-row: span 2; }
+  }
+  @media (hover: hover) and (pointer: fine) { .play:hover, .maps button:hover { border-color: var(--accent); } summary:hover { color: var(--text); } }
+</style>

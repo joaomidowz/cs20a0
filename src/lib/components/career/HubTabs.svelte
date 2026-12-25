@@ -5,13 +5,15 @@
   export interface CoachView { name: string; overall: number; meta: string; attrs: Array<{ label: string; value: number }>; trust: number | null; talksLeft: number; /** Depois de quantos rounds perdidos ele costuma pedir timeout (null: quem pede é você, o IGL). */ pause: number | null; /** Quanto o que ele indica na pausa costuma dar certo. */ reads: string }
   export interface RungView { level: number; label: string; short: string; about: string; here: boolean; been: boolean }
   export interface SeasonRow { key: number; label: string; rating: string; swing: string }
-  export type HubTab = 'carreira' | 'time' | 'imagem' | 'vida';
+  export type HubTab = 'carreira' | 'time' | 'imagem' | 'vida' | 'taticas';
 </script>
 
 <script lang="ts">
   // A ficha em abas: tudo que não muda o próximo jogo na hora. Carreira (valor, caixa, títulos, contrato, pirâmide,
-  // temporadas), Time (sinergia, idioma, coach), Imagem (fãs, reputação, pressão) e Vida (corpo e casa).
+  // temporadas), Time (sinergia, idioma, coach), Táticas (o caderno, HubPlaybook), Imagem (fãs, reputação, pressão) e
+  // Vida (corpo e casa).
   import './hub.css';
+  import type { Snippet } from 'svelte';
 
   export let career: FactRow[];
   export let team: FactRow[];
@@ -25,10 +27,12 @@
   export let guide: Array<{ label: string; about: string; here: boolean }> = [];
   export let seat: { nick: string; went: string | null; open: () => void } | null = null;
   export let seasons: SeasonRow[] = [];
+  /** O caderno de táticas; sem ele, a aba não aparece. */
+  export let tactics: Snippet | undefined = undefined;
 
-  const TABS: Array<{ key: HubTab; label: string }> = [
-    { key: 'carreira', label: 'Carreira' }, { key: 'time', label: 'Time' }, { key: 'imagem', label: 'Imagem' }, { key: 'vida', label: 'Vida' }
-  ];
+  $: TABS = [
+    { key: 'carreira', label: 'Carreira' }, { key: 'time', label: 'Time' }, ...(tactics ? [{ key: 'taticas', label: 'Táticas' }] : []), { key: 'imagem', label: 'Imagem' }, { key: 'vida', label: 'Vida' }
+  ] as Array<{ key: HubTab; label: string }>;
   let tab: HubTab = 'carreira';
   let bar: HTMLElement;
   $: rows = tab === 'carreira' ? career : tab === 'time' ? team : tab === 'imagem' ? image : home;
@@ -45,13 +49,14 @@
 </script>
 
 <section class="file cx-panel" aria-label="Sua ficha">
-  <div class="tabs" role="tablist" aria-label="Sua ficha" tabindex="-1" bind:this={bar} on:keydown={onKey}>
+  <div class="tabs" style={`--tabs: ${TABS.length}`} role="tablist" aria-label="Sua ficha" tabindex="-1" bind:this={bar} on:keydown={onKey}>
     {#each TABS as item (item.key)}
       <button type="button" role="tab" id={`hub-tab-${item.key}`} aria-selected={tab === item.key} aria-controls="hub-panel" tabindex={tab === item.key ? 0 : -1} on:click={() => (tab = item.key)}>{item.label}</button>
     {/each}
   </div>
 
   <div class="body" id="hub-panel" role="tabpanel" aria-labelledby={`hub-tab-${tab}`}>
+    {#if tab === 'taticas'}{@render tactics?.()}{:else}
     <dl class="rows">
       {#each rows as row (row.key)}
         <div>
@@ -63,6 +68,7 @@
         </div>
       {/each}
     </dl>
+    {/if}
 
     {#if tab === 'time' && coach}
       <div class="coach">
@@ -107,7 +113,7 @@
 </section>
 
 <style>
-  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .tabs { display: grid; grid-template-columns: repeat(var(--tabs, 4), minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
   .tabs button { min-width: 0; min-height: 44px; padding: 0 6px; border: 0; background: none; box-shadow: inset 0 -1px 0 transparent; color: var(--muted); font: 800 17px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; cursor: pointer; transition: color 140ms ease, box-shadow 140ms ease; }
   .tabs button + button { border-left: 1px solid var(--line); }
   .tabs button[aria-selected='true'] { background: var(--surface-2); box-shadow: inset 0 -3px 0 var(--accent); color: var(--text); }
