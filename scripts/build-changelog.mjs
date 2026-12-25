@@ -46,6 +46,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'e6d632f': {
+      title: 'Carreira: que tipo de jogador você é',
+      summary: 'Toda semana você faz uma escolha fora do treino: família, festa, redes, estudo, elenco ou estrelismo. Não gasta bloco nem cansa. As escolhas e as entrevistas formam o seu perfil num hexágono, como influencer arrogante ou estudioso caseiro, e ele muda fãs, pressão e a confiança do coach.'
+    },
     '6c1c211': {
       title: 'Carreira: campeonatos mudam de cidade',
       summary: 'Todo ano um ou dois campeonatos grandes trocam de sede, e às vezes um sai do calendário e entra um novo no lugar. As notícias de janeiro contam o que mudou. Major nunca é cancelado.'

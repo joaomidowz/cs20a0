@@ -1,8 +1,15 @@
 {
   "version": "4.3",
-  "total": 443,
+  "total": 444,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "e6d632f",
+      "title": "Carreira: que tipo de jogador você é",
+      "summary": "Toda semana você faz uma escolha fora do treino: família, festa, redes, estudo, elenco ou estrelismo. Não gasta bloco nem cansa. As escolhas e as entrevistas formam o seu perfil num hexágono, como influencer arrogante ou estudioso caseiro, e ele muda fãs, pressão e a confiança do coach."
+    },
     {
       "version": "4.3",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "d84c275",
       "title": "Caixa do Major: prêmio pela colocação nas patentes do CS",
       "summary": "Todo Major ranqueado com o time da coleção (2+ jogadores) lacra uma caixa pela colocação final — 5º–8º Prata, 3º–4º Ouro, vice Supremo e campeão Global — e todas abrem no pé da Loja, com um aviso explicando o prêmio."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "f87176d",
-      "title": "Nota interna fora do changelog",
-      "summary": ""
     }
   ]
 }
