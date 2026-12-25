@@ -9,8 +9,9 @@ import { createPlayerCareer, finishSeason, recordEventResult, startSeason, type 
 import { advanceDiary, diaryReady, FIRED_CAP, worldReady, yourSlump } from '../src/lib/game/playerCareer/living';
 import { simulateSceneEvent } from '../src/lib/game/playerCareer/live';
 import { careerNews, newsOfYear } from '../src/lib/game/playerCareer/news';
+import { playerRanking } from '../src/lib/game/playerCareer/playerRanking';
 import { ensureSquad, registerCareerWorld } from '../src/lib/game/playerCareer/squad';
-import { isInvented, orgIn, rosterIn, worldRosters } from '../src/lib/game/playerCareer/world';
+import { isInvented, orgIn, rosterIn, worldHistory, worldRosters } from '../src/lib/game/playerCareer/world';
 
 const SEED = 'mundo-vivo';
 const born = (seed: string, extra: Partial<PlayerCareerState> = {}): PlayerCareerState => ({
@@ -127,6 +128,21 @@ describe('mundo vivo (living.ts)', () => {
       expect(rosterIn(SEED, 1, swap.t!, 8).map(memberNick)).toContain(swap.n);
       expect(rosterIn(SEED, 1, swap.o!, 8).map(memberNick)).toContain(swap.w);
     }
+  });
+
+  it('quem perde a vaga em julho para um veterano que volta não some do ranking do ano', () => {
+    registerCareerWorld(second.open);
+    const quiet = second.open.diary!.log.filter((entry) => !(entry.s === 2 && (entry.k === 'troca' || entry.k === 'retorno')));
+    const veteran = worldHistory(SEED, 2).retirements[0].nick;
+    const out = playerRanking(second.open).find((row) => !row.you && row.teamId !== second.open.orgId && !second.open.diary!.log.some((entry) => entry.s === 2 && [entry.n, entry.w].includes(row.nick)))!;
+    const log: DiaryEntry[] = [...quiet, { s: 2, m: 7, k: 'retorno', n: veteran, t: out.teamId!, w: out.nick }];
+    const state = { ...second.open, diary: { ...second.open.diary!, log } };
+    registerCareerWorld(state);
+    expect(rosterIn(SEED, 2, out.teamId!, 7).map(memberNick)).toContain(out.nick);
+    expect(rosterIn(SEED, 2, out.teamId!, 8).map(memberNick)).toContain(veteran);
+    expect(rosterIn(SEED, 2, out.teamId!, 8).map(memberNick)).not.toContain(out.nick);
+    expect(playerRanking(state).some((row) => row.nick === out.nick)).toBe(true);
+    registerCareerWorld(second.closed);
   });
 
   it('coach demitido sai do cargo, quem entrou fica no ano seguinte, e ninguém treina dois times', () => {

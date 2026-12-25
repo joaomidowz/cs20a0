@@ -173,19 +173,22 @@ function bestEvents(row: Row): Row {
 function activeRows(state: PlayerCareerState, baseWeight: number): Map<string, Row> {
   const season = state.seasonNumber;
   const year = yearOfSeason(season);
-  const rosters = worldRosters(state.seed, season);
+  // O elenco de agora primeiro; depois o de antes de julho, para quem saiu no meio do ano não perder o que já jogou.
+  const phases = [worldRosters(state.seed, season), worldRosters(state.seed, season, 1)];
   const benched = new Set(state.seatsTaken.filter((seat) => seat.orgId === state.orgId).flatMap((seat) => seatedNicks(state, seat)));
   const rows = new Map<string, Row>();
-  for (const org of [...sceneFor(state.seed, state.seasonNumber).orgs].sort((a, b) => a.level - b.level || byText(a.id, b.id))) {
-    for (const member of rosters.get(org.id) ?? []) {
-      const nick = memberNick(member);
-      const key = nick.toLowerCase();
-      if ((member.generated && !(inventedRises(season) && org.level <= REAL_ONLY_LEVEL)) || rows.has(key) || (org.id === state.orgId && benched.has(key))) continue;
-      const reasons = emptyReasons();
-      const real = REAL_BY_KEY.get((member.catalogBaseId ?? nick).toLowerCase()) ?? REAL_BY_KEY.get(key);
-      if (real) reasons.base = basePointsOf(real.rank) * baseWeight;
-      const born = memberBirthYear(member);
-      rows.set(key, newRow({ key, nick, team: org.name, teamId: org.id, age: born === null ? null : year - born, you: false }, reasons));
+  for (const phase of phases) {
+    for (const org of [...sceneFor(state.seed, state.seasonNumber).orgs].sort((a, b) => a.level - b.level || byText(a.id, b.id))) {
+      for (const member of phase.get(org.id) ?? []) {
+        const nick = memberNick(member);
+        const key = nick.toLowerCase();
+        if ((member.generated && !(inventedRises(season) && org.level <= REAL_ONLY_LEVEL)) || rows.has(key) || (org.id === state.orgId && benched.has(key))) continue;
+        const reasons = emptyReasons();
+        const real = REAL_BY_KEY.get((member.catalogBaseId ?? nick).toLowerCase()) ?? REAL_BY_KEY.get(key);
+        if (real) reasons.base = basePointsOf(real.rank) * baseWeight;
+        const born = memberBirthYear(member);
+        rows.set(key, newRow({ key, nick, team: org.name, teamId: org.id, age: born === null ? null : year - born, you: false }, reasons));
+      }
     }
   }
   return rows;
