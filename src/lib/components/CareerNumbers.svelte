@@ -34,7 +34,7 @@
       {/each}
     </div>
   {:else}
-    <p>Os seus números aparecem depois do primeiro campeonato do ano.</p>
+    <p>Os seus números aparecem depois do seu próximo campeonato.</p>
   {/if}
 </section>
 
@@ -77,7 +77,7 @@
       {/each}
     </div>
   {:else}
-    <p>Os líderes aparecem quando o primeiro campeonato do mundo no ano terminar.</p>
+    <p>Os líderes aparecem quando o próximo campeonato do mundo terminar.</p>
   {/if}
 </section>
 

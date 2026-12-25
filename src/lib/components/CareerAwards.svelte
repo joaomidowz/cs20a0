@@ -95,6 +95,7 @@
   {#if log?.hltvTop?.length}
     <section aria-label={`Top 20 de ${log.year}`}>
       {#if from > 20}
+        <p class="best">O melhor jogador do ano é o 1º do Top 20.</p>
         <button type="button" class="cx-cta" on:click={reveal}>Revelar o Top 20</button>
       {:else}
         {#if from > 1}<button type="button" class="cx-btn" on:click={skip}>Pular para o 1º</button>{/if}
@@ -103,11 +104,12 @@
     </section>
   {/if}
 {:else}
-  <p class="empty">Os primeiros prêmios saem no fim de fevereiro, quando os campeonatos do período terminarem.</p>
+  <p class="empty">Os prêmios saem quando todos os campeonatos do mês terminam. Os próximos aparecem aqui.</p>
 {/if}
 
 <style>
   .counted { margin: 0; color: var(--accent); font: 700 14px/1.4 var(--body); }
+  .best { margin: 6px 0 0; font: 500 14px/1.4 var(--body); }
   .periods { display: flex; flex-wrap: wrap; gap: 4px; }
   .periods button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 14px/1 var(--body); cursor: pointer; }
   .periods button::first-letter { text-transform: uppercase; }

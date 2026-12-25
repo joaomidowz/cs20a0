@@ -47,7 +47,7 @@ describe('prêmios do mês', () => {
     for (const event of inMonths(state, 3, 3).slice(0, 1)) play(state, event, { [nicks[7]]: { s: { won4: 1, won1: 1 } }, [nicks[9]]: { s: { won1: 6 } } });
     for (const event of inMonths(state, 3, 3).slice(1)) play(state, event);
     const { awards } = monthAwardsOf(state, 1).find((item) => item.from === 3)!;
-    expect(winner(awards, 'clutcher')).toMatchObject({ nick: nicks[7], why: '2 clutches ganhos, com um 1v4' });
+    expect(winner(awards, 'clutcher')).toMatchObject({ nick: nicks[7], why: '2 clutches ganhos, 1 em 1v4 ou 1v5' });
     const prospect = awards.find((award) => award.key === 'promessa');
     for (const nominee of prospect?.nominees ?? []) expect(Number(nominee.why.split(' ')[0])).toBeLessThanOrEqual(21);
   });
@@ -70,6 +70,14 @@ describe('prêmios do mês', () => {
     expect(awardsBetween(half, 1, 1, 2, 'x')).toBeNull();
   });
 
+  it('save de antes da atualização: mês com campeonato sem números não premia', () => {
+    const state = career('awards-old', 3);
+    const [first, ...rest] = inMonths(state, 3, 3);
+    played(state, first, rankOrderAt(state, { season: 1, month: 0 })[0]);
+    for (const event of rest) play(state, event);
+    expect(monthAwardsOf(state, 1).some((window) => window.from === 3)).toBe(false);
+  });
+
   it('todo campeonato do mundo cai em um período, e só em um', () => {
     const state = career('awards-months', 12);
     for (const season of [1, 2, 3, 4]) for (const event of worldEventsOf(state, season)) expect(AWARD_WINDOWS.filter(([from, to]) => event.month >= from && event.month <= to), event.name).toHaveLength(1);
@@ -83,6 +91,7 @@ describe('noite de prêmios e contagem da carreira', () => {
     expect(yearAwardsOf(career('awards-year', 8), 1)).toBeNull();
     const year = yearAwardsOf(state, 1)!;
     expect(year.label).toBe('2026');
+    expect(year.awards.some((award) => award.key === 'jogador')).toBe(false); // é o 1º do Top 20
     const log = worldYearOf(state, 1);
     expect(log.awards!.map((award) => award.nick)).toEqual(year.awards.map((award) => award.nominees[0].nick));
     expect(log.mine).toEqual([]);

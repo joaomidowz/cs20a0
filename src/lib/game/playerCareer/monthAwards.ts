@@ -69,9 +69,10 @@ const RULES: Record<AwardKey, Rule> = {
   clutcher: { pool: () => true, parts: [[({ s }) => clutchPoints(s), 1]], why: ({ s }) => line(count(clutchesWon(s), 'clutch ganho', 'clutches ganhos'), biggestClutch(s)) },
   promessa: { pool: (entry) => entry.age !== null && entry.age <= PROSPECT_AGE, parts: [[form, 1]], why: (entry) => line(`${entry.age} anos`, `rating ${two(entry.rating)}`) }
 };
+/** O que fez a diferença na conta: os clutches difíceis. */
 const biggestClutch = (s: PackedStats): string => {
-  const size = ([5, 4, 3] as const).find((value) => statOf(s, `won${value}`) > 0);
-  return size ? `com um 1v${size}` : '';
+  const hard = statOf(s, 'won4') + statOf(s, 'won5');
+  return hard ? `${hard} em 1v4 ou 1v5` : statOf(s, 'won3') ? `${statOf(s, 'won3')} em 1v3` : '';
 };
 
 /** A nota do prêmio: cada número vira "quanto acima da média de quem tem a mesma função", e os pesos somam. */
@@ -133,6 +134,8 @@ export function awardsBetween(state: PlayerCareerState, season: number, from: nu
   const events = worldEventsOf(state, season).filter((event) => event.month >= from && event.month <= to);
   const results = worldResultsUntil(state, season, to).filter((result) => result.month >= from);
   if (!events.length || results.length < events.length) return null;
+  // Save de antes da atualização: um campeonato sem os números deixaria o prêmio pela metade.
+  if (!results.every((result) => result.lines?.some((entry) => entry.s))) return null;
   const entries = entriesOf(state, season, from, to, results);
   const awards = AWARD_KEYS.flatMap((key): Award[] => {
     const { pool, parts, why } = RULES[key];
@@ -155,8 +158,12 @@ export function awardsBetween(state: PlayerCareerState, season: number, from: nu
 export const monthAwardsOf = (state: PlayerCareerState, season: number): AwardWindow[] =>
   AWARD_WINDOWS.flatMap(([from, to, label]) => { const window = awardsBetween(state, season, from, to, label); return window ? [window] : []; });
 
-/** A noite de prêmios: o ano inteiro, com os indicados. Só com a temporada fechada. */
-export const yearAwardsOf = (state: PlayerCareerState, season: number): AwardWindow | null => awardsBetween(state, season, 1, 12, String(yearOfSeason(season)));
+/** A noite de prêmios: o ano inteiro, com os indicados. Só com a temporada fechada. O melhor jogador do ano não sai daqui:
+ *  é o 1º do Top 20, para a noite nunca dizer um nome e o Top 20 dizer outro. */
+export function yearAwardsOf(state: PlayerCareerState, season: number): AwardWindow | null {
+  const year = awardsBetween(state, season, 1, 12, String(yearOfSeason(season)));
+  return year && { ...year, awards: year.awards.filter((award) => award.key !== 'jogador') };
+}
 
 /** Quantas vezes você ganhou cada prêmio do mês na carreira: as temporadas guardadas no diário e a de agora. */
 export function myAwardCount(state: PlayerCareerState): Array<{ key: AwardKey; times: number }> {
