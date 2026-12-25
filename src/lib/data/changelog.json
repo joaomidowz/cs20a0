@@ -1,8 +1,22 @@
 {
   "version": "4.5",
-  "total": 450,
+  "total": 452,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-25",
+      "hash": "07388ab",
+      "title": "Carreira: 2026 de verdade, Major pelo ranking e rounds com lógica",
+      "summary": "Notícias e trocas seguem 2026 mês a mês em carreiras novas. O Major não tem mais qualificatória: vale o ranking, com vagas por região. De CT acabou o exec, e com gente a mais o time vai no retake. As kills passam mais devagar, atividades grandes dão de 2 a 4 de overall e dá para usar a sua foto, que fica só no seu aparelho."
+    },
+    {
+      "version": "4.5",
+      "date": "2026-12-25",
+      "hash": "7f38ad1",
+      "title": "Carreira: a jogada é do IGL",
+      "summary": "Só o IGL escolhe qual jogada estudar e treinar. As outras funções treinam o que ele passar. E agora são duas escolhas de personalidade por vez."
+    },
     {
       "version": "4.5",
       "date": "2026-12-25",
@@ -828,20 +842,6 @@
       "hash": "bd081ac",
       "title": "Roleta do upgrader e trocas escondem cartas de TODAS as lineups salvas",
       "summary": "O servidor recusa apostar/trocar carta escalada em qualquer slot (lineupCardIds consulta lineup_slots inteira), mas o cliente só excluía a lineup ativa: com 3 lineups, as cartas das linhas 2 e 3 apareciam na lista de stake e o giro falha…"
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "4bfe82f",
-      "title": "Premiação em coins ao lado da colocação na tabela da temporada",
-      "summary": ""
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "5397b43",
-      "title": "Caixas do Major sem retroatividade",
-      "summary": "O recurso contava TODOS os majors ranqueados do histórico como caixas pendentes — quem tinha muitas runs via uma pilha infinita."
     }
   ]
 }

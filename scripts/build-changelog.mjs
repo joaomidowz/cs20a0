@@ -46,6 +46,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '07388ab': {
+      title: 'Carreira: 2026 de verdade, Major pelo ranking e rounds com lógica',
+      summary: 'Notícias e trocas seguem 2026 mês a mês em carreiras novas. O Major não tem mais qualificatória: vale o ranking, com vagas por região. De CT acabou o exec, e com gente a mais o time vai no retake. As kills passam mais devagar, atividades grandes dão de 2 a 4 de overall e dá para usar a sua foto, que fica só no seu aparelho.'
+    },
+    '7f38ad1': {
+      title: 'Carreira: a jogada é do IGL',
+      summary: 'Só o IGL escolhe qual jogada estudar e treinar. As outras funções treinam o que ele passar. E agora são duas escolhas de personalidade por vez.'
+    },
     'dbfc7e7': {
       title: 'Carreira: veto do IGL e táticas da Overpass',
       summary: 'IGL com confiança alta do coach faz o veto dos mapas. Nos outros casos, o coach decide. E a Overpass ganhou as 7 jogadas dela.'
