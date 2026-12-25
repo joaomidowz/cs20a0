@@ -1,6 +1,7 @@
 // src/lib/game/playerCareer/news.ts
 // As notícias da carreira: tudo sai do que já aconteceu no mundo e com você, até o relógio (nunca do futuro). Puro e
 // determinístico: o mesmo save dá as mesmas notícias. Os componentes só desenham o que sai daqui.
+import { AWARD_LABEL, monthAwardsOf, type AwardKey } from './monthAwards';
 import { MAP_NAMES } from '../maps';
 import { HISTORIC_COMEBACK } from './broadcast';
 import { MONTH_LABEL, majorsOf, type EventTier } from './calendar';
@@ -19,7 +20,7 @@ import { worldMovesView } from './worldView';
 import { yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
-export type NewsKind = 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco';
+export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco';
 export interface NewsItem {
   key: string;
   kind: NewsKind;
@@ -51,6 +52,8 @@ export const UPSET_LOSER = 5;
 /** Sequência: mapas sem perder e campeonatos seguidos sem passar de fase. */
 export const MAP_STREAKS = [15, 20, 25, 30];
 export const SLUMP_EVENTS = 5;
+/** Eliminações do mesmo time pelo mesmo adversário, no ano, para virar rivalidade. */
+export const NEMESIS_AT = 3;
 /** Quantas trocas da virada do ano viram notícia: as mais pesadas. As do seu time entram sempre. */
 export const MARKET_KEPT = 20;
 /** Virada de time que não é o seu: a comum só vira notícia numa final com time deste tamanho; a histórica, em qualquer fase. */
@@ -110,6 +113,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
 
   const streak = new Map<string, number>();
   const slump = new Map<string, number>();
+  const knocked = new Map<string, number>();
   for (const event of events) {
     const at = { season: event.season, month: event.month };
     const rank = (orgId: string) => event.ranks.get(orgId) ?? 999;
@@ -140,6 +144,13 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
           orgId: match.winner, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
         });
       }
+      // Rivalidade entre os outros: o mesmo time caindo para o mesmo adversário três vezes no ano.
+      const pair = `${event.season}:${match.winner}:${match.loser}`;
+      if (match.out) knocked.set(pair, (knocked.get(pair) ?? 0) + 1);
+      if (match.out && knocked.get(pair) === NEMESIS_AT && Math.min(rank(match.winner), rank(match.loser)) <= KNOWN_TEAM) add(at, {
+        key: `carrasco:${pair}`, kind: 'carrasco', title: `${nameOf(match.winner)} é o carrasco de ${nameOf(match.loser)}`, text: `Pela ${NEMESIS_AT}ª vez no ano, ${nameOf(match.loser)} cai para o mesmo adversário. A última foi ${phase}.`,
+        filters: ['resultados'], weight: 60, orgId: match.winner, teams, score: match.score, numbers: [...base, ['Eliminações no ano', String(NEMESIS_AT)]]
+      });
       if (!match.back) continue;
       const [behind, ahead] = match.back.from.split('-').map(Number);
       const historic = ahead - behind >= HISTORIC_COMEBACK;
@@ -178,7 +189,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
     }
   }
 
-  for (const item of [...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
+  for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
@@ -240,6 +251,31 @@ function topChanges(state: PlayerCareerState, seasons: number[], clock: CircuitC
   }
   return changes;
 }
+
+/** Os prêmios de cada mês fechado (monthAwards.ts): uma notícia por mês, e outra para cada prêmio seu. */
+function awardNews(state: PlayerCareerState, seasons: number[]): Dated[] {
+  return seasons.flatMap((season) => monthAwardsOf(state, season).flatMap((window): Dated[] => {
+    const at = { season, month: window.to };
+    const [best] = window.awards.find((award) => award.key === 'jogador')?.nominees ?? [];
+    if (!best) return [];
+    const numbers = window.awards.map((award): [string, string] => [AWARD_LABEL[award.key], award.nominees[0].you ? 'Você' : award.nominees[0].nick]);
+    const yours = window.awards.filter((award) => award.key !== 'jogador' && award.nominees[0].you);
+    return [
+      {
+        at, key: `premio:${season}:${window.from}`, kind: 'premio', title: best.you ? `Você é o jogador de ${window.label}` : `${best.nick} é o jogador de ${window.label}`, text: `${sentence(best.why)} Veja quem levou em cada função.`,
+        filters: ['premios'], weight: best.you ? 100 : 50, orgId: best.orgId, nick: best.nick, you: best.you, numbers
+      },
+      ...yours.map((award): Dated => ({
+        at, key: `premio:${season}:${window.from}:${award.key}`, kind: 'premio', title: `Você é ${AWARD_ARTICLE[award.key]} de ${window.label}`, text: sentence(award.nominees[0].why),
+        filters: ['premios'], weight: 90, orgId: award.nominees[0].orgId, nick: state.nick, you: true, numbers: award.nominees.map((nominee, index): [string, string] => [`${index + 1}º`, nominee.you ? 'Você' : nominee.nick])
+      }))
+    ];
+  }));
+}
+const AWARD_ARTICLE: Record<AwardKey, string> = {
+  jogador: 'o jogador', awper: 'o AWPer', entry: 'o entry', rifler: 'o rifler', lurker: 'o lurker', suporte: 'o suporte', igl: 'o IGL', clutcher: 'o clutcher', promessa: 'a promessa'
+};
+const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`;
 
 /** O resumo de cada mês com campeonato terminado; no mês sem campeonato no mundo, como fica o topo do ranking. */
 function monthlyNews(state: PlayerCareerState, events: NewsEvent[], seasons: number[], clock: CircuitClock, nameOf: (orgId: string) => string): Dated[] {
@@ -334,6 +370,7 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
   const played = playedEvents(state);
   const found: Dated[] = [];
   let titles = 0;
+  const former = new Set<string>();
   let best = 0;
   let good = 0;
   let bad = 0;
@@ -351,6 +388,11 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
       titles += 1;
       if (titles === 1) push('titulo', 'O seu primeiro título', `Você ganhou o ${result.name} com rating ${result.rating.toFixed(2)}.`, 115);
     }
+    const once = previous ? previous.result.orgId ?? previous.orgId : null;
+    if (once && once !== team) former.add(nameOf(once));
+    former.delete(nameOf(team));
+    const reunion = result.opponents?.filter((game) => former.has(game.team)).at(-1);
+    if (reunion) push('ex', reunion.won ? `Você vence o ${reunion.team}, seu ex-time` : `${reunion.team} leva a melhor no reencontro`, `${reunion.won ? 'Vitória' : 'Derrota'}${reunion.score ? ` por ${scoreText(reunion.score)}` : ''} contra o time em que você já jogou, no ${result.name}.`, 72);
     if (index >= 5 && result.rating > best) push('recorde', `Rating ${result.rating.toFixed(2)}: recorde seu`, `O melhor campeonato da carreira até aqui. O recorde anterior era ${best.toFixed(2)}.`, 55);
     best = Math.max(best, result.rating);
     good = result.rating >= 1.15 ? good + 1 : 0;

@@ -2,12 +2,13 @@
 // As notícias (news.ts): só o que aconteceu, até o relógio, sem travessão, sem aspas e sem nada do futuro.
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearWorldCache, worldEventsOf } from '../src/lib/game/playerCareer/circuit';
-import { sceneOrgById } from '../src/lib/game/playerCareer/data';
+import { sceneOrgById, sceneOrgs } from '../src/lib/game/playerCareer/data';
 import type { PlayerCareerState } from '../src/lib/game/playerCareer/engine';
 import type { EventMatch } from '../src/lib/game/playerCareer/eventStats';
+import { fiveOf } from '../src/lib/game/playerCareer/honors';
 import { MARKET_KEPT, NEWS_MONTHS, careerNews, coverOf, filterNews } from '../src/lib/game/playerCareer/news';
 import { rankOrderAt } from '../src/lib/game/playerCareer/ranking';
-import { career, log, match, mine, played } from './helpers/careerWorld';
+import { career, line, log, match, mine, played } from './helpers/careerWorld';
 
 afterEach(() => clearWorldCache());
 
@@ -108,5 +109,42 @@ describe('notícias sobre você', () => {
     expect(titles).toEqual(expect.arrayContaining(['A sua estreia', 'O seu primeiro título']));
     expect(items.find((item) => item.title === 'A sua estreia')!.text).toContain('Copa B');
     expect(items.every((item) => item.kind !== 'voce' || item.filters.includes('time'))).toBe(true);
+  });
+
+  it('reencontro com o ex-time vira notícia, e o time de agora nunca é ex', () => {
+    const state = career('news-ex', 4, { seasonNumber: 2, year: 2027 });
+    const [old, now] = [sceneOrgs[0], sceneOrgById.get(state.orgId)!];
+    const calendar: PlayerCareerState['calendar'] = [
+      { index: 0, name: 'Copa D', status: 'PLAYED', month: 2, result: mine('Copa D', { month: 2, orgId: now.id, opponents: [{ team: old.name, won: true, score: '2-1' }, { team: sceneOrgs[2].name, won: true, score: '2-0' }] }) },
+      { index: 1, name: 'Copa E', status: 'UPCOMING', month: 5 }
+    ];
+    const items = careerNews({ ...state, calendar, history: [log(1, [mine('Copa A', { orgId: old.id })])] }).filter((item) => item.key.startsWith('voce:ex'));
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: `Você vence o ${old.name}, seu ex-time`, text: 'Vitória por 2 a 1 contra o time em que você já jogou, no Copa D.' });
+  });
+});
+
+describe('prêmios e rivalidade', () => {
+  it('uma notícia por mês fechado e uma para cada prêmio seu', () => {
+    const state = career('news-award', 3, { role: 'awper' });
+    for (const event of worldEventsOf(state, 1).filter((item) => item.month === 3)) {
+      const teams = rankOrderAt(state, { season: 1, month: 0 }).filter((orgId) => orgId !== state.orgId).slice(0, 4);
+      const lines = teams.flatMap((orgId) => fiveOf(state, 1, orgId).map((nick) => ({ nick, orgId, rating: 1, rounds: 200, s: line({ rounds: 200, kills: 130 }) })));
+      played(state, event, teams[0], { userPlayed: true, lines: [...lines, { nick: state.nick, orgId: state.orgId, rating: 1.5, rounds: 200, s: line({ rounds: 200, kills: 200, awpKills: 120 }) }] });
+    }
+    const items = careerNews(state).filter((item) => item.kind === 'premio');
+    expect(items.map((item) => item.title)).toEqual(expect.arrayContaining(['Você é o jogador de março', 'Você é o AWPer de março']));
+    expect(items.every((item) => item.filters.includes('premios') && !/[—"“]/.test(item.title + item.text))).toBe(true);
+    expect(items[0].numbers.length).toBeGreaterThan(3);
+  });
+
+  it('carrasco só na terceira eliminação do ano', () => {
+    const state = career('news-nemesis', 12);
+    const [a, b] = rankOrderAt(state, { season: 1, month: 0 });
+    const events = worldEventsOf(state, 1).slice(-4);
+    events.forEach((event) => played(state, event, a, { facts: { matches: [match(a, b)], maps: {} } }));
+    const items = careerNews(state).filter((item) => item.kind === 'carrasco');
+    expect(items).toHaveLength(1);
+    expect(items[0].title).toBe(`${sceneOrgById.get(a)!.name} é o carrasco de ${sceneOrgById.get(b)!.name}`);
   });
 });
