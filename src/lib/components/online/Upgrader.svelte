@@ -506,11 +506,11 @@
   .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
   .column { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--line); background: var(--surface-2); }
   .col-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; justify-content: space-between; }
-  .label { color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  .count { color: var(--accent); font: 900 1.2rem/1 'Arial Narrow', Impact, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .count small { color: var(--muted); font: 700 .6rem Inter, Arial, sans-serif; }
+  .label { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
+  .count { color: var(--accent); font: 900 1.2rem/1 var(--display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .count small { color: var(--muted); font: 700 .75rem var(--body); }
   .note { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
-  .subhead { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .7rem; letter-spacing: .14em; } .subhead small { color: var(--accent); }
+  .subhead { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .75rem; letter-spacing:.03em; } .subhead small { color: var(--accent); }
   .empty { display: grid; place-items: center; min-height: 160px; padding: 12px; border: 1px dashed var(--line); color: var(--muted); font-size: .76rem; text-align: center; }
   .mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
   .mini-grid.scroll { max-height: 620px; overflow-y: auto; padding: 4px 4px 4px 0; }
@@ -518,15 +518,15 @@
 
   .pick { position: relative; min-width: 0; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .18s ease, opacity 300ms var(--ease-out-strong), transform 300ms var(--ease-out-strong), filter 300ms var(--ease-out-strong); }
   .pick.picked, .pick.aimed { outline-color: var(--accent); }
-  .pick :global(.small) { width: 100%; min-height: 36px; padding: 0 8px; border-radius: 0; font-size: .6rem; }
+  .pick :global(.small) { width: 100%; min-height: 36px; padding: 0 8px; border-radius:0; font-size: .75rem; }
   .pick :global(.card footer button) { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 1.2; }
   .stepper { display: grid; grid-template-columns: 34px minmax(35px, 1fr) 34px; gap: 4px; align-items: center; }
-  .stepper b { color: var(--muted); font-size: .65rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .stepper b { color: var(--muted); font-size: .75rem; text-align: center; font-variant-numeric: tabular-nums; }
   .stepper :global(button.small) { width: auto; min-width: 0; padding: 0; }
   /* The coin value sits in the footer, above the stepper/aim button: as an overlay it used to cover the card's OVR. */
   .foot { display: grid; gap: 6px; width: 100%; min-width: 0; }
-  .value-tag { display: inline-flex; justify-self: start; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: .62rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .value-tag i, .coin { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
+  .value-tag { display: inline-flex; justify-self: start; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .value-tag i, .coin { width: 9px; height: 9px; border-radius:0; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
   .pick-count { display: none; }
   .summary { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; text-align: center; }
   .summary b, .summary .pct { color: var(--accent); font-weight: 800; }
@@ -548,7 +548,7 @@
     40% { transform: scale(1.04); box-shadow: 0 0 40px color-mix(in srgb, #ffd36b 75%, transparent), 0 0 0 6px color-mix(in srgb, #ffd36b 35%, transparent); }
     100% { transform: none; box-shadow: 0 0 24px color-mix(in srgb, #ffd36b 45%, transparent); }
   }
-  .back-tag { position: absolute; left: 50%; bottom: 44px; z-index: 2; transform: translateX(-50%); padding: 4px 8px; background: #ffd36b; color: #0a0d08; font-size: .6rem; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+  .back-tag { position: absolute; left: 50%; bottom: 44px; z-index: 2; transform: translateX(-50%); padding: 4px 8px; background: #ffd36b; color: #0a0d08; font-size: .75rem; letter-spacing:.03em; text-transform: uppercase; white-space: nowrap; }
   .target-card { max-width: 240px; justify-self: center; width: 100%; }
   .target-card.glow { outline-color: var(--fx); animation: target-glow 1.6s ease-out both; }
   .target-card.missed { opacity: .45; filter: grayscale(.7); transition-delay: .35s; }
@@ -567,7 +567,7 @@
   .track { fill: none; stroke: var(--line); stroke-width: 22; }
   .arc { fill: none; stroke: var(--accent); stroke-width: 22; stroke-linecap: butt; transition: stroke-dasharray .3s ease-out, stroke-width .3s ease, filter .3s ease; }
   .inner { fill: var(--surface-2); }
-  .pct { fill: var(--text); font: 900 40px 'Arial Narrow', Impact, sans-serif; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .pct { fill: var(--text); font: 900 40px var(--display); text-anchor: middle; font-variant-numeric: tabular-nums; }
   .lbl { fill: var(--muted); font-size: 12px; font-weight: 800; text-anchor: middle; text-transform: uppercase; letter-spacing: .1em; }
   /* The pointer is the red triangle on the rim; no center pivot, so the percentage stays readable. */
   .needle { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -578,11 +578,11 @@
   .dial:global(.inside) .needle i { border-top-color: var(--accent); }
 
   /* Win: burst of light on the arc (rays, ring, sparks, flash), in the won card's rarity color. */
-  .rays { position: absolute; left: 50%; top: 50%; z-index: 0; width: 170%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fx) 42%, transparent) 0 7deg, transparent 7deg 20deg); mask-image: radial-gradient(closest-side, #000 25%, transparent 72%); animation: rays-spin 14s linear infinite, fadein .8s ease-out; pointer-events: none; }
-  .ring { position: absolute; inset: 8%; z-index: 3; border: 3px solid var(--fx); border-radius: 50%; animation: ring 1s ease-out forwards; pointer-events: none; }
+  .rays { position: absolute; left: 50%; top: 50%; z-index: 0; width: 170%; aspect-ratio: 1; translate: -50% -50%; border-radius:0; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fx) 42%, transparent) 0 7deg, transparent 7deg 20deg); mask-image: radial-gradient(closest-side, #000 25%, transparent 72%); animation: rays-spin 14s linear infinite, fadein .8s ease-out; pointer-events: none; }
+  .ring { position: absolute; inset: 8%; z-index: 3; border: 3px solid var(--fx); border-radius:0; animation: ring 1s ease-out forwards; pointer-events: none; }
   .sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-  .sparks i { position: absolute; bottom: 12%; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: var(--fx); box-shadow: 0 0 8px var(--fx); opacity: 0; animation: spark 1.9s var(--d) ease-out infinite; }
-  .flash { position: absolute; inset: -8%; z-index: 4; border-radius: 50%; pointer-events: none; }
+  .sparks i { position: absolute; bottom: 12%; left: var(--x); width: var(--s); height: var(--s); border-radius:0; background: var(--fx); box-shadow: 0 0 8px var(--fx); opacity: 0; animation: spark 1.9s var(--d) ease-out infinite; }
+  .flash { position: absolute; inset: -8%; z-index: 4; border-radius:0; pointer-events: none; }
   .flash.win { background: radial-gradient(circle, color-mix(in srgb, #fff 70%, var(--fx)) 0%, color-mix(in srgb, var(--fx) 60%, transparent) 35%, transparent 70%); animation: flash 1s ease-out forwards; }
   .dial.won .arc { stroke: var(--fx); stroke-width: 30; animation: arc-burst 1.4s ease-out both; }
   .dial.won .needle i { border-top-color: var(--fx); }
@@ -611,24 +611,24 @@
   .result { margin: 0; width: 100%; box-sizing: border-box; min-height: 3.2em; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: .76rem; line-height: 1.45; }
   .dial.lost + .result { border-left-color: var(--danger); color: #ff9b90; }
   .result.won { border-left-color: var(--accent); color: var(--accent); }
-  .go { width: 100%; min-height: 54px; border-radius: 0; }
+  .go { width: 100%; min-height: 54px; border-radius:0; }
 
   .filters { display: grid; gap: 8px; }
   .rarity-filter { display: flex; flex-wrap: wrap; gap: 4px; }
-  .rarity-filter button { min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--muted); font: inherit; font-size: .58rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+  .rarity-filter button { min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius:0; background: var(--surface); color: var(--muted); font: inherit; font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; cursor: pointer; }
   .rarity-filter button.active { border-color: var(--accent); color: var(--accent); }
-  .filters input { min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font: inherit; }
+  .filters input { min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius:0; background: var(--surface); color: var(--text); font: inherit; }
 
   .steps, .step-next { display: none; }
   .step-actions { display: contents; }
   @media (max-width: 720px) {
     .steps { position: sticky; top: 118px; z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid var(--line); background: var(--surface); }
-    .steps button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 4px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: .66rem; font-weight: 800; line-height: 1.2; }
-    .steps button b { font: 900 1rem/1 'Arial Narrow', Impact, sans-serif; }
+    .steps button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 4px; border: 1px solid transparent; border-radius:0; background: transparent; color: var(--muted); font-size: .75rem; font-weight: 800; line-height: 1.2; }
+    .steps button b { font: 900 1rem/1 var(--display); }
     .steps button[aria-current] { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
     .steps button:disabled { opacity: .45; }
     .board.step-1 .column:not(.stake-col), .board.step-2 .column:not(.target-col), .board.step-3 .column:not(.wheel-col) { display: none; }
-    .step-next { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius: 0; }
+    .step-next { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius:0; }
     .step-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
     .board .mini-grid.scroll { max-height: none; overflow: visible; }
     /* Sticky stack above the board: nav 68 + wallet bar ~50 + steps ~62. */
@@ -639,7 +639,7 @@
     .mini-grid.staked, .consolation .mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mini-grid.scroll .foot { display: none; }
     .pick { outline-offset: 1px; }
-    .pick-count { display: inline-block; position: absolute; top: 3px; right: 3px; z-index: 3; padding: 2px 4px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .58rem/1 'Arial Narrow', Impact, sans-serif; font-variant-numeric: tabular-nums; }
+    .pick-count { display: inline-block; position: absolute; top: 3px; right: 3px; z-index: 3; padding: 2px 4px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .75rem/1 var(--display); font-variant-numeric: tabular-nums; }
     .pick-count.chance { border-color: var(--line); color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent); }
     .pick.aimed .pick-count.chance { border-color: var(--accent); color: var(--accent); }
     /* The picked count takes the ×N corner. */
@@ -652,22 +652,22 @@
   }
   .fair { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); background: var(--surface-2); }
   .fair-title-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  .faq-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+  .faq-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius:0; background: var(--surface); color: var(--text); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; text-decoration: none; }
   .faq-link:hover, .faq-link:focus-visible { border-color: var(--accent); color: var(--accent); }
   .fair-head h3 { margin: 0; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
   .fair-head p { margin: 0; color: var(--muted); font-size: .76rem; line-height: 1.5; }
   .fair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 16px; margin: 0; }
   .fair-grid > div { display: grid; gap: 4px; min-width: 0; }
   .fair-grid .wide { grid-column: 1 / -1; }
-  .fair-grid dt { color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .fair-grid dt { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .fair-grid dd { margin: 0; font-size: .78rem; overflow-wrap: anywhere; }
   .fair-grid dd.win { color: var(--accent); font-weight: 800; } .fair-grid dd.loss { color: #ff9b90; font-weight: 800; }
-  .fair code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: .74rem; overflow-wrap: anywhere; }
-  .fair small { color: var(--muted); font-size: .66rem; } .fair small.bad { color: #ff9b90; }
+  .fair code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: .75rem; overflow-wrap: anywhere; }
+  .fair small { color: var(--muted); font-size: .75rem; } .fair small.bad { color: #ff9b90; }
   .seed-row { display: flex; gap: 8px; }
-  .seed-row input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font: .78rem ui-monospace, Menlo, monospace; }
+  .seed-row input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius:0; background: var(--surface); color: var(--text); font: .78rem ui-monospace, Menlo, monospace; }
   .seed-row input[aria-invalid='true'] { border-color: var(--danger); }
-  .seed-row :global(.small), .verify-row :global(.small) { min-height: 40px; padding: 0 12px; border-radius: 0; font-size: .62rem; }
+  .seed-row :global(.small), .verify-row :global(.small) { min-height: 40px; padding: 0 12px; border-radius:0; font-size: .75rem; }
   .fair-reveal { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .verify-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .check { font-size: .76rem; font-weight: 800; } .check.ok { color: var(--accent); } .check.bad { color: #ff9b90; }

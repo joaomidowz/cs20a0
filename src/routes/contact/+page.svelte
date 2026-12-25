@@ -50,10 +50,10 @@
   .page-block .lead { font-size: 1.05rem; color: var(--text); line-height: 1.65; }
   .contact-card { padding: 24px; border: 1px solid var(--line); background: var(--surface); margin-bottom: 24px; }
   .contact-card .eyebrow { display: block; margin-bottom: 10px; }
-  .email-link { color: var(--accent); font: 900 1.6rem 'Barlow Condensed', sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .03em; }
+  .email-link { color: var(--accent); font: 900 1.6rem var(--display); text-transform: uppercase; text-decoration: none; letter-spacing: .03em; }
   .email-link:hover { text-decoration: underline; }
   .page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
-  .page-actions :global(a) { display: inline-flex; align-items: center; min-height: 50px; border: 0; border-radius: 2px; padding: 0 20px; cursor: pointer; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: transform .18s ease, background .18s ease; font-size: .78rem; }
+  .page-actions :global(a) { display: inline-flex; align-items: center; min-height: 50px; border: 0; border-radius: 0; padding: 0 20px; cursor: pointer; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: transform .18s ease, background .18s ease; font-size: .78rem; }
   .page-actions :global(.primary) { background: var(--accent); color: #0a0d08; box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 25%, transparent); }
   .page-actions :global(.secondary) { border: 1px solid var(--line); color: var(--text); background: var(--surface-2); }
   .page-actions :global(a:hover) { transform: translateY(-2px); }

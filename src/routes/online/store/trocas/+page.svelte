@@ -30,7 +30,7 @@
   });
 </script>
 <svelte:head><title>{t('trades')} · cs13a0</title><meta name="robots" content="noindex, nofollow" /></svelte:head>
-<PageLayout wide language={$language} theme={$theme} onLanguage={value => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
+<PageLayout wide full language={$language} theme={$theme} onLanguage={value => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
   <section class="trade-page">
     <header class="screen-header centered"><span class="eyebrow">ONLINE · STORE</span><h1>{t('trades')}</h1><p>{t('tradesHint')}</p></header>
     <StoreNav language={$language} />

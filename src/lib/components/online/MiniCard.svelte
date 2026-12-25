@@ -44,7 +44,7 @@
 </button>
 
 <style>
-  .mini { --rarity: var(--line); display: grid; gap: 3px; width: 100%; min-width: 0; padding: clamp(6px, 2vw, 10px); overflow: hidden; border: 1px solid var(--rarity); border-radius: 0; background: linear-gradient(165deg, color-mix(in srgb, var(--rarity) 14%, var(--surface-2)), var(--surface)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+  .mini { --rarity: var(--line); display: grid; gap: 3px; width: 100%; min-width: 0; padding: clamp(6px, 2vw, 10px); overflow: hidden; border: 1px solid var(--rarity); border-radius:0; background: linear-gradient(165deg, color-mix(in srgb, var(--rarity) 14%, var(--surface-2)), var(--surface)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
   .mini:disabled { cursor: default; }
   .mini:hover:not(:disabled) { border-color: var(--accent); }
   .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -52,11 +52,11 @@
   .rarity-rare { --rarity: #4f8cff; } .rarity-elite { --rarity: #a66bff; } .rarity-superstar { --rarity: #ff7a45; } .rarity-legend { --rarity: #f2c14e; } .rarity-goat { --rarity: #ff4d6d; }
   .top { display: flex; align-items: start; justify-content: space-between; gap: 4px; min-width: 0; }
   .photo { flex: 0 0 auto; display: block; width: clamp(30px, 9vw, 44px); height: clamp(30px, 9vw, 44px); overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 60%, var(--line)); background: var(--surface-2); }
-  .ovr { display: grid; justify-items: end; min-width: 0; color: var(--accent); font: 900 clamp(1.1rem, 4.6vw, 1.5rem)/1 'Arial Narrow', Impact, sans-serif; font-variant-numeric: tabular-nums; }
-  .ovr small { color: var(--muted); font: 700 .45rem Inter, Arial, sans-serif; }
-  .rarity { overflow: hidden; color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .5rem; font-weight: 900; letter-spacing: .12em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .name { overflow: hidden; font: 800 clamp(.82rem, 3.4vw, 1rem)/1.1 'Arial Narrow', Impact, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-  .meta, .team { overflow: hidden; color: var(--muted); font-size: clamp(.52rem, 2.2vw, .6rem); font-weight: 700; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .ovr { display: grid; justify-items: end; min-width: 0; color: var(--accent); font: 900 clamp(1.1rem, 4.6vw, 1.5rem)/1 var(--display); font-variant-numeric: tabular-nums; }
+  .ovr small { color: var(--muted); font: 700 .6875rem var(--body); }
+  .rarity { overflow: hidden; color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .name { overflow: hidden; font: 800 clamp(.82rem, 3.4vw, 1rem)/1.1 var(--display); text-overflow: ellipsis; white-space: nowrap; }
+  .meta, .team { overflow: hidden; color: var(--muted); font-size: clamp(.6875rem, 2.2vw, .6875rem); font-weight: 700; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
   .team { text-transform: none; }
   .text { display: grid; gap: 3px; min-width: 0; }
   .star { border-color: #d9a441; box-shadow: 0 0 0 1px #d9a441; }

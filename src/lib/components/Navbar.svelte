@@ -34,5 +34,7 @@
 <style>
   .brand-picture { display: block; width: 142px; line-height: 0; }
   .brand-image { display: block; width: 100%; height: auto; }
+  /* As letras brancas do logo ganham um contorno escuro no tema claro. */
+  @media (min-width: 680px) { :global(:root[data-theme='light']) .brand-image { filter: drop-shadow(0 0 .6px #0b0e09) drop-shadow(0 0 .6px #0b0e09) drop-shadow(0 0 .6px #0b0e09); } }
   @media (max-width: 679px) { .brand-picture { width: 40px; } }
 </style>

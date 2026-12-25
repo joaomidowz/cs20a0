@@ -171,7 +171,7 @@
   .rv-next .rv-back { border-color: var(--accent); }
   .fx-rare { --fx: var(--rare); } .fx-elite { --fx: var(--elite); } .fx-superstar { --fx: var(--superstar); } .fx-legend { --fx: var(--legend); } .fx-goat { --fx: var(--goat); }
   .rv-back { display: grid; place-content: center; justify-items: center; height: 100%; border: 1px solid var(--line); background: repeating-linear-gradient(135deg, var(--surface-2) 0 12px, var(--surface) 12px 24px); }
-  .rv-back span { padding: 4px 8px; background: var(--accent); color: #0a0d08; font: 900 2rem/1 'Arial Narrow', Impact, sans-serif; } .rv-back small { margin-top: 6px; color: var(--muted); font: 900 1rem 'Arial Narrow', Impact, sans-serif; letter-spacing: .2em; }
+  .rv-back span { padding: 4px 8px; background: var(--accent); color: #0a0d08; font: 900 2rem/1 var(--display); } .rv-back small { margin-top: 6px; color: var(--muted); font: 900 1rem var(--display); letter-spacing: .2em; }
   /* edge glow once revealed, stronger with rarity */
   .up.fx-elite .rv-holder { box-shadow: 0 0 18px color-mix(in srgb, var(--fx) 55%, transparent); }
   .up.fx-superstar .rv-holder { box-shadow: 0 0 26px color-mix(in srgb, var(--fx) 70%, transparent); }
@@ -180,15 +180,15 @@
   /* suspense before a legend or GOAT */
   .charging { animation: tremble .12s linear infinite; }
   .charging .rv-back { border-color: var(--fx); box-shadow: 0 0 34px var(--fx), inset 0 0 40px color-mix(in srgb, var(--fx) 40%, transparent); transition: box-shadow 1s ease-in; }
-  .ring { position: absolute; inset: 20% 10%; border: 3px solid var(--fx); border-radius: 50%; animation: ring 1s ease-out forwards; pointer-events: none; z-index: 2; }
-  .rays { position: absolute; left: 50%; top: 45%; width: 190%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fx) 42%, transparent) 0 7deg, transparent 7deg 20deg); mask-image: radial-gradient(closest-side, #000 25%, transparent 72%); animation: spin 14s linear infinite, fadein .8s ease-out; will-change: rotate; pointer-events: none; z-index: -1; }
+  .ring { position: absolute; inset: 20% 10%; border: 3px solid var(--fx); border-radius:0; animation: ring 1s ease-out forwards; pointer-events: none; z-index: 2; }
+  .rays { position: absolute; left: 50%; top: 45%; width: 190%; aspect-ratio: 1; translate: -50% -50%; border-radius:0; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fx) 42%, transparent) 0 7deg, transparent 7deg 20deg); mask-image: radial-gradient(closest-side, #000 25%, transparent 72%); animation: spin 14s linear infinite, fadein .8s ease-out; will-change: rotate; pointer-events: none; z-index: -1; }
   .sparks { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-  .sparks i { position: absolute; bottom: 8%; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: var(--fx); box-shadow: 0 0 8px var(--fx); opacity: 0; animation: spark 1.9s var(--d) ease-out infinite; will-change: transform, opacity; }
-  .goat-word { position: absolute; left: 50%; top: -6%; translate: -50% 0; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--goat) 70%, #ffd36b); font: 900 6.5rem/1 'Arial Narrow', Impact, sans-serif; letter-spacing: .08em; opacity: .0; animation: goatword 1.2s .15s ease-out forwards; pointer-events: none; z-index: -1; }
+  .sparks i { position: absolute; bottom: 8%; left: var(--x); width: var(--s); height: var(--s); border-radius:0; background: var(--fx); box-shadow: 0 0 8px var(--fx); opacity: 0; animation: spark 1.9s var(--d) ease-out infinite; will-change: transform, opacity; }
+  .goat-word { position: absolute; left: 50%; top: -6%; translate: -50% 0; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--goat) 70%, #ffd36b); font: 900 6.5rem/1 var(--display); letter-spacing: .08em; opacity: .0; animation: goatword 1.2s .15s ease-out forwards; pointer-events: none; z-index: -1; }
   .flash { position: absolute; inset: 0; z-index: 5; pointer-events: none; animation: flash 1s ease-out forwards; }
   .flash.legend { background: radial-gradient(circle at center, #fff6d0 0%, color-mix(in srgb, var(--legend) 70%, transparent) 35%, transparent 75%); }
   .flash.goat { background: linear-gradient(90deg, transparent 38%, #ffd6f4 48%, #fff 50%, #ffe7a8 52%, transparent 62%), radial-gradient(circle at center, color-mix(in srgb, var(--goat) 75%, transparent) 0%, transparent 70%); animation-duration: 1.5s; }
-  .skip { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: .62rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+  .skip { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: .6875rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; cursor: pointer; }
   .skip:hover { color: var(--text); border-color: var(--accent); }
   /* A carta vira de lado (rotateY) em vez de esticar; o overshoot da curva é intencional. */
   @keyframes open { 0% { transform: rotateY(90deg) scale(.92); opacity: .4; } 55% { transform: rotateY(-6deg) scale(1.04); opacity: 1; } 100% { transform: none; } }

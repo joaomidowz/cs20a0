@@ -55,10 +55,10 @@
 
 <style>
   .dynasty-tip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; margin: 0 0 14px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); min-width: 0; }
-  .label { color: var(--accent); font: 800 .62rem/1 Inter, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+  .label { color: var(--accent); font: 800 .75rem/1 var(--body); letter-spacing:.03em; text-transform: uppercase; }
   p { margin: 0; color: var(--text); font-size: .82rem; line-height: 1.45; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 6px; }
-  button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 800 .62rem/1 Inter, Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+  button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 800 .75rem/1 var(--body); text-transform: uppercase; cursor: pointer; }
   button.ok { border-color: var(--accent); color: var(--accent); }
   button:hover { color: var(--text); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

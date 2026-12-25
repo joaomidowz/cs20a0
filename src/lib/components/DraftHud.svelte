@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getCatalogContext } from '$lib/game/catalogContext';
+  import PlayerAvatar from './PlayerAvatar.svelte';
   import { getSelectedRoleLabel } from '$lib/game/roleRules';
   import { showsFullIntel } from '$lib/game/teamViews';
   import type { GameMode, HistoricalTeam, OrgStyle, Player, SelectedPlayer } from '$lib/game/types';
@@ -29,15 +30,9 @@
 <section class="hud panel" class:offline-hud-complete={offlineEffects && celebrate && selectedPlayers.length === 5}>
   <div class="section-heading">
     <div>
-      <span class="eyebrow">LINEUP / 05</span>
       <h2>{label}</h2>
     </div>
-    <span class="counter">{selectedPlayers.length}/5</span>
-  </div>
-
-  <div class="hud-style" class:pending={!styleLocked}>
-    <span>TACTICAL IDENTITY</span>
-    <strong>{styleLocked ? styleLabel || style : '—'}</strong>
+    <p class="hud-side">{#if styleLocked}<span>{styleLabel || style}</span>{/if}<span class="counter">{selectedPlayers.length}/5</span></p>
   </div>
 
   <div class="slots">
@@ -47,6 +42,7 @@
         {#if item?.player}
           {@const team = item.player.teamId ? teamById.get(item.player.teamId) : null}
           <span class="slot-index">0{index + 1}</span>
+          <span class="slot-face"><PlayerAvatar player={item.player} /></span>
           <strong>{item.player.nickname ?? 'Unknown'}</strong>
           <small>{item.player.id.startsWith('secret-') ? 'SECRET' : team?.name ?? 'Time'} · {item.player.year ?? '—'}</small>
           <span class="slot-title">{getSelectedRoleLabel(item.selected)}</span>
@@ -54,9 +50,14 @@
         {:else}
           <span class="slot-index">0{index + 1}</span>
           <strong class="question">?</strong>
-          <small>OPEN</small>
         {/if}
       </button>
     {/each}
   </div>
 </section>
+
+<style>
+  .hud-side { display: flex; align-items: center; gap: 14px; margin: 0; color: var(--muted); font: 700 1rem/1 var(--body); }
+  .slot-face { position: relative; z-index: 1; display: block; }
+  .slot.filled strong { margin-top: 12px; }
+</style>

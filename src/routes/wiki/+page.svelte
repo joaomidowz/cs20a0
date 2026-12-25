@@ -243,7 +243,7 @@
   .plan-matchups { min-width: 760px; }
   caption { padding: .55rem 0; color: var(--muted); font-size: .75rem; font-weight: 700; text-align: left; }
   th, td { border: 1px solid var(--line); padding: .65rem .75rem; text-align: left; vertical-align: top; }
-  thead th { color: var(--muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+  thead th { color: var(--muted); font-size: .75rem; letter-spacing:.03em; text-transform: uppercase; }
   tbody th { width: 38%; font-weight: 700; }
   tbody td { color: var(--muted); }
   .wiki-foot { padding-top: .9rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; line-height: 1.55; }

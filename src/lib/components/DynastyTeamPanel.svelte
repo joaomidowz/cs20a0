@@ -98,12 +98,12 @@
 {/if}
 
 <style>
-  .team-panel { container-type: inline-size; display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .team-panel { container-type: inline-size; display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); }
   header { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
   h2 { margin: 0; }
-  header > strong { color: var(--accent); font: 900 2.4rem/1 'Arial Narrow', Impact, sans-serif; }
+  header > strong { color: var(--accent); font: 900 2.4rem/1 var(--display); }
   .metrics { display: grid; gap: 6px; grid-auto-flow: row dense; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .metrics span { display: grid; gap: 2px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: .58rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .metrics span { display: grid; gap: 2px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .metrics b { overflow: hidden; color: var(--text); font-size: .84rem; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
   .metrics .warn b { color: var(--accent-2); }
   .metrics span:nth-child(2), .metrics span:last-child { grid-column: 1 / -1; }

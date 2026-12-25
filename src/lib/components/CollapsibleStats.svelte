@@ -37,7 +37,7 @@
   .collapsible-title{display:grid;gap:4px;min-width:0}
   .collapsible-title h2{margin:0;font-size:1.5rem}
   .collapsible-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;white-space:nowrap}
-  .chevron{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;font:900 .9rem/1 Inter,Arial,sans-serif}
+  .chevron{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;font:900 .9rem/1 var(--body)}
   .collapsible-body{padding:0 16px 16px;border-top:1px solid var(--line);padding-top:16px}
   @media (max-width:679px){.collapsible-header{padding:12px}.collapsible-toggle{width:100%;justify-content:center}.collapsible-body{padding:12px}}
 </style>

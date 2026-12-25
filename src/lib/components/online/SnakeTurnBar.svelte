@@ -48,10 +48,10 @@
   .who { display: grid; gap: 2px; min-width: 0; }
   .who strong { font-size: clamp(1rem, .9rem + .8vw, 1.4rem); line-height: 1.1; overflow-wrap: anywhere; }
   .my-turn .who strong { color: var(--accent); }
-  .who small { color: var(--muted); font-size: .72rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who small { color: var(--muted); font-size: .75rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clock { display: grid; grid-auto-flow: column; align-items: baseline; gap: 2px; min-width: 60px; padding: 6px 10px; border: 1px solid var(--line); background: var(--surface-2); font-variant-numeric: tabular-nums; justify-content: center; }
   .clock strong { font-size: 1.5rem; line-height: 1; }
-  .clock small { color: var(--muted); font-size: .7rem; font-weight: 800; }
+  .clock small { color: var(--muted); font-size: .75rem; font-weight: 800; }
   .urgent .clock { border-color: var(--accent-2); color: var(--accent-2); animation: turnUrgent .8s ease-in-out infinite; }
   @keyframes turnIn { from { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); transform: translateY(-4px); } to { transform: none; } }
   @keyframes turnPulse { 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent), 0 8px 20px color-mix(in srgb, var(--accent) 6%, transparent); } }

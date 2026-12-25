@@ -145,58 +145,58 @@
   /* Tela rara (fim do Major): cada linha entra com 60 ms de defasagem, na mesma curva do resto do reveal. */
   .reveal{animation:offline-lineup-in var(--dur-reveal) var(--ease-out-strong) backwards;animation-delay:var(--lineup-delay,0ms)}
   @media (prefers-reduced-motion:reduce){.reveal{animation:none}}
-  .awards-help{margin:12px 0 0;color:var(--muted);font-size:.72rem;line-height:1.5}
-  .awards-empty{margin:0;padding:14px 16px;border:1px solid var(--line);color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
-  .award-eyebrow{display:block;color:var(--muted);font-size:.58rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+  .awards-help{margin:12px 0 0;color:var(--muted);font-size:.75rem;line-height:1.5}
+  .awards-empty{margin:0;padding:14px 16px;border:1px solid var(--line);color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
+  .award-eyebrow{display:block;color:var(--muted);font-size:.75rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase}
   .awards-hero{display:grid;gap:12px}
   .award-card{position:relative;padding:18px;border:1px solid var(--line);background:linear-gradient(155deg,var(--surface-2),var(--surface));overflow:hidden}
   .mvp-card{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));box-shadow:inset 4px 0 var(--accent)}
-  .mvp-card::after{content:'MVP';position:absolute;right:-6px;top:-18px;color:color-mix(in srgb,var(--accent) 12%,transparent);font:900 6.5rem 'Arial Narrow',Impact,sans-serif;letter-spacing:-.05em;pointer-events:none}
+  .mvp-card::after{content:'MVP';position:absolute;right:-6px;top:-18px;color:color-mix(in srgb,var(--accent) 12%,transparent);font:900 6.5rem var(--display);letter-spacing:-.05em;pointer-events:none}
   .award-player{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:12px}
   .award-identity{display:grid;gap:2px;min-width:0}
   .award-identity h2,.award-team h2{margin:0;font-size:2.1rem;text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .award-identity p{margin:0;color:var(--accent);font-size:.72rem;font-weight:800;text-transform:uppercase}
-  .award-identity small,.award-team small{color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-  .team-link{padding:0;border:0;color:var(--accent);background:none;font:800 .72rem Inter,Arial,sans-serif;text-align:left;text-transform:uppercase;cursor:pointer}
+  .award-identity p{margin:0;color:var(--accent);font-size:.75rem;font-weight:800;text-transform:uppercase}
+  .award-identity small,.award-team small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+  .team-link{padding:0;border:0;color:var(--accent);background:none;font:800 .75rem var(--body);text-align:left;text-transform:uppercase;cursor:pointer}
   .team-link:hover{text-decoration:underline}
-  .team-link.big{font:900 2.1rem 'Arial Narrow',Impact,sans-serif;color:var(--text);text-transform:uppercase;line-height:1}
+  .team-link.big{font:900 2.1rem var(--display);color:var(--text);text-transform:uppercase;line-height:1}
   .award-rating{display:grid;justify-items:end;padding:10px 12px;border-left:3px solid var(--accent);background:var(--surface-2)}
-  .award-rating small{color:var(--muted);font-size:.55rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+  .award-rating small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
   .award-rating b{font-size:2.6rem;line-height:.85;color:var(--accent)}
   .award-numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px}
   .award-numbers.two{grid-template-columns:repeat(2,1fr)}
   .award-numbers span{padding:9px 8px;border:1px solid var(--line);background:rgb(0 0 0 / 8%)}
   .award-numbers small,.award-numbers b{display:block}
-  .award-numbers small{color:var(--muted);font-size:.52rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .award-numbers small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
   .award-numbers b{margin-top:4px;font-size:1.05rem}
   .team-card-award{display:grid;align-content:start;gap:12px}
   .award-team{display:grid;gap:3px;margin-top:2px}
   .awards-minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .award-mini{display:grid;gap:3px;padding:14px;border:1px solid var(--line);background:var(--surface)}
   .award-mini strong{font-size:1.5rem;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .award-mini small{color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .award-mini small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
   .award-mini b{margin-top:6px;color:var(--accent);font-size:1.3rem}
-  .award-mini i{color:var(--muted);font:800 .55rem Inter,Arial,sans-serif;letter-spacing:.1em}
+  .award-mini i{color:var(--muted);font:800 .75rem var(--body);letter-spacing:.03em}
   .awards-columns{display:grid;gap:12px}
   .award-list{padding:14px;border:1px solid var(--line);background:var(--surface);min-width:0}
   .award-list ol{display:grid;gap:4px;margin:10px 0 0;padding:0;list-style:none}
   .award-list li{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);background:var(--surface-2)}
   .award-list li.has-swing{grid-template-columns:auto 1fr auto auto auto}
   .award-list li.is-mvp{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
-  .award-list .rank{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);color:var(--muted);font:900 .75rem Inter,Arial,sans-serif}
+  .award-list .rank{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);color:var(--muted);font:900 .75rem var(--body)}
   .award-list li.is-mvp .rank{border-color:var(--accent);color:var(--accent)}
   .award-list .who{display:grid;min-width:0}
   .award-list .who strong{font-size:1.05rem;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .award-list .who small{color:var(--muted);font-size:.56rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .award-list .who small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .award-list .line{display:grid;justify-items:end;font-size:.78rem}
-  .award-list .line small{color:var(--muted);font-size:.5rem;font-weight:800;letter-spacing:.08em}
+  .award-list .line small{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em}
   .award-list li>b{min-width:44px;font-size:1.3rem;text-align:right}
   .team-table-wrap{margin-top:10px;overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:.74rem}
-  th{padding:6px 8px;border-bottom:1px solid var(--line);color:var(--muted);font-size:.52rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;text-align:right;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:.75rem}
+  th{padding:6px 8px;border-bottom:1px solid var(--line);color:var(--muted);font-size:.75rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;text-align:right;white-space:nowrap}
   td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
   th.left,td.left{text-align:left}
-  td.placement{color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  td.placement{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
   td b{font-size:.95rem}
   tr.is-user td{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
   tr.is-user .team-link{color:var(--accent)}

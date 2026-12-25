@@ -31,6 +31,6 @@
 <div bind:this={card} class="flying-pick" aria-hidden="true"><span>✓</span><strong>{name}</strong></div>
 
 <style>
-  .flying-pick { position: fixed; top: 0; left: 0; z-index: var(--z-offline-flight); width: 140px; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; pointer-events: none; background: var(--accent); color: var(--bg); border-radius: 4px; }
+  .flying-pick { position: fixed; top: 0; left: 0; z-index: var(--z-offline-flight); width: 140px; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; pointer-events: none; background: var(--accent); color: var(--bg); border-radius: 0; }
   strong { font-size: 1rem; overflow-wrap: anywhere; min-width: 0; } span { font-size: 1.2rem; }
 </style>

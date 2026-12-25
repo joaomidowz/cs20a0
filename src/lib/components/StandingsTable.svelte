@@ -59,16 +59,16 @@
 <style>
   .standings-table{display:grid;gap:2px;min-width:0}
   .standings-head,.standings-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 30px minmax(76px,max-content);align-items:center;gap:8px;min-height:36px;padding:2px 6px;border-bottom:1px solid var(--line)}
-  .standings-head{min-height:26px;color:var(--muted);font-size:.5rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}.standings-head span:nth-child(2),.standings-head span:nth-child(3){text-align:center}
-  .standings-rank{color:var(--muted);font:900 .72rem 'Arial Narrow',Impact,sans-serif;white-space:nowrap}
+  .standings-head{min-height:26px;color:var(--muted);font-size:.75rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase}.standings-head span:nth-child(2),.standings-head span:nth-child(3){text-align:center}
+  .standings-rank{color:var(--muted);font:900 .75rem var(--display);white-space:nowrap}
   .standings-team{display:grid;grid-template-columns:22px auto minmax(0,1fr);align-items:center;gap:7px;min-width:0;padding:2px 0;border:0;color:var(--text);background:transparent;font:inherit;text-align:left;cursor:pointer}
   .standings-team:disabled{cursor:default;opacity:1}.standings-team:not(:disabled):hover span{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
-  .standings-name{overflow:hidden;font-size:.7rem;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
-  .standings-power{flex:0 0 auto;margin-left:6px;padding:1px 5px;border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:.52rem;font-weight:900;letter-spacing:.04em}
+  .standings-name{overflow:hidden;font-size:.75rem;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+  .standings-power{flex:0 0 auto;margin-left:6px;padding:1px 5px;border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:.75rem;font-weight:900;letter-spacing:.04em}
   @media(max-width:420px){.standings-power{display:none}}
   .standings-row b,.standings-row small,.standings-row em{display:flex;align-items:center;min-height:100%;line-height:1;white-space:nowrap}
-  .standings-row b{justify-content:center;font:900 .95rem 'Arial Narrow',Impact,sans-serif}.standings-row small{justify-content:center;color:var(--muted);font-size:.62rem}
-  .standings-row em{justify-content:flex-end;color:var(--muted);font-size:.5rem;font-style:normal;font-weight:900;letter-spacing:.08em;text-align:right;text-transform:uppercase}
+  .standings-row b{justify-content:center;font:900 .95rem var(--display)}.standings-row small{justify-content:center;color:var(--muted);font-size:.75rem}
+  .standings-row em{justify-content:flex-end;color:var(--muted);font-size:.75rem;font-style:normal;font-weight:900;letter-spacing:.03em;text-align:right;text-transform:uppercase}
   .standings-row.qualified em,.standings-row.champion em{color:var(--accent)}.standings-row.eliminated em{color:var(--danger)}.standings-row.eliminated .standings-team span{color:var(--muted)}
   .standings-row.placement-champion{background:color-mix(in srgb,#f5c542 14%,transparent)}.standings-row.placement-champion .standings-rank,.standings-row.placement-champion em{color:#f5c542}.standings-row.placement-champion .standings-team span{color:var(--text)}
   .standings-row.placement-runnerUp{background:color-mix(in srgb,#c9ced6 10%,transparent)}.standings-row.placement-runnerUp .standings-rank,.standings-row.placement-runnerUp em{color:#c9ced6}.standings-row.placement-runnerUp .standings-team span{color:var(--text)}
@@ -76,10 +76,10 @@
   .standings-row.placement-5to8 em{color:var(--muted)}.standings-row.placement-5to8 .standings-team span{color:var(--text)}
   .standings-row.user{background:color-mix(in srgb,var(--accent) 8%,transparent)}.standings-row.user .standings-team span{color:var(--accent)}
   @media(max-width:420px){
-    .standings-head,.standings-row{grid-template-columns:minmax(38px,1fr) 32px 18px 58px;gap:3px;min-height:30px;padding-inline:3px}
+    .standings-head,.standings-row{grid-template-columns:minmax(38px,1fr) 32px 18px 124px;gap:3px;min-height:30px;padding-inline:3px}
     .standings-team{display:block;overflow:hidden}.standings-team :global(.team-badge),.standings-rank{display:none}
-    .standings-name{display:block;font-size:.64rem}
-    .standings-row b{font-size:.84rem}.standings-row small{font-size:.55rem}.standings-row em{font-size:.42rem;letter-spacing:.04em}
+    .standings-name{display:block;font-size:.75rem}
+    .standings-row b{font-size:.84rem}.standings-row small{font-size:.75rem}.standings-row em{font-size:.75rem;letter-spacing:0}
   }
   @media(prefers-reduced-motion:reduce){.standings-row{scroll-behavior:auto}}
 </style>

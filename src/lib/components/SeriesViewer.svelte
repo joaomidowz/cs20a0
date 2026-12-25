@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  // O andamento da série (relógio próprio ou estado de fora) e o desenho dela. Com `cast` (Normal, Dinastia e online) o
+  // desenho é a Transmissão da Carreira; sem ele fica o clássico, que a Carreira ainda usa no tablet e no celular deitado.
+  import { onDestroy, onMount, type Snippet } from 'svelte';
+  import LiveCast from '$lib/components/live/LiveCast.svelte';
   import RoundFeed from '$lib/components/RoundFeed.svelte';
   import RoundDetailSheet from '$lib/components/RoundDetailSheet.svelte';
   import RoundStrip from '$lib/components/RoundStrip.svelte';
   import RoundFlash from '$lib/components/live/RoundFlash.svelte';
   import OfflineRoundMoment from '$lib/components/OfflineRoundMoment.svelte';
+  import { CAST_COPY } from '$lib/game/castCopy';
+  import { castTally, withSeenPlayers, type SeriesCast } from '$lib/game/castTeams';
   import { translate, translateTeamName } from '$lib/game/i18n';
   import { countPistols, getMapHeadline } from '$lib/game/roundPresentation';
   import { LAST_ROUND_FEED_FACTOR, getCommittedRounds, getDecidedMaps, getVisibleMapScore, isSeriesVisuallyStarted, shouldCommitInstantly } from '$lib/game/seriesPresentation';
@@ -64,6 +69,17 @@
   export let onOrgClick: () => void = () => {};
   /** O kill feed de um round terminou de tocar (mapa, round) — a Carreira de Jogador espera isso pra mostrar a call. */
   export let onRoundResolved: (map: number, round: number) => void = () => {};
+  /** Os dois times da Transmissão, montados pela página (elenco e fotos). */
+  export let cast: SeriesCast | null = null;
+  /** O que a página põe por cima do mapa (veto, lado, call de economia) e na linha debaixo dele. */
+  export let castDecision: Snippet | null = null;
+  export let castControls: Snippet | null = null;
+  /** Call de economia: o lado e o dinheiro por jogador, quando o modo sabe. */
+  export let castBoard: { side: 'ct' | 't' | null; ours: number | null; theirs: number | null } | null = null;
+  export let castSide: 'ct' | 't' | null = null;
+  export let castIdle: { title: string; sub: string } | null = null;
+  /** Recado da página que passa na frente do que a linha contaria (adversário decidindo, host, pausa). */
+  export let castNotice: string | null = null;
 
   let activeMap = 0;
   let visibleRounds = 0;
@@ -168,6 +184,29 @@
   $: observeMoments(series.id, displayFinished, currentMapFinished ? `${displayActiveMap}:${currentMap?.winnerId ?? ''}` : '', currentMapFinished ? currentMap?.winnerId ?? null : null, userTeamId);
   $: if (!controlled && auto && !started && !finished) void play();
 
+  $: castCopy = CAST_COPY[language];
+  /** A série com os detalhes do mapa ao vivo no lugar deles (no online eles chegam à parte). */
+  $: castSeries = cast && liveDetails && currentMap ? { ...series, maps: series.maps.map((map, index) => (index === displayActiveMap ? { ...map, details: liveDetails as RoundDetail[] } : map)) } : series;
+  $: castDetails = cast ? castSeries.maps.flatMap((map) => map.details ?? []) : [];
+  $: castUs = cast ? withSeenPlayers(cast.us, cast.mine, castDetails) : null;
+  $: castThem = cast ? withSeenPlayers(cast.them, cast.mine === 'a' ? 'b' : 'a', castDetails) : null;
+  $: castLine = cast ? tellLine(cast, castNotice, liveDetail, committedRounds, currentDetails, headline, inOvertime ? currentMapScore : null, phaseLabel, castCopy) : null;
+  /** Um recado por vez, só do que o motor registrou. */
+  function tellLine(teams: SeriesCast, notice: string | null, detail: RoundDetail | null, upTo: number, details: readonly (RoundDetail | null)[] | null, closed: typeof headline, overtime: { a: number; b: number } | null, phase: string | null, copy: typeof castCopy): { who: string | null; text: string; tone?: 'good' | 'bad' } {
+    if (notice) return { who: null, text: notice };
+    if (detail?.timeout) return { who: null, text: copy.facts.timeout(teamNames[detail.timeout]) };
+    if (closed) return { who: null, text: closed.text, tone: teams.neutral ? undefined : closed.side === teams.mine ? 'good' : 'bad' };
+    const them = teams.mine === 'a' ? 'b' : 'a';
+    if (overtime) return { who: null, text: copy.facts.overtime(`${overtime[teams.mine]}-${overtime[them]}`) };
+    const tally = castTally(details ?? [], upTo, teams.mine);
+    if (!upTo || tally.rounds < upTo) return { who: null, text: phase ?? '' };
+    const parts = [`${copy.facts.opening} ${tally.opening.us}-${tally.opening.them}`];
+    if (tally.pistols.us + tally.pistols.them) parts.unshift(`${copy.facts.pistols} ${tally.pistols.us}-${tally.pistols.them}`);
+    return { who: null, text: parts.join(' · ') };
+  }
+  const castTeamId = (side: 'us' | 'them') => (side === 'us' ? cast?.us.id : cast?.them.id) ?? '';
+  const isUserTeam = (teamId: string) => Boolean(teamId === series.teamA.id ? series.teamA.isUser : series.teamB.isUser);
+
   async function play() {
     if (controlled || started || finished) return;
     started = true;
@@ -206,10 +245,10 @@
     if (finishedNow && !previous.finished) {
       seriesJustDecided = true;
       // Se o último mapa e a série fecham no mesmo tick, o cue da série prevalece.
-      if (offlineEffects && myTeamId) playGameSound(series.winnerId === myTeamId ? 'seriesWon' : 'seriesLost');
+      if (offlineEffects && !cast && myTeamId) playGameSound(series.winnerId === myTeamId ? 'seriesWon' : 'seriesLost');
       return;
     }
-    if (mapKey && mapKey !== previous.mapKey && !finishedNow && offlineEffects && myTeamId && mapWinnerId) {
+    if (mapKey && mapKey !== previous.mapKey && !finishedNow && offlineEffects && !cast && myTeamId && mapWinnerId) {
       playGameSound(mapWinnerId === myTeamId ? 'mapWon' : 'mapLost');
     }
   }
@@ -259,6 +298,42 @@
   });
 </script>
 
+{#snippet ownControls()}
+  {#if !started && !finished}
+    <button class="cast-btn go" type="button" on:click={play}>{castCopy.frame.start}</button>
+  {:else if started}
+    <button class="cast-btn" type="button" disabled={visibleRounds >= (currentMap?.rounds.length ?? 0)} on:click={skipMap}>{castCopy.frame.skip}</button>
+  {/if}
+{/snippet}
+
+{#if cast && castUs && castThem}
+  <LiveCast
+    series={castSeries}
+    mine={cast.mine}
+    us={castUs}
+    them={castThem}
+    neutral={cast.neutral}
+    names
+    {language}
+    activeMap={displayActiveMap}
+    visibleRounds={displayStarted || displayFinished ? displayVisibleRounds : 0}
+    finished={displayFinished}
+    delay={feedDelay}
+    simple={simpleFeed}
+    sound={offlineEffects}
+    board={castBoard}
+    nextSide={castSide}
+    idle={castIdle}
+    line={castLine}
+    decisionOpen={Boolean(castDecision)}
+    decision={castDecision}
+    controls={controlled ? castControls : ownControls}
+    onTeam={(side) => activateTeam(castTeamId(side), isUserTeam(castTeamId(side)))}
+    onTeamHover={(side) => handleTeamHover(castTeamId(side))}
+    {onTeamHoverEnd}
+    onRoundResolved={(map, round) => { resolved = { map, round }; onRoundResolved(map, round); }}
+  />
+{:else}
 <section class="series panel">
   <div class="series-header">
     <div>
@@ -392,6 +467,7 @@
     <button class="secondary wide" type="button" disabled={visibleRounds >= (currentMap?.rounds.length ?? 0)} on:click={skipMap}>{labels.skip}</button>
   {/if}
 </section>
+{/if}
 
 <style>
   .live-map-score b.offline-score { animation: offline-score-lock .42s var(--ease-out-strong); }

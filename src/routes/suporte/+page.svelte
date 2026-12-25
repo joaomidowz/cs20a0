@@ -245,8 +245,8 @@
   .tabs { justify-self: start; }
   .form { display: grid; gap: 14px; padding: 22px; }
   .form label { display: grid; gap: 6px; min-width: 0; }
-  .form label > span { color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-  .form label small { color: var(--muted); font-size: .7rem; line-height: 1.4; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .form label > span { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
+  .form label small { color: var(--muted); font-size: .75rem; line-height: 1.4; text-transform: none; letter-spacing: 0; font-weight: 400; }
   .form input, .form select, .form textarea { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
   .form textarea { resize: vertical; line-height: 1.5; }
   .form input[readonly] { color: var(--muted); }
@@ -256,12 +256,12 @@
   .card-summary { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); background: var(--surface-2); }
   .card-summary .head { display: flex; gap: 12px; align-items: center; }
   .card-summary .head div { display: grid; gap: 2px; } .card-summary small { color: var(--muted); font-size: .75rem; }
-  .ovr { display: grid; place-items: center; min-width: 52px; height: 52px; background: var(--accent); color: #0a0d08; font: 900 1.6rem/1 'Arial Narrow', Impact, sans-serif; }
+  .ovr { display: grid; place-items: center; min-width: 52px; height: 52px; background: var(--accent); color: #0a0d08; font: 900 1.6rem/1 var(--display); }
   .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
-  .stats li { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--surface); font-size: .74rem; }
+  .stats li { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--surface); font-size: .75rem; }
   .stats li.hit { outline: 1px solid var(--accent); } .stats b { color: var(--accent); }
   .done { display: grid; gap: 10px; padding: 22px; border-color: var(--accent); }
-  .done strong { color: var(--accent); font: 900 1.6rem/1.1 'Arial Narrow', Impact, sans-serif; }
+  .done strong { color: var(--accent); font: 900 1.6rem/1.1 var(--display); }
   .done p { margin: 0; color: var(--muted); } .done button { justify-self: start; }
   .online-error { padding: 12px; border: 1px solid var(--danger); color: #ff9b90; }
 </style>

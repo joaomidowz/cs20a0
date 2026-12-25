@@ -61,7 +61,7 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<PageLayout wide language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
+<PageLayout wide full language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
   <section class="upgrader-page">
     <header class="screen-header centered">
       <span class="eyebrow">ONLINE · STORE</span>
@@ -130,9 +130,9 @@
 <style>
   .upgrader-page { display: grid; gap: 18px; padding: 28px 0 70px; }
   .box { display: grid; gap: 12px; padding: 22px; }
-  .link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius: 0; text-decoration: none; }
+  .link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius:0; text-decoration: none; }
   .faq { display: grid; gap: 0; padding: 18px 20px; }
-  .faq-link { display: inline-flex; align-items: center; justify-content: center; justify-self: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--text); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+  .faq-link { display: inline-flex; align-items: center; justify-content: center; justify-self: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius:0; background: var(--surface-2); color: var(--text); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; text-decoration: none; }
   .faq-link:hover, .faq-link:focus-visible { border-color: var(--accent); color: var(--accent); }
   .loss-warning { margin: 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--danger) 60%, var(--line)); border-left: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); color: #ff9b90; font-size: .8rem; font-weight: 700; }
   .faq h2 { scroll-margin-top: 90px; margin: 0 0 10px; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
@@ -144,8 +144,8 @@
   .faq li.fair-ok { color: var(--accent); } .faq li.bad { color: #ff9b90; } .faq li.generous { color: #ffd36b; }
   .faq table { margin: 0 0 14px; border-collapse: collapse; font-size: .78rem; font-variant-numeric: tabular-nums; }
   .faq th, .faq td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); text-align: left; }
-  .faq th { color: var(--muted); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; }
-  .faq pre { margin: 0 0 14px; padding: 12px; overflow-x: auto; border: 1px solid var(--line); background: var(--surface-2); font-size: .7rem; line-height: 1.5; }
+  .faq th { color: var(--muted); font-size: .75rem; letter-spacing:.03em; text-transform: uppercase; }
+  .faq pre { margin: 0 0 14px; padding: 12px; overflow-x: auto; border: 1px solid var(--line); background: var(--surface-2); font-size: .75rem; line-height: 1.5; }
   .online-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--danger); color: #ff9b90; }
-  .online-error button { min-height: 44px; border-radius: 0; }
+  .online-error button { min-height: 44px; border-radius:0; }
 </style>

@@ -77,35 +77,35 @@
   .photo { display: block; width: 64px; height: 64px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 60%, var(--line)); background: var(--surface-2); }
   /* Chip de overall na cor da raridade só na miniatura do celular (dono, 2026-10-07: no desktop o número verde ficou melhor); comum em cinza claro porque `--line` é escuro demais. */
   .card { --ovr-chip: var(--rarity); --ovr-ink: #0b0d12; } .rarity-common { --ovr-chip: #b9c0cc; }
-  .ovr { display: grid; justify-items: end; color: var(--accent); font: 900 2.1rem/1 'Arial Narrow', Impact, sans-serif; }
-  .ovr small { color: var(--muted); font: 700 .5rem Inter, Arial, sans-serif; }
-  .rarity { color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .56rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-  .name { display: flex; align-items: center; gap: 6px; min-width: 0; font: 800 1.35rem/1.1 'Arial Narrow', Impact, sans-serif; }
+  .ovr { display: grid; justify-items: end; color: var(--accent); font: 900 2.1rem/1 var(--display); }
+  .ovr small { color: var(--muted); font: 700 .6875rem var(--body); }
+  .rarity { color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; text-transform: uppercase; }
+  .name { display: flex; align-items: center; gap: 6px; min-width: 0; font: 800 1.35rem/1.1 var(--display); }
   .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .role { color: var(--muted); font-size: .64rem; font-weight: 700; text-transform: uppercase; }
-  .team { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; padding: 5px 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--muted); font-size: .66rem; }
+  .role { color: var(--muted); font-size: .6875rem; font-weight: 700; text-transform: uppercase; }
+  .team { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; padding: 5px 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--muted); font-size: .6875rem; }
   .team em { overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
   /* Grade que quebra em linhas: botão nunca encolhe abaixo de uma palavra (2026-10-06: o "Trocar" virava coluna ao lado do aviso de venda). */
   footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 4px; padding: 0 12px 12px; }
   footer :global(button) { flex: 1; }
-  .tag { position: absolute; top: -9px; left: 10px; z-index: 2; padding: 3px 8px; background: var(--accent); color: #0a0d08; font-size: .56rem; font-weight: 900; letter-spacing: .14em; }
-  .quantity { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-width: 25px; padding: 3px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .68rem/1 'Arial Narrow', Impact, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
-  .selection-mark { position: absolute; left: 4px; bottom: 4px; z-index: 4; padding: 3px 5px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .52rem; font-weight: 900; letter-spacing: .05em; }
+  .tag { position: absolute; top: -9px; left: 10px; z-index: 2; padding: 3px 8px; background: var(--accent); color: #0a0d08; font-size: .6875rem; font-weight: 900; letter-spacing:.03em; }
+  .quantity { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-width: 25px; padding: 3px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .6875rem/1 var(--display); text-align: center; font-variant-numeric: tabular-nums; }
+  .selection-mark { position: absolute; left: 4px; bottom: 4px; z-index: 4; padding: 3px 5px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; }
   .selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .selection-disabled { opacity: .52; }
   .showcase .face { gap: 8px; padding: 16px; }
   .showcase .top { align-items: end; }
   .showcase .photo { width: 58%; height: auto; aspect-ratio: 1; }
-  .showcase .ovr { font-size: 3.4rem; } .showcase .ovr small { font-size: .62rem; }
-  .showcase .rarity { font-size: .66rem; } .showcase .name { font-size: 1.9rem; } .showcase .role { font-size: .7rem; }
+  .showcase .ovr { font-size: 3.4rem; } .showcase .ovr small { font-size: .6875rem; }
+  .showcase .rarity { font-size: .6875rem; } .showcase .name { font-size: 1.9rem; } .showcase .role { font-size: .7rem; }
   .showcase .team { padding: 7px 8px; font-size: .8rem; }
   .epithet { color: var(--muted); font-size: .72rem; font-style: italic; }
   .awards { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-  .awards span { padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--rarity) 55%, var(--line)); background: color-mix(in srgb, var(--rarity) 12%, transparent); color: var(--text); font-size: .56rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  .awards span { padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--rarity) 55%, var(--line)); background: color-mix(in srgb, var(--rarity) 12%, transparent); color: var(--text); font-size: .6875rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
   .awards span.gold { border-color: #d9a441; color: #ffd36b; background: color-mix(in srgb, #d9a441 16%, transparent); }
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin-top: 4px; }
   .stat { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: baseline; }
-  .stat small { color: var(--muted); font-size: .56rem; font-weight: 800; letter-spacing: .1em; } .stat b { color: var(--text); font: 900 1.05rem/1 'Arial Narrow', Impact, sans-serif; }
+  .stat small { color: var(--muted); font-size: .6875rem; font-weight: 800; letter-spacing:.03em; } .stat b { color: var(--text); font: 900 1.05rem/1 var(--display); }
   .stat i { grid-column: 1 / -1; height: 3px; background: var(--surface); } .stat u { display: block; height: 100%; background: var(--rarity); }
   .compact .photo { width: 52px; height: 52px; } .compact .ovr { font-size: 1.7rem; } .compact .name { font-size: 1.1rem; } .compact .face { padding: 10px; }
   /* Narrow columns (lineup slots): nothing may push past the frame; long names and teams end in an ellipsis. */
@@ -139,18 +139,18 @@
     .dense .ovr small { display: none; }
     .dense .rarity, .dense .role, .dense .team, .dense footer { display: none; }
     /* Dense detalhada: as três linhas da ficha voltam, miúdas e centradas, abaixo do nome. */
-    .dense.detailed .rarity { display: block; padding: 2px 3px 0; font-size: .5rem; letter-spacing: .1em; text-align: center; }
-    .dense.detailed .role { display: block; padding: 0 3px; color: var(--muted); font-size: .56rem; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dense.detailed .team { display: block; padding: 0 3px 5px; color: var(--muted); font-size: .54rem; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dense.detailed .rarity { display: block; padding: 2px 3px 0; font-size: .6875rem; letter-spacing:.03em; text-align: center; }
+    .dense.detailed .role { display: block; padding: 0 3px; color: var(--muted); font-size: .6875rem; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dense.detailed .team { display: block; padding: 0 3px 5px; color: var(--muted); font-size: .6875rem; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dense.detailed .team :global(.badge), .dense.detailed .team :global(img), .dense.detailed .team :global(svg) { display: none; }
     .dense.detailed .team em { font-style: normal; }
     .dense.detailed .name { padding-bottom: 1px; }
-    .dense .name { display: block; padding: 4px 4px 5px; font-size: clamp(.68rem, 3.1vw, .82rem); line-height: 1.15; text-align: center; }
+    .dense .name { display: block; padding: 4px 4px 5px; font-size: clamp(.6875rem, 3.1vw, .82rem); line-height: 1.15; text-align: center; }
     .dense .name > :global(:not(span)) { display: none; }
-    .dense .quantity { top: 3px; right: 3px; bottom: auto; min-width: 0; padding: 2px 4px; font-size: .58rem; }
-    .dense .tag { top: -7px; left: 4px; padding: 2px 5px; font-size: .48rem; letter-spacing: .08em; }
+    .dense .quantity { top: 3px; right: 3px; bottom: auto; min-width: 0; padding: 2px 4px; font-size: .6875rem; }
+    .dense .tag { top: -7px; left: 4px; padding: 2px 5px; font-size: .6875rem; letter-spacing:.03em; }
     /* In the lineup: a corner check instead of the accent border only, so the state reads at thumbnail size. */
-    .dense.in-lineup .top::after { content: '✓'; position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 16px; height: 16px; background: var(--accent); color: #0a0d08; font-size: .62rem; font-weight: 900; line-height: 1; }
+    .dense.in-lineup .top::after { content: '✓'; position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 16px; height: 16px; background: var(--accent); color: #0a0d08; font-size: .6875rem; font-weight: 900; line-height: 1; }
     .dense.has-quantity.in-lineup .top::after { right: auto; left: 3px; }
     .dense.up::after, .dense.star::after { box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
     .dense.star::after { box-shadow: 0 0 16px color-mix(in srgb, #d9a441 60%, transparent); }

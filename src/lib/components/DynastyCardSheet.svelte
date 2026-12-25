@@ -38,17 +38,17 @@
 
 <style>
   .sheet-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: end center; padding: 16px; background: rgb(0 0 0 / 55%); }
-  .sheet { display: grid; gap: 14px; width: min(720px, 100%); min-width: 0; max-height: min(80vh, 640px); padding: 18px; overflow: auto; border: 1px solid var(--line); border-radius: 8px 8px 0 0; background: var(--surface); }
+  .sheet { display: grid; gap: 14px; width: min(720px, 100%); min-width: 0; max-height: min(80vh, 640px); padding: 18px; overflow: auto; border: 1px solid var(--line); border-radius: 0; background: var(--surface); }
   header { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
   header > div { min-width: 0; }
   h2 { overflow-wrap: anywhere; }
   h2, p { margin: 0; } p { color: var(--muted); font-size: .8rem; }
-  .eyebrow { color: var(--accent); font-size: .6rem; font-weight: 900; letter-spacing: .14em; }
-  .close { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 800 .66rem/1 Inter, Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+  .eyebrow { color: var(--accent); font-size: .75rem; font-weight: 900; letter-spacing:.03em; }
+  .close { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 800 .75rem/1 var(--body); text-transform: uppercase; cursor: pointer; }
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: .78rem; }
   th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-  th { color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; }
+  th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing:.03em; }
   .empty { padding: 12px 0; }
-  @media (min-width: 680px) { .sheet-backdrop { place-items: center; } .sheet { border-radius: 8px; } }
+  @media (min-width: 680px) { .sheet-backdrop { place-items: center; } .sheet { border-radius: 0; } }
 </style>

@@ -32,8 +32,8 @@
 
 <style>
   .snake-synergy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface-2); font-size: .72rem; font-weight: 700; line-height: 1.2; }
-  .chip small { color: var(--muted); font-size: .62rem; font-weight: 700; }
+  .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface-2); font-size: .75rem; font-weight: 700; line-height: 1.2; }
+  .chip small { color: var(--muted); font-size: .75rem; font-weight: 700; }
   .chip.need { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
   .chip.theme { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .chip.theme.locked { background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); border-color: var(--accent); color: var(--accent); }
@@ -41,5 +41,5 @@
   .chip.verdict.ok { color: var(--accent); border-color: var(--accent); font-weight: 800; }
   .compact { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .compact::-webkit-scrollbar { display: none; }
-  .compact .chip { flex: none; padding: 3px 6px; font-size: .62rem; }
+  .compact .chip { flex: none; padding: 3px 6px; font-size: .75rem; }
 </style>

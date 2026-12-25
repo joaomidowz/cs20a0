@@ -65,7 +65,7 @@
   /* Phone: two cases per row, so each shrinks to about two thirds; the drop shadow shrinks with it. */
   @media (max-width: 720px) { .case { width: 84px; height: 80px; } .case.lg { width: 128px; height: 122px; } svg { filter: drop-shadow(0 8px 8px rgb(0 0 0 / .5)); } }
   svg { position: relative; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 14px 14px rgb(0 0 0 / .55)); }
-  .glow { position: absolute; inset: 22% 12% 4%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--case-glow) 55%, transparent), transparent); opacity: .35; filter: blur(10px); transition: opacity .2s ease; }
+  .glow { position: absolute; inset: 22% 12% 4%; border-radius:0; background: radial-gradient(closest-side, color-mix(in srgb, var(--case-glow) 55%, transparent), transparent); opacity: .35; filter: blur(10px); transition: opacity .2s ease; }
   :global(.pack:hover) .glow { opacity: .7; }
   @media (hover: hover) and (pointer: fine) { :global(.pack:hover) .case { transform: translateY(-4px); } }
   .prata { --case-hi: #f1f4f6; --case-a: #b4bdc4; --case-b: #7c868e; --case-c: #515a61; --case-glow: #dfe6ea; }
@@ -85,8 +85,8 @@
   .facet { fill: #fff; opacity: .1; }
   .diamante .facet { opacity: .38; } .global .facet { fill: #ffd24d; opacity: .3; } .icone .facet { fill: #ff5ad8; opacity: .3; }
   .icone .edge, .icone .latch { stroke: #ffd36b; } .icone .latch { fill: #ffd36b; }
-  .mark { fill: var(--case-ink); font: 900 30px 'Arial Narrow', Impact, sans-serif; letter-spacing: 1px; opacity: .85; }
-  .name { fill: var(--case-ink); font: 900 12px 'Arial Narrow', Impact, sans-serif; letter-spacing: 1.5px; text-anchor: middle; text-transform: uppercase; opacity: .8; }
+  .mark { fill: var(--case-ink); font: 900 30px var(--display); letter-spacing: 1px; opacity: .85; }
+  .name { fill: var(--case-ink); font: 900 12px var(--display); letter-spacing: 1.5px; text-anchor: middle; text-transform: uppercase; opacity: .8; }
   .beam { fill: var(--case-glow); opacity: 0; }
   .icone .glow { animation: pulse 2.2s ease-in-out infinite; }
   /* Quando `opening` cai, a tampa volta a fechar em vez de saltar. */

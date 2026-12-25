@@ -52,11 +52,11 @@
   .pp-backdrop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgb(3 5 6 / .82); overflow-y: auto; }
   .pp-sheet { position: relative; display: grid; gap: 12px; width: min(100%, 680px); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--accent); background: var(--surface); overflow-y: auto; }
   .pp-close { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; min-height: 0; padding: 0; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 1.3rem; cursor: pointer; }
-  h2 { margin: 0; padding-right: 40px; font-size: 2rem; overflow-wrap: anywhere; } h3 { margin: 4px 0 0; color: var(--muted); font-size: .62rem; letter-spacing: .12em; }
+  h2 { margin: 0; padding-right: 40px; font-size: 2rem; overflow-wrap: anywhere; } h3 { margin: 4px 0 0; color: var(--muted); font-size: .75rem; letter-spacing:.03em; }
   .pp-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .pp-numbers article { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); background: var(--surface-2); } .pp-numbers small { color: var(--muted); font-size: .56rem; font-weight: 800; text-transform: uppercase; } .pp-numbers strong { color: var(--accent); font: 900 1.8rem/1 'Arial Narrow', Impact, sans-serif; }
+  .pp-numbers article { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); background: var(--surface-2); } .pp-numbers small { color: var(--muted); font-size: .75rem; font-weight: 800; text-transform: uppercase; } .pp-numbers strong { color: var(--accent); font: 900 1.8rem/1 var(--display); }
   .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .card-grid.lineup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trade-card { display: grid; min-width: 0; } .trade-link { display: grid; place-items: center; min-height: 34px; border: 1px solid var(--line); border-top: 0; color: var(--accent); background: var(--surface-2); font-size: .62rem; font-weight: 800; text-decoration: none; text-transform: uppercase; }
+  .trade-card { display: grid; min-width: 0; } .trade-link { display: grid; place-items: center; min-height: 34px; border: 1px solid var(--line); border-top: 0; color: var(--accent); background: var(--surface-2); font-size: .75rem; font-weight: 800; text-decoration: none; text-transform: uppercase; }
   ul { display: grid; gap: 4px; max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
   li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; background: var(--surface-2); font-size: .78rem; } li.gold { border-left: 3px solid #d9a441; }
   p { margin: 0; color: var(--muted); }

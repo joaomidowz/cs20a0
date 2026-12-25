@@ -47,7 +47,7 @@
   .page-block p { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-bottom: 16px; }
   .page-block .lead { font-size: 1.05rem; color: var(--text); line-height: 1.65; }
   .page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-  .page-actions :global(a) { display: inline-flex; align-items: center; min-height: 50px; border: 0; border-radius: 2px; padding: 0 20px; cursor: pointer; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: transform .18s ease, background .18s ease; font-size: .78rem; }
+  .page-actions :global(a) { display: inline-flex; align-items: center; min-height: 50px; border: 0; border-radius: 0; padding: 0 20px; cursor: pointer; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: transform .18s ease, background .18s ease; font-size: .78rem; }
   .page-actions :global(.primary) { background: var(--accent); color: #0a0d08; box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 25%, transparent); }
   .page-actions :global(.secondary) { border: 1px solid var(--line); color: var(--text); background: var(--surface-2); }
   .page-actions :global(a:hover) { transform: translateY(-2px); }

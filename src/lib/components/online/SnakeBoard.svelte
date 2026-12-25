@@ -142,23 +142,23 @@
   .my-turn .snake-sub { color: var(--accent); }
   .snake-order { display: grid; gap: 6px; }
   .snake-order ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .snake-order li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px 4px 4px; border: 1px solid var(--line); color: var(--muted); font-size: .72rem; font-weight: 700; transition: border-color var(--dur-ui) var(--ease-out-strong), color var(--dur-ui) var(--ease-out-strong), transform var(--dur-ui) var(--ease-out-strong); }
-  .snake-order li b { display: grid; place-items: center; width: 18px; height: 18px; background: var(--surface-2); font-size: .62rem; }
+  .snake-order li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px 4px 4px; border: 1px solid var(--line); color: var(--muted); font-size: .75rem; font-weight: 700; transition: border-color var(--dur-ui) var(--ease-out-strong), color var(--dur-ui) var(--ease-out-strong), transform var(--dur-ui) var(--ease-out-strong); }
+  .snake-order li b { display: grid; place-items: center; width: 18px; height: 18px; background: var(--surface-2); font-size: .75rem; }
   .snake-order li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .snake-order li.me { color: var(--text); }
   .snake-order li.current { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
   .snake-order li.current b { background: var(--accent); color: #0a0d08; }
   .snake-pool-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .snake-pool-head small { color: var(--muted); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .snake-pool-head small { color: var(--muted); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
   /* Sempre um número par de colunas (2, 4 ou 6): o pool tem 12 cartas por participante, então toda fileira fecha. */
   .snake-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 0 2px; }
   .snake-grid.dense { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
   /* Dica de sinergia: selo no canto direito (o "Levada" fica à esquerda), mais forte na vez do jogador. */
-  .snake-hint { position: absolute; top: -8px; right: 6px; z-index: 2; max-width: calc(100% - 12px); padding: 2px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .54rem; font-weight: 900; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .snake-hint { position: absolute; top: -8px; right: 6px; z-index: 2; max-width: calc(100% - 12px); padding: 2px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .75rem; font-weight: 900; letter-spacing:.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .snake-hint.lock { background: var(--accent); color: #0a0d08; }
   .my-turn .snake-card.fills-role :global(.card), .my-turn .snake-card.adds-theme :global(.card) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 16%, transparent); }
   .my-turn .snake-card.locks-theme :global(.card) { box-shadow: 0 0 0 2px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 28%, transparent); }
-  .snake-grid.dense .snake-hint { top: -6px; right: 3px; padding: 1px 4px; font-size: .46rem; letter-spacing: .04em; }
+  .snake-grid.dense .snake-hint { top: -6px; right: 3px; padding: 1px 4px; font-size: .75rem; letter-spacing: .04em; }
   .snake-ghost { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   .snake-ghost.to-deck { animation: snakeToDeck 780ms var(--ease-in-out-strong) forwards; }
   .snake-ghost.away { animation: snakeAway 620ms var(--ease-out-strong) forwards; }

@@ -45,7 +45,7 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<PageLayout wide language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
+<PageLayout wide full language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
   <section class="contracts-page">
     <header class="screen-header centered">
       <span class="eyebrow">ONLINE · STORE</span>
@@ -88,9 +88,9 @@
 <style>
   .contracts-page { display: grid; gap: 18px; padding: 28px 0 70px; }
   .box { display: grid; gap: 12px; padding: 22px; }
-  .link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius: 0; text-decoration: none; }
+  .link { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius:0; text-decoration: none; }
   .faq { display: grid; gap: 0; padding: 18px 20px; }
-  .faq-link { display: inline-flex; align-items: center; justify-content: center; justify-self: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--text); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+  .faq-link { display: inline-flex; align-items: center; justify-content: center; justify-self: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius:0; background: var(--surface-2); color: var(--text); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; text-decoration: none; }
   .faq-link:hover, .faq-link:focus-visible { border-color: var(--accent); color: var(--accent); }
   .faq h2 { scroll-margin-top: 90px; margin: 0 0 10px; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
   .faq details { border-top: 1px solid var(--line); }
@@ -98,5 +98,5 @@
   .faq summary:hover { color: var(--accent); }
   .faq p { margin: 0 0 10px; color: var(--muted); font-size: .8rem; line-height: 1.55; }
   .online-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--danger); color: #ff9b90; }
-  .online-error button { min-height: 44px; border-radius: 0; }
+  .online-error button { min-height: 44px; border-radius:0; }
 </style>

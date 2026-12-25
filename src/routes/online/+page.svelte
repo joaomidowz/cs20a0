@@ -9,6 +9,7 @@
   import { browser } from '$app/environment';
   import PageLayout from '$lib/components/PageLayout.svelte';
   import SeoHead from '$lib/components/SeoHead.svelte';
+  import TeamBadge from '$lib/components/TeamBadge.svelte';
   import PlayerCard from '$lib/components/PlayerCard.svelte';
   import PlayerDetailSheet from '$lib/components/PlayerDetailSheet.svelte';
   import OrganizationRosterModal from '$lib/components/OrganizationRosterModal.svelte';
@@ -19,6 +20,9 @@
   import ShareRunCard from '$lib/components/ShareRunCard.svelte';
   import DraftHud from '$lib/components/DraftHud.svelte';
   import SeriesViewer from '$lib/components/SeriesViewer.svelte';
+  import MatchFrame from '$lib/components/live/MatchFrame.svelte';
+  import OnlineNav from '$lib/components/online/OnlineNav.svelte';
+  import RoomChip from '$lib/components/online/RoomChip.svelte';
   import SegmentedControl from '$lib/components/SegmentedControl.svelte';
   import AutomationGear from '$lib/components/AutomationGear.svelte';
   import DraftRoulette from '$lib/components/DraftRoulette.svelte';
@@ -41,6 +45,8 @@
   import SnakeDeckBar from '$lib/components/online/SnakeDeckBar.svelte';
   import { snakeCardHints, snakeLineHints } from '$lib/game/online/snake-hints';
   import { collectionRoleOf, isStarEffective, starRoleAllowed } from '$lib/game/online/collection-lineup';
+  import { CAST_COPY } from '$lib/game/castCopy';
+  import { buildSeriesCast, type SeriesCast } from '$lib/game/castTeams';
   import { translate, translatePlacement } from '$lib/game/i18n';
   import { getRoleLabel, validatePlayerPick } from '$lib/game/roleRules';
   import { hasFreeRoles } from '$lib/game/online/draft';
@@ -69,9 +75,12 @@
   import { confirmDialog } from '$lib/game/ui/dialog';
   import Modal from '$lib/components/ui/Modal.svelte';
   import { BOOST_ITEM_PRICE, MAJOR_PACK_BY_PLACEMENT, type PackTier } from '$lib/game/online/collection-rules';
+  import PackCase from '$lib/components/online/PackCase.svelte';
   import RankBadge from '$lib/components/online/RankBadge.svelte';
   import { refreshWallet } from '$lib/game/online/wallet';
   import { presenceView } from '$lib/game/online/presence';
+  import { entryCopy } from '$lib/game/online/entryCopy';
+  import { mapImageSrc } from '$lib/game/visuals/maps';
   import '../../app.css';
 
   // Collection lineups may bring 2013–2015 cards; the draft itself only ever offers core players.
@@ -245,6 +254,8 @@
   $: myTimeouts = liveSeries && me ? (liveSeries.series.teamA.id === me.id ? liveSeries.timeouts.a : liveSeries.timeouts.b) : 0;
   /** The user's own series in the round being played, whether or not it is the one on screen. */
   $: myLiveOverview = me ? liveCursor?.overviewSeries.find((series) => series.status === 'live' && (series.teamA.id === me?.id || series.teamB.id === me?.id)) ?? null : null;
+  /** The user plays in this Major round, even after their own series ended: there is a match to go back to. */
+  $: hasOwnMatch = me ? liveCursor?.overviewSeries.some((series) => series.teamA.id === me?.id || series.teamB.id === me?.id) ?? false : false;
   /** True while the viewer shows a series the user is not playing (Major overview → watch). */
   $: watchingOther = Boolean(liveSeries && !liveSeries.series.userMatch && myLiveOverview);
   $: mySide = liveSeries && me ? (liveSeries.series.teamA.id === me.id ? 'a' : 'b') : null;
@@ -255,6 +266,18 @@
   $: callAutomaticPause(liveDetailList, strategicPreferences);
   $: liveTeamNames = liveSeries ? { [liveSeries.series.teamA.id]: liveSeries.series.teamA.name, [liveSeries.series.teamB.id]: liveSeries.series.teamB.name } as Record<string, string> : {};
   $: myFamiliarity = Object.fromEntries(MAP_POOL.map((mapId) => [mapId, getMapFamiliarity(onlineMapContributors[mapId].length)])) as Record<MapId, number>;
+  /** Partida rolando: ela ocupa a tela toda, sem o cabeçalho da sala, a carteira e as abas do online. */
+  $: matchLive = Boolean(snapshot?.tournament && snapshot.phase !== 'lobby' && snapshot.phase !== 'draft' && snapshot.phase !== 'completed');
+  $: liveCast = liveSeries ? castOf(liveSeries.series, snapshot?.organizations, me?.id ?? null) : null;
+  /** O lado do time da esquerda neste mapa. */
+  $: liveCastSide = !liveSeries?.sideA || !liveCast ? null : liveCast.mine === 'a' ? liveSeries.sideA : liveSeries.sideA === 'ct' ? 't' as const : 'ct' as const;
+  /** O recado da sala, que passa na frente do que a linha debaixo do mapa contaria. */
+  $: matchNotice = connection !== 'connected' ? t(connection)
+    : watchingOther && myPendingDecision ? `${t('decisionPendingElsewhere')}${decisionCountdown ? ` · ${decisionCountdown}` : ''}`
+    : mySeriesId && liveSeries?.phase === 'veto' ? t('vetoIntro')
+    : liveSeries?.decision && !myDecision && liveSeries.phase !== 'veto' ? (mySeriesId ? gameT('opponentDeciding') : CAST_COPY[$language].facts.deciding(liveTeamNames[liveSeries.decision.teamId] ?? ''))
+    : liveCursor?.status === 'waiting_host' && !isHost ? t('waitingHost')
+    : null;
   $: speedDelay = snapshot?.config.simulationSpeed === 'normal' ? 2400 : snapshot?.config.simulationSpeed === 'fast' ? 1200 : 200;
   $: myStanding = snapshot?.tournament?.standings.find((standing) => standing.organizationId === me?.id) ?? null;
   // The history only changes with a snapshot (rare); the live round is layered on top at every update (cheap).
@@ -526,10 +549,8 @@
     return Boolean($accountUser) || (resolvedPlayerName.length >= 2 && resolvedOrganizationName.length >= 2);
   }
 
-  /** Deslogado: rola até os campos de nome/org; logado: até os botões de entrada (onde fica o toggle da coleção). */
-  function jumpToIdentity() {
-    document.getElementById($accountUser ? 'online-entry-actions' : 'online-identity')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+  const laneArt = (map: string) => { const src = mapImageSrc(map); return src ? `background-image: linear-gradient(90deg, rgb(8 10 12 / .9), rgb(8 10 12 / .45)), url(${src})` : ''; };
+  $: gate = entryCopy($language);
 
   // Competitive queue: poll the server until it matches this account into a room, then connect with the ticket.
   // The 2 s poll is also the heartbeat: a client that stops polling for 20 s is dropped by the server.
@@ -539,8 +560,6 @@
     ? ([[t('onlinePlayers'), $presenceView.online], [t('presenceQueue'), $presenceView.lobby], [t('presenceGame'), $presenceView.playing + $presenceView.final]] as Array<[string, number]>
       ).map(([label, value]) => label.replace('{n}', value.toLocaleString($language))).join(' · ')
     : '';
-  /** Durante a busca o card fica enxuto; o texto completo abre no botão "?" do header. */
-  let queueInfo = false;
   let queueWaiting = 0;
   let queueSince = 0;
   let queueElapsed = 0;
@@ -1059,6 +1078,24 @@
     return buildProRoleEvaluations(roster, assignments, organization.style ?? 'balanced').map((evaluation) => evaluation.adjustedPlayer);
   }
 
+  /** Os dois times da Transmissão. As atualizações ao vivo chegam a cada round: só remonta quando muda a série ou a sala. */
+  let castMemo: { seriesId: string; organizations: RoomSnapshot['organizations'] | undefined; myId: string | null; cast: SeriesCast } | null = null;
+  function castOf(series: SeriesResult, organizations: RoomSnapshot['organizations'] | undefined, myId: string | null): SeriesCast {
+    if (castMemo?.seriesId === series.id && castMemo.organizations === organizations && castMemo.myId === myId) return castMemo.cast;
+    const roster = (id: string) => {
+      const organization = organizations?.find((candidate) => candidate.id === id);
+      return organization ? organizationPlayers(organization) : [];
+    };
+    const cast = buildSeriesCast({
+      series,
+      userTeamId: myId,
+      names: { a: series.teamA.name, b: series.teamB.name },
+      rosters: { a: roster(series.teamA.id), b: roster(series.teamB.id) }
+    });
+    castMemo = { seriesId: series.id, organizations, myId, cast };
+    return cast;
+  }
+
   /** Power (e coach do banco) de cada organização da run, para a tabela do suíço mostrar todos os times. */
   $: organizationPowerByOrg = snapshot?.organizations
     ? new Map(snapshot.organizations.map((organization) => [organization.id, {
@@ -1129,139 +1166,129 @@
 
 <SeoHead metadata={SEO_BY_ROUTE['/online']} />
 
-<PageLayout wide hideOnlineNav={Boolean(snake && !snake.complete)} language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
+<PageLayout wide full onlineNavigation={!matchLive} hideOnlineNav={Boolean(snake && !snake.complete)} language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
   {#if !isOnlineEnabled()}
     <section class="online-unavailable panel">
-      <span class="eyebrow">ONLINE OFFLINE</span>
       <h1>{t('title')}</h1>
       <p>O modo online ainda não está habilitado neste ambiente.</p>
       <a class="primary online-link" href="/">{t('back')}</a>
     </section>
   {:else if !snapshot}
-    <section class="online-entry">
-      <header class="screen-header centered">
-        <div class="screen-kicker"><span class="eyebrow">2–16 PLAYERS · EPHEMERAL</span><span class="multiplayer-tag">MULTIPLAYER</span></div>
-        <h1>{t('title')}</h1>
-        <p>{t('intro')}</p>
-        <a class="secondary online-link account-link" href="/online/conta">{$accountUser ? t('myAccount') : t('loginToPlay')}</a>
-      </header>
-      <div class="mode-choice">
-        <article class="panel mode-card collection-mode" class:logged={Boolean($accountUser)}>
-          <!-- Header enxuto sempre: a descrição longa fica no botão "?" (hover/click), o card não cresce durante a busca. -->
-          <span class="eyebrow">{$accountUser ? t('loggedReady') : 'LOGIN · E-MAIL'} · {t('competitive').toUpperCase()}</span>
-          <div class="queue-heading">
-            <h2>{t('findMatch')}</h2>
-            <button class="info-btn" type="button" aria-expanded={queueInfo} title={t('findMatchHint')} on:click={() => queueInfo = !queueInfo}>?</button>
-          </div>
-          {#if queueInfo}<p class="queue-hint-info">{t('findMatchHint')}</p>{/if}
+    <section class="gate">
+      <header class="gate-top"><h1>{gate.title}</h1>{#if presenceText}<p class="presence-line" role="status"><i></i>{presenceText}</p>{/if}</header>
+      <div class="lanes">
+        <article class="lane" aria-labelledby="gate-with">
+          <div class="banner" style={laneArt('nuke')}><div class="packs" aria-hidden="true"><PackCase tier="prata" sound={false} /><PackCase tier="global" size="lg" sound={false} /><PackCase tier="ouro" sound={false} /></div><h2 id="gate-with">{gate.withAccount}</h2><p>{gate.withAccountText}</p></div>
           {#if !$accountUser}
-            <a class="primary online-link" href="/online/conta">{t('loginToPlay')}</a>
-          {:else if queueState === 'waiting' || queueState === 'matched'}
-            <!-- Três estados com cara própria: radar varrendo enquanto busca, número rolando quando a fila cresce, flash único ao encontrar. -->
-            {#key queueState}
-              <div class="queue-live" class:matched={queueState === 'matched'}>
-                <i class="queue-radar" aria-hidden="true"><span></span></i>
-                <div class="queue-text">
-                  <strong class="queue-status">{#if queueState === 'matched'}{t('matchFound')}{:else}{t('searching').replace(/[….]+$/u, '')}<span class="queue-dots" aria-hidden="true"><em>.</em><em>.</em><em>.</em></span>{/if}</strong>
-                  <span class="queue-meta">{#if queueKind === 'draft'}<em class="queue-kind">{t('draftQueueTag')}</em> · {/if}<span class="queue-count" class:rose={queueWaitingRose}>{#key queueWaiting}<b>{queueWaiting}</b>{/key}</span> {t('inQueue')} · {queueElapsed}s</span>
-                </div>
-              </div>
-            {/key}
-            {#if queueState === 'waiting' && queueClosesIn !== null}<p class="queue-hint" class:pair={queuePair}>{(queuePair ? t(queueKind === 'draft' ? 'draftPairHint' : 'queuePairHint') : t('queueStartsIn')).replace('{s}', String(queueClosesIn))}</p>{/if}
-            {#if queueState === 'waiting'}<button class="secondary" type="button" out:fade={{ duration: 200 }} on:click={() => leaveQueue()}>{t('cancelSearch')}</button>{/if}
+            <ul class="perks">
+              {#each gate.perks as perk, index}<li><strong>{[t('findMatch'), t('findDraftMatch'), t('soloTitle')][index] ?? perk.name}</strong><span>{perk.text}</span></li>{/each}
+            </ul>
+            <div class="sign-in"><a class="primary online-link" href="/online/conta">{t('loginToPlay')}</a><small>{gate.signInHint}</small></div>
           {:else}
-            {#if queueNotice}<p class="queue-warn" role="status">{queueNotice}</p>{/if}
-            {#if hasSavedLineup}
-              <button class="primary" type="button" on:click={() => joinQueue()}>{queueNotice ? t('searchAgain') : t('findMatch')}</button>
-            {:else}
-              <p class="queue-warn">{t('queueNeedsTeam')}</p>
-              <a class="primary online-link" href="/online/colecao">{t('collection')}</a>
-            {/if}
-            <!-- Fila Draft: não exige time salvo, só conta. As cartas vêm sorteadas para a sala. -->
-            <div class="draft-entry">
-              <button class="secondary" type="button" on:click={() => joinQueue(false, 'draft')}>{t('findDraftMatch')}</button>
-              <small>{t('findDraftHint')}</small>
-            </div>
-          {/if}
-          {#if presenceText}<p class="presence-line" role="status"><i></i>{presenceText}</p>{/if}
-        </article>
-        {#if $accountUser && hasSavedLineup}
-          <article class="panel mode-card solo-mode">
-            <span class="eyebrow">{t('notCompetitive').toUpperCase()}</span>
-            <h2>{t('soloTitle')}</h2>
-            <p>{t('soloHint')}</p>
-            <button class="secondary" type="button" disabled={soloBusy || boostBusy} on:click={() => void playSolo('random')}>{t('soloRandom')}{#if boostOn && (boost?.stock ?? 0) > 0} · boost{/if}</button>
-            <button class="primary" type="button" disabled={soloBusy || boostBusy} title={boostOn ? t('boostConsume').replace('{n}', String(boost?.runsPerItem ?? 10)) : t('soloChampionsHint')} on:click={() => void playSolo('champions')}>{t('soloChampions')}{#if boostOn && (boost?.stock ?? 0) > 0} · boost{/if}</button>
-            <small>{boostOn ? t('boostConsume').replace('{n}', String(boost?.runsPerItem ?? 10)) : t('soloChampionsHint')}</small>
-            <div class="boost-switch-row">
-              <button class="switch" type="button" role="switch" aria-checked={boostOn} aria-label={t('boostTitle')} disabled={boostBusy || (boost?.stock ?? 0) === 0} title={(boost?.stock ?? 0) === 0 ? t('boostStock').replace('{n}', '0') : t('boostConsume')} on:click={() => { boostOn = !boostOn; try { localStorage.setItem(BOOST_SWITCH_KEY, boostOn ? '1' : '0'); } catch { /* storage optional */ } }}>
-                <em>{boostOn ? 'ON' : 'OFF'}</em><i><span></span></i>
-              </button>
-              <small>{t('boostStock').replace('{n}', String(boost?.stock ?? 0))} · {boost?.runsToday ?? 0}/{boost?.dailyCap ?? 50}</small>
-            </div>
-            {#if boostResult}<p class="boost-done" role="status">{boostResult}</p>{/if}
-            {#if boostError}<p class="queue-warn" role="alert">{boostError}</p>{/if}
-          </article>
-        {/if}
-        <article class="panel mode-card">
-          <span class="eyebrow">{t('notCompetitive').toUpperCase()}</span>
-          <h2>{t('friendsRoom')}</h2>
-          <p>{t('friendsRoomHint')}</p>
-          <button class="secondary" type="button" on:click={jumpToIdentity}>{t('friendsRoom')}</button>
-        </article>
-      </div>
-      {#if $accountUser}
-        <div class="identity-strip panel">
-          <div class="strip-copy">
-            <span class="eyebrow">{t('playingAs')}</span>
-            <p><strong>{resolvedPlayerName}</strong><small>{resolvedOrganizationName}</small></p>
-          </div>
-          <a href="/online/conta">{t('editProfile')}</a>
-        </div>
-      {:else}
-        <div class="identity-grid panel" id="online-identity">
-          <label><span>{t('playerName')}</span><input bind:value={playerName} minlength="2" maxlength="24" autocomplete="nickname" /></label>
-          <label><span>{t('orgName')}</span><input bind:value={organizationName} minlength="2" maxlength="24" /></label>
-        </div>
-      {/if}
-      <div class="entry-actions" id="online-entry-actions">
-        <section class="panel">
-          <span class="eyebrow">HOST</span>
-          <h2>{t('host')}</h2>
-          <button class="primary" type="button" disabled={!identityValid || creating} on:click={hostRoom}>{creating ? '...' : t('host')}</button>
-          {#if $accountUser}
-            <div class="collection-toggle">
-              <div class="toggle-copy">
-                <strong>{t('useCollectionTeam')}</strong>
-                <small>{hasSavedLineup ? t('collectionTeamHint') : t('noSavedLineup')} <a href="/online/colecao">{t('viewCollection')}</a></small>
+            <p class="who"><span>{gate.playingAs} <strong>{resolvedPlayerName}</strong>, {resolvedOrganizationName}</span><a href="/online/conta">{t('editProfile')}</a></p>
+            <section class="play">
+              {#if queueState === 'waiting' || queueState === 'matched'}
+                <!-- Três estados com cara própria: radar varrendo enquanto busca, número rolando quando a fila cresce, flash único ao encontrar. -->
+                {#key queueState}
+                  <div class="queue-live" class:matched={queueState === 'matched'}>
+                    <i class="queue-radar" aria-hidden="true"><span></span></i>
+                    <div class="queue-text">
+                      <strong class="queue-status">{#if queueState === 'matched'}{t('matchFound')}{:else}{t('searching').replace(/[….]+$/u, '')}<span class="queue-dots" aria-hidden="true"><em>.</em><em>.</em><em>.</em></span>{/if}</strong>
+                      <span class="queue-meta">{#if queueKind === 'draft'}<em class="queue-kind">{t('draftQueueTag')}</em> · {/if}<span class="queue-count" class:rose={queueWaitingRose}>{#key queueWaiting}<b>{queueWaiting}</b>{/key}</span> {t('inQueue')} · {queueElapsed}s</span>
+                    </div>
+                  </div>
+                {/key}
+                {#if queueState === 'waiting' && queueClosesIn !== null}<p class="queue-hint" class:pair={queuePair}>{(queuePair ? t(queueKind === 'draft' ? 'draftPairHint' : 'queuePairHint') : t('queueStartsIn')).replace('{s}', String(queueClosesIn))}</p>{/if}
+                {#if queueState === 'waiting'}<button class="secondary" type="button" out:fade={{ duration: 200 }} on:click={() => leaveQueue()}>{t('cancelSearch')}</button>{/if}
+              {:else}
+                <div><h3>{t('findMatch')}</h3><p>{gate.queueText}</p></div>
+                {#if queueNotice}<p class="queue-warn" role="status">{queueNotice}</p>{/if}
+                {#if hasSavedLineup}
+                  <button class="primary" type="button" on:click={() => joinQueue()}>{queueNotice ? t('searchAgain') : t('findMatch')}</button>
+                {:else}
+                  <p class="queue-warn">{t('queueNeedsTeam')}</p>
+                  <a class="primary online-link" href="/online/colecao">{t('collection')}</a>
+                {/if}
+              {/if}
+            </section>
+            {#if queueState === 'idle'}
+              <div class="pair-row">
+                <!-- Fila Draft: não exige time salvo, só conta. As cartas vêm sorteadas para a sala. -->
+                <section class="play small">
+                  <div><h3>{t('findDraftMatch')}</h3><p>{gate.draftText}</p></div>
+                  <button class="secondary" type="button" on:click={() => joinQueue(false, 'draft')}>{t('findDraftMatch')}</button>
+                </section>
+                {#if hasSavedLineup}
+                  <section class="play small">
+                    <div><h3>{t('soloTitle')}</h3><p>{gate.soloText}</p></div>
+                    <div class="solo-buttons">
+                      <button class="secondary" type="button" disabled={soloBusy || boostBusy} on:click={() => void playSolo('random')}>{t('soloRandom')}{#if boostOn && (boost?.stock ?? 0) > 0} · boost{/if}</button>
+                      <button class="secondary" type="button" disabled={soloBusy || boostBusy} title={t('soloChampionsHint')} on:click={() => void playSolo('champions')}>{t('soloChampions')}{#if boostOn && (boost?.stock ?? 0) > 0} · boost{/if}</button>
+                    </div>
+                    {#if (boost?.stock ?? 0) > 0 || boostOn}
+                      <div class="boost-switch-row">
+                        <button class="switch" type="button" role="switch" aria-checked={boostOn} aria-label={t('boostTitle')} disabled={boostBusy || (boost?.stock ?? 0) === 0} on:click={() => { boostOn = !boostOn; try { localStorage.setItem(BOOST_SWITCH_KEY, boostOn ? '1' : '0'); } catch { /* storage optional */ } }}>
+                          <em>{boostOn ? 'ON' : 'OFF'}</em><i><span></span></i>
+                        </button>
+                        <small>{t('boostTitle')} · {t('boostStock').replace('{n}', String(boost?.stock ?? 0))} · {boost?.runsToday ?? 0}/{boost?.dailyCap ?? 50}{#if boostOn}<br />{t('boostConsume').replace('{n}', String(boost?.runsPerItem ?? 10))}{/if}</small>
+                      </div>
+                    {/if}
+                    {#if boostResult}<p class="boost-done" role="status">{boostResult}</p>{/if}
+                    {#if boostError}<p class="queue-warn" role="alert">{boostError}</p>{/if}
+                  </section>
+                {/if}
               </div>
-              <button class="switch" type="button" role="switch" aria-checked={useCollectionTeam} aria-label={t('useCollectionTeam')} disabled={!hasSavedLineup} on:click={() => useCollectionTeam = !useCollectionTeam}>
-                <em>{useCollectionTeam ? 'ON' : 'OFF'}</em><i><span></span></i>
-              </button>
+            {/if}
+          {/if}
+        </article>
+
+        <article class="lane" id="sala" aria-labelledby="gate-room">
+          <div class="banner" style={laneArt('dust2')}><h2 id="gate-room">{$accountUser ? gate.room : gate.noAccount}</h2><p>{$accountUser ? gate.roomText : gate.noAccountText}</p></div>
+          {#if !$accountUser}
+            <div class="names">
+              <label><span>{t('playerName')}</span><input bind:value={playerName} minlength="2" maxlength="24" autocomplete="nickname" /></label>
+              <label><span>{t('orgName')}</span><input bind:value={organizationName} minlength="2" maxlength="24" /></label>
+              {#if !identityValid}<p>{gate.needNames}</p>{/if}
             </div>
           {/if}
-        </section>
-        <section class="panel">
-          <span class="eyebrow">JOIN</span>
-          <h2>{t('join')}</h2>
-          <label><span>{t('roomCode')}</span><input class="room-input" bind:value={roomCode} maxlength="8" /></label>
-          <button class="secondary" type="button" disabled={!identityValid || roomCode.trim().length !== 8} on:click={joinRoom}>{t('join')}</button>
-        </section>
+          <section class="play">
+            <div><h3>{gate.create}</h3><p>{gate.createText}{#if !$accountUser}{' '}{gate.roomText}{/if}</p></div>
+            {#if $accountUser}
+              <div class="collection-toggle">
+                <div class="toggle-copy">
+                  <strong>{t('useCollectionTeam')}</strong>
+                  <small>{hasSavedLineup ? t('collectionTeamHint') : t('noSavedLineup')} <a href="/online/colecao">{t('viewCollection')}</a></small>
+                </div>
+                <button class="switch" type="button" role="switch" aria-checked={useCollectionTeam} aria-label={t('useCollectionTeam')} disabled={!hasSavedLineup} on:click={() => useCollectionTeam = !useCollectionTeam}>
+                  <em>{useCollectionTeam ? 'ON' : 'OFF'}</em><i><span></span></i>
+                </button>
+              </div>
+            {/if}
+            <button class="primary" type="button" disabled={!identityValid || creating} on:click={hostRoom}>{creating ? '...' : gate.create}</button>
+          </section>
+          <form class="play" on:submit|preventDefault={joinRoom}>
+            <div><h3><label for="gate-code">{gate.code}</label></h3><p>{gate.codeText}</p></div>
+            <div class="code-row">
+              <input id="gate-code" class="room-input" bind:value={roomCode} maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              <button class="secondary" type="submit" disabled={!identityValid || roomCode.trim().length !== 8}>{gate.join}</button>
+            </div>
+          </form>
+          {#if errorMessage}<p class="online-error" role="alert">{errorMessage}</p>{/if}
+        </article>
       </div>
-      {#if errorMessage}<p class="online-error" role="alert">{errorMessage}</p>{/if}
-      <section class="panel live-board">
-        <div class="section-heading"><div><span class="eyebrow"><i class="live-dot"></i> LIVE</span><h2>{t('liveRanked')}</h2></div><strong class="live-count">{liveRooms.length}</strong></div>
+
+      <section class="live-board">
+        <h2>{gate.live}{#if liveRooms.length} <b>{liveRooms.length}</b>{/if}</h2>
         {#if liveRooms.length}
           <div class="live-grid">
             {#each liveRooms as room (room.id)}
               <article class="live-room" class:done={room.phase === 'completed'}>
-                <header><span>{room.phase === 'completed' ? t('liveFinished') : room.phase === 'playoffs' ? 'PLAYOFFS' : `SWISS · R${room.round}`}</span><em>{room.competitive ? t('competitive') : t('notCompetitive')}</em></header>
+                <header><span>{room.phase === 'completed' ? t('liveFinished') : room.phase === 'playoffs' ? 'Playoffs' : `Swiss R${room.round}`}</span>{#if !room.competitive}<em>{t('notCompetitive')}</em>{/if}</header>
                 <ul>
                   {#each room.teams as team}
-                    <li class:out={team.status === 'eliminated'} class:champ={team.status === 'champion'}><span>{team.name}</span><b>{team.wins}–{team.losses}</b></li>
+                    <li class:out={team.status === 'eliminated'} class:champ={team.status === 'champion' || team.name === room.champion}><span>{team.name}</span><b>{team.wins}–{team.losses}</b></li>
                   {/each}
                 </ul>
-                {#if room.champion}<p>🏆 {room.champion}</p>{/if}
               </article>
             {/each}
           </div>
@@ -1271,17 +1298,19 @@
       </section>
     </section>
   {:else}
-    <section class="online-room">
+    <section class="online-room" class:match-live={matchLive}>
+      {#if !matchLive}
       <header class:online-draft-header={snapshot.phase === 'draft'} class:online-header-compact={Boolean(snapshot.tournament) && snapshot.phase !== 'draft'} class="online-header">
         <!-- No Major em andamento o match-topbar já é o header: aqui sobra só o código da sala e o Sair, sem título duplicado. -->
         {#if !snapshot.tournament || snapshot.phase === 'draft'}
-          <div><div class="screen-kicker"><span class="eyebrow">{snapshot.phase.toUpperCase()} · {t(connection).toUpperCase()}</span><span class="multiplayer-tag">MULTIPLAYER</span></div>{#if !snapshot.tournament}<h1>{snapshot.phase === 'lobby' ? t('lobby') : t('draft')}</h1>{:else}<p class="online-room-title">{t('title')}</p>{/if}</div>
+          <div><div class="screen-kicker"><span class="eyebrow">{snapshot.phase.toUpperCase()} · {t(connection).toUpperCase()}</span></div>{#if !snapshot.tournament}<h1>{snapshot.phase === 'lobby' ? t('lobby') : t('draft')}</h1>{:else}<p class="online-room-title">{t('title')}</p>{/if}</div>
         {/if}
         <div class="room-actions">
           <div class="room-code"><span>{t('roomCode')}</span><button type="button" aria-label={`${t('copyLink')} · ${roomCode}`} on:click={copyRoomLink}>{roomCode}</button></div>
           <button type="button" class="secondary leave-button" class:armed={leaveArmed} on:click={requestLeave}>{leaveArmed ? t('leaveConfirm') : `✕ ${t('leave')}`}</button>
         </div>
       </header>
+      {/if}
 
       {#if snapshot.season && (snapshot.phase === 'lobby' || snapshot.phase === 'draft')}
         <SeasonPanel season={snapshot.season} language={$language} selfParticipantId={self?.participantId ?? null} inProgress compact />
@@ -1290,7 +1319,7 @@
       {#if snapshot.phase === 'lobby'}
         <div class="lobby-grid">
           <section class="panel participants-panel">
-            <div class="section-heading"><div><span class="eyebrow">LOBBY</span><h2>{t('participants')}</h2></div><span class="counter">{snapshot.participants.length}/{snapshot.config.capacity}</span></div>
+            <div class="section-heading"><div><h2>{t('participants')}</h2></div><span class="counter">{snapshot.participants.length}/{snapshot.config.capacity}</span></div>
             {#if snapshot.competitive !== undefined}<p class="competitive-badge" class:on={snapshot.competitive}>{snapshot.competitive ? t('competitive') : t('notCompetitive')}{#if snapshot.origin === 'queue'} · {snapshot.snake ? t('findDraftMatch') : t('findMatch')}{/if}</p>{/if}
             <div class="participant-list">
               {#each snapshot.participants as participant}
@@ -1299,7 +1328,6 @@
             </div>
           </section>
           <section class="panel room-settings">
-            <span class="eyebrow">ROOM CONFIG</span>
             <h2>{t('title')}</h2>
             <label><span>{t('mode')}</span><select value={config.mode} disabled={!isHost} on:change={(event) => saveConfig({ mode: (event.currentTarget as HTMLSelectElement).value as RoomConfig['mode'] })}>{#each onlineModes as mode}<option value={mode}>{translateOnlineMode($language, mode).name}</option>{/each}</select><small class="mode-description">{translateOnlineMode($language, config.mode).description}</small></label>
             <label><span>{t('entryStage')}</span><select value={config.entryStage} disabled={!isHost} on:change={(event) => saveConfig({ entryStage: (event.currentTarget as HTMLSelectElement).value as RoomConfig['entryStage'] })}><option value="stage3">Stage 3</option><option value="playoffs">Playoffs</option></select></label>
@@ -1318,7 +1346,7 @@
         {/if}
         {#if snapshot.config.mode !== 'pro' && !self.style && !snake}
           <section class="style-block panel">
-            <div class="section-heading"><div><span class="eyebrow">TACTICAL IDENTITY</span><h2>{gameT('chooseStyle')}</h2></div></div>
+            <div class="section-heading"><div><h2>{gameT('chooseStyle')}</h2></div></div>
             <p class="style-required">{gameT('chooseStyleBeforeRoll')}</p>
             <div class="segmented">{#each ORG_STYLES as style}<button type="button" on:click={() => setStyle(style)}><strong>{gameT(style)}</strong><small>{gameT(`${style}Desc` as Parameters<typeof gameT>[0])}</small></button>{/each}</div>
           </section>
@@ -1329,14 +1357,14 @@
           <!-- Fila Draft: o estilo fica abaixo do tabuleiro para o turno (que tem prazo) ficar sempre à vista; dá para escolher entre uma carta e outra. -->
           {#if !self.style}
             <section class="style-block panel snake-style">
-              <div class="section-heading"><div><span class="eyebrow">TACTICAL IDENTITY</span><h2>{gameT('chooseStyle')}</h2></div></div>
+              <div class="section-heading"><div><h2>{gameT('chooseStyle')}</h2></div></div>
               <p class="style-required">{t('snakeStyleHint')}</p>
               <div class="segmented">{#each ORG_STYLES as style}<button type="button" on:click={() => setStyle(style)}><strong>{gameT(style)}</strong><small>{gameT(`${style}Desc` as Parameters<typeof gameT>[0])}</small></button>{/each}</div>
             </section>
           {/if}
         {:else if snake && !self.style}
           <section class="style-block panel snake-style">
-            <div class="section-heading"><div><span class="eyebrow">TACTICAL IDENTITY</span><h2>{gameT('chooseStyle')}</h2></div></div>
+            <div class="section-heading"><div><h2>{gameT('chooseStyle')}</h2></div></div>
             <p class="style-required">{t('snakeStyleHint')}</p>
             <div class="segmented">{#each ORG_STYLES as style}<button type="button" on:click={() => setStyle(style)}><strong>{gameT(style)}</strong><small>{gameT(`${style}Desc` as Parameters<typeof gameT>[0])}</small></button>{/each}</div>
           </section>
@@ -1345,7 +1373,7 @@
           {@const starPlayers = self.lineup.map((pick) => playerById.get(pick.playerId)).filter((player): player is Player => Boolean(player))}
           {@const starRoles = self.lineup.map(collectionRoleOf)}
           <section class="panel snake-star">
-            <div class="section-heading"><div><span class="eyebrow">STAR</span><h2>{t('chooseStar')}</h2></div><strong>{self.lineup.length}/5</strong></div>
+            <div class="section-heading"><div><h2>{t('chooseStar')}</h2></div><strong>{self.lineup.length}/5</strong></div>
             <div class="snake-star-grid">
               {#each self.lineup as pick (pick.playerId)}
                 {@const player = playerById.get(pick.playerId)}
@@ -1368,7 +1396,7 @@
           </section>
         {:else if snapshot.config.mode === 'pro' && self.proPickedPlayerIds.length === 5 && self.lineup.length < 5}
           <section class="panel pro-config">
-            <span class="eyebrow">PRO CONFIG</span><h2>{t('completeRoles')}</h2>
+            <h2>{t('completeRoles')}</h2>
             <select bind:value={proStyle} aria-label={gameT('chooseStyle')}>{#each ORG_STYLES as style}<option value={style}>{gameT(style)}</option>{/each}</select>
             <div>
               {#each self.proPickedPlayerIds as playerId}
@@ -1408,6 +1436,8 @@
               </div>
             </section>
           {/if}
+          <!-- Enquanto o estilo não foi escolhido, a tela pede só isso. -->
+          {#if self.style || snapshot.config.mode === 'pro'}
           <section class="roll-zone panel">
             {#if offeredTeam && rouletteSpinning}
               {#key offeredTeam.id}
@@ -1415,9 +1445,9 @@
               {/key}
             {:else if offeredTeam}
               {#if snapshot.config.mode === 'pro'}
-                <div class="team-banner blind-banner" class:roulette-impact={freshOffer}><div class="team-avatar">?</div><div><span class="eyebrow">PRO BLIND OFFER</span><h2>{gameT('proBlindOffer')}</h2><p>{gameT('proBlindOfferDesc')}</p></div><span class="team-power">?</span></div>
+                <div class="team-banner blind-banner" class:roulette-impact={freshOffer}><div class="team-avatar">?</div><div><h2>{gameT('proBlindOffer')}</h2><p>{gameT('proBlindOfferDesc')}</p></div><span class="team-power">?</span></div>
               {:else}
-                <div class="team-banner" class:roulette-impact={freshOffer}><div class="team-avatar">{(offeredTeam.name ?? 'T').slice(0, 2).toUpperCase()}</div><div><span class="eyebrow">ROLLED TEAM</span><h2>{offeredTeam.name ?? 'Time'} <b>{offeredTeam.year ?? ''}</b></h2><p>{offeredTeam.game ?? 'CS'} · RANK #{offeredTeam.sourceRank ?? offeredTeam.rank ?? '—'} · {offeredTeam.rarity ?? 'standard'}</p></div><span class="team-power">{snapshot.config.mode === 'fun' || snapshot.config.mode === 'max_fun' ? `AVG ${offeredTeamAverage?.toFixed(1) ?? '—'}` : `PWR ${offeredTeam.teamPowerPreview ?? offeredTeam.power ?? '—'}`}</span></div>
+                <div class="team-banner" class:roulette-impact={freshOffer}><TeamBadge id={offeredTeam.id} name={offeredTeam.name ?? ''} size="xl" /><div><h2>{offeredTeam.name ?? 'Time'} <b>{offeredTeam.year ?? ''}</b></h2><p>{offeredTeam.game ?? 'CS'}{#if offeredTeam.sourceRank ?? offeredTeam.rank}{' '}· rank #{offeredTeam.sourceRank ?? offeredTeam.rank}{/if}{#if offeredTeam.rarity && offeredTeam.rarity !== 'standard'}{' '}· {offeredTeam.rarity}{/if}</p></div><span class="team-power">{snapshot.config.mode === 'fun' || snapshot.config.mode === 'max_fun' ? `AVG ${offeredTeamAverage?.toFixed(1) ?? '—'}` : `PWR ${offeredTeam.teamPowerPreview ?? offeredTeam.power ?? '—'}`}</span></div>
               {/if}
               <div class="reroll-bar"><div><span class="eyebrow">{gameT('teamReroll')}</span><strong>{self.rerollsMax - self.rerollsUsed}/{self.rerollsMax}</strong></div><button class="secondary" type="button" disabled={self.rerollsUsed >= self.rerollsMax} on:click={() => send({ type: 'reroll-team' })}>{gameT('rerollTeam')} <span>↻</span></button></div>
               <p class="pick-instruction">{snapshot.config.mode === 'pro' ? gameT('proBlindOfferDesc') : gameT('pickOne')}</p>
@@ -1430,68 +1460,166 @@
                 {/each}
               </div>
             {:else}
-              <div class="roll-empty"><div class="scanner"><span></span></div><span class="eyebrow">TEAM LOTTERY / {(snapshot.config.mode === 'pro' ? self.proPickedPlayerIds.length : self.lineup.length) + 1} OF 5</span><h2>{snapshot.config.mode === 'pro' ? gameT('proBlindDraft') : gameT('emptyTitle')}</h2><p>{snapshot.config.mode === 'pro' ? gameT('proBlindOfferDesc') : gameT('noRepeat')}</p><button class="primary" type="button" disabled={snapshot.config.mode !== 'pro' && !self.style} on:click={() => send({ type: 'draw-team' })}>{gameT('rollTeam')} <span>↻</span></button></div>
+              <div class="roll-empty"><div class="scanner"><span></span></div><span class="eyebrow">{(snapshot.config.mode === 'pro' ? self.proPickedPlayerIds.length : self.lineup.length) + 1}/5</span><h2>{snapshot.config.mode === 'pro' ? gameT('proBlindDraft') : gameT('emptyTitle')}</h2><p>{snapshot.config.mode === 'pro' ? gameT('proBlindOfferDesc') : gameT('noRepeat')}</p><button class="primary" type="button" disabled={snapshot.config.mode !== 'pro' && !self.style} on:click={() => send({ type: 'draw-team' })}>{gameT('rollTeam')} <span>↻</span></button></div>
             {/if}
           </section>
+          {/if}
         {:else}<section class="panel waiting-panel"><div class="scanner"><span></span></div><h2>{t('waiting')}</h2></section>{/if}
         {#if snapshot.config.mode === 'pro' && !me?.ready}
-          <section class="hud panel pro-hud" class:offline-hud-complete={celebrateLineup}><div><span class="eyebrow">PRO LINEUP / {self.proPickedPlayerIds.length}/5</span><h2>{gameT('proBlindDraft')}</h2></div><div class="pro-hidden-slots">{#each Array(5) as _, index}<span data-draft-slot={index} class:offline-slot-arrival={Boolean(recentPickId && self.proPickedPlayerIds[index] === recentPickId)} class:filled={index < self.proPickedPlayerIds.length}>{self.proPickedPlayerIds[index] ? playerById.get(self.proPickedPlayerIds[index])?.nickname ?? '?' : '?'}</span>{/each}</div></section>
+          <section class="hud panel pro-hud" class:offline-hud-complete={celebrateLineup}><div><span class="eyebrow">{self.proPickedPlayerIds.length}/5</span><h2>{gameT('proBlindDraft')}</h2></div><div class="pro-hidden-slots">{#each Array(5) as _, index}<span data-draft-slot={index} class:offline-slot-arrival={Boolean(recentPickId && self.proPickedPlayerIds[index] === recentPickId)} class:filled={index < self.proPickedPlayerIds.length}>{self.proPickedPlayerIds[index] ? playerById.get(self.proPickedPlayerIds[index])?.nickname ?? '?' : '?'}</span>{/each}</div></section>
         {:else}
           {#if !snake}<DraftHud offlineEffects={true} {recentPickId} celebrate={celebrateLineup} players={playerById} teams={teamById} selectedPlayers={displayLineup as SelectedPlayer[]} style={self.style ?? 'balanced'} styleLocked={Boolean(self.style)} styleLabel={gameT((self.style ?? 'balanced') as OrgStyle)} mode={presentationMode} revealed={me?.ready ?? false} label={gameT('orgHud')} onOpen={(player) => detailsPlayer = player} />{/if}
         {/if}
         <section class="online-progress"><h2>{t('participants')}</h2>{#each snapshot.participants as participant}<article><span>{participant.organizationName}</span><b>{participant.picksCompleted}/5{#if participant.power !== null} · PWR {formatCourtRating(participant.power)}{/if} · {participant.mapsConfirmed ? '3/3' : '0/3'} {t('mapsConfirmed').toUpperCase()}</b><i role="progressbar" aria-label={participant.organizationName} aria-valuemin="0" aria-valuemax="100" aria-valuenow={participant.ready ? 100 : Math.min(90, participant.picksCompleted * 14 + (participant.mapsConfirmed ? 20 : 0))}><em style={`width:${participant.ready ? 100 : Math.min(90, participant.picksCompleted * 14 + (participant.mapsConfirmed ? 20 : 0))}%`}></em></i></article>{/each}</section>
       {:else if snapshot.tournament}
-        <section class="screen match-screen online-major-screen">
-          <header class="match-topbar">
-            <div><div class="screen-kicker"><span class="eyebrow">MAJOR LIVE · {t(connection).toUpperCase()}</span><span class="multiplayer-tag">MULTIPLAYER</span></div><h1>{liveCursor ? phaseLabel(liveCursor.phase) : snapshot.phase === 'completed' ? gameT('result') : t('title')}</h1></div>
-            {#if myStanding && snapshot.phase === 'swiss'}<div class="record"><span>{myStanding.wins}</span><small>W</small><b>:</b><span>{myStanding.losses}</span><small>L</small></div>{/if}
-          </header>
-
-          {#if snapshot.phase !== 'completed'}
-            {#if snapshot.origin === 'queue'}
-              <div class="queue-match-tools panel">
-                <div><span>FILA</span><strong>{gameT('automatic')} · {snapshot.config.simulationSpeed === 'normal' ? gameT('normal') : snapshot.config.simulationSpeed === 'fast' ? gameT('fast') : gameT('ultra')}</strong></div>
-                <AutomationGear value={strategicPreferences} language={$language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} />
+        {#snippet campaign()}
+            <aside class="timeline panel">
+              <span class="eyebrow">{CAST_COPY[$language].frame.campaign.toUpperCase()}</span>
+              <div class="timeline-phases">
+                {#each ['stage3', 'quarterfinal', 'semifinal', 'final'] as phase}
+                  {@const matches = ownCompletedSeries.filter((series) => series.phase === phase)}
+                  {#if matches.length}
+                    <div class="timeline-phase completed">
+                      <div class="timeline-phase-header"><span class="timeline-phase-label">{phaseLabel(phase as SeriesResult['phase'])}</span></div>
+                      <div class="timeline-phase-content">
+                        {#each matches as match}
+                          {@const teams = ownTeams(match)}
+                          <div class:user-win={match.winnerId === me?.id} class:user-loss={match.winnerId !== me?.id} class="timeline-match">
+                            <button class="organization-link timeline-team-left" type="button" on:click={() => openOrganization(teams.mine.id)}>{teams.mine.name}</button>
+                            <button class="timeline-score timeline-expand" type="button" aria-expanded={expandedTimelineMatch === match.id} on:click={() => expandedTimelineMatch = expandedTimelineMatch === match.id ? null : match.id}>{teams.scoreMine} : {teams.scoreEnemy}</button>
+                            <button class="organization-link timeline-team-right" type="button" on:click={() => openOrganization(teams.enemy.id)}>{teams.enemy.name}</button>
+                          </div>
+                          {#if expandedTimelineMatch === match.id}<div class="timeline-maps">{#each match.maps as map}<span class="timeline-map">{getMapName(map.mapId, map.map, gameT('map'))} · {map.scoreA} x {map.scoreB} {map.overtime ? '· OT' : ''}</span>{/each}</div>{/if}
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
+                {/each}
               </div>
-            {:else}
-              <div class="match-controls panel compact-match-controls">
-                <div class="control-group">
-                  <span>{gameT('simulationMode')} {isHost ? '' : '· HOST'}</span>
-                  <SegmentedControl
-                    value={snapshot.config.simulationMode}
-                    label={gameT('simulationMode')}
-                    disabled={!isHost}
-                    options={[{ value: 'manual', label: gameT('manual') }, { value: 'automatic', label: gameT('automatic') }]}
-                    onChange={(value) => configureSimulation({ simulationMode: value as RoomConfig['simulationMode'] })}
-                  />
-                </div>
-                <div class="control-group">
-                  <span>{gameT('speed')} {isHost ? '' : '· HOST'}</span>
-                  <div class="control-row">
-                    <SegmentedControl
-                      value={snapshot.config.simulationSpeed}
-                      label={gameT('speed')}
-                      disabled={!isHost}
-                      options={[{ value: 'normal', label: gameT('normal') }, { value: 'fast', label: gameT('fast') }, { value: 'ultra', label: gameT('ultra') }]}
-                      onChange={(value) => configureSimulation({ simulationSpeed: value as RoomConfig['simulationSpeed'] })}
-                    />
-                    <AutomationGear value={strategicPreferences} language={$language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} />
-                  </div>
-                </div>
-              </div>
+              {#if !ownCompletedSeries.length}<p class="timeline-empty">{gameT('waitingResult')}</p>{/if}
+            </aside>
+        {/snippet}
+        {#snippet wholeMajor()}
+          <MajorOverview tournament={onlineTournament} cursor={onlineCursor} userTeamId={me?.id ?? ''} language={$language} powerByOrg={organizationPowerByOrg} onTeam={openOrganization} onSeries={snapshot?.phase === 'completed' ? null : (id) => watchSeries(id)} showLiveScores />
+        {/snippet}
+        {#if matchLive}
+          {@const air = CAST_COPY[$language]}
+          {@const hostControls = isHost && snapshot.origin !== 'queue'}
+          {@const deciding = Boolean(liveSeries?.phase === 'veto' && liveSeries.veto) || (Boolean(mySeriesId) && (myDecision?.kind === 'side' || myDecision?.kind === 'eco-call'))}
+          {@const modeName = snapshot.origin === 'queue' || snapshot.config.simulationMode === 'automatic' ? gameT('automatic') : gameT('manual')}
+          {@const speedName = gameT(snapshot.config.simulationSpeed)}
+          <!-- A decisão de quem joga vai por cima do mapa; quem assiste vê o veto sem poder clicar. -->
+          {#snippet decision()}
+            {#if liveSeries?.phase === 'veto' && liveSeries.veto}
+              <VetoBoard
+                available={liveSeries.veto.available}
+                steps={liveSeries.veto.steps}
+                turnTeamId={liveSeries.veto.turnTeamId}
+                action={liveSeries.veto.action}
+                teamNames={liveTeamNames}
+                myTeamId={me?.id ?? null}
+                familiarity={mySeriesId ? myFamiliarity : {}}
+                countdown={myDecision?.kind === 'veto' ? decisionCountdown : ''}
+                language={$language}
+                onAction={(mapId) => liveSeries?.veto && send({ type: 'veto-action', seriesId: liveSeries.series.id, action: liveSeries.veto.action ?? 'ban', mapId, step: liveSeries.veto.step })}
+              />
+            {:else if liveSeries && myDecision?.kind === 'side' && mySeriesId}
+              <SidePickPrompt mapId={myDecision.mapId} decider={liveSeries.series.maps[myDecision.mapIndex]?.pickedBy === null} countdown={decisionCountdown} language={$language} onPick={(side) => mySeriesId && send({ type: 'pick-side', seriesId: mySeriesId, side })} />
+            {:else if myDecision?.kind === 'eco-call' && mySeriesId}
+              <EcoCallPrompt roundNumber={myDecision.roundNumber} money={myDecision.money} countdown={decisionCountdown} language={$language} onCall={(call) => mySeriesId && send({ type: 'eco-call', seriesId: mySeriesId, call })} />
             {/if}
-            {#if snapshot.finalSpeedVote?.eligible}
-              <button
-                class="final-speed-vote"
-                type="button"
-                disabled={snapshot.finalSpeedVote.voted || snapshot.finalSpeedVote.applied}
-                aria-live="polite"
-                on:click={() => send({ type: 'vote-final-speed' })}
-              >
+          {/snippet}
+          {#snippet mapControls()}
+            {#if snapshot?.finalSpeedVote?.eligible}
+              <button class="cast-btn" type="button" disabled={snapshot.finalSpeedVote.voted || snapshot.finalSpeedVote.applied} aria-live="polite" on:click={() => send({ type: 'vote-final-speed' })}>
                 {snapshot.finalSpeedVote.applied ? t('finalFastApplied') : snapshot.finalSpeedVote.voted ? t('finalFastWaiting').replace('{votes}', String(snapshot.finalSpeedVote.votes)) : t('voteFast')}
               </button>
             {/if}
-          {/if}
+            {#if mySeriesId && !strategicPreferences.autoPause && liveSeries?.phase === 'live' && !liveSeries.finished}
+              <TimeoutButton compact remaining={myTimeouts} timing={liveDetailList && mySide ? timeoutTimingFor(liveDetailList, mySide) : null} disabled={Boolean(myDecision)} language={$language} onCall={() => mySeriesId && send({ type: 'call-timeout', seriesId: mySeriesId })} />
+            {/if}
+          {/snippet}
+          <MatchFrame
+            language={$language}
+            title={`${liveCursor ? phaseLabel(liveCursor.phase) : t('title')}${myStanding && snapshot.phase === 'swiss' ? ` · ${myStanding.wins}-${myStanding.losses}` : ''}`}
+            step={liveSeries ? `MD${liveSeries.series.bestOf}` : ''}
+            over={Boolean(liveSeries?.finished)}
+            open={activeTab === 'all'}
+            state={hostControls ? '' : snapshot.origin === 'queue' ? `${air.frame.queue} · ${modeName} · ${speedName}` : `${modeName} · ${speedName}, ${air.frame.host}`}
+          >
+            {#snippet head()}
+              <RoomChip code={roomCode} armed={leaveArmed} labels={{ room: air.frame.room, roomCode: t('roomCode'), copy: t('copyLink'), leave: t('leave'), confirm: t('leaveConfirm') }} onCopy={copyRoomLink} onLeave={requestLeave} />
+            {/snippet}
+            {#snippet tabs()}
+              <SegmentedControl value={activeTab} label={air.frame.view} options={[{ value: 'current', label: air.frame.match }, { value: 'all', label: air.frame.major }]} onChange={(value) => activeTab = value === 'all' ? 'all' : 'current'} />
+            {/snippet}
+            {#snippet mode()}
+              {#if hostControls}
+                <SegmentedControl value={snapshot?.config.simulationMode ?? 'automatic'} label={gameT('simulationMode')} options={[{ value: 'manual', label: air.frame.manual }, { value: 'automatic', label: air.frame.auto }]} onChange={(value) => configureSimulation({ simulationMode: value as RoomConfig['simulationMode'] })} />
+              {/if}
+            {/snippet}
+            {#snippet gear()}
+              <AutomationGear value={strategicPreferences} language={$language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} />
+            {/snippet}
+            {#snippet hand()}
+              {#if hostControls}
+                <SegmentedControl value={snapshot?.config.simulationSpeed ?? 'normal'} label={gameT('speed')} options={[{ value: 'normal', label: gameT('normal') }, { value: 'fast', label: gameT('fast') }, { value: 'ultra', label: gameT('ultra') }]} onChange={(value) => configureSimulation({ simulationSpeed: value as RoomConfig['simulationSpeed'] })} />
+              {/if}
+              <LiveSeriesSwitcher button={air.frame.others} series={liveCursor?.overviewSeries ?? []} activeId={liveSeries?.series.id ?? null} myTeamId={me?.id ?? ''} labels={{ title: t('liveMatches'), myMatch: t('myMatch'), live: t('live') }} onSelect={watchSeries} />
+              <!-- O botão do momento, sempre no mesmo lugar: voltar para a sua partida ou, para o host, iniciar a rodada. -->
+              {#if hasOwnMatch && liveSeries && !liveSeries.series.userMatch}
+                <button class="frame-btn moment go" class:warn={Boolean(myPendingDecision)} type="button" on:click={() => watchSeries(null)}>{air.frame.back}{#if myPendingDecision && decisionCountdown}{` · ${decisionCountdown}`}{/if}</button>
+              {:else if hostControls && snapshot?.config.simulationMode === 'manual'}
+                <button class="frame-btn moment go" type="button" disabled={liveCursor?.status !== 'waiting_host'} on:click={() => send({ type: 'advance-round' })}>{air.frame.round}</button>
+              {:else if hasOwnMatch}
+                <button class="frame-btn moment" type="button" disabled>{air.frame.back}</button>
+              {/if}
+            {/snippet}
+
+            <div class="on-air" hidden={activeTab !== 'current'}>
+              {#if liveSeries}
+                {#key liveSeries.series.id}
+                  <SeriesViewer
+                    cast={liveCast}
+                    castDecision={deciding ? decision : null}
+                    castControls={mapControls}
+                    castBoard={myDecision?.kind === 'eco-call' && mySeriesId ? { side: liveCastSide, ours: myDecision.money, theirs: null } : null}
+                    castSide={liveCastSide}
+                    castIdle={{ title: liveCast ? `${liveCast.us.name} x ${liveCast.them.name}` : '', sub: liveCursor?.status === 'waiting_host' ? (isHost ? air.idle.ready(air.frame.round) : t('waitingHost')) : air.idle.starting }}
+                    castNotice={matchNotice}
+                    series={liveSeriesView ?? liveSeries.series}
+                    phaseLabel={`${phaseLabel(liveSeries.series.phase)} · MD${liveSeries.series.bestOf}`}
+                    controlled
+                    offlineEffects={Boolean(mySeriesId)}
+                    controlledActiveMap={liveSeries.activeMap}
+                    controlledVisibleRounds={liveSeries.visibleRounds}
+                    controlledStarted={liveSeries.started}
+                    controlledFinished={liveSeries.finished}
+                    controlledDelay={speedDelay}
+                    liveDetails={liveDetailList}
+                    simpleFeed={strategicPreferences.simpleFeed}
+                    language={$language}
+                    interactiveTeamIds={[liveSeries.series.teamA.id, liveSeries.series.teamB.id]}
+                    onTeamClick={openOrganization}
+                    labels={{ start: gameT('startSeries'), skip: gameT('skipMap'), round: gameT('round'), live: t('live'), map: gameT('map'), final: gameT('final'), waiting: gameT('waiting'), pending: gameT('pending'), inProgress: gameT('inProgress'), mapInProgress: gameT('mapInProgress'), notPlayed: gameT('mapNotPlayed'), mapStart: gameT('mapStart') }}
+                  />
+                {/key}
+              {:else}
+                <section class="panel waiting-panel"><div class="scanner"><span></span></div><h2>{t('noGames')}</h2>{#if matchNotice}<p>{matchNotice}</p>{/if}</section>
+              {/if}
+            </div>
+            <div class="on-page" hidden={activeTab !== 'all'}>
+              {@render campaign()}
+              {@render wholeMajor()}
+              <!-- Durante a partida a carteira e as abas do online saem da frente; o caminho para as outras telas fica aqui. -->
+              <OnlineNav language={$language} />
+            </div>
+          </MatchFrame>
+        {:else}
+        <section class="screen match-screen online-major-screen">
+          <header class="match-topbar">
+            <div><div class="screen-kicker"><span class="eyebrow">{t(connection).toUpperCase()}</span></div><h1>{liveCursor ? phaseLabel(liveCursor.phase) : gameT('result')}</h1></div>
+          </header>
 
           {#if snapshot.phase === 'completed' && snapshot.season}
             {#if snapshot.season.rematch}
@@ -1557,144 +1685,54 @@
           <div class="major-tabs"><SegmentedControl value={activeTab} label={t('title')} options={[{ value: 'current', label: t('currentGame') }, { value: 'all', label: t('allGames') }]} onChange={(value) => activeTab = value as 'current' | 'all'} /></div>
 
           {#if activeTab === 'current'}
-            {#if snapshot.phase === 'completed'}
-              <header class:success={snapshot.tournament.championId === me?.id} class="result-hero online-result-hero">
-                <span class="eyebrow">FINAL REPORT / {roomCode}</span>
-                <h1>{snapshot.tournament.championId === me?.id ? gameT('champion') : gameT('eliminated')}</h1>
-                <p>{myCampaign ? translatePlacement($language, myCampaign.placement) : '—'}</p>
-              </header>
-              {#if snapshot.selfResult && onlineRunReport && self}
-                <ShareRunCard
-                  seed={roomCode}
-                  seedLabel="ROOM"
-                  report={onlineRunReport}
-                  players={ownDisplayPlayers}
-                  lineup={self.lineup}
-                  stats={snapshot.selfResult.stats}
-                  mode={null}
-                  contextTags={['MULTIPLAYER', currentModePresentation.name]}
-                  language={$language}
-                  labels={{ champion: gameT('champion'), eliminated: gameT('eliminated'), placement: gameT('placement'), record: gameT('record'), maps: gameT('maps'), mvp: gameT('runMvp') }}
-                />
-              {/if}
-              {#if myCampaign}
-                <div class="campaign-grid">
-                  <article><small>{gameT('placement')}</small><strong>{translatePlacement($language, myCampaign.placement)}</strong></article>
-                  <article><small>{gameT('seriesWon')}</small><strong>{myCampaign.seriesWon}</strong></article>
-                  <article><small>{gameT('seriesLost')}</small><strong>{myCampaign.seriesLost}</strong></article>
-                  <article><small>{gameT('mapsWon')}</small><strong>{myCampaign.mapsWon}</strong></article>
-                  <article><small>{gameT('mapsLost')}</small><strong>{myCampaign.mapsLost}</strong></article>
-                  <article><small>{gameT('roundsWon')}</small><strong>{myCampaign.roundsWon}</strong></article>
-                  <article><small>{gameT('roundsLost')}</small><strong>{myCampaign.roundsLost}</strong></article>
-                </div>
-              {/if}
-              {#if snapshot.selfResult && onlineRunReport && self}
-                <section class="online-stats">
-                  <div class="section-heading"><div><span class="eyebrow">MAJOR AWARDS</span><h2>{gameT('majorMvp')}</h2></div></div>
-                  <MajorAwardsPanel awards={snapshot.tournament?.awards ?? null} language={$language} userTeamId={me?.id ?? null} onTeam={openOrganization} />
-                  <CollapsibleStats eyebrow="POST-MAJOR" title={gameT('stats')} language={$language}>
-                    <RunStatsGrid stats={snapshot.selfResult.stats} language={$language} players={ownDisplayPlayers} />
-                  </CollapsibleStats>
-                </section>
-                <div class="result-actions online-result-actions"><button class="secondary" type="button" disabled={downloadingImage} on:click={downloadRunImage}>{gameT('downloadRunImage')}</button></div>
-              {/if}
-            {:else if liveSeries}
-              <LiveSeriesSwitcher series={liveCursor?.overviewSeries ?? []} activeId={liveSeries.series.id} myTeamId={me?.id ?? ''} labels={{ title: t('liveMatches'), myMatch: t('myMatch'), live: t('live') }} onSelect={watchSeries} />
-              {#if watchingOther}
-                <div class="watch-bar" class:alert={Boolean(myPendingDecision)} role={myPendingDecision ? 'alert' : 'status'}>
-                  <div>
-                    <span class="eyebrow">{t('watching').toUpperCase()}</span>
-                    <strong>{liveSeries.series.teamA.name} <em>x</em> {liveSeries.series.teamB.name}</strong>
-                    {#if myPendingDecision}<b>{t('decisionPendingElsewhere')}{#if decisionCountdown} · {decisionCountdown}{/if}</b>{/if}
-                  </div>
-                  <button class:primary={Boolean(myPendingDecision)} class:secondary={!myPendingDecision} type="button" on:click={() => watchSeries(null)}>{t('backToMyMatch')}</button>
-                </div>
-              {/if}
-              {#if liveSeries.phase === 'veto' && liveSeries.veto}
-                <VetoBoard
-                  available={liveSeries.veto.available}
-                  steps={liveSeries.veto.steps}
-                  turnTeamId={liveSeries.veto.turnTeamId}
-                  action={liveSeries.veto.action}
-                  teamNames={liveTeamNames}
-                  myTeamId={me?.id ?? null}
-                  familiarity={mySeriesId ? myFamiliarity : {}}
-                  countdown={myDecision?.kind === 'veto' ? decisionCountdown : ''}
-                  language={$language}
-                  onAction={(mapId) => liveSeries?.veto && send({ type: 'veto-action', seriesId: liveSeries.series.id, action: liveSeries.veto.action ?? 'ban', mapId, step: liveSeries.veto.step })}
-                />
-                {#if mySeriesId}<p class="veto-intro">{t('vetoIntro')}</p>{/if}
-              {/if}
-              {#if myDecision?.kind === 'side' && mySeriesId}
-                <SidePickPrompt mapId={myDecision.mapId} decider={liveSeries.series.maps[myDecision.mapIndex]?.pickedBy === null} countdown={decisionCountdown} language={$language} onPick={(side) => mySeriesId && send({ type: 'pick-side', seriesId: mySeriesId, side })} />
-              {:else if myDecision?.kind === 'eco-call' && mySeriesId}
-                <EcoCallPrompt roundNumber={myDecision.roundNumber} money={myDecision.money} countdown={decisionCountdown} language={$language} onCall={(call) => mySeriesId && send({ type: 'eco-call', seriesId: mySeriesId, call })} />
-              {:else if liveSeries.decision && liveSeries.phase !== 'veto'}
-                <p class="host-wait panel decision-wait">{gameT('opponentDeciding')}</p>
-              {/if}
-              {#if mySeriesId && liveSeries.phase === 'live' && !liveSeries.finished}
-                <div class="live-actions">
-                  {#if !strategicPreferences.autoPause}<TimeoutButton remaining={myTimeouts} timing={liveDetailList && mySide ? timeoutTimingFor(liveDetailList, mySide) : null} disabled={Boolean(myDecision)} language={$language} onCall={() => mySeriesId && send({ type: 'call-timeout', seriesId: mySeriesId })} />{/if}
-                  <small>{gameT('sideLabel')}: {liveSeries.sideA ? (liveSeries.sideA === 'ct' ? 'CT' : $language === 'en' ? 'T' : 'TR') : '—'}</small>
-                </div>
-              {/if}
-              {#key liveSeries.series.id}
-                <SeriesViewer
-                  series={liveSeriesView ?? liveSeries.series}
-                  controlled
-                  offlineEffects={Boolean(mySeriesId)}
-                  controlledActiveMap={liveSeries.activeMap}
-                  controlledVisibleRounds={liveSeries.visibleRounds}
-                  controlledStarted={liveSeries.started}
-                  controlledFinished={liveSeries.finished}
-                  controlledDelay={speedDelay}
-                  liveDetails={liveDetailList}
-                  simpleFeed={strategicPreferences.simpleFeed}
-                  language={$language}
-                  interactiveTeamIds={[liveSeries.series.teamA.id, liveSeries.series.teamB.id]}
-                  onTeamClick={openOrganization}
-                  labels={{ start: gameT('startSeries'), skip: gameT('skipMap'), round: gameT('round'), live: t('live'), map: gameT('map'), final: gameT('final'), waiting: gameT('waiting'), pending: gameT('pending'), inProgress: gameT('inProgress'), mapInProgress: gameT('mapInProgress'), notPlayed: gameT('mapNotPlayed'), mapStart: gameT('mapStart') }}
-                />
-              {/key}
-              {#if liveCursor?.status === 'waiting_host'}
-                {#if isHost}<button class="primary wide next-match" type="button" on:click={() => send({ type: 'advance-round' })}>{t('startRound')} →</button>{:else}<p class="host-wait panel">{t('waitingHost')}</p>{/if}
-              {/if}
-            {:else}
-              <LiveSeriesSwitcher series={liveCursor?.overviewSeries ?? []} activeId={null} myTeamId={me?.id ?? ''} labels={{ title: t('liveMatches'), myMatch: t('myMatch'), live: t('live') }} onSelect={watchSeries} />
-              <section class="panel waiting-panel"><div class="scanner"><span></span></div><h2>{t('noGames')}</h2></section>
+            <header class:success={snapshot.tournament.championId === me?.id} class="result-hero online-result-hero">
+              <span class="eyebrow">{roomCode}</span>
+              <h1>{snapshot.tournament.championId === me?.id ? gameT('champion') : gameT('eliminated')}</h1>
+              <p>{myCampaign ? translatePlacement($language, myCampaign.placement) : '—'}</p>
+            </header>
+            {#if snapshot.selfResult && onlineRunReport && self}
+              <ShareRunCard
+                seed={roomCode}
+                seedLabel="ROOM"
+                report={onlineRunReport}
+                players={ownDisplayPlayers}
+                lineup={self.lineup}
+                stats={snapshot.selfResult.stats}
+                mode={null}
+                contextTags={['MULTIPLAYER', currentModePresentation.name]}
+                language={$language}
+                labels={{ champion: gameT('champion'), eliminated: gameT('eliminated'), placement: gameT('placement'), record: gameT('record'), maps: gameT('maps'), mvp: gameT('runMvp') }}
+              />
             {/if}
-
-            <aside class="timeline panel">
-              <span class="eyebrow">RUN TIMELINE</span>
-              <div class="timeline-phases">
-                {#each ['stage3', 'quarterfinal', 'semifinal', 'final'] as phase}
-                  {@const matches = ownCompletedSeries.filter((series) => series.phase === phase)}
-                  {#if matches.length}
-                    <div class="timeline-phase completed">
-                      <div class="timeline-phase-header"><span class="timeline-phase-label">{phaseLabel(phase as SeriesResult['phase'])}</span></div>
-                      <div class="timeline-phase-content">
-                        {#each matches as match}
-                          {@const teams = ownTeams(match)}
-                          <div class:user-win={match.winnerId === me?.id} class:user-loss={match.winnerId !== me?.id} class="timeline-match">
-                            <button class="organization-link timeline-team-left" type="button" on:click={() => openOrganization(teams.mine.id)}>{teams.mine.name}</button>
-                            <button class="timeline-score timeline-expand" type="button" aria-expanded={expandedTimelineMatch === match.id} on:click={() => expandedTimelineMatch = expandedTimelineMatch === match.id ? null : match.id}>{teams.scoreMine} : {teams.scoreEnemy}</button>
-                            <button class="organization-link timeline-team-right" type="button" on:click={() => openOrganization(teams.enemy.id)}>{teams.enemy.name}</button>
-                          </div>
-                          {#if expandedTimelineMatch === match.id}<div class="timeline-maps">{#each match.maps as map}<span class="timeline-map">{getMapName(map.mapId, map.map, gameT('map'))} · {map.scoreA} x {map.scoreB} {map.overtime ? '· OT' : ''}</span>{/each}</div>{/if}
-                        {/each}
-                      </div>
-                    </div>
-                  {/if}
-                {/each}
+            {#if myCampaign}
+              <div class="campaign-grid">
+                <article><small>{gameT('placement')}</small><strong>{translatePlacement($language, myCampaign.placement)}</strong></article>
+                <article><small>{gameT('seriesWon')}</small><strong>{myCampaign.seriesWon}</strong></article>
+                <article><small>{gameT('seriesLost')}</small><strong>{myCampaign.seriesLost}</strong></article>
+                <article><small>{gameT('mapsWon')}</small><strong>{myCampaign.mapsWon}</strong></article>
+                <article><small>{gameT('mapsLost')}</small><strong>{myCampaign.mapsLost}</strong></article>
+                <article><small>{gameT('roundsWon')}</small><strong>{myCampaign.roundsWon}</strong></article>
+                <article><small>{gameT('roundsLost')}</small><strong>{myCampaign.roundsLost}</strong></article>
               </div>
-              {#if !ownCompletedSeries.length}<p class="timeline-empty">{gameT('waitingResult')}</p>{/if}
-            </aside>
+            {/if}
+            {#if snapshot.selfResult && onlineRunReport && self}
+              <section class="online-stats">
+                <div class="section-heading"><div><h2>{gameT('majorMvp')}</h2></div></div>
+                <MajorAwardsPanel awards={snapshot.tournament?.awards ?? null} language={$language} userTeamId={me?.id ?? null} onTeam={openOrganization} />
+                <CollapsibleStats eyebrow="POST-MAJOR" title={gameT('stats')} language={$language}>
+                  <RunStatsGrid stats={snapshot.selfResult.stats} language={$language} players={ownDisplayPlayers} />
+                </CollapsibleStats>
+              </section>
+              <div class="result-actions online-result-actions"><button class="secondary" type="button" disabled={downloadingImage} on:click={downloadRunImage}>{gameT('downloadRunImage')}</button></div>
+            {/if}
+            {@render campaign()}
           {:else}
-            <MajorOverview tournament={onlineTournament} cursor={onlineCursor} userTeamId={me?.id ?? ''} language={$language} powerByOrg={organizationPowerByOrg} onTeam={openOrganization} onSeries={snapshot.phase === 'completed' ? null : (id) => watchSeries(id)} showLiveScores />
+            {@render wholeMajor()}
           {/if}
         </section>
+        {/if}
       {/if}
-      {#if errorMessage}<p class="online-error" role="alert">{errorMessage}</p>{/if}
+      {#if errorMessage && !matchLive}<p class="online-error" role="alert">{errorMessage}</p>{/if}
     </section>
   {/if}
 {#if profileOf}<PublicProfileSheet serverUrl={getOnlineServerUrl()} userId={profileOf} language={$language} onClose={() => profileOf = null} />{/if}
@@ -1755,34 +1793,52 @@
 {/if}
 
 <style>
-  .mode-description{color:var(--muted);font-size:.68rem;line-height:1.4}
-  .mode-choice{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.mode-card{min-width:0}.final-speed-vote{justify-self:start;min-height:42px;padding:0 14px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface-2));color:var(--accent);font-weight:800;cursor:pointer}.final-speed-vote:disabled{cursor:default;opacity:.82}
-  .online-entry,.online-room{padding:28px 0 70px}.online-unavailable{margin-top:50px;padding:30px}.online-unavailable h1{font-size:clamp(2.5rem,8vw,5rem)}.online-unavailable p{color:var(--muted)}.online-link{display:inline-flex;align-items:center;min-height:48px;margin-top:18px;padding:0 18px;text-decoration:none}.identity-grid{display:grid;gap:12px;margin:28px 0 14px;padding:18px}.identity-grid label,.room-settings label,.entry-actions label,.pro-config label{display:grid;gap:7px}.identity-grid span,.room-settings label>span,.entry-actions label>span{color:var(--muted);font-size:.6rem;font-weight:800;text-transform:uppercase}.identity-grid input,.room-settings input,.room-settings select,.entry-actions input,.pro-config select{min-height:46px;padding:0 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--text)}.entry-actions{display:grid;gap:14px}.entry-actions section{padding:22px}.entry-actions h2{font-size:2rem}.entry-actions button{width:100%;margin-top:15px}.room-input{text-transform:uppercase;letter-spacing:.2em}.online-error{padding:12px;border:1px solid var(--danger);color:#ff9b90}.online-header{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px}.online-header-compact{justify-content:flex-end}.online-header h1{margin:5px 0 0;font-size:clamp(2.6rem,8vw,5rem)}.online-room-title{margin:6px 0 0;font:900 1.3rem 'Arial Narrow',Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase}.room-actions{display:flex;align-items:end;gap:12px}.room-code{display:grid;gap:5px;text-align:right}.room-code span{color:var(--muted);font-size:.55rem;text-transform:uppercase}.room-code button{padding:9px 12px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:900;letter-spacing:.17em}.leave-button{min-height:44px;padding:0 14px;font-size:.58rem}.leave-button.armed{border-color:var(--danger);color:var(--danger)}.lobby-grid{display:grid;gap:14px}.participants-panel,.room-settings{padding:20px}.participant-list{display:grid;gap:8px}.participant-list article{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);background:var(--surface-2)}.participant-list article>span{display:grid;place-items:center;width:38px;height:38px;background:var(--accent);color:#0a0d08;font-weight:900}.participant-list strong,.participant-list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.participant-list small{margin-top:2px;color:var(--muted)}.participant-meta{color:var(--accent);font-weight:800;letter-spacing:.04em}.participant-list b{color:var(--accent);font-size:.55rem}.participant-list .offline{opacity:.55}.room-settings{display:grid;gap:10px}.room-settings h2{margin:2px 0 7px}.draft-status{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:14px}.draft-status div{padding:13px;border-right:1px solid var(--line)}.draft-status div:last-child{border-right:0}.draft-status span,.draft-status strong{display:block}.draft-status span{color:var(--muted);font-size:.55rem;text-transform:uppercase}.draft-status strong{margin-top:5px;color:var(--accent);font-size:1.3rem}.pro-config,.waiting-panel{margin-bottom:14px;padding:20px}.waiting-panel{text-align:center}.waiting-panel .scanner{margin:auto}.online-progress{margin-top:18px}.online-progress article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0}.online-progress article>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.online-progress article>b{font-size:.62rem;white-space:nowrap}.online-progress i{grid-column:1/-1;height:4px;background:var(--line)}.online-progress em{display:block;height:100%;background:var(--accent)}.pro-config>div{display:grid;gap:8px;margin:14px 0}.pro-config label{grid-template-columns:1fr 1fr;align-items:center}
-  .watch-bar{position:sticky;top:140px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);background:var(--surface)}.watch-bar>div{display:grid;gap:3px;min-width:0}.watch-bar strong{overflow:hidden;font-size:.82rem;text-overflow:ellipsis;white-space:nowrap}.watch-bar strong em{color:var(--muted);font-style:normal;font-weight:400}.watch-bar b{color:var(--danger);font-size:.66rem;font-weight:800}.watch-bar.alert{border-color:var(--danger);box-shadow:0 0 18px color-mix(in srgb,var(--danger) 25%,transparent)}.watch-bar button{flex:0 0 auto;min-height:50px;padding:0 16px}
+  .mode-description{color:var(--muted);font-size:.75rem;line-height:1.4}
+  .online-room{padding:28px 0 70px}.online-room.match-live{padding:0}.match-live .waiting-panel{display:grid;place-content:center;gap:12px;height:100%;margin:0}.match-live .waiting-panel p{margin:0;color:var(--muted)}.match-live .timeline{margin:0}.online-unavailable{margin-top:50px;padding:30px}.online-unavailable h1{font-size:clamp(2.5rem,8vw,5rem)}.online-unavailable p{color:var(--muted)}.online-link{display:inline-flex;align-items:center;min-height:48px;margin-top:18px;padding:0 18px;text-decoration:none}.room-settings label,.pro-config label{display:grid;gap:7px}.room-settings label>span{color:var(--muted);font-size:.75rem;font-weight:800;text-transform:uppercase}.room-settings input,.room-settings select,.pro-config select{min-height:46px;padding:0 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--text)}.room-input{text-transform:uppercase;letter-spacing:.2em}.online-error{padding:12px;border:1px solid var(--danger);color:#ff9b90}.online-header{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px}.online-header-compact{justify-content:flex-end}.online-header h1{margin:5px 0 0;font-size:clamp(2.6rem,8vw,5rem)}.online-room-title{margin:6px 0 0;font:900 1.3rem var(--display);letter-spacing:.02em;text-transform:uppercase}.room-actions{display:flex;align-items:end;gap:12px}.room-code{display:grid;gap:5px;text-align:right}.room-code span{color:var(--muted);font-size:.75rem;text-transform:uppercase}.room-code button{padding:9px 12px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:900;letter-spacing:.17em}.leave-button{min-height:44px;padding:0 14px;font-size:.75rem}.leave-button.armed{border-color:var(--danger);color:var(--danger)}.lobby-grid{display:grid;gap:14px}.participants-panel,.room-settings{padding:20px}.participant-list{display:grid;gap:8px}.participant-list article{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);background:var(--surface-2)}.participant-list article>span{display:grid;place-items:center;width:38px;height:38px;background:var(--accent);color:#0a0d08;font-weight:900}.participant-list strong,.participant-list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.participant-list small{margin-top:2px;color:var(--muted)}.participant-meta{color:var(--accent);font-weight:800;letter-spacing:.04em}.participant-list b{color:var(--accent);font-size:.75rem}.participant-list .offline{opacity:.55}.room-settings{display:grid;gap:10px}.room-settings h2{margin:2px 0 7px}.draft-status{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:14px}.draft-status div{padding:13px;border-right:1px solid var(--line)}.draft-status div:last-child{border-right:0}.draft-status span,.draft-status strong{display:block}.draft-status span{color:var(--muted);font-size:.75rem;text-transform:uppercase}.draft-status strong{margin-top:5px;color:var(--accent);font-size:1.3rem}.pro-config,.waiting-panel{margin-bottom:14px;padding:20px}.waiting-panel{text-align:center}.waiting-panel .scanner{margin:auto}.online-progress{margin-top:18px}.online-progress article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0}.online-progress article>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.online-progress article>b{font-size:.75rem;white-space:nowrap}.online-progress i{grid-column:1/-1;height:4px;background:var(--line)}.online-progress em{display:block;height:100%;background:var(--accent)}.pro-config>div{display:grid;gap:8px;margin:14px 0}.pro-config label{grid-template-columns:1fr 1fr;align-items:center}
   .secret-zone{display:grid;gap:12px;margin-bottom:14px;padding:20px;border-color:var(--accent-2)}.secret-zone .section-heading>strong{color:var(--accent-2);font-size:1.6rem}
-  .live-actions{position:sticky;top:140px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0 0 12px;padding:6px 10px;border:1px solid var(--line);background:var(--surface)}.live-actions small{color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.veto-intro{margin:-6px 0 14px;color:var(--muted);font-size:.72rem;line-height:1.4}.decision-wait{border-style:dashed}
   .online-major-screen{max-width:none;margin:24px auto 0}.online-stats{display:grid;gap:12px;margin:18px 0}.online-stats .section-heading h2{margin:6px 0 0;font-size:1.5rem}.major-tabs{margin-bottom:18px}.online-result-hero{position:relative;margin-top:18px;overflow:hidden}.online-result-hero>*{position:relative;z-index:1}.online-result-hero h1{animation:heroTitleIn 600ms var(--ease-out-strong) both}.online-result-hero.success::after{content:'';position:absolute;inset:0;z-index:0;background:radial-gradient(circle at 50% 100%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 65%);opacity:0;animation:heroGlow 600ms var(--ease-out-soft) both;pointer-events:none}
   .collection-outcome .earned li,.collection-outcome .campaign-grid article{animation:offline-lineup-in var(--dur-reveal) var(--ease-out-strong) backwards;animation-delay:var(--lineup-delay,0ms)}.collection-outcome .earned li:nth-child(2),.collection-outcome .campaign-grid article:nth-child(2){--lineup-delay:60ms}.collection-outcome .earned li:nth-child(3),.collection-outcome .campaign-grid article:nth-child(3){--lineup-delay:120ms}.collection-outcome .earned li:nth-child(4){--lineup-delay:180ms}.collection-outcome .earned li:nth-child(5){--lineup-delay:240ms}.collection-outcome .earned li:nth-child(6){--lineup-delay:300ms}.collection-outcome .earned li:nth-child(7){--lineup-delay:360ms}.collection-outcome .earned li:nth-child(n+8){--lineup-delay:420ms}
   @keyframes heroTitleIn{from{clip-path:inset(0 100% 0 0);opacity:.4}to{clip-path:inset(0 -2% 0 0);opacity:1}}@keyframes heroGlow{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
   @media (prefers-reduced-motion:reduce){.online-result-hero h1,.online-result-hero.success::after,.collection-outcome .earned li,.collection-outcome .campaign-grid article{animation:none}}
-  .after-run{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0 18px}.after-run .online-link,.after-run button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:0;padding:0 20px;text-decoration:none}.host-wait{margin:0 0 18px;padding:16px;color:var(--muted);text-align:center}.control-group{display:grid;gap:6px}.control-group>span{color:var(--muted);font-size:.58rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-  .account-link{margin:12px auto 0;width:fit-content}.live-board{display:grid;gap:14px;margin-top:18px;padding:22px}.live-dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;background:#ff3b3b;animation:queuePulse 1.1s ease-in-out infinite}.live-count{color:var(--accent);font:900 1.6rem 'Arial Narrow',Impact,sans-serif}.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.live-room{display:grid;gap:8px;align-content:start;padding:14px;border:1px solid var(--line);background:var(--surface-2)}.live-room.done{opacity:.75}.live-room header{display:flex;justify-content:space-between;gap:8px;color:var(--accent);font-size:.6rem;font-weight:900;letter-spacing:.1em}.live-room header em{color:var(--muted);font-style:normal}.live-room ul{display:grid;gap:3px;margin:0;padding:0;list-style:none}.live-room li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:var(--surface);font-size:.78rem}.live-room li.out{opacity:.45;text-decoration:line-through}.live-room li.champ{border:1px solid color-mix(in srgb,#d9a441 55%,var(--line));background:color-mix(in srgb,#d9a441 8%,var(--surface))}.live-room p{margin:0;color:#ffd36b;font-weight:800;font-size:.8rem}.live-empty{margin:0;color:var(--muted);font-size:.85rem}.row-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px;cursor:pointer;min-height:0}.earned{display:grid;gap:8px;margin-bottom:14px}.earned h3{margin:0;color:var(--accent);font-size:1.3rem}.earned ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}.earned li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--surface-2);font-size:.8rem;text-transform:capitalize}.earned li b{color:var(--accent);white-space:nowrap}.earned li.total{border:1px solid color-mix(in srgb,#d9a441 55%,var(--line));background:color-mix(in srgb,#d9a441 8%,var(--surface-2));font-weight:900;text-transform:none}.earned .note{margin:0;color:var(--muted);font-size:.75rem}.mode-choice{display:grid;gap:14px;margin-top:24px}.draft-entry{display:grid;gap:6px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}.queue-kind{display:inline-block;padding:1px 6px;border:1px solid var(--accent);color:var(--accent);font-size:.58rem;font-style:normal;font-weight:900;letter-spacing:.12em;vertical-align:middle}.snake-star,.snake-coach{display:grid;gap:12px}.snake-star-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:960px;margin:0 auto;width:100%}.snake-coach :global(.coach-draft){justify-items:center}.snake-coach :global(.coach-grid){max-width:820px;margin:0 auto}.snake-star-card{display:grid;animation:queueIn var(--dur-reveal) var(--ease-out-strong) both}.snake-star-card.blocked{opacity:.55}.star-pick{min-height:40px;width:100%;margin-top:8px;padding:0 10px;font-size:.68rem}.star-why{display:block;margin-top:6px;color:var(--muted);font-size:.62rem;line-height:1.35}.snake-style .style-required{margin:0}.online-room :global(.deck-bar){margin-bottom:14px}@media (prefers-reduced-motion:reduce){.snake-star-card{animation:none}}.draft-entry small{color:var(--muted);font-size:.72rem;line-height:1.4}.queue-live{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;min-height:64px;padding:12px 14px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));overflow:hidden;animation:queueIn var(--dur-ui) var(--ease-out-strong) both}.queue-text{display:grid;gap:3px;min-width:0}.queue-status{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.queue-meta{color:var(--muted);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* O mesmo radar da home (`.scanner`), menor: um anel graduado com a varredura girando; nada de ponto separado. */.queue-radar{position:relative;flex:none;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 5px,color-mix(in srgb,var(--accent) 22%,transparent) 6px 7px);overflow:hidden;transition:background var(--dur-ui) ease,border-color var(--dur-ui) ease}.queue-radar span{position:absolute;inset:50% 0 0 50%;background:conic-gradient(var(--accent),transparent 60deg);transform-origin:top left;animation:queueSweep 1.6s linear infinite}.queue-dots em{display:inline-block;font-style:normal;animation:queueDot 1.2s var(--ease-in-out-strong) infinite}.queue-dots em:nth-child(2){animation-delay:.2s}.queue-dots em:nth-child(3){animation-delay:.4s}.queue-count{display:inline-grid;overflow:hidden;vertical-align:bottom;line-height:1.15}.queue-count b{grid-area:1/1;color:var(--text);font-weight:900;font-variant-numeric:tabular-nums;animation:queueRoll var(--dur-ui) var(--ease-out-strong) both;transition:color var(--dur-ui) var(--ease-out-soft)}.queue-count.rose b{color:var(--accent)}.queue-live.matched .queue-radar{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 30%,transparent 32%),repeating-radial-gradient(circle,transparent 0 5px,color-mix(in srgb,var(--accent) 22%,transparent) 6px 7px)}.queue-live.matched .queue-radar span{animation:none;opacity:0}.queue-live.matched .queue-status{color:var(--accent);animation:queueTextIn 320ms var(--ease-out-strong) both}.queue-live.matched::after{content:'';position:absolute;inset:0;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 24%,transparent);opacity:0;animation:queueFlash 320ms var(--ease-out-strong) both;pointer-events:none}@keyframes queueIn{from{transform:translateY(6px);opacity:0}}@keyframes queueSweep{to{transform:rotate(360deg)}}@keyframes queueDot{0%,20%{opacity:.2}50%{opacity:1}100%{opacity:.2}}@keyframes queueRoll{from{transform:translateY(100%);opacity:0}}@keyframes queueTextIn{from{clip-path:inset(0 100% 0 0);transform:translateY(20%)}to{clip-path:inset(0);transform:none}}@keyframes queueFlash{from{opacity:1}to{opacity:0}}
+  .after-run{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0 18px}.after-run .online-link,.after-run button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:0;padding:0 20px;text-decoration:none}
+  .live-board{display:grid;gap:12px;margin-top:6px}.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.live-room{display:grid;gap:8px;align-content:start;padding:14px;border:1px solid var(--line);background:var(--surface-2)}.live-room.done{opacity:.75}.live-room header{display:flex;justify-content:space-between;gap:8px;color:var(--text);font:700 13px/1.2 var(--body)}.live-room header em{color:var(--muted);font-style:normal}.live-room ul{display:grid;gap:3px;margin:0;padding:0;list-style:none}.live-room li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:var(--surface);font-size:.78rem}.live-room li.out{opacity:.45;text-decoration:line-through}.live-room li.champ{border:1px solid color-mix(in srgb,#d9a441 55%,var(--line));background:color-mix(in srgb,#d9a441 8%,var(--surface))}.live-empty{margin:0;color:var(--muted);font-size:.85rem}.row-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px;cursor:pointer;min-height:0}.earned{display:grid;gap:8px;margin-bottom:14px}.earned h3{margin:0;color:var(--accent);font-size:1.3rem}.earned ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}.earned li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--surface-2);font-size:.8rem;text-transform:capitalize}.earned li b{color:var(--accent);white-space:nowrap}.earned li.total{border:1px solid color-mix(in srgb,#d9a441 55%,var(--line));background:color-mix(in srgb,#d9a441 8%,var(--surface-2));font-weight:900;text-transform:none}.earned .note{margin:0;color:var(--muted);font-size:.75rem}.queue-kind{display:inline-block;padding:1px 6px;border:1px solid var(--accent);color:var(--accent);font-size:.75rem;font-style:normal;font-weight:900;letter-spacing:.12em;vertical-align:middle}.snake-star,.snake-coach{display:grid;gap:12px}.snake-star-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:960px;margin:0 auto;width:100%}.snake-coach :global(.coach-draft){justify-items:center}.snake-coach :global(.coach-grid){max-width:820px;margin:0 auto}.snake-star-card{display:grid;animation:queueIn var(--dur-reveal) var(--ease-out-strong) both}.snake-star-card.blocked{opacity:.55}.star-pick{min-height:40px;width:100%;margin-top:8px;padding:0 10px;font-size:.75rem}.star-why{display:block;margin-top:6px;color:var(--muted);font-size:.75rem;line-height:1.35}.snake-style .style-required{margin:0}.online-room :global(.deck-bar){margin-bottom:14px}@media (prefers-reduced-motion:reduce){.snake-star-card{animation:none}}.queue-live{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;min-height:64px;padding:12px 14px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));overflow:hidden;animation:queueIn var(--dur-ui) var(--ease-out-strong) both}.queue-text{display:grid;gap:3px;min-width:0}.queue-status{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.queue-meta{color:var(--muted);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* O mesmo radar da home (`.scanner`), menor: um anel graduado com a varredura girando; nada de ponto separado. */.queue-radar{position:relative;flex:none;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 5px,color-mix(in srgb,var(--accent) 22%,transparent) 6px 7px);overflow:hidden;transition:background var(--dur-ui) ease,border-color var(--dur-ui) ease}.queue-radar span{position:absolute;inset:50% 0 0 50%;background:conic-gradient(var(--accent),transparent 60deg);transform-origin:top left;animation:queueSweep 1.6s linear infinite}.queue-dots em{display:inline-block;font-style:normal;animation:queueDot 1.2s var(--ease-in-out-strong) infinite}.queue-dots em:nth-child(2){animation-delay:.2s}.queue-dots em:nth-child(3){animation-delay:.4s}.queue-count{display:inline-grid;overflow:hidden;vertical-align:bottom;line-height:1.15}.queue-count b{grid-area:1/1;color:var(--text);font-weight:900;font-variant-numeric:tabular-nums;animation:queueRoll var(--dur-ui) var(--ease-out-strong) both;transition:color var(--dur-ui) var(--ease-out-soft)}.queue-count.rose b{color:var(--accent)}.queue-live.matched .queue-radar{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 30%,transparent 32%),repeating-radial-gradient(circle,transparent 0 5px,color-mix(in srgb,var(--accent) 22%,transparent) 6px 7px)}.queue-live.matched .queue-radar span{animation:none;opacity:0}.queue-live.matched .queue-status{color:var(--accent);animation:queueTextIn 320ms var(--ease-out-strong) both}.queue-live.matched::after{content:'';position:absolute;inset:0;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 24%,transparent);opacity:0;animation:queueFlash 320ms var(--ease-out-strong) both;pointer-events:none}@keyframes queueIn{from{transform:translateY(6px);opacity:0}}@keyframes queueSweep{to{transform:rotate(360deg)}}@keyframes queueDot{0%,20%{opacity:.2}50%{opacity:1}100%{opacity:.2}}@keyframes queueRoll{from{transform:translateY(100%);opacity:0}}@keyframes queueTextIn{from{clip-path:inset(0 100% 0 0);transform:translateY(20%)}to{clip-path:inset(0);transform:none}}@keyframes queueFlash{from{opacity:1}to{opacity:0}}
   @media (prefers-reduced-motion:reduce){.queue-live,.queue-radar span,.queue-dots em,.queue-count b,.queue-live.matched .queue-status,.queue-live.matched::after{animation:none}.queue-radar::before{opacity:.6}.queue-dots em{opacity:1}}
-  .queue-warn{color:var(--accent-2)!important;font-weight:700}.queue-hint{color:var(--text)!important;font-size:.78rem!important;font-weight:700}.queue-hint.pair{color:var(--accent-2)!important}.competitive-badge{margin:0 0 10px;padding:8px 10px;border:1px dashed var(--line);color:var(--muted);font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.competitive-badge.on{border:1px solid var(--accent);color:var(--accent)}@keyframes queuePulse{50%{opacity:.3}}.mode-card{display:grid;gap:10px;align-content:start;aspect-ratio:auto;overflow:visible;padding:22px}.boost-switch-row{display:flex;align-items:center;gap:10px}.boost-switch-row small{color:var(--muted);font-size:.7rem;font-weight:700}.boost-done{margin:0;padding:10px 12px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));color:var(--accent);font-weight:800;font-size:.8rem}
-  .boost-modal{display:grid;gap:14px}.boost-coins{margin:0;color:var(--accent);font:900 2.6rem/1 'Arial Narrow',Impact,sans-serif;text-align:center}.boost-coins :global(small){font:800 .9rem Inter,Arial,sans-serif;margin-left:6px;color:var(--muted)}.boost-finances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.boost-finances span{display:grid;gap:5px;padding:10px;border:1px solid var(--line);background:var(--surface-2);text-align:center}.boost-finances small{color:var(--muted);font-size:.6rem;font-weight:800;text-transform:uppercase}.boost-finances b{font-size:.76rem;color:var(--text)}.boost-finances span:nth-child(2) b,.boost-finances span:nth-child(3) b{color:var(--accent)}.boost-finances span.negative b{color:var(--danger,#ff7063)}.boost-lines{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:0}.boost-lines span{color:var(--text);font-weight:800;font-size:.82rem}.boost-chips{display:flex;flex-wrap:wrap;gap:6px}.boost-chips span{padding:3px 8px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:.68rem;font-weight:700}.boost-meta-line{margin:0;text-align:center;color:var(--muted);font-size:.74rem;font-weight:700}.notice-actions{display:grid;grid-template-columns:1fr}.notice-actions :global(button){min-height:46px}.mode-card h2{margin:0;font-size:1.9rem}.mode-card p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.55}.mode-card button,.mode-card .online-link{margin-top:6px;justify-content:center}.queue-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.mode-card .info-btn{flex:none;width:26px;height:26px;min-height:0;margin:0;padding:0;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:.82rem;font-weight:900;line-height:1;cursor:pointer;transition:.18s ease}.mode-card .info-btn:hover,.mode-card .info-btn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}.queue-hint-info{margin:-4px 0 0;color:var(--muted);font-size:.74rem;line-height:1.5}.presence-line{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:.74rem;font-weight:700}.presence-line i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:queuePulse 1.6s ease-in-out infinite}.collection-mode{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.collection-mode.logged{box-shadow:0 0 26px color-mix(in srgb,var(--accent) 10%,transparent)}
+  .queue-warn{color:var(--accent-2)!important;font-weight:700}.queue-hint{color:var(--text)!important;font-size:.78rem!important;font-weight:700}.queue-hint.pair{color:var(--accent-2)!important}.competitive-badge{margin:0 0 10px;padding:8px 10px;border:1px dashed var(--line);color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.competitive-badge.on{border:1px solid var(--accent);color:var(--accent)}@keyframes queuePulse{50%{opacity:.3}}.boost-switch-row{display:flex;align-items:center;gap:10px}.boost-switch-row small{color:var(--muted);font-size:.75rem;font-weight:700}.boost-done{margin:0;padding:10px 12px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));color:var(--accent);font-weight:800;font-size:.8rem}
+  .boost-modal{display:grid;gap:14px}.boost-coins{margin:0;color:var(--accent);font:900 2.6rem/1 var(--display);text-align:center}.boost-coins :global(small){font:800 .9rem var(--body);margin-left:6px;color:var(--muted)}.boost-finances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.boost-finances span{display:grid;gap:5px;padding:10px;border:1px solid var(--line);background:var(--surface-2);text-align:center}.boost-finances small{color:var(--muted);font-size:.75rem;font-weight:800;text-transform:uppercase}.boost-finances b{font-size:.76rem;color:var(--text)}.boost-finances span:nth-child(2) b,.boost-finances span:nth-child(3) b{color:var(--accent)}.boost-finances span.negative b{color:var(--danger,#ff7063)}.boost-lines{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:0}.boost-lines span{color:var(--text);font-weight:800;font-size:.82rem}.boost-chips{display:flex;flex-wrap:wrap;gap:6px}.boost-chips span{padding:3px 8px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:.75rem;font-weight:700}.boost-meta-line{margin:0;text-align:center;color:var(--muted);font-size:.75rem;font-weight:700}.notice-actions{display:grid;grid-template-columns:1fr}.notice-actions :global(button){min-height:46px}.presence-line{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font:600 14px/1.2 var(--body)}.presence-line i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:queuePulse 1.6s ease-in-out infinite}
   @media(max-width:420px){.boost-finances{grid-template-columns:1fr}.boost-finances span{grid-template-columns:1fr auto;align-items:center;text-align:left}}
-  .identity-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:28px 0 14px;padding:18px}.identity-strip .strip-copy p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:6px 0 0}.identity-strip strong{font-size:1.05rem}.identity-strip small{color:var(--muted);font-size:.82rem;font-weight:700}.identity-strip>a{flex:none;color:var(--muted);font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.identity-strip>a:hover{color:var(--accent)}
-  .collection-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.collection-toggle .toggle-copy{display:grid;gap:3px;min-width:0}.collection-toggle strong{font:800 .72rem/1.2 Inter,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}.collection-toggle small{color:var(--muted);font-size:.66rem;line-height:1.35;text-transform:none}.collection-toggle small a{color:var(--accent)}
-  .switch{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--muted);cursor:pointer}.switch em{min-width:26px;font:800 .62rem/1 Inter,Arial,sans-serif;font-style:normal;letter-spacing:.1em;text-align:right;transition:color .18s ease}.switch i{position:relative;display:block;width:46px;height:26px;border:1px solid var(--line);border-radius:20px;background:var(--surface-2);transition:.18s ease}.switch i span{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:.18s ease}.switch[aria-checked="true"]{color:var(--accent)}.switch[aria-checked="true"] i{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))}.switch[aria-checked="true"] i span{left:23px;background:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 60%,transparent)}.switch:disabled{opacity:.45;cursor:not-allowed}
-  .entry-actions .collection-toggle .switch{width:auto;margin-top:0}
-  .team-badge-tag{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--accent);color:var(--accent);font-size:.5rem;font-style:normal;font-weight:900;letter-spacing:.1em;vertical-align:middle}.collection-outcome{display:grid;gap:12px;margin-bottom:14px;padding:18px}.collection-outcome .secondary{display:inline-flex;align-items:center;min-height:50px;padding:0 20px;text-decoration:none}.awards-line{margin:0;color:var(--muted);font-size:.74rem}.awards-line span{color:var(--text);font-weight:800}
-  @media(min-width:680px){.mode-choice{grid-template-columns:repeat(3,1fr)}.identity-grid{grid-template-columns:1fr 1fr}.entry-actions,.lobby-grid{grid-template-columns:1fr 1fr}}
+  .collection-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.collection-toggle .toggle-copy{display:grid;gap:3px;min-width:0}.collection-toggle strong{font:800 .75rem/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase}.collection-toggle small{color:var(--muted);font-size:.75rem;line-height:1.35;text-transform:none}.collection-toggle small a{color:var(--accent)}
+  .switch{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--muted);cursor:pointer}.switch em{min-width:26px;font:800 .75rem/1 var(--body);font-style:normal;letter-spacing:.03em;text-align:right;transition:color .18s ease}.switch i{position:relative;display:block;width:46px;height:26px;border:1px solid var(--line);border-radius:20px;background:var(--surface-2);transition:.18s ease}.switch i span{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:.18s ease}.switch[aria-checked="true"]{color:var(--accent)}.switch[aria-checked="true"] i{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))}.switch[aria-checked="true"] i span{left:23px;background:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 60%,transparent)}.switch:disabled{opacity:.45;cursor:not-allowed}
+  .team-badge-tag{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--accent);color:var(--accent);font-size:.75rem;font-style:normal;font-weight:900;letter-spacing:.03em;vertical-align:middle}.collection-outcome{display:grid;gap:12px;margin-bottom:14px;padding:18px}.collection-outcome .secondary{display:inline-flex;align-items:center;min-height:50px;padding:0 20px;text-decoration:none}.awards-line{margin:0;color:var(--muted);font-size:.75rem}.awards-line span{color:var(--text);font-weight:800}
+  @media(min-width:680px){.lobby-grid{grid-template-columns:1fr 1fr}}
+  .online-room { padding: 18px 0 30px; }
+  .online-room .style-block .segmented strong { font: 900 1.5rem/1 var(--display); }
+  .online-room .style-block .segmented small { margin-top: 7px; font: 500 .9375rem/1.35 var(--body); }
+  @media (min-width: 1100px) {
+    .online-room .style-block .segmented button { min-height: 130px; padding: 22px; }
+    .online-room .room-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 16px 14px; }
+    .online-room .room-settings > h2, .online-room .room-settings > .primary { grid-column: 1 / -1; }
+    .online-room .room-settings label { align-content: start; margin: 0; }
+  }
   /* Below the sticky navbar and wallet bar; on phones the page nav sits at the bottom. */
-  @media(max-width:720px){.online-entry,.online-room{padding:8px 0 40px}.watch-bar,.live-actions{top:118px}.after-run>*{flex:1 1 160px}.identity-grid,.identity-strip{margin:16px 0 12px;padding:14px}.switch i{width:50px;height:28px}.switch i span{width:20px;height:20px}.switch[aria-checked="true"] i span{left:25px}.live-board{padding:14px}.collection-outcome{padding:14px}.online-link{justify-content:center}}
+  @media(max-width:720px){.online-room{padding:8px 0 40px}.after-run>*{flex:1 1 160px}.switch i{width:50px;height:28px}.switch i span{width:20px;height:20px}.switch[aria-checked="true"] i span{left:25px}.live-board{padding:14px}.collection-outcome{padding:14px}.online-link{justify-content:center}}
   /* Home do celular: o hero não pode comer a dobra — BUSCAR PARTIDA (a ação) tem que aparecer junto dele. */
-  @media(max-width:720px){.online-entry .screen-header h1{font-size:clamp(1.9rem,9vw,2.4rem)}.online-entry .screen-header p{margin:6px auto 0;max-width:34ch;font-size:.78rem;line-height:1.45}.online-entry .screen-header .account-link{min-height:40px;margin-top:10px;padding:0 16px;font-size:.7rem}.mode-choice{margin-top:14px}.mode-card{padding:16px 14px}.mode-card h2{font-size:1.5rem}.entry-actions{gap:8px}.entry-actions section{padding:14px}.entry-actions h2{font-size:1.4rem}.entry-actions button{margin-top:10px}}
-  @media(min-width:480px) and (max-width:679px){.entry-actions{grid-template-columns:1fr 1fr}}
-  @media(max-width:720px){.draft-status.snake-picking{display:none}}@media(max-width:679px){.pro-config label{grid-template-columns:1fr}.online-header{align-items:start;flex-direction:column}.room-code{text-align:left}.draft-status{grid-template-columns:repeat(3,minmax(0,1fr))}.draft-status div{padding:9px 8px;border-right:1px solid var(--line)}.draft-status div:last-child{border-right:0}.draft-status span{font-size:.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.draft-status strong{font-size:1rem}.online-major-screen{margin-top:8px}.online-major-screen :global(.compact-match-controls){display:flex;flex-direction:column}.online-major-screen :global(.compact-match-controls>.control-group){width:100%;min-width:0}.major-tabs{position:sticky;z-index:8;top:6px;margin-bottom:8px;padding:3px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px)}.major-tabs :global(.segmented-control button){min-height:44px}.online-major-screen>.timeline{margin-top:8px}}
-  .screen-kicker{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.screen-header.centered .screen-kicker{justify-content:center}.multiplayer-tag{display:inline-flex;align-items:center;min-height:20px;padding:3px 7px;border:1px solid var(--accent);color:#091006;background:var(--accent);font-size:.48rem;font-weight:900;letter-spacing:.12em;line-height:1;text-transform:uppercase}.organization-link{min-width:0;padding:0;border:0;color:inherit;background:transparent;font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.organization-link:hover,.organization-link:focus-visible{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.timeline-match{cursor:default}.timeline-match:hover{background:transparent}.timeline-expand{padding:4px 7px;border:1px solid transparent;color:inherit;background:transparent;font-weight:900;cursor:pointer}.timeline-expand:hover,.timeline-expand:focus-visible{border-color:currentColor}.online-result-actions{width:min(540px,100%);margin:0 auto 24px}.online-result-actions button{width:100%}
-  .online-map-selection{display:grid;gap:14px;margin-bottom:14px;padding:20px}.online-map-selection .section-heading>strong{color:var(--accent);font-size:1.6rem}.online-map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}.online-map-grid button{display:grid;gap:4px;padding:12px;border:1px solid var(--line);color:var(--text);background:var(--surface-2);text-align:left;cursor:pointer}.online-map-grid button.selected{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.online-map-grid button:disabled{opacity:.38;cursor:not-allowed}.online-map-grid span,.online-map-grid small{color:var(--muted);font-size:.58rem}
+  @media(max-width:720px){.draft-status.snake-picking{display:none}}@media(max-width:679px){.pro-config label{grid-template-columns:1fr}.online-header{align-items:start;flex-direction:column}.room-code{text-align:left}.draft-status{grid-template-columns:repeat(3,minmax(0,1fr))}.draft-status div{padding:9px 8px;border-right:1px solid var(--line)}.draft-status div:last-child{border-right:0}.draft-status span{font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.draft-status strong{font-size:1rem}.online-major-screen{margin-top:8px}.major-tabs{position:sticky;z-index:8;top:6px;margin-bottom:8px;padding:3px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px)}.major-tabs :global(.segmented-control button){min-height:44px}.online-major-screen>.timeline{margin-top:8px}}
+  .screen-kicker{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.organization-link{min-width:0;padding:0;border:0;color:inherit;background:transparent;font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.organization-link:hover,.organization-link:focus-visible{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.timeline-match{cursor:default}.timeline-match:hover{background:transparent}.timeline-expand{padding:4px 7px;border:1px solid transparent;color:inherit;background:transparent;font-weight:900;cursor:pointer}.timeline-expand:hover,.timeline-expand:focus-visible{border-color:currentColor}.online-result-actions{width:min(540px,100%);margin:0 auto 24px}.online-result-actions button{width:100%}
+  .online-map-selection{display:grid;gap:14px;margin-bottom:14px;padding:20px}.online-map-selection .section-heading>strong{color:var(--accent);font-size:1.6rem}.online-map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}.online-map-grid button{display:grid;gap:4px;padding:12px;border:1px solid var(--line);color:var(--text);background:var(--surface-2);text-align:left;cursor:pointer}.online-map-grid button.selected{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.online-map-grid button:disabled{opacity:.38;cursor:not-allowed}.online-map-grid span,.online-map-grid small{color:var(--muted);font-size:.75rem}
+  /* Entrada: os dois jeitos de jogar online lado a lado. */
+  .gate{display:grid;gap:14px;padding:4px 0 32px}.gate-top{display:flex;align-items:end;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}.gate-top h1{margin:0;font:900 clamp(32px,3.3vw,58px)/.95 var(--display)}
+  .lanes{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch;gap:14px;min-height:min(780px,calc(100dvh - 330px))}.lane{display:grid;grid-template-rows:minmax(132px,1fr);align-content:end;gap:16px;min-width:0;padding-bottom:18px;border:1px solid var(--line);background:var(--surface);scroll-margin-top:84px}
+  .banner{position:relative;display:grid;align-content:end;gap:6px;min-height:132px;overflow:hidden;container-type:size;padding:18px 20px;background-color:#0b0f12;background-position:center;background-size:cover}.banner h2{margin:0;color:#fff;font:900 clamp(34px,3vw,54px)/.92 var(--display)}.banner p{max-width:62ch;margin:0;color:#dbe3e7;font:500 15px/1.4 var(--body)}
+  .packs{position:absolute;right:20px;bottom:50%;display:flex;align-items:center;translate:0 50%}.packs :global(.case){width:min(20cqw,58cqh);height:auto;aspect-ratio:128/122;margin:0 -8px}.packs :global(.case.lg){width:min(28cqw,86cqh)}
+  .perks{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin:0;padding:0 20px;list-style:none}.perks li{display:grid;align-content:start;gap:5px;padding:14px 0;border-bottom:1px solid var(--line)}.perks strong{font:900 25px/1 var(--display);text-transform:uppercase}.perks span{color:var(--muted);font:500 15px/1.4 var(--body)}
+  .sign-in{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:4px 20px 0}.sign-in .online-link{min-width:min(100%,320px);min-height:60px;margin:0;justify-content:center}.sign-in small{color:var(--muted);font:500 14px/1.4 var(--body)}
+  .who{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:0 20px;font:500 15px/1.4 var(--body)}.who span{color:var(--muted)}.who strong{color:var(--text);font:700 1em/1.4 var(--body)}.who a{flex:none;color:var(--muted);text-underline-offset:4px}.who a:hover{color:var(--accent)}
+  .play{display:grid;align-content:start;gap:12px;padding:0 20px}.play h3{margin:0 0 5px;font:900 28px/1 var(--display);text-transform:uppercase}.play h3 label{cursor:pointer}.play p{margin:0;color:var(--muted);font:500 15px/1.4 var(--body)}.play>.primary{width:100%;min-height:60px;margin:0;justify-content:center}.play+.play{padding-top:16px;border-top:1px solid var(--line)}
+  .pair-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 0;padding-top:16px;border-top:1px solid var(--line)}.pair-row .play{grid-template-rows:1fr auto}.pair-row .play+.play{padding-top:0;border-top:0;border-left:1px solid var(--line)}.play.small h3{font-size:24px}.play .secondary{min-height:48px;width:100%}.solo-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .names{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 16px;border-bottom:1px solid var(--line)}.names p{grid-column:1/-1;margin:0;color:var(--muted);font:500 14px/1.4 var(--body)}.names label{display:grid;gap:7px}.names span{color:var(--muted);font:600 14px/1.2 var(--body)}.names input,.code-row input{width:100%;min-height:50px;padding:0 14px;border:1px solid color-mix(in srgb,var(--muted) 45%,var(--line));background:var(--surface-2);color:var(--text);font:600 16px/1 var(--body)}
+  .code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.code-row .room-input{font:900 26px/1 var(--display)}.code-row .secondary{width:auto;min-width:110px;margin:0}.lane>.online-error{margin:0 20px}
+  .live-board h2{margin:0;font:900 25px/1 var(--display)}.live-board h2 b{margin-left:6px;color:var(--accent)}
+  @media(min-width:1001px) and (max-height:840px){.gate{gap:8px}.gate-top h1{font-size:32px}.lanes{min-height:calc(100dvh - 232px)}.lane{grid-template-rows:minmax(84px,1fr);gap:10px;padding-bottom:12px}.banner{min-height:84px;padding:10px 20px}.banner h2{font-size:32px}.banner p{font-size:14px}.perks li{padding:8px 0}.perks strong{font-size:21px}.perks span,.play p{font-size:14px;line-height:1.3}.names{padding-bottom:10px;gap:8px 12px}.names input,.code-row input{min-height:42px}.play{gap:8px}.play h3{margin-bottom:3px;font-size:23px}.play+.play,.pair-row{padding-top:10px}.play>.primary,.sign-in .online-link{min-height:46px}.play .secondary{min-height:42px}}
+  @media(max-width:1000px){.lanes{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:720px){.gate-top .presence-line{display:none}.gate{gap:10px;padding:10px 0 24px}.gate-top h1{font-size:30px}.lane{gap:12px;padding-bottom:14px;scroll-margin-top:72px}.lanes{min-height:0}.lane{grid-template-rows:auto}.banner{min-height:92px;padding:12px 14px;container-type:normal}.packs{display:none}.sign-in .online-link{width:100%}.banner h2{font-size:32px}.banner p{font-size:14px}.perks{grid-template-columns:minmax(0,1fr);padding:0 14px}.perks li{padding:9px 0}.perks strong{font-size:21px}.perks span{font-size:14px}.sign-in,.who,.play{padding-inline:14px}.names{gap:8px;padding:0 14px 12px}.pair-row .play+.play{padding-top:14px;border-top:1px solid var(--line);border-left:0}.play p{font-size:14px}.play h3{font-size:24px}.lane>.online-error{margin:0 14px}}
 </style>

@@ -1,12 +1,14 @@
 <script lang="ts">
-  // A partida da Carreira como transmissão: os dez jogadores com foto dos dois lados, o placar com o dinheiro em cima, o
-  // mapa com o feed (arma e cada detalhe da kill) no meio, o coach, os rounds e os mapas embaixo. O seu time fica sempre
-  // na esquerda. Tamanho marcado: nada muda de lugar entre round, call, resultado e fim do mapa.
-  import './hub.css';
+  // A partida como transmissão, em todos os modos: os dez jogadores com foto dos dois lados, o placar com o dinheiro em
+  // cima, o mapa com o feed (arma e cada detalhe da kill) no meio, o coach, os rounds e os mapas embaixo. O seu time fica
+  // sempre na esquerda. Tamanho marcado: nada muda de lugar entre round, call, resultado e fim do mapa.
+  // A Carreira usa direto; os outros modos passam pelo SeriesViewer, que cuida do andamento.
   import { onDestroy, type Snippet } from 'svelte';
   import RoundDetailSheet from '$lib/components/RoundDetailSheet.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import type { RoundInspection } from '$lib/components/round-inspection';
+  import { CAST_COPY } from '$lib/game/castCopy';
+  import type { CastTeam } from '$lib/game/castTeams';
   import { KILL_FLAG_ICONS, KILL_FLAG_LABELS, killFlags } from '$lib/game/killfeedIcons';
   import { getMapName } from '$lib/game/maps';
   import { playGameSound } from '$lib/game/offlineAudio';
@@ -16,11 +18,8 @@
   import { WEAPON_ICONS } from '$lib/game/sandbox/weaponIcons';
   import { LAST_ROUND_FEED_FACTOR, getCommittedRounds, getDecidedMaps, shouldCommitInstantly } from '$lib/game/seriesPresentation';
   import { mapImageSrc } from '$lib/game/visuals/maps';
-  import { castCells, castLines, mySideOf, streakOf, type CastPlayer } from '$lib/game/playerCareer/broadcast';
-  import type { BuyType, RoundDetail, RoundEnding, SeriesResult, TeamSide } from '$lib/game/types';
-
-  /** `crest` é a org do escudo: no motor o seu time tem um id próprio. */
-  interface CastTeam { id: string; crest: string; name: string; players: CastPlayer[] }
+  import { castCells, castLines, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
+  import type { BuyType, Language, RoundDetail, RoundEnding, SeriesResult, TeamSide } from '$lib/game/types';
 
   export let series: SeriesResult;
   export let mine: TeamSide;
@@ -32,7 +31,7 @@
   /** Milissegundos por round: as kills caem ao longo de 85% dele. Abaixo de 400 aparecem de uma vez. */
   export let delay = 1500;
   /** Só na hora da call: o lado e o dinheiro por jogador antes da compra. */
-  export let board: { side: 'ct' | 't' | null; ours: number; theirs: number } | null = null;
+  export let board: { side: 'ct' | 't' | null; ours: number | null; theirs: number | null } | null = null;
   export let decisionOpen = false;
   /** O resultado da call ocupa o quadro inteiro: o feed sai para o texto ficar no centro. */
   export let feedOff = false;
@@ -43,24 +42,40 @@
   export let controls: Snippet | null = null;
   export let onTeam: (side: 'us' | 'them') => void = () => {};
   export let onRoundResolved: (map: number, round: number) => void = () => {};
+  export let language: Language = 'pt-BR';
+  /** Nenhum dos dois times é o seu (online, assistindo): o time da esquerda aparece pelo nome, nunca como "vocês". */
+  export let neutral = false;
+  /** Fora da Carreira: o nome de cada time no placar, e o fim da série diz quem ganhou em vez de quem passou. */
+  export let names = false;
+  /** Preferência "transmissão simples": o round anda igual, sem a lista de kills. */
+  export let simple = false;
+  export let sound = true;
+  /** O seu lado quando nenhum round rolou ainda e o modo já sabe. */
+  export let nextSide: 'ct' | 't' | null = null;
+  /** O que o quadro diz antes do primeiro round. */
+  export let idle: { title: string; sub: string } | null = null;
+  export let onTeamHover: (side: 'us' | 'them') => void = () => {};
+  export let onTeamHoverEnd: () => void = () => {};
 
-  const ENDING: Record<RoundEnding, string> = { elimination: 'Todos eliminados', bomb: 'A C4 explodiu', defuse: 'C4 desarmada', time: 'O tempo acabou' };
-  const BUY: Record<BuyType, string> = { pistol: 'Pistol', eco: 'Eco', force: 'Forçada', full: 'Full buy' };
-  const SIDE = { ct: 'CT', t: 'TR' } as const;
-  const FLAGS = KILL_FLAG_LABELS['pt-BR'];
+  $: copy = CAST_COPY[language];
+  $: ENDING = copy.ending;
+  $: BUY = copy.buy;
+  $: SIDE = copy.side;
+  $: FLAGS = KILL_FLAG_LABELS[language];
   const ENDING_ICON: Record<RoundEnding, string> = {
     elimination: 'M6 6l12 12M18 6L6 18',
     bomb: 'M12 3v3M12 21v-3M3 12h3M21 12h-3M5.6 5.6l2.2 2.2M18.4 18.4l-2.2-2.2M18.4 5.6l-2.2 2.2M5.6 18.4l2.2-2.2M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7',
     defuse: 'M12 3l7 3v5c0 4.6-2.9 8.2-7 10c-4.1-1.8-7-5.4-7-10V6zM8.8 11.8l2.3 2.3l4.3-4.6',
     time: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4.4l2.8 1.8'
   };
-  const usd = (value: number) => `US$ ${value.toLocaleString('pt-BR')}`;
   const other: TeamSide = mine === 'a' ? 'b' : 'a';
 
   $: map = series.maps[activeMap];
   $: decided = getDecidedMaps(series);
+  /** Veto rolando fora da Carreira: um lugar por mapa da série, para a faixa não ficar vazia. */
+  $: slots = names && !decided.length ? series.bestOf : 0;
   $: mapId = map?.mapId ?? decided[activeMap]?.mapId;
-  $: mapName = getMapName(mapId, activeMap + 1, 'Mapa');
+  $: mapName = getMapName(mapId, activeMap + 1, copy.map);
   $: details = (map?.details ?? []).filter((detail): detail is RoundDetail => Boolean(detail));
   $: shown = visibleRounds > 0 ? details.find((detail) => detail.number === visibleRounds) ?? null : null;
   // O último round do mapa roda mais devagar: dá para ver a última kill antes de o mapa fechar.
@@ -73,6 +88,8 @@
   $: committed = finished ? visibleRounds : getCommittedRounds(visibleRounds, resolved.map === activeMap ? resolved.round : 0, Boolean(shown?.kills.length), shouldCommitInstantly({ delay }));
   $: rolling = !finished && committed < visibleRounds;
   $: last = committed > 0 ? map?.rounds[committed - 1] ?? null : null;
+  /** Quem abriu a transmissão no meio do mapa não tem os rounds de antes: sem todos, o total de cada um não aparece. */
+  $: counted = details.filter((detail) => detail.number <= committed).length >= committed;
   $: mapOver = Boolean(map?.winnerId && map.rounds.length && committed >= map.rounds.length);
   $: score = { us: last?.[mine] ?? 0, them: last?.[other] ?? 0 };
   /** Na hora da call o round ainda não rolou: os dez de pé, com os números até o round anterior. */
@@ -80,21 +97,38 @@
   $: alive = { us: us.players.filter((player) => !lines.get(player.id)?.dead).length, them: them.players.filter((player) => !lines.get(player.id)?.dead).length };
   $: cells = castCells(map?.rounds ?? [], details, committed, decisionOpen && board ? visibleRounds + 1 : rolling ? visibleRounds : null, mine);
   $: streak = streakOf(details, committed, mine);
-  $: side = board?.side ?? (shown ? mySideOf(shown, mine) : null);
-  $: where = [side ? `Vocês de ${SIDE[side]}` : null, streak >= 2 ? `${streak} rounds seguidos a favor` : streak <= -2 ? `${-streak} rounds seguidos contra` : null].filter(Boolean).join(', ');
+  $: side = board?.side ?? (shown ? mySideOf(shown, mine) : nextSide);
+  $: where = [
+    side ? neutral ? copy.neutral.side(us.name, SIDE[side]) : copy.yours.side(SIDE[side]) : null,
+    Math.abs(streak) < 2 ? null : neutral ? copy.neutral.streak(streak > 0 ? us.name : them.name, Math.abs(streak)) : streak > 0 ? copy.yours.streakFor(streak) : copy.yours.streakAgainst(-streak)
+  ].filter(Boolean).join(', ');
   $: roundNow = board ? visibleRounds + 1 : visibleRounds;
   $: closed = (index: number) => finished || index < activeMap || (index === activeMap && mapOver);
   $: wins = { us: series.maps.filter((item, index) => closed(index) && item.winnerId === us.id).length, them: series.maps.filter((item, index) => closed(index) && item.winnerId === them.id).length };
   /** O dinheiro do topo: na call, o de antes da compra; fora dela, o do round que está na tela, com a compra feita. */
-  $: cash = board ? { us: { money: board.ours, buy: null }, them: { money: board.theirs, buy: null } }
+  $: cash = board ? { us: board.ours === null ? undefined : { money: board.ours, buy: null }, them: board.theirs === null ? undefined : { money: board.theirs, buy: null } }
     : shown ? { us: shown.economy[mine], them: shown.economy[other] } : null;
   $: lastDetail = committed > 0 ? details.find((detail) => detail.number === committed) ?? null : null;
   $: observe(series.id, activeMap, committed, lastDetail, mapOver, finished);
   $: bomb = shown && shownKills >= shown.kills.length ? bombLine(shown) : null;
-  $: headline = finished ? { title: `Série ${series[mine === 'a' ? 'scoreA' : 'scoreB']}-${series[mine === 'a' ? 'scoreB' : 'scoreA']}`, sub: series.winnerId === us.id ? 'Vocês passaram' : `Deu ${them.name}`, good: series.winnerId === us.id }
-    : mapOver ? { title: `${mapName} ${score.us}-${score.them}`, sub: map?.winnerId === us.id ? 'Mapa de vocês' : 'Mapa deles', good: map?.winnerId === us.id }
-      : moment ? { title: moment.title, sub: moment.subtitle, good: (moment.side === mine) }
-        : lastDetail && !rolling ? { title: lastDetail.winner === mine ? 'Round de vocês' : 'Round deles', sub: ENDING[lastDetail.ending], good: lastDetail.winner === mine } : null;
+  /** Sem nenhum detalhe do mapa (o online em alguns estados), o placar ainda diz quem levou o round. */
+  $: before = committed > 1 ? map?.rounds[committed - 2] ?? null : null;
+  $: roundWinner = lastDetail ? lastDetail.winner : last && !details.length ? (last.a > (before?.a ?? 0) ? 'a' : 'b') : null;
+  $: yes = { series: series.winnerId === us.id, map: map?.winnerId === us.id, round: roundWinner === mine };
+  $: named = (ours: boolean) => (ours ? us.name : them.name);
+  $: headline = finished ? {
+      title: copy.series(`${series[mine === 'a' ? 'scoreA' : 'scoreB']}-${series[mine === 'a' ? 'scoreB' : 'scoreA']}`),
+      sub: neutral ? copy.neutral.seriesWon(named(yes.series)) : !yes.series ? copy.yours.seriesLost(them.name) : names ? copy.yours.seriesWon : copy.yours.passed,
+      good: yes.series
+    }
+    : mapOver ? { title: `${mapName} ${score.us}-${score.them}`, sub: neutral ? copy.neutral.mapWon(named(yes.map)) : yes.map ? copy.yours.mapWon : copy.yours.mapLost, good: yes.map }
+      : moment ? { title: moment.title, sub: moment.subtitle, good: moment.side === mine }
+        : roundWinner && !rolling ? {
+            title: neutral ? named(yes.round) : yes.round ? copy.yours.roundWon : copy.yours.roundLost,
+            sub: neutral ? copy.neutral.roundWon(lastDetail ? ENDING[lastDetail.ending] : '').trim() : lastDetail ? ENDING[lastDetail.ending] : '',
+            good: yes.round
+          }
+          : idle && visibleRounds === 0 ? { ...idle, good: true } : null;
 
   function reveal(cursor: string, detail: RoundDetail | null, roundDelay: number) {
     if (cursor === feedCursor) return;
@@ -128,24 +162,23 @@
     const key = `${id}:${mapIndex}:${round}`;
     if (key !== momentKey) {
       momentKey = key;
-      moment = track(id, mapIndex, round, detail, 'pt-BR');
-      if (moment?.kind === 'ace' || moment?.kind === 'clutch' || moment?.kind === 'comeback') playGameSound(moment.kind);
+      moment = track(id, mapIndex, round, detail, language);
+      if (sound && (moment?.kind === 'ace' || moment?.kind === 'clutch' || moment?.kind === 'comeback')) playGameSound(moment.kind);
     }
-    const before = baseline;
+    const known = baseline;
     baseline = { mapOver: over, finished: done, map: mapIndex };
-    if (!before) return;
-    if (done && !before.finished) playGameSound(series.winnerId === us.id ? 'seriesWon' : 'seriesLost');
-    else if (!done && over && !(before.mapOver && before.map === mapIndex)) playGameSound(series.maps[mapIndex]?.winnerId === us.id ? 'mapWon' : 'mapLost');
+    if (!known || !sound) return;
+    if (done && !known.finished) playGameSound(series.winnerId === us.id ? 'seriesWon' : 'seriesLost');
+    else if (!done && over && !(known.mapOver && known.map === mapIndex)) playGameSound(series.maps[mapIndex]?.winnerId === us.id ? 'mapWon' : 'mapLost');
   }
 
   /** A C4 no feed: quem plantou e quem desarmou, quando o round registrou. */
   function bombLine(detail: RoundDetail): { text: string; good: boolean } | null {
-    const who = (name?: string) => (name ? ` por ${name}` : '');
     const attack = detail.sideA === 't' ? 'a' : 'b';
-    if (detail.ending === 'bomb') return { text: `C4 plantada${who(detail.bomb?.plantedByName)}, explodiu`, good: attack === mine };
-    if (detail.ending === 'defuse') return { text: `C4 desarmada${who(detail.bomb?.defusedByName)}`, good: attack !== mine };
-    if (detail.ending === 'time') return { text: 'O tempo acabou, os TR não plantaram', good: attack !== mine };
-    return detail.bomb?.plantedByName ? { text: `C4 plantada por ${detail.bomb.plantedByName}`, good: attack === mine } : null;
+    if (detail.ending === 'bomb') return { text: copy.bomb.exploded(detail.bomb?.plantedByName), good: attack === mine };
+    if (detail.ending === 'defuse') return { text: copy.bomb.defused(detail.bomb?.defusedByName), good: attack !== mine };
+    if (detail.ending === 'time') return { text: copy.bomb.time, good: attack !== mine };
+    return detail.bomb?.plantedByName ? { text: copy.bomb.planted(detail.bomb.plantedByName), good: attack === mine } : null;
   }
 
   let inspected: RoundInspection | null = null;
@@ -157,6 +190,13 @@
     trigger = event.currentTarget as HTMLElement;
     inspected = { number, score: { a: at.a, b: at.b }, winner: detail.winner, overtime: detail.overtime, detail };
   }
+
+  /** O que a leitora de tela diz de um round já jogado. */
+  $: tellCell = (cell: (typeof cells)[number]) => {
+    const won = cell.state === 'won';
+    const whose = neutral ? (won ? us.name : them.name) : won ? copy.yours.roundOfYours : copy.yours.roundOfTheirs;
+    return `${copy.round} ${cell.number}: ${whose}${cell.ending ? `, ${ENDING[cell.ending].toLowerCase()}` : ''}${cell.call ? `, ${copy.yourCall}` : ''}`;
+  };
 
   const initials = (nick: string) => nick.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   let broken: Record<string, boolean> = {};
@@ -174,42 +214,42 @@
         </span>
         <span class="tag" style={`--len: ${Math.max(6, player.nick.length)}`}>
           <b class="nick">{player.nick}</b>
-          <span class="kd"><b>{stat?.kills ?? 0}<i>/</i><i>{stat?.deaths ?? 0}</i></b><small>matou / morreu</small></span>
-          <span class="now-kills">{#if stat?.round}<span class="sr">{stat.round} no round</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if stat?.dead}<em>fora do round</em>{/if}</span>
+          <span class="kd">{#if counted}<b>{stat?.kills ?? 0}<i>/</i><i>{stat?.deaths ?? 0}</i></b><small>{copy.killsDeaths}</small>{/if}</span>
+          <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
         </span>
       </li>
     {/each}
   </ul>
 {/snippet}
 
-{#snippet purse(team: { money: number; buy: BuyType | null } | undefined, at: 'ct' | 't' | null)}
-  <span class="purse" title="Dinheiro médio por jogador">
-    {#if at}<span class="side {at}">{SIDE[at]}</span>{/if}
-    <b>{team ? usd(team.money) : ''}</b>
-    <small class:poor={team?.buy === 'eco' || team?.buy === 'force'}>{team ? team.buy ? BUY[team.buy] : 'na mão' : ''}</small>
+{#snippet purse(team: { money: number; buy: BuyType | null } | undefined, at: 'ct' | 't' | null, name: string)}
+  <span class="purse" class:named={names} title={copy.money}>
+    {#if names}{@const dated = name.match(/^(.+) (\d{4})$/)}<span class="club" style={`--len: ${(dated ? dated[1] : name).length}`}>{dated ? dated[1] : name}{#if dated}<i>{` ${dated[2]}`}</i>{/if}</span>{:else if at}<span class="side {at}">{SIDE[at]}</span>{/if}
+    <b>{team ? copy.usd(team.money) : ''}</b>
+    <small class:poor={team?.buy === 'eco' || team?.buy === 'force'}>{#if names && at}<span class="side {at}">{SIDE[at]}</span>{/if}{team ? team.buy ? BUY[team.buy] : copy.moneyInHand : ''}</small>
   </span>
 {/snippet}
 
-<section class="cast" aria-label={`${us.name} contra ${them.name}`}>
+<section class="cast" class:named={names} aria-label={copy.versus(us.name, them.name)}>
   {@render roster(us, false)}
 
   <div class="mid">
     <header class="score">
-      <button type="button" class="crest" aria-label={`Ver ${us.name}`} on:click={() => onTeam('us')}><TeamBadge id={us.crest} name={us.name} size="xl" /></button>
-      {@render purse(cash?.us, side)}
+      <button type="button" class="crest" aria-label={copy.see(us.name)} on:mouseenter={() => onTeamHover('us')} on:mouseleave={onTeamHoverEnd} on:click={() => onTeam('us')}><TeamBadge id={us.crest} name={us.name} size="xl" /></button>
+      {@render purse(cash?.us, side, us.name)}
       <b class="points" class:up={score.us >= score.them}>{score.us}</b>
-      <span class="round"><small>Round</small><b>{roundNow || 1}</b><small class="maps-won">Mapas {wins.us}-{wins.them}</small></span>
+      <span class="round"><small>{copy.round}</small><b>{roundNow || 1}</b><small class="maps-won">{copy.maps} {wins.us}-{wins.them}</small></span>
       <b class="points" class:up={score.them > score.us}>{score.them}</b>
-      <span class="purse-right">{@render purse(cash?.them, side ? (side === 'ct' ? 't' : 'ct') : null)}</span>
-      <button type="button" class="crest" aria-label={`Ver ${them.name}`} on:click={() => onTeam('them')}><TeamBadge id={them.crest} name={them.name} size="xl" /></button>
+      <span class="purse-right">{@render purse(cash?.them, side ? (side === 'ct' ? 't' : 'ct') : null, them.name)}</span>
+      <button type="button" class="crest" aria-label={copy.see(them.name)} on:mouseenter={() => onTeamHover('them')} on:mouseleave={onTeamHoverEnd} on:click={() => onTeam('them')}><TeamBadge id={them.crest} name={them.name} size="xl" /></button>
     </header>
 
     <div class="stage" class:asking={decisionOpen && !feedOff} class:answered={feedOff} data-lance>
       {#if mapImageSrc(mapId)}<i class="art" style={`background-image: url(${mapImageSrc(mapId)})`} aria-hidden="true"></i>{/if}
       <p class="where"><b>{mapName}</b><span>{where}</span></p>
       {#if shown && !feedOff && !board}
-        <ul class="feed" aria-label={`Kills do round ${shown.number}`}>
-          {#each shown.kills.slice(0, shownKills) as kill, index (`${activeMap}-${shown.number}-${index}`)}
+        <ul class="feed" aria-label={copy.roundKills(shown.number)}>
+          {#each simple ? [] : shown.kills.slice(0, shownKills) as kill, index (`${activeMap}-${shown.number}-${index}`)}
             {@const ours = kill.killerSide === mine}
             {@const flags = killFlags(kill)}
             {@const gun = shownWeapon(kill, shown)}
@@ -229,7 +269,7 @@
       {#if decisionOpen}
         <div class="ask">{#if decision}{@render decision()}{/if}</div>
       {:else if rolling}
-        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span>vivos no round {visibleRounds}</span></p>
+        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span>{copy.aliveIn(visibleRounds)}</span></p>
       {:else if headline}
         <p class="now told" class:good={headline.good} role="status"><b>{headline.title}</b><span>{headline.sub}</span></p>
       {/if}
@@ -240,11 +280,11 @@
       {#if controls}{@render controls()}{/if}
     </div>
 
-    <ol class="rounds" class:long={cells.length > 24} style={`--cols: ${cells.length}; --half: ${cells.length / 2}`} aria-label="Rounds do mapa">
+    <ol class="rounds" class:long={cells.length > 24} style={`--cols: ${cells.length}; --half: ${cells.length / 2}`} aria-label={copy.mapRounds}>
       {#each cells as cell (cell.number)}
         <li class={cell.state} class:turn={cell.number === 12 || (cell.number >= 24 && (cell.number - 24) % 3 === 0 && cell.number < cells.length)} class:call={cell.call}>
           {#if cell.state === 'won' || cell.state === 'lost'}
-            <button type="button" aria-label={`Round ${cell.number}: ${cell.state === 'won' ? 'de vocês' : 'deles'}${cell.ending ? `, ${ENDING[cell.ending].toLowerCase()}` : ''}${cell.call ? ', sua call' : ''}`} on:click={(event) => inspect(cell.number, event)}>
+            <button type="button" aria-label={tellCell(cell)} disabled={!details.some((detail) => detail.number === cell.number)} on:click={(event) => inspect(cell.number, event)}>
               {#if cell.ending}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ENDING_ICON[cell.ending]} /></svg>{/if}
               <b>{cell.feat ?? cell.number}</b>
             </button>
@@ -253,7 +293,8 @@
       {/each}
     </ol>
 
-    <ol class="maps" aria-label="Mapas da série" style={`--maps: ${Math.max(1, decided.length)}`}>
+    <ol class="maps" class:many={decided.length > 3} aria-label={copy.seriesMaps} style={`--maps: ${Math.max(1, slots || decided.length)}`}>
+      {#each Array(slots) as _, index}<li class="free"><span><b>{copy.map} {index + 1}</b><small>{copy.toPick}</small></span></li>{/each}
       {#each decided as item, index (item.mapId)}
         {@const at = series.maps.findIndex((played) => played.mapId === item.mapId)}
         {@const live = at === activeMap && !closed(at)}
@@ -261,7 +302,7 @@
         {@const result = done ? { us: mine === 'a' ? series.maps[at].scoreA : series.maps[at].scoreB, them: mine === 'a' ? series.maps[at].scoreB : series.maps[at].scoreA } : live ? score : null}
         <li class:live class:won={done && result && result.us > result.them} class:lost={done && result && result.us < result.them}>
           {#if mapImageSrc(item.mapId)}<i class="art" style={`background-image: url(${mapImageSrc(item.mapId)})`} aria-hidden="true"></i>{/if}
-          <span><b>{getMapName(item.mapId)}</b><small>{live ? 'Jogando agora' : finished && !done ? 'Não precisou' : item.action === 'decider' ? 'Decisivo' : item.teamId === us.id ? 'Pick de vocês' : 'Pick deles'}</small></span>
+          <span><b>{getMapName(item.mapId)}</b><small>{live ? copy.playing : finished && !done ? copy.notNeeded : item.action === 'decider' ? copy.decider : neutral ? copy.neutral.pick(item.teamId === us.id ? us.name : them.name) : item.teamId === us.id ? copy.yours.pick : copy.yours.theirPick}</small></span>
           {#if result}<strong>{result.us}-{result.them}</strong>{/if}
         </li>
       {/each}
@@ -272,7 +313,7 @@
 </section>
 
 {#if inspected}
-  <RoundDetailSheet inspection={inspected} {trigger} userIsA={mine === 'a'} language="pt-BR" teamNames={mine === 'a' ? { a: us.name, b: them.name } : { a: them.name, b: us.name }} onClose={() => (inspected = null)} />
+  <RoundDetailSheet inspection={inspected} {trigger} userIsA={neutral ? null : mine === 'a'} {language} teamNames={mine === 'a' ? { a: us.name, b: them.name } : { a: them.name, b: us.name }} onClose={() => (inspected = null)} />
 {/if}
 
 <style>
@@ -323,6 +364,11 @@
   .points { min-width: 1.02em; color: var(--muted); font: 900 clamp(58px, 10vh, 108px)/.86 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
   .points.up { color: var(--text); }
   .points.up:nth-of-type(1) { color: var(--accent); }
+  /* Fora da Carreira o nome do time entra no lugar do lado, e o lado desce para a linha da compra. */
+  :global(:root[data-theme='light']) .cast.named { --muted: #566069; --accent: #4f6900; --accent-2: #b03a0c; --danger: #b4231c; }
+  .club i { font-style: normal; }
+  .club { max-width: 100%; overflow: hidden; font: 800 clamp(15px, 2.1vh, 22px)/1.1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .purse small .side { margin-right: 6px; font-size: 1em; }
   .round { display: grid; justify-items: center; gap: 2px; min-width: 74px; color: var(--muted); }
   .round small { font: 700 13px/1.1 var(--body); }
   .round b { color: var(--text); font: 900 clamp(26px, 3.6vh, 38px)/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -342,7 +388,7 @@
   .feed { --row: clamp(19px, calc((100cqh - 40px) / 11 - 4px), 38px); position: absolute; top: clamp(6px, 2.4cqh, 14px); right: clamp(6px, 1.2cqw, 14px); display: grid; justify-items: end; gap: 4px; max-width: 72%; margin: 0; padding: 0; list-style: none; }
   .feed li { display: flex; align-items: center; gap: calc(var(--row) * .27); max-width: 100%; height: var(--row); padding: 0 calc(var(--row) * .36); border: 1px solid #2c363e; background: rgb(11 14 17 / .86); font: 700 calc(var(--row) * .48)/1 var(--body); animation: drop .18s ease-out; }
   .feed li.mine { border-color: #8ff2ff; }
-  .feed b { overflow: hidden; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+  .feed b { overflow: hidden; font-family: inherit; font-stretch: inherit; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
   .who { color: #ff9c94; } .gone { color: #c8ff32; }
   .ours .who { color: #c8ff32; } .ours .gone { color: #ff9c94; }
   .gun { display: inline-flex; flex: none; height: calc(var(--row) * .62); color: #f4f8f9; }
@@ -375,6 +421,13 @@
   .line p b { flex: none; color: var(--accent); font: 800 clamp(16px, 1.9vh, 20px)/1 var(--display); text-transform: uppercase; }
   .line p span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 
+  /* Botões da linha nos outros modos: cabem nela sem esticar. */
+  .line :global(.cast-btn) { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: calc(100% - 8px); min-height: 0; max-height: 36px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); border-radius: 0; background: var(--surface-2); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; cursor: pointer; }
+  .line :global(.cast-btn:hover:not(:disabled)) { border-color: var(--accent); color: var(--accent); }
+  .line :global(.cast-btn.go) { border-color: var(--accent); background: var(--accent); color: #0c0f04; }
+  :global(:root[data-theme='light']) .line :global(.cast-btn.go) { color: #fff; }
+  .line :global(.cast-btn:disabled) { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
+
   .rounds { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 4px; min-width: 0; margin: 0; padding: clamp(4px, .7vh, 9px) 10px; border: 1px solid var(--line); background: var(--surface); list-style: none; }
   .rounds li { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 1px solid var(--line); background: var(--surface-2); color: color-mix(in srgb, var(--muted) 70%, var(--surface)); }
   .rounds li.turn { margin-right: 9px; }
@@ -398,14 +451,18 @@
   .maps small { overflow: hidden; color: #b8c0c5; font: 600 12px/1.1 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .maps strong { flex: none; color: #edf2f3; font: 900 clamp(20px, 2.7vh, 28px)/1 var(--display); font-variant-numeric: tabular-nums; }
   .maps .won strong { color: #c8ff32; } .maps .lost strong { color: #ff8f86; }
+  .maps .free { background: var(--surface); color: var(--muted); } .maps .free small { color: var(--muted); }
   .maps .live { border-color: var(--accent-2); }
   .maps .live strong, .maps .live small { color: #ff8c5a; }
 
   @media (max-width: 1499px) { .kd small { display: none; } .cast { gap: 8px; } .roster { gap: 6px; } .tag { padding: 0 9px; } }
   @media (max-height: 719px) { .now-kills em { display: none; } .round .maps-won { display: none; } }
 
+  /* Janela estreita de computador e tablet deitado: a Carreira não chega aqui. */
+  @media (min-width: 1024px) and (max-width: 1239px) { .cast { grid-template-columns: 196px minmax(0, 1fr) 196px; } .score { gap: 8px; padding: 0 8px; } .points { font-size: clamp(46px, 7vh, 72px); } .round { min-width: 58px; } .named .nick { font-size: min(21px, calc((100cqw - 30px) * .68 / var(--len) / .56)); } }
+
   /* Celular em pé: placar, rounds em duas linhas, o mapa e os dez jogadores em duas colunas embaixo dele. */
-  @media (max-width: 679px) {
+  @media (max-width: 1023px) {
     .cast { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 60px 40px minmax(0, 1fr) auto 36px; gap: 5px; }
     .mid { display: contents; }
     .score { grid-area: 1 / 1 / auto / -1; grid-template-columns: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto; gap: 5px; padding: 0 6px; }
@@ -432,8 +489,34 @@
     .maps { grid-area: 5 / 1 / auto / -1; gap: 4px; }
     .maps li { padding: 0 7px; } .maps small { display: none; } .maps span b { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } .maps strong { font-size: 17px; }
   }
+  /* Fora da Carreira a linha do recado e dos controles (pausa tática, voto) também aparece no celular. */
+  @media (max-width: 1023px) {
+    .cast.named { grid-template-rows: 60px 40px minmax(0, 1fr) auto 44px 36px; }
+    .named .line { display: flex; grid-area: 5 / 1 / auto / -1; gap: 8px; padding: 0 5px 0 10px; }
+    .named .line p { font-size: 12.5px; }
+    .named .maps { grid-area: 6 / 1 / auto / -1; }
+    .club { font-size: 13px; letter-spacing: 0; } .named.purse b { font-size: 15px; } .named.purse small { overflow: hidden; max-width: 100%; text-overflow: ellipsis; } .purse small .side { margin-right: 4px; }
+  }
+  /* Celular: o ano do time dá lugar ao nome inteiro (ele segue no título e no elenco), e na MD5 o placar vai embaixo do mapa. */
+  @media (max-width: 679px) {
+    .club i { display: none; } .club { font-size: clamp(10.5px, calc(146px / var(--len)), 13px); }
+    .named .many li { flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; } .named .many span b { font-size: 12.5px; } .named .many strong { font-size: 14px; }
+  }
+  /* Tablet em pé: a mesma ordem do celular, com letra e quadro de tablet. */
+  @media (min-width: 680px) and (max-width: 1023px) and (min-height: 740px) {
+    .cast.named { grid-template-rows: 92px 58px minmax(0, 1fr) auto 48px 52px; gap: 8px; }
+    .crest :global(.team-badge) { width: 58px; height: 58px; } .score { gap: 14px; padding: 0 14px; }
+    .club { font-size: 19px; } .named.purse b { font-size: 24px; } .named.purse small { font-size: 13px; } .points { font-size: 68px; } .round b { font-size: 30px; } .round small { font-size: 13px; }
+    .rounds b { font-size: 13px; } .roster { grid-template-rows: repeat(5, 34px); gap: 5px; } .face { width: 34px; } .nick { font-size: 20px; } .kd b { font-size: 20px; } .now-kills i { width: 6px; height: 13px; }
+    .maps span b { font-size: 18px; } .maps strong { font-size: 22px; } .where b { font-size: 26px; }
+  }
   /* Celular baixo: os jogadores saem, o mapa e a call ficam com o lugar. */
-  @media (max-width: 679px) and (max-height: 739px) { .cast { grid-template-rows: 54px 36px minmax(0, 1fr) 32px; } .roster, .roster.foe { display: none; } .maps { grid-area: 4 / 1 / auto / -1; } }
+  @media (max-width: 1023px) and (max-height: 739px) { .cast { grid-template-rows: 54px 36px minmax(0, 1fr) 32px; } .roster, .roster.foe { display: none; } .maps { grid-area: 4 / 1 / auto / -1; }
+  }
+  /* Com a linha a mais, isso começa um pouco antes. */
+  @media (max-width: 1023px) and (max-height: 789px) { .cast.named { grid-template-rows: 54px 36px minmax(0, 1fr) 44px 32px; } .named .roster, .named .roster.foe { display: none; } .named .line { grid-area: 4 / 1 / auto / -1; } .named .maps { grid-area: 5 / 1 / auto / -1; } }
+  /* Telas de 360: o dinheiro não encosta no escudo, nem com US$ 16.000. */
+  @media (max-width: 379px) { .score { gap: 4px; padding: 0 4px; } .crest :global(.team-badge) { width: 28px; height: 28px; } .points { font-size: 36px; } .round { min-width: 38px; } .round small { font-size: 11px; } .purse b, .named.purse b { font-size: 13px; } }
 
   @media (prefers-reduced-motion: reduce) { .feed li { animation: none; } .roster li { transition: none; } }
 </style>

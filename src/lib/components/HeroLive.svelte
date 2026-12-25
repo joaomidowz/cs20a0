@@ -1,159 +1,201 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  // O radar da página inicial: uma partida de exemplo entre dois elencos históricos, round a round. Cada kill apaga um
+  // ponto no radar e entra no feed, com os ícones da Transmissão. É vitrine: não vale nada e não é lida por leitor de tela.
+  import { onMount } from 'svelte';
+  import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { CURRENT_CATALOG_VERSION, getCatalog } from '$lib/game/catalog';
-  import { MAP_NAMES, getActiveDutyMapsForYear } from '$lib/game/maps';
-  import type { HistoricalTeam, Language, MapId } from '$lib/game/types';
+  import { homeCopy } from '$lib/game/homeCopy';
+  import { WEAPON_ICONS } from '$lib/game/sandbox/weaponIcons';
+  import type { HistoricalTeam, Language } from '$lib/game/types';
 
   export let language: Language = 'pt-BR';
 
-  interface Side { team: HistoricalTeam; label: string; score: number; power: number; players: string[] }
-  interface FeedItem { id: number; text: string; side: 'a' | 'b' }
-  interface TickerItem { id: number; text: string }
+  type Who = 'a' | 'b';
+  type Gun = keyof typeof WEAPON_ICONS;
+  interface Blip { nick: string; awper: boolean; x: number; y: number; dead: boolean }
+  interface Side { team: HistoricalTeam; name: string; orgId: string | null; power: number; score: number; blips: Blip[] }
+  interface Kill { id: number; who: Who; killer: string; victim: string; gun: Gun }
 
-  const MR = 12;
-  // Decorative showcase: always the current catalog, whatever version the visitor's saved run is on.
-  const { teams, getTeamPlayers } = getCatalog(CURRENT_CATALOG_VERSION);
-  const pool = teams.filter((team) => (team.teamPowerPreview ?? team.power ?? 0) >= 80);
-  const label = (team: HistoricalTeam) => `${team.name ?? 'Time'} ${team.year ?? ''}`.trim();
-  const pick = () => pool[Math.floor(Math.random() * pool.length)] ?? teams[0];
+  const HALF = 12;
+  // Sempre o catálogo de hoje, seja qual for a versão da run guardada.
+  const { teams, getTeamPlayers, teamOrgId } = getCatalog(CURRENT_CATALOG_VERSION);
+  const pool = teams.filter((team) => (team.teamPowerPreview ?? team.power ?? 0) >= 80 && getTeamPlayers(team).length >= 5);
+  const find = (name: string, year: number, fallback: number) => pool.find((team) => team.year === year && (team.name ?? '').startsWith(name)) ?? pool[fallback];
 
-  let a: Side;
-  let b: Side;
-  let map = 'Mirage';
-  let round = 0;
-  let phase: 'live' | 'final' = 'live';
-  let flash: 'a' | 'b' | null = null;
-  let feed: FeedItem[] = [];
-  let ticker: TickerItem[] = [];
-  let timer: number | null = null;
-  let counter = 0;
-  let reducedMotion = false;
-
-  const side = (team: HistoricalTeam): Side => ({
+  /** Cada time nasce de um lado do radar (0 a 100, com o centro em 50). */
+  const spawn = (who: Who, index: number) => (who === 'a' ? { x: 24 + index * 5, y: 80 - index * 3 } : { x: 76 - index * 5, y: 20 + index * 3 });
+  const side = (team: HistoricalTeam, who: Who): Side => ({
     team,
-    label: label(team),
-    score: 0,
+    name: `${team.name ?? ''} ${team.year ?? ''}`.trim(),
+    orgId: teamOrgId(team),
     power: team.teamPowerPreview ?? team.power ?? 82,
-    players: getTeamPlayers(team).map((player) => player.nickname ?? '').filter(Boolean)
+    score: 0,
+    blips: getTeamPlayers(team).slice(0, 5).map((player, index) => ({ nick: player.nickname ?? '', awper: (player.role ?? '').includes('awp'), dead: false, ...spawn(who, index) }))
   });
 
+  // O primeiro confronto é fixo, para a página pronta e a página aberta serem iguais; os seguintes são sorteados.
+  let a = side(find('SK', 2016, 0), 'a');
+  let b = side(find('Vitality', 2025, 1), 'b');
+  let round = 1;
+  let done = false;
+  let feed: Kill[] = [];
+  let serial = 0;
+
+  $: copy = homeCopy(language);
+  $: alive = [a, b].map((team) => team.blips.filter((blip) => !blip.dead).length);
+
+  const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
   function newMatch() {
-    const first = pick();
-    let second = pick();
-    let guard = 0;
-    while ((second.id === first.id || second.name === first.name) && guard < 10) { second = pick(); guard += 1; }
-    a = side(first);
-    b = side(second);
-    const maps = [...new Set([...getActiveDutyMapsForYear(first.year), ...getActiveDutyMapsForYear(second.year)])] as MapId[];
-    map = MAP_NAMES[maps[Math.floor(Math.random() * maps.length)] ?? 'mirage'];
-    round = 0;
+    const first = any(pool);
+    const rivals = pool.filter((team) => team.name !== first.name);
+    const second = any(rivals);
+    a = side(first, 'a');
+    b = side(second, 'b');
+    round = 1;
     feed = [];
-    phase = 'live';
+    done = false;
   }
-
-  const eventsByLanguage: Record<Language, string[]> = {
-    'pt-BR': ['abre com 2k', 'clutch 1v2', 'ace na B', 'AWP dupla', 'retake limpo', 'eco vencido', 'entry rápido', 'plant no A', 'defuse 0.3s', 'flank surpresa'],
-    en: ['opens with a 2k', '1v2 clutch', 'ace on B', 'AWP double', 'clean retake', 'eco win', 'fast entry', 'plant on A', '0.3s defuse', 'surprise flank'],
-    es: ['abre con 2k', 'clutch 1v2', 'ace en B', 'AWP doble', 'retake limpio', 'eco ganado', 'entry rápido', 'plant en A', 'defuse 0.3s', 'flank sorpresa']
-  };
-  $: events = eventsByLanguage[language] ?? eventsByLanguage['pt-BR'];
-  $: mapClosed = language === 'en' ? 'MAP OVER' : language === 'es' ? 'MAPA CERRADO' : 'MAPA ENCERRADO';
-
-  function playRound() {
-    if (phase !== 'live') return;
-    const total = a.power + b.power;
-    const winner: 'a' | 'b' = Math.random() < a.power / total ? 'a' : 'b';
-    const team = winner === 'a' ? a : b;
-    team.score += 1;
+  function newRound() {
     round += 1;
-    flash = winner;
-    const star = team.players[Math.floor(Math.random() * team.players.length)] ?? team.label;
-    counter += 1;
-    feed = [{ id: counter, text: `${star} · ${events[Math.floor(Math.random() * events.length)]}`, side: winner }, ...feed].slice(0, 3);
+    for (const [team, who] of [[a, 'a'], [b, 'b']] as const) team.blips = team.blips.map((blip, index) => ({ ...blip, dead: false, ...spawn(who, index) }));
     a = a; b = b;
-    const target = a.score >= MR && b.score >= MR ? Math.max(a.score, b.score) + (Math.abs(a.score - b.score) >= 2 ? 0 : 1) : MR + 1;
-    if (team.score >= target && Math.abs(a.score - b.score) >= (a.score >= MR && b.score >= MR ? 2 : 1)) finishMatch();
+    feed = [];
   }
-
-  function finishMatch() {
-    phase = 'final';
-    counter += 1;
-    ticker = [{ id: counter, text: `${a.label} ${a.score}:${b.score} ${b.label} · ${map}` }, ...ticker].slice(0, 6);
-    schedule(2600, () => { newMatch(); schedule(700, loop); });
+  const gunOf = (blip: Blip, who: Who): Gun => {
+    const ct = (who === 'a') === (round <= HALF);
+    if (round === 1 || round === HALF + 1) return ct ? 'usp' : 'glock';
+    if (blip.awper) return 'awp';
+    return Math.random() < 0.12 ? 'deagle' : ct ? 'm4a1' : 'ak47';
+  };
+  /** Anda para o meio, sem sair do círculo. */
+  function walk(blip: Blip): Blip {
+    if (blip.dead) return blip;
+    const x = blip.x + (50 - blip.x) * 0.16 + (Math.random() - 0.5) * 13;
+    const y = blip.y + (50 - blip.y) * 0.16 + (Math.random() - 0.5) * 13;
+    const far = Math.hypot(x - 50, y - 50);
+    return far > 42 ? { ...blip, x: 50 + ((x - 50) / far) * 42, y: 50 + ((y - 50) / far) * 42 } : { ...blip, x, y };
   }
-
-  function schedule(ms: number, fn: () => void) {
-    if (timer !== null) window.clearTimeout(timer);
-    timer = window.setTimeout(() => { timer = null; fn(); }, ms);
+  /** Um passo da partida; devolve quanto esperar até o próximo. */
+  function step(): number {
+    if (done) { newMatch(); return 1200; }
+    if (!alive[0] || !alive[1]) { newRound(); return 1100; }
+    a.blips = a.blips.map(walk);
+    b.blips = b.blips.map(walk);
+    const who: Who = Math.random() < a.power / (a.power + b.power) ? 'a' : 'b';
+    const [ours, theirs] = who === 'a' ? [a, b] : [b, a];
+    const killer = any(ours.blips.filter((blip) => !blip.dead));
+    const victim = any(theirs.blips.filter((blip) => !blip.dead));
+    victim.dead = true;
+    feed = [...feed, { id: ++serial, who, killer: killer.nick, victim: victim.nick, gun: gunOf(killer, who) }].slice(-4);
+    const over = theirs.blips.every((blip) => blip.dead);
+    if (over) ours.score += 1;
+    a = a; b = b;
+    if (!over) return 650 + Math.random() * 700;
+    // Treze vence; no 12 a 12 a prorrogação pede dois de vantagem.
+    done = ours.score > HALF && ours.score - theirs.score >= (theirs.score >= HALF ? 2 : 1);
+    return done ? 4200 : 1500;
   }
-
-  function loop() {
-    playRound();
-    if (phase === 'live') schedule(650 + Math.random() * 900, loop);
-  }
-
-  newMatch();
 
   onMount(() => {
-    reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) {
-      a.score = 13; b.score = 11; round = 24; a = a; b = b;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      a.score = 13; b.score = 11; round = 24; done = true;
       return;
     }
-    schedule(900, loop);
+    let timer = 0;
+    const loop = () => { timer = window.setTimeout(loop, document.hidden ? 1000 : step()); };
+    timer = window.setTimeout(loop, 900);
+    return () => window.clearTimeout(timer);
   });
-  onDestroy(() => { if (timer !== null) window.clearTimeout(timer); });
 </script>
 
-<div class="hero-visual hero-live" aria-hidden="true">
-  <div class="radar">
-    <i class="blip b1"></i><i class="blip b2"></i><i class="blip b3"></i><i class="blip b4"></i><i class="blip b5"></i>
-    <em class="ping"></em>
-    <span></span>
+<div class="live" aria-hidden="true">
+  <div class="scope">
+    <i class="ring one"></i><i class="ring two"></i>
+    {#key `${a.name}${round}`}
+      {#each [a, b] as team, index}
+        {#each team.blips as blip}<b class:foe={index === 1} class:dead={blip.dead} style={`translate: ${blip.x}cqw ${blip.y}cqw`}></b>{/each}
+      {/each}
+    {/key}
+    <span class="sweep"></span>
   </div>
-  <div class="crosshair"></div>
 
-  <div class="floating-score live-board" class:final={phase === 'final'}>
-    <small>{phase === 'final' ? 'FINAL' : 'LIVE PROTOCOL'} · {map.toUpperCase()}</small>
-    <div class="live-teams">
-      <span class:leading={a.score > b.score} class:winner={phase === 'final' && a.score > b.score}>{a.label}</span>
-      <span class:leading={b.score > a.score} class:winner={phase === 'final' && b.score > a.score}>{b.label}</span>
-    </div>
-    <div class="live-score">
-      {#key a.score}<b class:flash={flash === 'a'}>{a.score}</b>{/key}
-      <i>:</i>
-      {#key b.score}<b class:flash={flash === 'b'}>{b.score}</b>{/key}
-    </div>
-    <span>{phase === 'final' ? `${mapClosed} · ${round} ROUNDS` : `ROUND ${round + 1} / MR${MR}`}</span>
-    <ul class="live-feed">
-      {#each feed as item (item.id)}<li class={item.side}>{item.text}</li>{/each}
+  <div class="board">
+    <small>{copy.sample} · {done ? copy.final : `Round ${round}`}</small>
+    {#each [a, b] as team, index}
+      <div class="team" class:foe={index === 1} class:ahead={index === 0 ? a.score > b.score : b.score > a.score}>
+        <TeamBadge id={team.team.id} orgId={team.orgId} name={team.team.name ?? ''} size="md" />
+        <span>{team.name}</span>
+        <em>{#each team.blips as blip}<i class:dead={blip.dead}></i>{/each}</em>
+        <strong>{team.score}</strong>
+      </div>
+    {/each}
+    <ul>
+      {#each feed as kill (kill.id)}
+        <li class:foe={kill.who === 'b'}><b class="who">{kill.killer}</b><span class="gun">{@html WEAPON_ICONS[kill.gun]}</span><b class="gone">{kill.victim}</b></li>
+      {/each}
     </ul>
   </div>
-
-  {#if ticker.length}
-    <div class="live-ticker"><div>{#each ticker as item (item.id)}<span>{item.text}</span>{/each}</div></div>
-  {/if}
 </div>
 
 <style>
-  .hero-live{pointer-events:none}
-  .blip{animation:drift 9s ease-in-out infinite alternate,blink 5s linear infinite}
-  .b1{left:28%;top:37%;animation-duration:11s,5s}.b2{left:58%;top:25%;animation-duration:9s,5s;animation-delay:-2s,-1.2s}.b3{left:68%;top:65%;animation-duration:13s,5s;animation-delay:-5s,-2.4s}.b4{left:36%;top:70%;animation-duration:8s,5s;animation-delay:-3s,-3.6s}.b5{left:50%;top:52%;width:5px;height:5px;animation-duration:10s,5s;animation-delay:-1s,-4.5s}
-  .ping{position:absolute;inset:0;border:1px solid var(--accent);border-radius:50%;opacity:0;animation:ping 4s ease-out infinite}
-  .crosshair{animation:aim 7s ease-in-out infinite alternate}
-  .live-board{display:grid;gap:6px;min-width:250px;transition:border-color .3s ease}.live-board.final{border-left-color:var(--accent-2)}
-  .live-board>small{color:var(--muted);font-size:.55rem;letter-spacing:.14em}
-  .live-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}.live-teams span{overflow:hidden;color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.06em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap}.live-teams span:last-child{text-align:right}.live-teams span.leading{color:var(--text)}.live-teams span.winner{color:var(--accent)}
-  .live-score{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.live-score b{font:900 3.4rem/1 'Arial Narrow',Impact,sans-serif;animation:pop .35s ease-out}.live-score b.flash{color:var(--accent);text-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent)}.live-score i{color:var(--line);font:900 2rem/1 'Arial Narrow',Impact,sans-serif;font-style:normal}
-  .live-board>span{color:var(--muted);font-size:.58rem;letter-spacing:.14em}
-  .live-feed{display:grid;gap:3px;margin:6px 0 0;padding:6px 0 0;border-top:1px solid var(--line);list-style:none}.live-feed li{overflow:hidden;color:var(--muted);font-size:.58rem;letter-spacing:.04em;text-overflow:ellipsis;white-space:nowrap;animation:slideIn .3s ease-out}.live-feed li::before{content:'▸ ';color:var(--accent)}.live-feed li.b::before{color:var(--accent-2)}
-  .live-ticker{position:absolute;left:0;right:0;bottom:-10px;overflow:hidden;border-block:1px solid var(--line);background:color-mix(in srgb,var(--surface) 80%,transparent)}
-  .live-ticker div{display:flex;gap:34px;width:max-content;padding:7px 0;animation:ticker 28s linear infinite}.live-ticker span{color:var(--muted);font-size:.58rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}.live-ticker span::before{content:'●';margin-right:8px;color:var(--accent)}
-  @keyframes drift{to{transform:translate(18px,-12px)}}
-  @keyframes blink{0%,84%{opacity:.35}90%{opacity:1;box-shadow:0 0 22px var(--accent)}100%{opacity:.35}}
-  @keyframes ping{0%{transform:scale(.15);opacity:.8}100%{transform:scale(1);opacity:0}}
-  @keyframes aim{to{transform:translate(26px,-18px)}}
-  @keyframes pop{from{transform:translateY(-8px) scale(1.12);opacity:.4}}
-  @keyframes slideIn{from{transform:translateX(-8px);opacity:0}}
-  @keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  /* A cor de cada lado é a da Transmissão, nos dois temas: o palco é sempre escuro. */
+  .live { --us: #c8ff32; --them: #ff9c94; position: relative; min-width: 0; height: 100%; container-type: size; }
+
+  .scope { position: absolute; top: 0; right: 0; width: 100cqh; aspect-ratio: 1; overflow: hidden; border: 1px solid rgb(200 255 50 / .45); border-radius: 50%; background: rgb(8 12 10 / .82); container-type: size; }
+  .scope::before, .scope::after { content: ''; position: absolute; background: rgb(200 255 50 / .16); }
+  .scope::before { inset: 0 50% 0 auto; width: 1px; }
+  .scope::after { inset: 50% 0 auto; height: 1px; }
+  .ring { position: absolute; border: 1px solid rgb(200 255 50 / .2); border-radius: 50%; }
+  .ring.one { inset: 17%; }
+  .ring.two { inset: 34%; }
+  .scope b { position: absolute; top: -1.7cqw; left: -1.7cqw; width: 3.4cqw; height: 3.4cqw; border-radius: 50%; background: var(--us); box-shadow: 0 0 3cqw var(--us); transition: translate .9s linear; animation: born .35s ease-out; }
+  .scope b.foe { background: var(--them); box-shadow: 0 0 3cqw var(--them); }
+  /* Quem cai vira um X, como no radar do jogo. */
+  .scope b.dead { background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%); border-radius: 0; box-shadow: none; color: var(--us); opacity: .6; transition: none; }
+  .scope b.foe.dead { color: var(--them); }
+  /* A varredura clareia o que acabou de passar e deixa o resto escurecer até a próxima volta. */
+  .sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgb(8 12 10 / .62), transparent 82%, rgb(200 255 50 / .34)); animation: scan 4.5s linear infinite; }
+
+  .board { position: absolute; top: 50%; right: calc(100cqh + 24px); display: grid; gap: 5px; width: min(400px, calc(100cqw - 100cqh - 24px)); min-width: 210px; translate: 0 -50%; }
+  .board > small { color: #ced6da; font: 600 13px/1.3 var(--body); }
+  .team { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: clamp(40px, 15cqh, 60px); padding: 4px 12px 4px 6px; border-left: 3px solid var(--us); background: rgb(14 18 22 / .9); }
+  .team.foe { border-color: var(--them); }
+  .team > span { overflow: hidden; color: #fff; font: 900 clamp(17px, 6.4cqh, 25px)/1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .team em { display: flex; gap: 3px; }
+  .team em i { width: 5px; height: 14px; background: var(--us); }
+  .team.foe em i { background: var(--them); }
+  .team em i.dead { opacity: .22; }
+  .team strong { min-width: 1.15em; color: #93a0a8; font: 900 clamp(28px, 11cqh, 44px)/1 var(--display); text-align: right; }
+  .team.ahead strong { color: #fff; }
+
+  ul { display: grid; align-content: start; justify-items: start; gap: 4px; height: calc(4 * 26px + 12px); margin: 4px 0 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 9px; border: 1px solid #2c363e; background: rgb(11 14 17 / .86); animation: enter .2s ease-out; }
+  li b { font: 700 13px/1 var(--body); }
+  .who, .foe .gone { color: var(--us); }
+  .gone, .foe .who { color: var(--them); }
+  .gun { display: inline-flex; height: 15px; color: #f4f8f9; }
+  .gun :global(svg) { width: auto; height: 100%; }
+
+  /* Coluna estreita: o nome do time vale mais que a contagem de vivos, que o radar já mostra. */
+  @container (max-width: 640px) { .team em { display: none; } }
+  /* Tela baixa: duas linhas de feed bastam. */
+  @container (max-height: 330px) { ul { height: 56px; } li:nth-last-child(n + 3) { display: none; } }
+
+  @keyframes scan { to { rotate: 360deg; } }
+  @keyframes born { from { opacity: 0; } }
+  @keyframes enter { from { opacity: 0; translate: -6px 0; } }
+  @media (prefers-reduced-motion: reduce) { .sweep, .scope b, li { animation: none; } }
+
+  /* Celular: só o radar, solto ao lado do título, e o placar em uma linha embaixo dos dois. */
+  /* Tablet em pé: ao lado do título só cabe o radar. */
+  @media (min-width: 721px) and (max-width: 960px) { .board { display: none; } }
+  @media (max-width: 720px) {
+    .live { position: static; container-type: normal; }
+    ul, .board > small, .team em, .team :global(.team-badge) { display: none; }
+    .scope { top: 0; right: 0; width: 164px; }
+    .board { position: absolute; top: auto; right: auto; bottom: 0; left: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; translate: none; }
+    .team { grid-template-columns: minmax(0, 1fr) auto; min-height: 34px; padding: 2px 10px; }
+    .team > span { font-size: 17px; }
+    .team strong { font-size: 24px; }
+  }
 </style>

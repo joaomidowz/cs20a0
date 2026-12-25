@@ -52,18 +52,18 @@
 
 <style>
   .odds-root { position: absolute; top: 8px; right: 8px; z-index: 3; }
-  .info { display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); font: italic 700 .8rem Georgia, serif; cursor: pointer; }
+  .info { display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius:0; background: var(--surface); color: var(--muted); font: italic 700 .8rem Georgia, serif; cursor: pointer; }
   .info:hover, .info[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
   .odds-sheet { position: absolute; top: 30px; right: 0; display: grid; gap: 10px; width: 270px; padding: 14px; border: 1px solid var(--accent); background: var(--surface); box-shadow: 0 14px 40px rgb(0 0 0 / .55); text-align: left; }
-  header { display: grid; gap: 2px; } header strong { font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; } header span { color: var(--muted); font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-  .block { display: grid; gap: 5px; } .block small { color: var(--accent); font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  header { display: grid; gap: 2px; } header strong { font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; } header span { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
+  .block { display: grid; gap: 5px; } .block small { color: var(--accent); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: 74px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: .72rem; }
-  .name { font-weight: 800; text-transform: uppercase; font-size: .62rem; letter-spacing: .04em; }
+  li { display: grid; grid-template-columns: 74px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: .75rem; }
+  .name { font-weight: 800; text-transform: uppercase; font-size: .75rem; letter-spacing: .04em; }
   .bar { height: 6px; background: var(--surface-2); } .bar i { display: block; height: 100%; }
   li b { text-align: right; }
-  p { margin: 0; color: var(--muted); font-size: .68rem; line-height: 1.4; } p b { color: var(--text); }
-  p.hint { color: var(--text); font-size: .72rem; line-height: 1.45; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  p { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.4; } p b { color: var(--text); }
+  p.hint { color: var(--text); font-size: .75rem; line-height: 1.45; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .close { display: none; }
   @media (max-width: 720px) {
     .odds-sheet { position: fixed; inset: auto 0 0 0; top: auto; width: auto; padding: 18px 16px 22px; border-width: 1px 0 0; z-index: 40; }

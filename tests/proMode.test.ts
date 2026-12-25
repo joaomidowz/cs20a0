@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { HOME_CHOICES, homeCopy } from '../src/lib/game/homeCopy';
 import { describe, expect, it } from 'vitest';
 import playersJson from '../src/lib/data/cs/players.game.json';
 import {
@@ -89,9 +90,15 @@ describe('PRO mode role fit', () => {
 describe('PRO mode page wiring', () => {
   it('exposes PRO as a separate selectable mode', () => {
     expect(PRO_REROLLS_MAX).toBe(1);
-    expect(pageSource).toContain("chooseMode('pro')");
-    expect(pageSource).toContain("mode-card pro");
-    expect(pageSource).toContain("t('proDesc')");
+    // A escolha do formato mora na página inicial, dentro de Manager; a página só recebe o modo escolhido.
+    expect(pageSource).toContain('<HomeStart');
+    expect(pageSource).toContain('chooseMode');
+    for (const language of ['pt-BR', 'en', 'es'] as const) {
+      const pro = homeCopy(language).choices.pro;
+      expect(pro.title).toBeTruthy();
+      expect(pro.text).toBeTruthy();
+    }
+    expect(HOME_CHOICES.manager).toContain('pro');
   });
 
   it('renders name-only PRO draft cards before reveal', () => {

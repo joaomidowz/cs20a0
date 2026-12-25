@@ -72,6 +72,6 @@
   .coach-grid.revealed .coach-slot { animation: coach-flip 460ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: var(--reveal-delay, 0ms); transform-style: preserve-3d; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
   @keyframes coach-flip { from { transform: rotateY(90deg); opacity: .2; } to { transform: rotateY(0); opacity: 1; } }
   .pick { width: 100%; min-height: 40px; }
-  .coach-review { flex-basis: 100%; color: var(--accent-2); font-size: .68rem; }
+  .coach-review { flex-basis: 100%; color: var(--accent-2); font-size: .75rem; }
   @media (prefers-reduced-motion: reduce) { .coach-grid.revealed .coach-slot { animation: none; } }
 </style>

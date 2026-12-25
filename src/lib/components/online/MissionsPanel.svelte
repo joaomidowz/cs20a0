@@ -83,7 +83,7 @@
 
 <section class="panel missions-panel" aria-label={t('missions')}>
   <div class="section-heading">
-    <div><span class="eyebrow">{t('missions').toUpperCase()}</span><h2>{t('missions')}</h2></div>
+    <div><h2>{t('missions')}</h2></div>
     {#if tab === 'solo'}<strong class="count">{t('soloStreakNow')} {streak.current} <small>· {t('missionBest')} {streak.best}</small></strong>{/if}
   </div>
   <div class="segmented-control missions-tabs" role="group" aria-label={t('missions')}>
@@ -129,10 +129,10 @@
   .missions-notice { margin:0; padding:12px; border-left:3px solid var(--accent); color:var(--accent); background:var(--surface-2); }
   @media(max-width:520px) { .missions-tabs { display:grid; grid-template-columns:1fr 1fr; } .missions-panel { padding:14px; } .missions-list li { padding:12px; } }
   .missions-panel { display: grid; gap: 16px; padding: 22px; align-content: start; }
-  .count { color: var(--accent); font: 900 1.3rem/1 'Arial Narrow', Impact, sans-serif; white-space: nowrap; }
-  .count small { color: var(--muted); font: 700 .7rem Inter, Arial, sans-serif; }
-  .missions-tabs button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 0; }
-  .missions-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; background: var(--accent); color: #0a0d08; font-size: .6rem; font-weight: 900; }
+  .count { color: var(--accent); font: 900 1.3rem/1 var(--display); white-space: nowrap; }
+  .count small { color: var(--muted); font: 700 .75rem var(--body); }
+  .missions-tabs button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius:0; }
+  .missions-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; background: var(--accent); color: #0a0d08; font-size: .75rem; font-weight: 900; }
   .note { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
   .missions-error { margin: 0; padding: 10px 12px; border: 1px solid var(--danger); color: #ff9b90; font-size: .78rem; }
   .missions-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -143,18 +143,18 @@
   .missions-list li.claimed .missions-text, .missions-list li.claimed .missions-progress, .missions-list li.claimed .missions-reward { opacity: .5; }
   .missions-text { display: grid; gap: 4px; min-width: 0; }
   .missions-text strong { font-size: .86rem; line-height: 1.3; }
-  .missions-text small { color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .missions-text small { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .missions-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
   .missions-bar { height: 6px; background: var(--surface); border: 1px solid var(--line); }
   .missions-bar { overflow: hidden; }
   .missions-bar span { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; transition: transform 300ms var(--ease-out-soft); }
-  .missions-count { color: var(--text); font: 900 1rem/1 'Arial Narrow', Impact, sans-serif; font-variant-numeric: tabular-nums; }
+  .missions-count { color: var(--text); font: 900 1rem/1 var(--display); font-variant-numeric: tabular-nums; }
   .missions-reward { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; font-size: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .missions-reward i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
-  .missions-reward em { color: var(--accent); font-size: .66rem; font-style: normal; text-transform: uppercase; }
+  .missions-reward i { width: 12px; height: 12px; border-radius:0; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
+  .missions-reward em { color: var(--accent); font-size: .75rem; font-style: normal; text-transform: uppercase; }
   .missions-action { display: grid; }
-  .missions-action button { min-height: 42px; padding: 0 12px; border-radius: 0; font-size: .66rem; }
-  .missions-claimed { display: grid; place-items: center; min-height: 42px; border: 1px solid var(--line); color: var(--muted); font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .missions-action button { min-height: 42px; padding: 0 12px; border-radius:0; font-size: .75rem; }
+  .missions-claimed { display: grid; place-items: center; min-height: 42px; border: 1px solid var(--line); color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   @media (max-width: 860px) {
     .missions-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; }
     .missions-text, .missions-progress { grid-column: 1 / -1; }

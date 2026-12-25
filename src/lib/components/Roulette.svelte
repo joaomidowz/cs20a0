@@ -161,6 +161,6 @@
   .marker::before { content: ''; position: absolute; top: 0; left: -5px; border-top: 9px solid var(--accent); border-inline: 6px solid transparent; }
   .controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 0; }
   .controls span { color: var(--text); font-size: .85rem; }
-  .controls button { font-size: .7rem; }
+  .controls button { font-size: .75rem; }
   @media (prefers-reduced-motion: reduce) { .track { will-change: auto; } .ticket.winner { animation: none; } .tense .marker { animation: none; } }
 </style>

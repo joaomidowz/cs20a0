@@ -106,7 +106,7 @@
 
 <style>
   .automation-gear{position:relative;display:flex;flex:none}
-  .gear-button{display:inline-flex;align-items:center;justify-content:center;width:auto;height:100%;min-height:var(--gear-size,48px);aspect-ratio:1/1;padding:0;border:1px solid var(--line);border-radius:2px;color:var(--muted);background:var(--surface-2);cursor:pointer;transition:color .18s ease,border-color .18s ease}
+  .gear-button{display:inline-flex;align-items:center;justify-content:center;width:auto;height:100%;min-height:var(--gear-size,48px);aspect-ratio:1/1;padding:0;border:1px solid var(--line);border-radius:0;color:var(--muted);background:var(--surface-2);cursor:pointer;transition:color .18s ease,border-color .18s ease}
   .gear-button:hover,.gear-button[aria-expanded="true"]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
   .gear-button svg{width:20px;height:20px;transition:transform .35s ease}
   .gear-button[aria-expanded="true"] svg{transform:rotate(60deg)}
@@ -115,10 +115,10 @@
   .gear-panel{display:grid;gap:14px;padding:16px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
   .gear-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
   .gear-copy{display:grid;gap:3px;min-width:0}
-  .gear-copy strong{font:800 .72rem/1.2 Inter,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
-  .gear-copy small{color:var(--muted);font-size:.66rem;line-height:1.35}
+  .gear-copy strong{font:800 .75rem/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase}
+  .gear-copy small{color:var(--muted);font-size:.75rem;line-height:1.35}
   .switch{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--muted);cursor:pointer}
-  .switch em{min-width:26px;font:800 .62rem/1 Inter,Arial,sans-serif;font-style:normal;letter-spacing:.1em;text-align:right;transition:color .18s ease}
+  .switch em{min-width:26px;font:800 .75rem/1 var(--body);font-style:normal;letter-spacing:.03em;text-align:right;transition:color .18s ease}
   .switch i{position:relative;display:block;width:46px;height:26px;border:1px solid var(--line);border-radius:20px;background:var(--surface-2);transition:.18s ease}
   .switch i span{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:.18s ease}
   .switch[aria-checked="true"]{color:var(--accent)}

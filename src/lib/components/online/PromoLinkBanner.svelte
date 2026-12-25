@@ -38,7 +38,7 @@
   .promo-glow { position: absolute; inset: -40% -20% auto; height: 160%; background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%); pointer-events: none; animation: promoGlow 3.2s ease-in-out infinite; }
   .promo-banner > :not(.promo-glow) { position: relative; }
   .promo-banner h2 { margin: 0; }
-  .gift { color: var(--accent); font: 900 clamp(2.2rem, 1.6rem + 3vw, 3.6rem)/1 'Arial Narrow', Impact, sans-serif; letter-spacing: .01em; }
+  .gift { color: var(--accent); font: 900 clamp(2.2rem, 1.6rem + 3vw, 3.6rem)/1 var(--display); letter-spacing: .01em; }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: .78rem; font-weight: 700; }
   .spots { color: var(--text); }
   .spots.gone { color: var(--accent-2); }

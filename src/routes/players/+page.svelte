@@ -27,6 +27,8 @@
 <SeoHead metadata={SEO_BY_ROUTE['/players']} />
 
 <PageLayout
+  wide
+  full
   language={$language}
   theme={$theme}
   onLanguage={(l) => $language = l}
@@ -71,8 +73,8 @@
   .role-ranking-card span { display: grid; grid-template-columns: 34px 1fr auto; gap: 7px; align-items: center; min-height: 46px; padding: 8px; border: 1px solid var(--line); background: var(--surface-2); }
   .role-ranking-card b { color: var(--accent); }
   .role-ranking-card em { min-width: 0; font-style: normal; font-weight: 800; overflow-wrap: anywhere; }
-  .role-ranking-card small { grid-column: 2; color: var(--muted); font-size: .56rem; text-transform: uppercase; }
-  .role-ranking-card strong { grid-row: 1 / span 2; grid-column: 3; font: 900 1.35rem 'Barlow Condensed'; }
+  .role-ranking-card small { grid-column: 2; color: var(--muted); font-size: .75rem; text-transform: uppercase; }
+  .role-ranking-card strong { grid-row: 1 / span 2; grid-column: 3; font: 900 1.35rem var(--display); }
 
   @media (min-width: 720px) {
     .role-ranking-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -80,5 +82,8 @@
 
   @media (min-width: 1120px) {
     .role-ranking-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1700px) {
+    .role-ranking-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
 </style>

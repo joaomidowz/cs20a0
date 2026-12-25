@@ -33,7 +33,7 @@
 
 <style>
   span { display: inline-block; animation: coin-pop .48s cubic-bezier(.2,.8,.2,1) both; }
-  small { margin-left: 6px; color: var(--muted); font: 800 .9rem Inter, Arial, sans-serif; }
+  small { margin-left: 6px; color: var(--muted); font: 800 .9rem var(--body); }
   @keyframes coin-pop { from { opacity: .4; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
   @media (prefers-reduced-motion: reduce) { span { animation: none; } }
 </style>

@@ -86,16 +86,16 @@
   header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   h2, p { margin: 0; }
   .versus { display: grid; justify-items: end; gap: 2px; min-width: 0; }
-  .versus small { color: var(--muted); font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .versus small { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .versus strong { font-size: 1.35rem; overflow-wrap: anywhere; text-align: right; }
   fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-  legend { padding: 0 0 8px; color: var(--muted); font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  legend { padding: 0 0 8px; color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .options { display: grid; gap: 8px; }
   .styles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tactics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .options button, .study {
     display: grid; gap: 4px; align-content: start; min-width: 0; min-height: 64px; padding: 12px 14px;
-    border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--text);
     font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s;
   }
   .options button:hover, .study:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
@@ -103,7 +103,7 @@
   .options button.active, .study.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface-2)); box-shadow: inset 3px 0 0 var(--accent); }
   .options strong, .study strong { font-size: .82rem; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
   .options button.active strong, .study.active strong { color: var(--accent); }
-  .options small, .study small { color: var(--muted); font-size: .72rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .options small, .study small { color: var(--muted); font-size: .75rem; line-height: 1.3; overflow-wrap: anywhere; }
   .study { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
   .study:disabled { cursor: not-allowed; opacity: .55; }
   .study-text { display: grid; gap: 3px; min-width: 0; }
@@ -111,7 +111,7 @@
   .switch i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
   .study.active .switch { border-color: var(--accent); }
   .study.active .switch i { transform: translateX(16px); background: var(--accent); }
-  .count { display: grid; justify-items: center; color: var(--muted); font-size: .6rem; font-weight: 800; text-transform: uppercase; }
+  .count { display: grid; justify-items: center; color: var(--muted); font-size: .75rem; font-weight: 800; text-transform: uppercase; }
   .count b { color: var(--text); font-size: 1.3rem; line-height: 1; }
   .confirm { min-height: 50px; }
   @media (max-width: 679px) {

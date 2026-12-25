@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = source('src/routes/player-career/+page.svelte');
-const cast = source('src/lib/components/career/LiveCast.svelte');
+const cast = source('src/lib/components/live/LiveCast.svelte');
 const over = source('src/lib/components/career/EventOver.svelte');
 const between = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 
@@ -61,7 +61,7 @@ describe('a transmissão', () => {
   });
 
   it('o feed usa os ícones do CS2 e a arma que a tela mostra, igual nos três lugares', () => {
-    for (const path of ['src/lib/components/career/LiveCast.svelte', 'src/lib/components/RoundFeed.svelte', 'src/lib/components/RoundDetailContent.svelte']) {
+    for (const path of ['src/lib/components/live/LiveCast.svelte', 'src/lib/components/RoundFeed.svelte', 'src/lib/components/RoundDetailContent.svelte']) {
       const text = source(path);
       expect(text, path).toMatch(/\{@const gun = shownWeapon\(kill, \w+\)\}/);
       expect(text, path).toContain('{@html WEAPON_ICONS[gun]}');

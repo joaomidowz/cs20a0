@@ -46,12 +46,12 @@
 
 <style>
   .role-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { display: inline-flex; align-items: baseline; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font: 800 .66rem/1 Inter, Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+  button { display: inline-flex; align-items: baseline; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--muted); font: 800 .75rem/1 var(--body); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
   button:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:disabled { cursor: not-allowed; opacity: .55; }
   button.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent); }
   button.off { border-style: dashed; }
   button.off.selected { border-color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 14%, var(--surface)); color: var(--accent-2); }
-  small { font-size: .56rem; color: var(--accent-2); }
+  small { font-size: .75rem; color: var(--accent-2); }
 </style>

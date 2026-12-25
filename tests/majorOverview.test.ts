@@ -112,7 +112,7 @@ describe('Major overview series cards', () => {
     expect(standings).toContain('in:fly');
     expect(standings).toContain('out:fade');
     expect(standings).toContain('white-space:nowrap');
-    expect(standings).toContain('grid-template-columns:minmax(38px,1fr) 32px 18px 58px');
+    expect(standings).toContain('grid-template-columns:minmax(38px,1fr) 32px 18px 124px');
     expect(standings).toContain('prefers-reduced-motion: reduce');
 
     const layout = read('PageLayout.svelte');

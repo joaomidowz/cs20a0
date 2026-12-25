@@ -29,6 +29,12 @@ Mitigação adotada:
 - Uma carta sem foto do próprio ano mostra a foto geral. As que estão nessa situação ficam listadas em `docs/superpowers/specs/fotos-2026-12/faltando.md` (gerado por `scripts/report-player-photos.ts`).
 - Foto nova de outros anos só entra com pessoa e ano provados pelo próprio arquivo e com licença livre que permita recortar e usar no jogo (`scripts/import-year-photos.py`), com autor, licença e origem registrados na entrada.
 
+## Recortes nas capas dos modos
+
+- Desde 25/12/2026, `static/licensed/cutouts` guarda recortes das mesmas fotos, só com o fundo removido, usados nas capas da prateleira de modos (`src/lib/game/coverCast.ts`). Continua valendo o mesmo: **sem permissão concedida**.
+- Capa de jogo sugere mais do que carta: por isso cada recorte vem com o nick e, fora do Pro, o time e o ano (ou o Major de que a pessoa foi MVP), e o verso da caixa repete o aviso de não afiliação.
+- Pedido de remoção: apagar o recorte e tirar a carta de `COVER_POOL`, além da foto original.
+
 ## Não fazer
 
 Nunca registrar uma entrada dizendo `type: "permissão concedida"` ou citar o jogador como `holder` de uma licença que ele não deu. Nunca usar a foto fora do contexto da carreira competitiva real do jogador (nada de contexto ofensivo, humorístico às custas da pessoa, ou que sugira endosso).

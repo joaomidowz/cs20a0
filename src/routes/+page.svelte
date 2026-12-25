@@ -5,7 +5,8 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { browser, dev } from '$app/environment';
   import { isOnlineEnabled } from '$lib/game/online/config';
-  import { replaceState } from '$app/navigation';
+  import { pushState, replaceState } from '$app/navigation';
+  import { page } from '$app/stores';
   import Navbar from '$lib/components/Navbar.svelte';
   import SeoHead from '$lib/components/SeoHead.svelte';
   import PlayerCard from '$lib/components/PlayerCard.svelte';
@@ -13,7 +14,9 @@
   import FlyingPick from '$lib/components/FlyingPick.svelte';
   import { playGameSound, unlockOfflineAudio, stopOfflineSounds, loadOfflineSound, disposeOfflineAudio, offlineSoundEnabled, setOfflineSound } from '$lib/game/offlineAudio';
   import PlayerDetailSheet from '$lib/components/PlayerDetailSheet.svelte';
-  import HeroLive from '$lib/components/HeroLive.svelte';
+  import TeamBadge from '$lib/components/TeamBadge.svelte';
+  import HomeStart from '$lib/components/HomeStart.svelte';
+  import { accountUser } from '$lib/game/online/account';
   import MajorOverview from '$lib/components/MajorOverview.svelte';
   import RunStatsGrid from '$lib/components/RunStatsGrid.svelte';
   import MajorAwardsPanel from '$lib/components/MajorAwardsPanel.svelte';
@@ -24,6 +27,9 @@
   import OrganizationRosterModal from '$lib/components/OrganizationRosterModal.svelte';
   import DraftHud from '$lib/components/DraftHud.svelte';
   import SeriesViewer from '$lib/components/SeriesViewer.svelte';
+  import MatchFrame from '$lib/components/live/MatchFrame.svelte';
+  import { CAST_COPY } from '$lib/game/castCopy';
+  import { buildSeriesCast } from '$lib/game/castTeams';
   import VetoBoard from '$lib/components/live/VetoBoard.svelte';
   import SidePickPrompt from '$lib/components/live/SidePickPrompt.svelte';
   import EcoCallPrompt from '$lib/components/live/EcoCallPrompt.svelte';
@@ -123,6 +129,7 @@
     type Coach,
     type GameMode,
     type HistoricalTeam,
+    type Language,
     type LineupSlotRole,
     type MajorStage,
     type MapId,
@@ -300,6 +307,7 @@
   $: isDynasty = $game.mode === 'dynasty';
   /** Dinastia custom org name; undefined everywhere else so other modes keep the translated default. */
   $: dynastyTeamName = isDynasty ? $game.dynasty?.teamName : undefined;
+  $: nextDynastyLabel = $game.dynasty?.window?.majorNumber === $game.dynasty?.majorNumber || $game.dynasty?.circuit?.finished ? t('dynastyWindow') : ($game.language === 'en' ? 'Circuit' : 'Circuito');
   $: userOrgLabel = isDynasty ? userTeamLabel($game.language, $game.dynasty) : t('yourOrg');
   $: teamNameLabel = $game.language === 'en' ? 'Organization name' : $game.language === 'es' ? 'Nombre de la organización' : 'Nome da organização';
 
@@ -364,6 +372,7 @@
   $: if (campaignView?.finished && !awaitingAdvance) { stopLiveTick(); seriesCompleted(); }
   $: circuitView = circuitCampaign ? getCampaignLiveView(circuitCampaign) : null;
   $: circuitSeries = circuitCampaign ? currentUserSeries(circuitCampaign.run.matches, circuitCampaign.confirmedSeriesIds) : null;
+  $: circuitCast = circuitSeries ? castOf(circuitSeries, selectedPlayers, $game.language, dynastyTeamName) : null;
   $: circuitEnemyTeamId = circuitSeries ? (circuitSeries.teamA.id === 'user' ? circuitSeries.teamB.id : circuitSeries.teamA.id) : null;
   $: circuitBracket = circuitCampaign ? buildBracket(revealRounds(circuitRounds(circuitCampaign), { liveSeriesId: circuitSeries?.id ?? null }), { liveScores: true }) : [];
   $: if (!simPaused && circuitCampaign && !circuitCampaign.finished && circuitLiveRunning) scheduleCircuitTick();
@@ -378,10 +387,20 @@
   $: runAggregate = $game.majorRun ? aggregateRunStats($game.majorRun, $game.stats) : null;
   $: maybeShowSupportNudge($game.phase, $game.completedSeries);
   $: userFamiliarity = Object.fromEntries(MAP_POOL.map((mapId) => [mapId, getMapFamiliarity(mapContributors[mapId].length)])) as Record<MapId, number>;
+  /** Os dois times da Transmissão: o seu elenco (com treino e evolução da Dinastia) na esquerda, o do adversário na direita. */
+  $: currentCast = currentSeries ? castOf(currentSeries, selectedPlayers, $game.language, dynastyTeamName) : null;
   $: liveTeamNames = currentSeries ? { [currentSeries.teamA.id]: translateTeamName($game.language, currentSeries.teamA.name, dynastyTeamName), [currentSeries.teamB.id]: translateTeamName($game.language, currentSeries.teamB.name, dynastyTeamName) } as Record<string, string> : {};
 
   const update = (patch: Partial<typeof $game>) => game.update((state) => ({ ...state, ...patch }));
   const lookupPlayer = (id: string) => playerById.get(id);
+  function castOf(series: SeriesResult, mine: Player[], language: Language, teamName: string | undefined) {
+    const roster = (team: SeriesResult['teamA']) => (team.id === 'user' ? mine : getTeamPlayers(teamById.get(team.id) ?? null));
+    return buildSeriesCast({
+      series, userTeamId: 'user',
+      names: { a: translateTeamName(language, series.teamA.name, teamName), b: translateTeamName(language, series.teamB.name, teamName) },
+      rosters: { a: roster(series.teamA), b: roster(series.teamB) }
+    });
+  }
 
   onDestroy(() => {
     if (browser) document.body.classList.remove('modal-open');
@@ -394,8 +413,12 @@
     if (browser && seedUrlTimer !== null) window.clearTimeout(seedUrlTimer);
   });
 
-  function beginGame() {
-    update({ phase: 'mode-select' });
+  // O modo aberto na prateleira fica no histórico: o voltar do navegador (ou do celular) volta para o carrossel.
+  // Trocar de caixa não empilha: um voltar só, de qualquer uma delas.
+  $: homeChoice = $page.state.choice ?? ($game.phase === 'mode-select' ? ('premier' as const) : null);
+  function closeMenu() {
+    if ($game.phase === 'mode-select') goHome();
+    else window.history.back();
   }
 
   function goHome() {
@@ -1179,85 +1202,30 @@
 />
 
 <main>
-  {#if $game.phase !== 'home' && $game.phase !== 'stage3' && $game.phase !== 'playoffs'}
+  {#if $game.phase !== 'home' && $game.phase !== 'mode-select' && $game.phase !== 'stage3' && $game.phase !== 'playoffs'}
     <div class="offline-settings shell"><AutomationGear value={strategicPreferences} language={$game.language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} /></div>
   {/if}
-  {#if isDynasty && $game.dynasty && $game.phase !== 'home' && $game.phase !== 'mode-select'}
-    <div class="shell"><DynastyHeader dynasty={$game.dynasty} language={$game.language} coachName={dynastyCoach ? (dynastyCoach.confidence === 'placeholder' ? t('coachStaff') : dynastyCoach.name) : null} eraName={$game.dynasty.titles >= 2 ? `${t('dynastyEra')} ${userOrgLabel}` : null} liveStage={liveStage ? `${t(liveStage)} · ${stageWins}-${stageLosses}` : null} /></div>
+  {#snippet dynastyBar()}{#if $game.dynasty}<DynastyHeader dynasty={$game.dynasty} language={$game.language} coachName={dynastyCoach ? (dynastyCoach.confidence === 'placeholder' ? t('coachStaff') : dynastyCoach.name) : null} eraName={$game.dynasty.titles >= 2 ? `${t('dynastyEra')} ${userOrgLabel}` : null} liveStage={liveStage ? `${t(liveStage)} · ${stageWins}-${stageLosses}` : null} />{/if}{/snippet}
+  {#if isDynasty && $game.dynasty && $game.phase !== 'home' && $game.phase !== 'mode-select' && $game.phase !== 'stage3' && $game.phase !== 'playoffs'}
+    <div class="shell dynasty-shell">{@render dynastyBar()}</div>
   {/if}
-  {#if $game.phase === 'home'}
-    <section class="hero shell">
-      <div class="hero-copy">
-        <div class="live-tag"><span></span> MAJOR DRAFT SIMULATOR</div>
-        <h1 class="hero-headline">
-          <span>{t('heroHeadlineLine1')}</span>
-          <span>{t('heroHeadlineLine2')}</span>
-          <span class="hero-headline-accent">{t('heroHeadlineAccent')}</span>
-        </h1>
-        <p class="hero-lead">{t('subheadline')}</p>
-        <div class="badges">
-          <a href="/teams" aria-label="Open all teams">{t('badge55Teams')}</a>
-          <a href="/players" aria-label="Open player rankings">{t('badge275Players')}</a>
-          <a href="/teams#year-2016" aria-label="Open teams by year">{t('badgeYears')}</a>
-          <span>{t('badgeSharedSeed')}</span>
-        </div>
-        <p class="curated">{t('curated')}</p>
-        <div class="hero-actions">
-          {#if isOnlineEnabled() || dev}
-            <!-- Destaque do modo novo: a conta é a porta da coleção (pacotes, time salvo, temporada). -->
-            <a class="account-cta" href="/online/conta"><span class="account-cta-tag">{t('accountCtaTag')}</span><span class="account-cta-text"><strong>{t('accountCta')}</strong><small>{t('accountCtaHint')}</small></span><span class="account-cta-arrow" aria-hidden="true">→</span></a>
-          {/if}
-          <button class="primary" type="button" on:click={beginGame}>{t('play')} <span>→</span></button>
-          {#if isOnlineEnabled() || dev}<a class="secondary online-home-button" href="/online">{t('playOnline')} <span>↗</span></a>{/if}
-        </div>
-      </div>
-      <HeroLive language={$game.language} />
-    </section>
-    <section class="feature-strip shell">
-      <article><span>01</span><div><strong>{t('featureDraftTitle')}</strong><small>{t('featureDraftDesc')}</small></div></article>
-      <article><span>02</span><div><strong>{t('featureSeedTitle')}</strong><small>{t('featureSeedDesc')}</small></div></article>
-      <article><span>03</span><div><strong>{t('featureRulesTitle')}</strong><small>{t('featureRulesDesc')}</small></div></article>
-    </section>
+  {#if $game.phase === 'home' || $game.phase === 'mode-select'}
+    <HomeStart language={$game.language} online={isOnlineEnabled() || dev} accountName={$accountUser ? $accountUser.displayName || $accountUser.teamName || $accountUser.email.split('@')[0] : null} choice={homeChoice} onEnter={(choice) => pushState('', { choice })} onChoice={(choice) => replaceState('', { choice })} onBack={closeMenu} onMode={chooseMode}><AutomationGear value={strategicPreferences} language={$game.language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} /></HomeStart>
     <section class="seo-intro shell" aria-labelledby="seo-intro-title">
       <span class="eyebrow">{t('homeSeoEyebrow')}</span>
       <h2 id="seo-intro-title">{t('homeSeoTitle')}</h2>
       <p>{t('homeSeoCopy')}</p>
     </section>
-  {:else if $game.phase === 'mode-select'}
-    <section class="screen shell narrow">
-      <header class="screen-header centered">
-        <span class="eyebrow">QUEUE SELECT</span>
-        <h1>{t('chooseMode')}</h1>
-        <p>{t('modeIntro')}</p>
-      </header>
-      <div class="mode-grid">
-        <button class="mode-card premier" type="button" on:click={() => chooseMode('premier')}>
-          <span class="mode-number">01</span><span class="mode-icon">N</span><h2>{t('premier')}</h2><p>{t('premierDesc')}</p><b>FULL INTEL →</b>
-        </button>
-        <button class="mode-card faceit" type="button" on:click={() => chooseMode('faceit')}>
-          <span class="mode-number">02</span><span class="mode-icon">R</span><h2>{t('faceit')}</h2><p>{t('faceitDesc')}</p><b>BLIND DRAFT →</b>
-        </button>
-        <button class="mode-card pro" type="button" on:click={() => chooseMode('pro')}>
-          <span class="mode-number">03</span><span class="mode-icon">P</span><h2>{t('pro')}</h2><p>{t('proDesc')}</p><b>PROTOCOL LOCKED →</b>
-        </button>
-        <button class="mode-card dynasty" type="button" on:click={() => chooseMode('dynasty')}>
-          <span class="mode-number">04</span><span class="mode-icon">D</span><h2>{t('dynasty')}</h2><p>{t('dynastyDesc')}</p><b>LEGACY RUN →</b>
-        </button>
-        <a class="mode-card career" href="/player-career">
-          <span class="mode-number">05</span><span class="mode-icon">C</span><h2>Carreira de Jogador</h2><p>Você É o jogador: crie o seu, comece na lan house ou num time real do CCT/GC e suba a pirâmide real até o Major.</p><b>DO LAN HOUSE AO MAJOR →</b>
-        </a>
-      </div>
-    </section>
   {:else if $game.phase === 'draft'}
     <section class="screen shell">
       <header class="draft-header">
-        <div><span class="eyebrow">DRAFT ROOM · {$game.mode ? t($game.mode) : ''}</span><h1>{draftComplete ? t('complete') : `${t('opportunity')} ${selectedPlayers.length + 1}/5`}</h1></div>
+        <div><span class="eyebrow">{$game.mode ? t($game.mode) : ''}</span><h1>{draftComplete ? t('complete') : `${t('opportunity')} ${selectedPlayers.length + 1}/5`}</h1></div>
         <button class="seed-button" type="button" on:click={copyLink}>SEED / {$game.seed}</button>
       </header>
 
       {#if !$game.styleLocked && needsStyleBeforeDraft($game.mode)}
         <section class="style-block panel">
-          <div class="section-heading"><div><span class="eyebrow">TACTICAL IDENTITY</span><h2>{t('chooseStyle')}</h2></div></div>
+          <div class="section-heading"><div><h2>{t('chooseStyle')}</h2></div></div>
           <p class="style-required">{t('chooseStyleBeforeRoll')}</p>
           <div class="segmented">
             {#each ORG_STYLES as style}
@@ -1272,8 +1240,7 @@
 
       {#if isDynasty && $game.dynasty}
         <section class="org-name-block panel">
-          <span class="eyebrow">ORGANIZATION</span>
-          {#if selectedPlayers.length === 0}
+                    {#if selectedPlayers.length === 0}
             <label class="org-name-field">
               <span>{teamNameLabel}</span>
               <input type="text" maxlength={TEAM_NAME_MAX} autocomplete="off" spellcheck="false" placeholder={t('yourOrg')} value={$game.dynasty.teamName ?? ''} on:input={(event) => setDynastyTeamName(event.currentTarget.value)} on:change={(event) => setDynastyTeamName(event.currentTarget.value, true)} />
@@ -1284,19 +1251,12 @@
         </section>
       {/if}
 
-      {#if !draftComplete}
+      <!-- Enquanto o estilo não foi escolhido, a tela pede só isso. -->
+      {#if !draftComplete && ($game.styleLocked || !needsStyleBeforeDraft($game.mode))}
         <section class="roll-zone panel">
-          {#if !$game.styleLocked && needsStyleBeforeDraft($game.mode)}
-            <div class="roll-empty locked-roll">
-              <div class="scanner"><span></span></div>
-              <span class="eyebrow">TEAM LOTTERY / {selectedPlayers.length + 1} OF 5</span>
-              <p>{t('chooseStyleBeforeRoll')}</p>
-              <button class="primary" type="button" disabled>{t('rollTeam')} <span>↻</span></button>
-            </div>
-          {:else if !rolledTeam}
+          {#if !rolledTeam}
             <div class="roll-empty">
               <div class="scanner"><span></span></div>
-              <span class="eyebrow">TEAM LOTTERY / {selectedPlayers.length + 1} OF 5</span>
               <h2>{isProMode ? t('proBlindDraft') : t('emptyTitle')}</h2>
               <p>{isProMode ? t('proBlindOfferDesc') : t('noRepeat')}</p>
               <button class="primary" type="button" on:click={rollTeam}>{t('rollTeam')} <span>↻</span></button>
@@ -1307,13 +1267,13 @@
             {#if isProMode}
               <div class="team-banner blind-banner" class:roulette-impact={freshOffer} role="status">
                 <div class="team-avatar">?</div>
-                <div><span class="eyebrow">PRO BLIND OFFER</span><h2>{t('proBlindOffer')}</h2><p>{t('proBlindOfferDesc')}</p></div>
+                <div><h2>{t('proBlindOffer')}</h2><p>{t('proBlindOfferDesc')}</p></div>
                 <span class="team-power">?</span>
               </div>
             {:else}
               <div class="team-banner" class:roulette-impact={freshOffer} role="status">
-                <div class="team-avatar">{(rolledTeam.name ?? 'T').slice(0, 2).toUpperCase()}</div>
-                <div><span class="eyebrow">ROLLED TEAM</span><h2>{rolledTeam.name ?? 'Time'} <b>{rolledTeam.year ?? ''}</b></h2><p>{rolledTeam.game ?? 'CS'} · RANK #{rolledTeam.sourceRank ?? rolledTeam.rank ?? '—'} · {rolledTeam.rarity ?? 'standard'}</p></div>
+                <TeamBadge id={rolledTeam.id} name={rolledTeam.name ?? ''} orgId={catalog.teamOrgId(rolledTeam)} size="xl" />
+                <div><h2>{rolledTeam.name ?? 'Time'} <b>{rolledTeam.year ?? ''}</b></h2><p>{rolledTeam.game ?? 'CS'}{#if rolledTeam.sourceRank ?? rolledTeam.rank}{' '}· rank #{rolledTeam.sourceRank ?? rolledTeam.rank}{/if}{#if rolledTeam.rarity && rolledTeam.rarity !== 'standard'}{' '}· {rolledTeam.rarity}{/if}</p></div>
                 <span class="team-power">PWR {rolledTeam.teamPowerPreview ?? rolledTeam.power ? formatRating(rolledTeam.teamPowerPreview ?? rolledTeam.power ?? 0) : '—'}</span>
               </div>
             {/if}
@@ -1349,7 +1309,7 @@
 
       {#if isProMode && !$game.proRevealed}
         <section class="hud panel pro-hud">
-          <div><span class="eyebrow">PRO LINEUP / {proPickedPlayers.length}/5</span><h2>{t('proBlindDraft')}</h2></div>
+          <div><span class="eyebrow">{proPickedPlayers.length}/5</span><h2>{t('proBlindDraft')}</h2></div>
           <div class="pro-hidden-slots">
             {#each Array(5) as _, index}
               <span data-draft-slot={index} class:offline-slot-arrival={Boolean(recentPickId && proPickedPlayers[index]?.id === recentPickId)} class:filled={index < proPickedPlayers.length}>{proPickedPlayers[index]?.nickname ?? '?'}</span>
@@ -1374,17 +1334,17 @@
 
       {#if draftComplete && !isProMode}
         <section class="summary-grid">
-          <article class="power-panel panel"><span class="eyebrow">ORG POWER INDEX</span><strong>{formatRating(userTeam.power)}</strong><div class="power-bar"><span style={`width:${userTeam.power}%`}></span></div><small>{t('estimatedPower')} · {t($game.style)}</small></article>
+          <article class="power-panel panel"><span class="eyebrow">{t('estimatedPower')}</span><strong>{formatRating(userTeam.power)}</strong><div class="power-bar"><span style={`width:${userTeam.power}%`}></span></div><small>{t($game.style)}</small></article>
           <article class="panel composition"><span class="eyebrow">{t('composition')}</span><div class="warning-list">{#each compositionWarnings() as warning}<span>{warning}</span>{/each}{#if !compositionWarnings().length}<span>{t('compositionReady')}</span>{/if}</div></article>
         </section>
-        {#if $game.mode === 'faceit'}<div class="reveal-note">INTEL UNLOCKED · {t('revealed')}</div>{/if}
+        {#if $game.mode === 'faceit'}<div class="reveal-note">{t('revealed')}</div>{/if}
         <button class="primary wide major-button" type="button" on:click={beginMapSelection}>{t('chooseMaps')} →</button>
       {/if}
     </section>
   {:else if $game.phase === 'pro-style'}
     <section class="screen shell narrow">
       <header class="screen-header centered">
-        <span class="eyebrow">PRO MODE · STEP 2</span>
+        <span class="eyebrow">PRO · 2/3</span>
         <h1>{t('proChooseStyleTitle')}</h1>
         <p>{t('proChooseStyleDesc')}</p>
       </header>
@@ -1399,7 +1359,7 @@
         </div>
       </section>
       <section class="hud panel pro-hud" class:offline-hud-complete={celebrateLineup}>
-        <div><span class="eyebrow">PRO LINEUP / 5/5</span><h2>{t('proBlindDraft')}</h2></div>
+        <div><span class="eyebrow">5/5</span><h2>{t('proBlindDraft')}</h2></div>
         <div class="pro-hidden-slots">
           {#each Array(5) as _, index}<span class="filled" data-draft-slot={index} style={`--lineup-delay:${index * 85}ms`}>?</span>{/each}
         </div>
@@ -1408,7 +1368,7 @@
   {:else if $game.phase === 'pro-roles'}
     <section class="screen shell">
       <header class="screen-header centered">
-        <span class="eyebrow">PRO MODE · STEP 3</span>
+        <span class="eyebrow">PRO · 3/3</span>
         <h1>{t('proAssignRolesTitle')}</h1>
         <p>{t('proAssignRolesDesc')}</p>
       </header>
@@ -1439,7 +1399,7 @@
   {:else if $game.phase === 'pro-reveal'}
     <section class="screen shell">
       <header class="screen-header centered">
-        <span class="eyebrow">PRO MODE · REVEAL</span>
+        <span class="eyebrow">PRO</span>
         <h1>{t('proRevealTitle')}</h1>
         <p>{t('proRevealDesc')}</p>
       </header>
@@ -1470,7 +1430,7 @@
         </div>
       </section>
       <section class="summary-grid">
-        <article class="power-panel panel"><span class="eyebrow">PRO POWER INDEX</span><strong>{formatRating(userTeam.power)}</strong><div class="power-bar"><span style={`width:${userTeam.power}%`}></span></div><small>{t('estimatedPower')} · {t($game.style)}</small></article>
+        <article class="power-panel panel"><span class="eyebrow">{t('estimatedPower')}</span><strong>{formatRating(userTeam.power)}</strong><div class="power-bar"><span style={`width:${userTeam.power}%`}></span></div><small>{t($game.style)}</small></article>
         <article class="panel composition"><span class="eyebrow">{t('composition')}</span><div class="warning-list">{#each compositionWarnings() as warning}<span>{warning}</span>{/each}{#if !compositionWarnings().length}<span>{t('compositionReady')}</span>{/if}</div></article>
       </section>
       <button class="primary wide major-button" type="button" on:click={beginMapSelection}>{t('chooseMaps')} →</button>
@@ -1493,8 +1453,13 @@
             </div>
           </div>
           {#if circuitSeries && circuitView}
+            <div class="circuit-air">
             {#key circuitSeries.id}
               <SeriesViewer
+                cast={circuitCast}
+                castSide={circuitView.userSide}
+                castIdle={circuitCast ? { title: `${circuitCast.us.name} x ${circuitCast.them.name}`, sub: CAST_COPY[$game.language].idle.starting } : null}
+                castNotice={circuitLiveRunning ? null : CAST_COPY[$game.language].frame.paused}
                 userTeamName={dynastyTeamName}
                 offlineEffects={true}
                 series={circuitSeries}
@@ -1510,12 +1475,15 @@
                 language={$game.language}
                 interactiveTeamId={circuitEnemyTeamId}
                 labels={{ start: t('startSeries'), skip: t('skipMap'), round: t('round'), live: t('live'), map: t('map'), final: t('final'), waiting: t('waiting'), pending: t('pending'), inProgress: t('inProgress'), mapInProgress: t('mapInProgress'), veto: t('veto'), ban: t('ban'), pick: t('pick'), decider: t('decider'), notPlayed: t('mapNotPlayed'), mapStart: t('mapStart') }}
+                onTeamClick={pinEnemyTeam}
+                onOrgClick={() => showOrgModal = true}
               />
             {/key}
+            </div>
           {/if}
           <div class="circuit-live-bracket panel">
             {#if circuitCampaign?.run.tournament}
-              <MajorOverview userTeamName={dynastyTeamName} tournament={circuitCampaign.run.tournament} cursor={{ liveSeriesId: circuitSeries?.id ?? null }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
+              <MajorOverview userTeamName={userOrgLabel} tournament={circuitCampaign.run.tournament} cursor={{ liveSeriesId: circuitSeries?.id ?? null }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
             {:else}
               <PlayoffBracket columns={circuitBracket} userTeamId="user" userTeamName={dynastyTeamName} championId={null} labels={{ quarterfinal: t('quarterfinal'), semifinal: t('semifinal'), final: t('final'), tbd: t('tbd'), live: t('live'), pending: t('pending') }} />
             {/if}
@@ -1545,8 +1513,7 @@
   {:else if $game.phase === 'map-selection'}
     <section class="screen shell map-selection-screen">
       <header class="screen-header centered">
-        <span class="eyebrow">ACTIVE DUTY 2016–2026 · 3/11</span>
-        <h1>{t('chooseMapsTitle')}</h1>
+                <h1>{t('chooseMapsTitle')}</h1>
         <p>{t('chooseMapsDesc')}</p>
       </header>
       <div class="map-selection-status panel">
@@ -1573,8 +1540,8 @@
             {#if mapImageSrc(mapId)}<i class="map-art" style={`background-image:url(${mapImageSrc(mapId)})`} aria-hidden="true"></i>{/if}
             <span class="map-selection-index">{String(MAP_POOL.indexOf(mapId) + 1).padStart(2, '0')}</span>
             <strong>{getMapName(mapId)}</strong>
-            <b class:even={affinity === 'EVEN'}>{affinity}</b>
-            <small>{getMapFamiliarity(contributors.length)}% · {contributors.length}/5 {t('playerAffinity')} · {mapYears[mapId].join(', ') || '—'}</small>
+            <b class:even={affinity === 'EVEN'}>{affinity === 'EVEN' ? '=' : affinity}</b>
+            <small>{getMapFamiliarity(contributors.length)}% · {contributors.length}/5 {t('playerAffinity')}<span class="map-years"> · {mapYears[mapId].join(', ') || '—'}</span></small>
             <div class="map-contributors" aria-label={`${contributors.length}/5 ${t('playerAffinity')}`}>
               {#each selectedPlayers as player}
                 <span class:contributes={contributors.some((contributor) => contributor.id === player.id)} title={player.nickname ?? player.id}>
@@ -1592,115 +1559,25 @@
       </div>
     </section>
   {:else if $game.phase === 'stage3' || $game.phase === 'playoffs'}
-    <section class="screen shell match-screen">
-      <header class="match-topbar"><div><span class="eyebrow">MAJOR LIVE</span><h1>{phaseLabel()}</h1></div>{#if $game.phase === 'stage3' && hasStageRecord}<div class="record"><span>{stageWins}</span><small>W</small><b>:</b><span>{stageLosses}</span><small>L</small></div>{/if}</header>
-      <div class="match-controls panel compact-match-controls">
-        <div class="control-group">
-          <span>{t('simulationMode')}</span>
-          <SegmentedControl
-            value={$game.simMode}
-            label={t('simulationMode')}
-            options={[{ value: 'manual', label: t('manual') }, { value: 'auto', label: t('automatic') }]}
-            onChange={changeSimulationMode}
-          />
-        </div>
-        <div class="control-group">
-          <span>{t('speed')}</span>
-          <div class="control-row">
-            <SegmentedControl
-              value={$game.simSpeed}
-              label={t('speed')}
-              options={[{ value: 'normal', label: t('normal') }, { value: 'fast', label: t('fast') }, { value: 'ultra', label: t('ultra') }]}
-              onChange={changeSimulationSpeed}
-            />
-            <div class="sim-tools">
-              <button class="sim-pause-button" type="button" aria-pressed={simPaused} aria-label={simPaused ? t('simResume') : t('simPause')} title={simPaused ? t('simResume') : t('simPause')} on:click={toggleSimPause}>
-                {#if simPaused}
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-                {:else}
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="4" height="14" rx="1" /><rect x="13.5" y="5" width="4" height="14" rx="1" /></svg>
-                {/if}
-              </button>
-              <AutomationGear value={strategicPreferences} language={$game.language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} />
-            </div>
-          </div>
-          {#if simPaused}<small class="sim-paused-indicator" role="status">{t('simPaused')}</small>{/if}
-        </div>
-      </div>
-      {#if $game.majorRun?.tournament}
-        <div class="major-tabs"><SegmentedControl value={majorTab} label={t('overviewMajor')} options={[{ value: 'current', label: t('overviewMyMatch') }, { value: 'all', label: t('overviewMajor') }, ...(isDynasty ? [{ value: 'team', label: $game.language === 'en' ? 'Team' : $game.language === 'es' ? 'Equipo' : 'Time' }] : [])]} onChange={(value) => majorTab = value === 'all' ? 'all' : value === 'team' ? 'team' : 'current'} /></div>
+    {@const planning = Boolean(isDynasty && $game.dynasty?.major && currentSeries && !dynastySeriesPlanned)}
+    {@const air = CAST_COPY[$game.language]}
+    {@const veto = campaignView && !campaignView.finished && dynastySeriesPlanned && campaignView.phase === 'veto' ? campaignView.veto : null}
+    {@const asking = Boolean(campaignView && !campaignView.finished && (veto || (dynastySeriesPlanned && campaignPending?.kind === 'side') || campaignPending?.kind === 'eco-call'))}
+    {#snippet decision()}
+      {#if veto}
+        <VetoBoard available={veto.available} steps={veto.steps} turnTeamId={veto.turnTeamId} action={veto.action} teamNames={liveTeamNames} myTeamId="user" familiarity={userFamiliarity} language={$game.language} onAction={decideVeto} />
+      {:else if dynastySeriesPlanned && campaignPending?.kind === 'side'}
+        <SidePickPrompt mapId={campaignPending.mapId} decider={currentSeries?.maps[campaignPending.mapIndex]?.pickedBy === null} language={$game.language} onPick={decideSide} />
+      {:else if campaignPending?.kind === 'eco-call'}
+        <EcoCallPrompt roundNumber={campaignPending.roundNumber} money={campaignPending.money} language={$game.language} onCall={decideEco} />
       {/if}
-      {#if isDynasty && $game.dynasty?.major}
-        <div hidden={majorTab !== 'team'}>{#if tipFor('team-tab', tipState)}{@const tip = tipFor('team-tab', tipState)}<DynastyTip tip={tip!} language={$game.language} onDismiss={() => dismissTip(tip!.id)} onDisable={turnOffTips} />{/if}<DynastyTeamPanel players={selectedPlayers} coach={dynastyCoach} plan={activeDynastyPlan} power={userTeam.power} studiesLeft={dynastyStudiesLeft} training={$game.dynasty.major.training} language={$game.language} lineup={selectedLineup} history={$game.dynasty.history} {playerById} overrides={$game.dynasty.playerOverrides} teamLabel={coachTeamLabel} /></div>
-      {/if}
-      <div hidden={majorTab !== 'current'}>
-      {#if currentSeries}
-        {#if isDynasty && $game.dynasty?.major && !dynastySeriesPlanned}
-          {#if tipFor('series-plan', tipState)}{@const tip = tipFor('series-plan', tipState)}<DynastyTip tip={tip!} language={$game.language} onDismiss={() => dismissTip(tip!.id)} onDisable={turnOffTips} />{/if}
-          <DynastySeriesPlan language={$game.language} opponent={translateTeamName($game.language, currentSeries.teamB.name, dynastyTeamName)} studiesLeft={dynastyStudiesLeft} initial={dynastyPlanInitial ?? $game.dynasty.major.basePlan} onConfirm={confirmDynastyPlan} />
-        {/if}
-        {#if campaignView && !campaignView.finished}
-          {#if dynastySeriesPlanned && campaignView.phase === 'veto' && campaignView.veto}
-            <VetoBoard
-              available={campaignView.veto.available}
-              steps={campaignView.veto.steps}
-              turnTeamId={campaignView.veto.turnTeamId}
-              action={campaignView.veto.action}
-              teamNames={liveTeamNames}
-              myTeamId="user"
-              familiarity={userFamiliarity}
-              language={$game.language}
-              onAction={decideVeto}
-            />
-          {/if}
-          {#if dynastySeriesPlanned && campaignPending?.kind === 'side'}
-            <SidePickPrompt mapId={campaignPending.mapId} decider={currentSeries.maps[campaignPending.mapIndex]?.pickedBy === null} language={$game.language} onPick={decideSide} />
-          {:else if campaignPending?.kind === 'eco-call'}
-            <EcoCallPrompt roundNumber={campaignPending.roundNumber} money={campaignPending.money} language={$game.language} onCall={decideEco} />
-          {/if}
-          {#if dynastySeriesPlanned && campaignView.phase !== 'veto' && !campaignPending}
-            <div class="live-actions">
-              <div class="live-buttons">
-                {#if !strategicPreferences.autoPause && campaignView.phase === 'live'}<TimeoutButton remaining={campaignView.timeoutsLeft} timing={campaignView.timeoutTiming} disabled={Boolean(campaignPending)} language={$game.language} onCall={requestCampaignTimeout} />{/if}
-                {#if !liveRunning}
-                  <button class="primary live-button" type="button" on:click={() => { liveRunning = true; }}>{t('startSeries')}</button>
-                {:else}
-                  <button class="secondary live-button" type="button" on:click={skipCurrentMap}>{t('skipMap')}</button>
-                {/if}
-              </div>
-              {#if campaignView.phase === 'live'}<small>{t('sideLabel')}: {campaignView.userSide ? (campaignView.userSide === 'ct' ? 'CT' : $game.language === 'en' ? 'T' : 'TR') : '—'}</small>{/if}
-            </div>
-          {/if}
-        {/if}
-        {#key currentSeries.id}
-          <SeriesViewer
-                userTeamName={dynastyTeamName}
-            offlineEffects={true}
-            series={currentSeries}
-            phaseLabel={`${getPhaseLabel(currentSeries.phase)} · MD${currentSeries.bestOf}`}
-            delay={SPEEDS[$game.simSpeed]}
-            auto={campaignChecked && !campaignView && $game.simMode === 'auto'}
-            controlled={Boolean(campaignView)}
-            controlledActiveMap={campaignView?.activeMap ?? 0}
-            controlledVisibleRounds={campaignView?.visibleRounds ?? 0}
-            controlledStarted={Boolean(campaignView && (campaignView.started || campaignView.phase === 'side-pick' || campaignView.phase === 'live'))}
-            controlledFinished={Boolean(campaignView?.finished)}
-            controlledDelay={SPEEDS[$game.simSpeed]}
-            simpleFeed={strategicPreferences.simpleFeed}
-            language={$game.language}
-            interactiveTeamId={enemyTeamId}
-            labels={{ start: t('startSeries'), skip: t('skipMap'), round: t('round'), live: t('live'), map: t('map'), final: t('final'), waiting: t('waiting'), pending: t('pending'), inProgress: t('inProgress'), mapInProgress: t('mapInProgress'), veto: t('veto'), ban: t('ban'), pick: t('pick'), decider: t('decider'), notPlayed: t('mapNotPlayed'), mapStart: t('mapStart') }}
-            onComplete={seriesCompleted}
-            onTeamHover={hoverEnemyTeam}
-            onTeamHoverEnd={leaveEnemyTeam}
-            onTeamClick={pinEnemyTeam}
-            onOrgClick={() => showOrgModal = true}
-          />
-        {/key}
-        {#if awaitingAdvance}<button class="primary wide next-match" type="button" on:click={advanceSeries}>{t('nextMatch')} →</button>{/if}
-      {/if}
+    {/snippet}
+    {#snippet mapControls()}
+      {#if campaignView && !campaignView.finished && !strategicPreferences.autoPause}<TimeoutButton compact remaining={campaignView.timeoutsLeft} timing={campaignView.timeoutTiming} disabled={campaignView.phase !== 'live' || Boolean(campaignPending)} language={$game.language} onCall={requestCampaignTimeout} />{/if}
+    {/snippet}
+    {#snippet runTimeline()}
       <aside class="timeline panel">
-        <span class="eyebrow">RUN TIMELINE</span>
+        <span class="eyebrow">{CAST_COPY[$game.language].frame.campaign.toUpperCase()}</span>
         <div class="timeline-phases">
           {#each groupMatchesByPhase(completedMatches) as phaseGroup, i}
             {@const isLastPhase = i === groupMatchesByPhase(completedMatches).length - 1}
@@ -1763,28 +1640,158 @@
           <p class="timeline-empty">{t('waitingResult')}</p>
         {/if}
       </aside>
-      </div>
-      {#if $game.majorRun?.tournament}
-        <div hidden={majorTab !== 'all'}>
-          <MajorOverview userTeamName={dynastyTeamName} tournament={$game.majorRun.tournament} cursor={{ liveSeriesId: currentSeries?.id ?? null }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
+    {/snippet}
+    <MatchFrame language={$game.language} title={phaseLabel()} step={currentSeries ? `MD${currentSeries.bestOf}` : ''} over={Boolean(campaignView?.finished)} open={majorTab !== 'current' || planning || !currentSeries}>
+      {#snippet tabs()}
+        {#if $game.majorRun?.tournament}
+          <SegmentedControl value={majorTab} label={air.frame.view} options={[{ value: 'current', label: air.frame.match }, { value: 'all', label: air.frame.major }, ...(isDynasty ? [{ value: 'team', label: air.frame.team }] : [])]} onChange={(value) => majorTab = value === 'all' ? 'all' : value === 'team' ? 'team' : 'current'} />
+        {/if}
+      {/snippet}
+      {#snippet mode()}
+        <SegmentedControl value={$game.simMode} label={t('simulationMode')} options={[{ value: 'manual', label: air.frame.manual }, { value: 'auto', label: air.frame.auto }]} onChange={changeSimulationMode} />
+      {/snippet}
+      {#snippet gear()}
+        <AutomationGear value={strategicPreferences} language={$game.language} onChange={setStrategicPreferences} soundEnabled={$offlineSoundEnabled} onSoundChange={setOfflineSound} />
+      {/snippet}
+      {#snippet hand()}
+        <SegmentedControl value={$game.simSpeed} label={t('speed')} options={[{ value: 'normal', label: t('normal') }, { value: 'fast', label: t('fast') }, { value: 'ultra', label: t('ultra') }]} onChange={changeSimulationSpeed} />
+        <button class="frame-btn icon" type="button" aria-pressed={simPaused} aria-label={simPaused ? t('simResume') : t('simPause')} title={simPaused ? t('simResume') : t('simPause')} on:click={toggleSimPause}>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d={simPaused ? 'M7 4v16l13-8z' : 'M6 5h4v14H6zM14 5h4v14h-4z'} /></svg>
+        </button>
+        <!-- O botão do momento: iniciar, pular o mapa ou ir para a próxima, sempre no mesmo lugar. -->
+        {#if awaitingAdvance}
+          <button class="frame-btn moment go" type="button" on:click={advanceSeries}>{t('nextMatch')}</button>
+        {:else if campaignView}
+          {#if liveRunning}
+            <button class="frame-btn moment" type="button" disabled={campaignView.finished || !dynastySeriesPlanned || campaignView.phase === 'veto' || Boolean(campaignPending)} on:click={skipCurrentMap}>{air.frame.skip}</button>
+          {:else}
+            <button class="frame-btn moment go" type="button" disabled={campaignView.finished || !dynastySeriesPlanned || campaignView.phase === 'veto' || Boolean(campaignPending)} on:click={() => { liveRunning = true; }}>{t('startSeries')}</button>
+          {/if}
+        {/if}
+      {/snippet}
+
+      {#if isDynasty && $game.dynasty?.major}
+        <div class="on-page" hidden={majorTab !== 'team'}>
+          {@render dynastyBar()}
+          {#if tipFor('team-tab', tipState)}{@const tip = tipFor('team-tab', tipState)}<DynastyTip tip={tip!} language={$game.language} onDismiss={() => dismissTip(tip!.id)} onDisable={turnOffTips} />{/if}
+          <DynastyTeamPanel players={selectedPlayers} coach={dynastyCoach} plan={activeDynastyPlan} power={userTeam.power} studiesLeft={dynastyStudiesLeft} training={$game.dynasty.major.training} language={$game.language} lineup={selectedLineup} history={$game.dynasty.history} {playerById} overrides={$game.dynasty.playerOverrides} teamLabel={coachTeamLabel} />
         </div>
       {/if}
-    </section>
+      {#if planning && currentSeries && $game.dynasty?.major}
+        <div class="on-page series-plan-page" hidden={majorTab !== 'current'}>
+          {@render dynastyBar()}
+          {#if tipFor('series-plan', tipState)}{@const tip = tipFor('series-plan', tipState)}<DynastyTip tip={tip!} language={$game.language} onDismiss={() => dismissTip(tip!.id)} onDisable={turnOffTips} />{/if}
+          <DynastySeriesPlan language={$game.language} opponent={translateTeamName($game.language, currentSeries.teamB.name, dynastyTeamName)} studiesLeft={dynastyStudiesLeft} initial={dynastyPlanInitial ?? $game.dynasty.major.basePlan} onConfirm={confirmDynastyPlan} />
+        </div>
+      {:else if currentSeries}
+        <div class="on-air" hidden={majorTab !== 'current'}>
+          {#key currentSeries.id}
+            <SeriesViewer
+              cast={currentCast}
+              castDecision={asking ? decision : null}
+              castControls={mapControls}
+              castBoard={campaignPending?.kind === 'eco-call' ? { side: campaignView?.userSide ?? null, ours: campaignPending.money, theirs: null } : null}
+              castSide={campaignView?.userSide ?? null}
+              castIdle={{ title: currentCast ? `${currentCast.us.name} x ${currentCast.them.name}` : '', sub: campaignView && !liveRunning ? air.idle.ready(t('startSeries')) : air.idle.starting }}
+              castNotice={simPaused ? air.frame.paused : null}
+              userTeamName={dynastyTeamName}
+              offlineEffects={true}
+              series={currentSeries}
+              phaseLabel={`${getPhaseLabel(currentSeries.phase)} · MD${currentSeries.bestOf}`}
+              delay={SPEEDS[$game.simSpeed]}
+              auto={campaignChecked && !campaignView && $game.simMode === 'auto'}
+              controlled={Boolean(campaignView)}
+              controlledActiveMap={campaignView?.activeMap ?? 0}
+              controlledVisibleRounds={campaignView?.visibleRounds ?? 0}
+              controlledStarted={Boolean(campaignView && (campaignView.started || campaignView.phase === 'side-pick' || campaignView.phase === 'live'))}
+              controlledFinished={Boolean(campaignView?.finished)}
+              controlledDelay={SPEEDS[$game.simSpeed]}
+              simpleFeed={strategicPreferences.simpleFeed}
+              language={$game.language}
+              interactiveTeamId={enemyTeamId}
+              labels={{ start: t('startSeries'), skip: t('skipMap'), round: t('round'), live: t('live'), map: t('map'), final: t('final'), waiting: t('waiting'), pending: t('pending'), inProgress: t('inProgress'), mapInProgress: t('mapInProgress'), veto: t('veto'), ban: t('ban'), pick: t('pick'), decider: t('decider'), notPlayed: t('mapNotPlayed'), mapStart: t('mapStart') }}
+              onComplete={seriesCompleted}
+              onTeamHover={hoverEnemyTeam}
+              onTeamHoverEnd={leaveEnemyTeam}
+              onTeamClick={pinEnemyTeam}
+              onOrgClick={() => showOrgModal = true}
+            />
+          {/key}
+        </div>
+      {:else if !$game.majorRun?.tournament}
+        <div class="on-page">{@render runTimeline()}</div>
+      {/if}
+      {#if $game.majorRun?.tournament}
+        <div class="on-page" hidden={majorTab !== 'all' && Boolean(currentSeries)}>
+          {@render runTimeline()}
+          <MajorOverview userTeamName={userOrgLabel} tournament={$game.majorRun.tournament} cursor={{ liveSeriesId: currentSeries?.id ?? null }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
+        </div>
+      {/if}
+    </MatchFrame>
+    <!-- Save antigo, sem o Major inteiro guardado: não há aba, a campanha fica abaixo da partida. -->
+    {#if currentSeries && !$game.majorRun?.tournament}<div class="shell">{@render runTimeline()}</div>{/if}
   {:else if $game.phase === 'result'}
     {@const run = $game.majorRun}
     {#if run}
       {@const wonSeries = run.matches.filter((match) => match.winnerId === 'user').length}
       {@const summary = getRunSummary(run)}
+      {@const lastArt = mapImageSrc(run.matches.at(-1)?.maps.at(-1)?.mapId)}
       <section class="screen shell result-screen">
-        <header class:success={run.champion} class="result-hero"><span class="eyebrow">FINAL REPORT / {$game.seed}</span><h1>{run.champion ? t('champion') : t('eliminated')}</h1><p>{translatePlacement($game.language, run.placement)}</p></header>
+        <div class="result-first">
+          <header class:success={run.champion} class="result-hero">
+            {#if lastArt}<i class="result-art" style={`background-image:url(${lastArt})`} aria-hidden="true"></i>{/if}
+            <span class="eyebrow">{$game.mode ? t($game.mode) : ''} · seed {$game.seed}</span>
+            <h1>{run.champion ? t('champion') : t('eliminated')}</h1>
+            <p>{translatePlacement($game.language, run.placement)}</p>
+            <div class="result-next">
+              {#if isDynasty}
+                <button class="primary" type="button" disabled={selectedLineup.length !== 5} on:click={startNextDynastyMajor}>{nextDynastyLabel}</button>
+              {:else}
+                <button class="primary" type="button" on:click={() => resetRun(true)}>{t('tryAgain')}</button>
+                <button class="secondary" type="button" disabled={selectedLineup.length !== 5} on:click={playAgainWithSameLineup}>{t('sameLineupNewMajor')}</button>
+              {/if}
+              <button class="secondary" type="button" disabled={downloadingImage} on:click={downloadRunImage}>{t('downloadRunImage')}</button>
+            </div>
+          </header>
+          <section class="panel match-history">
+            <div class="section-heading"><div><h2>{t('allMatches')}</h2></div></div>
+            <div class="timeline-phases">
+              {#each groupMatchesByPhase(run.matches) as phaseGroup}
+                <div class="timeline-phase completed">
+                  <div class="timeline-phase-header">
+                    <span class="timeline-phase-label">{phaseGroup.label}</span>
+                  </div>
+                  <div class="timeline-phase-content">
+                    {#each phaseGroup.matches as match}
+                      {@const userTeam = match.teamA.isUser ? match.teamA : match.teamB}
+                      {@const enemyTeam = match.teamA.isUser ? match.teamB : match.teamA}
+                      <button class="timeline-match" type="button" class:user-win={match.winnerId === 'user'} class:user-loss={match.winnerId !== 'user'} on:click={() => expandedTimelineMatch = expandedTimelineMatch === match.id ? null : match.id}>
+                        <span class="timeline-team-left">{translateTeamName($game.language, userTeam.name, dynastyTeamName)}</span>
+                        <b class="timeline-score">{match.scoreA} : {match.scoreB}</b>
+                        <span class="timeline-team-right">{translateTeamName($game.language, enemyTeam.name, dynastyTeamName)}</span>
+                      </button>
+                      {#if expandedTimelineMatch === match.id}
+                        <div class="timeline-maps">
+                          {#each match.maps as map}
+                            <span class="timeline-map">{getMapName(map.mapId, map.map, t('map'))} · {map.scoreA} x {map.scoreB} {map.overtime ? '· OT' : ''}</span>
+                          {/each}
+                        </div>
+                      {/if}
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </section>
+        </div>
         <div class="campaign-grid">
           {#if run.stages}{#each stageEntries(run) as entry (entry.stage)}<article><small>{t(entry.stage).toUpperCase()}</small><strong>{entry.record.wins}-{entry.record.losses}</strong></article>{/each}{:else}<article><small>STAGE 3</small><strong>{run.stage3.wins}-{run.stage3.losses}</strong></article>{/if}{#if isDynasty}<article><small>{t('dynastyPrize')}</small><strong>{formatUsd(prizeForPlacement(run.placement) + awardsBonus(run.tournament?.awards, selectedLineup.map((selected) => selected.playerId)), $game.language)}</strong></article>{/if}<article><small>{t('placement')}</small><strong>{translatePlacement($game.language, run.placement)}</strong></article><article><small>{t('seriesWon')}</small><strong>{wonSeries}</strong></article><article><small>{t('seriesLost')}</small><strong>{run.matches.length - wonSeries}</strong></article><article><small>{t('mapsWon')}</small><strong>{summary.mapsWon}</strong></article><article><small>{t('mapsLost')}</small><strong>{summary.mapsLost}</strong></article><article><small>{t('roundsWon')}</small><strong>{summary.roundsWon}</strong></article><article><small>{t('roundsLost')}</small><strong>{summary.roundsLost}</strong></article>
         </div>
         <section class="result-awards">
-          <div class="section-heading"><div><span class="eyebrow">MAJOR AWARDS</span><h2>{t('majorMvp')}</h2></div></div>
+          <div class="section-heading"><div><h2>{t('majorMvp')}</h2></div></div>
           <MajorAwardsPanel userTeamName={dynastyTeamName} awards={run.tournament?.awards ?? null} language={$game.language} userTeamId="user" onTeam={openOverviewTeam} />
         </section>
-        <CollapsibleStats id="run-stats" eyebrow="POST-MAJOR ANALYTICS" title={t('stats')} language={$game.language} bind:open={resultStatsOpen}>
+        <CollapsibleStats id="run-stats" eyebrow="" title={t('stats')} language={$game.language} bind:open={resultStatsOpen}>
           {#if runAggregate}
             <div class="campaign-grid stats-overview">
               <article><small>{t('mapsPlayed')}</small><strong>{runAggregate.mapsPlayed}</strong></article><article><small>{t('mapsWon')}</small><strong>{runAggregate.mapsWon}</strong></article><article><small>{t('mapsLost')}</small><strong>{runAggregate.mapsLost}</strong></article><article><small>{t('roundsWon')}</small><strong>{runAggregate.roundsWon}</strong></article><article><small>{t('roundsLost')}</small><strong>{runAggregate.roundsLost}</strong></article><article><small>KILLS</small><strong>{runAggregate.kills}</strong></article><article><small>DEATHS</small><strong>{runAggregate.deaths}</strong></article><article><small>K/D</small><strong>{runAggregate.kdRatio.toFixed(2)}</strong></article><article><small>ADR</small><strong>{runAggregate.adr}</strong></article><article><small>IMPACT</small><strong>{runAggregate.impact.toFixed(2)}</strong></article><article><small>CLUTCHES</small><strong>{runAggregate.clutches}</strong></article><article><small>OPENINGS</small><strong>{runAggregate.openingKills}</strong></article><article><small>RATING</small><strong>{runAggregate.rating.toFixed(2)}</strong></article>
@@ -1792,45 +1799,15 @@
           {/if}
           <RunStatsGrid stats={$game.stats} language={$game.language} players={proAdjustedPlayers} />
         </CollapsibleStats>
-        <section class="panel match-history">
-          <div class="section-heading"><div><span class="eyebrow">MATCH LOG</span><h2>{t('allMatches')}</h2></div></div>
-          <div class="timeline-phases">
-            {#each groupMatchesByPhase(run.matches) as phaseGroup}
-              <div class="timeline-phase completed">
-                <div class="timeline-phase-header">
-                  <span class="timeline-phase-label">{phaseGroup.label}</span>
-                </div>
-                <div class="timeline-phase-content">
-                  {#each phaseGroup.matches as match}
-                    {@const userTeam = match.teamA.isUser ? match.teamA : match.teamB}
-                    {@const enemyTeam = match.teamA.isUser ? match.teamB : match.teamA}
-                    <button class="timeline-match" type="button" class:user-win={match.winnerId === 'user'} class:user-loss={match.winnerId !== 'user'} on:click={() => expandedTimelineMatch = expandedTimelineMatch === match.id ? null : match.id}>
-                      <span class="timeline-team-left">{translateTeamName($game.language, userTeam.name, dynastyTeamName)}</span>
-                      <b class="timeline-score">{match.scoreA} : {match.scoreB}</b>
-                      <span class="timeline-team-right">{translateTeamName($game.language, enemyTeam.name, dynastyTeamName)}</span>
-                    </button>
-                    {#if expandedTimelineMatch === match.id}
-                      <div class="timeline-maps">
-                        {#each match.maps as map}
-                          <span class="timeline-map">{getMapName(map.mapId, map.map, t('map'))} · {map.scoreA} x {map.scoreB} {map.overtime ? '· OT' : ''}</span>
-                        {/each}
-                      </div>
-                    {/if}
-                  {/each}
-                </div>
-              </div>
-            {/each}
-          </div>
-        </section>
         {#if run.tournament}
           <section class="result-overview">
-            <div class="section-heading"><div><span class="eyebrow">MAJOR</span><h2>{t('overviewMajor')}</h2></div></div>
-            <MajorOverview userTeamName={dynastyTeamName} tournament={run.tournament} cursor={{ liveSeriesId: null, complete: true }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
+            <div class="section-heading"><div><h2>{t('overviewMajor')}</h2></div></div>
+            <MajorOverview userTeamName={userOrgLabel} tournament={run.tournament} cursor={{ liveSeriesId: null, complete: true }} userTeamId="user" language={$game.language} onTeam={openOverviewTeam} />
           </section>
         {/if}
         {#if isDynasty && $game.dynasty && $game.dynasty.history.length}
           <section class="panel dynasty-history">
-            <div class="section-heading"><div><span class="eyebrow">DINASTIA</span><h2>{t('dynastyHistory')}</h2></div></div>
+            <div class="section-heading"><div><h2>{t('dynastyHistory')}</h2></div></div>
             <ul>
               {#each $game.dynasty.history as item (item.majorNumber)}
                 <li><b>{t('dynastyMajorNumber')} #{item.majorNumber}</b> · {t(item.entryStage)} → {translatePlacement($game.language, item.placement)} · {formatUsd(item.prize + item.awardsBonus, $game.language)}</li>
@@ -1839,12 +1816,12 @@
           </section>
         {/if}
         <ShareRunCard seed={$game.seed} {run} players={selectedPlayers} lineup={selectedLineup} stats={$game.stats} mode={$game.mode} language={$game.language} labels={{ champion: t('champion'), eliminated: t('eliminated'), placement: t('placement'), record: t('record'), maps: t('maps'), mvp: t('runMvp') }} lineage={isDynasty && $game.dynasty ? buildDynastyLineage($game.dynasty.history, playerById) : []} lineageLabel={t('lineageTitle')} eraLabel={isDynasty && $game.dynasty && $game.dynasty.titles >= 2 ? `${t('dynastyEra')} ${userOrgLabel}` : null} />
-        <div class="result-actions">{#if isDynasty}<button class="primary" type="button" disabled={selectedLineup.length !== 5} on:click={startNextDynastyMajor}>{$game.dynasty?.window?.majorNumber === $game.dynasty?.majorNumber || $game.dynasty?.circuit?.finished ? t('dynastyWindow') : ($game.language === 'en' ? 'Circuit' : $game.language === 'es' ? 'Circuito' : 'Circuito')}</button>{:else}<button class="primary" type="button" on:click={() => resetRun(true)}>{t('tryAgain')}</button>{/if}<button class="secondary" type="button" aria-expanded={resultStatsOpen} aria-controls="run-stats" on:click={() => { resultStatsOpen = !resultStatsOpen; if (resultStatsOpen) tick().then(() => document.getElementById('run-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{resultStatsOpen ? t('hideStats') : t('seeStats')}</button>{#if !isDynasty}<button class="secondary" type="button" on:click={copyLink}>{t('copyRunLink')}</button>{/if}<button class="secondary" type="button" disabled={downloadingImage} on:click={downloadRunImage}>{t('downloadRunImage')}</button>{#if isDynasty}<button class="ghost" type="button" on:click={endDynasty}>{t('dynastyEnd')}</button>{:else}<button class="secondary" type="button" disabled={selectedLineup.length !== 5} on:click={playAgainWithSameLineup}>{t('sameLineupNewMajor')}</button><button class="ghost" type="button" on:click={() => resetRun(false)}>{t('playSameSeed')}</button>{/if}</div>
+        <div class="result-actions">{#if isDynasty}<button class="primary" type="button" disabled={selectedLineup.length !== 5} on:click={startNextDynastyMajor}>{nextDynastyLabel}</button>{:else}<button class="primary" type="button" on:click={() => resetRun(true)}>{t('tryAgain')}</button>{/if}<button class="secondary" type="button" aria-expanded={resultStatsOpen} aria-controls="run-stats" on:click={() => { resultStatsOpen = !resultStatsOpen; if (resultStatsOpen) tick().then(() => document.getElementById('run-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{resultStatsOpen ? t('hideStats') : t('seeStats')}</button>{#if !isDynasty}<button class="secondary" type="button" on:click={copyLink}>{t('copyRunLink')}</button>{/if}<button class="secondary" type="button" disabled={downloadingImage} on:click={downloadRunImage}>{t('downloadRunImage')}</button>{#if isDynasty}<button class="ghost" type="button" on:click={endDynasty}>{t('dynastyEnd')}</button>{:else}<button class="secondary" type="button" disabled={selectedLineup.length !== 5} on:click={playAgainWithSameLineup}>{t('sameLineupNewMajor')}</button><button class="ghost" type="button" on:click={() => resetRun(false)}>{t('playSameSeed')}</button>{/if}</div>
       </section>
     {/if}
   {:else if $game.phase === 'stats'}
     <section class="screen shell stats-screen">
-      <header class="screen-header"><span class="eyebrow">POST-MAJOR ANALYTICS</span><h1>{t('stats')}</h1><p>{t('statsSeed')} {$game.seed}.</p></header>
+      <header class="screen-header"><h1>{t('stats')}</h1><p>{t('statsSeed')} {$game.seed}.</p></header>
       {#if runAggregate}
         <div class="campaign-grid stats-overview">
           <article><small>{t('mapsPlayed')}</small><strong>{runAggregate.mapsPlayed}</strong></article><article><small>{t('mapsWon')}</small><strong>{runAggregate.mapsWon}</strong></article><article><small>{t('mapsLost')}</small><strong>{runAggregate.mapsLost}</strong></article><article><small>{t('roundsWon')}</small><strong>{runAggregate.roundsWon}</strong></article><article><small>{t('roundsLost')}</small><strong>{runAggregate.roundsLost}</strong></article><article><small>KILLS</small><strong>{runAggregate.kills}</strong></article><article><small>DEATHS</small><strong>{runAggregate.deaths}</strong></article><article><small>K/D</small><strong>{runAggregate.kdRatio.toFixed(2)}</strong></article><article><small>ADR</small><strong>{runAggregate.adr}</strong></article><article><small>IMPACT</small><strong>{runAggregate.impact.toFixed(2)}</strong></article><article><small>CLUTCHES</small><strong>{runAggregate.clutches}</strong></article><article><small>OPENINGS</small><strong>{runAggregate.openingKills}</strong></article><article><small>RATING</small><strong>{runAggregate.rating.toFixed(2)}</strong></article>
@@ -1908,9 +1885,43 @@
 <ConfirmDialog />
 
 <style>
-  .offline-settings { display: flex; justify-content: flex-end; padding-top: 12px; }
+  /* A engrenagem mora na linha do título, sem empurrar a tela para baixo. */
+  .offline-settings { position: relative; z-index: 5; display: flex; justify-content: flex-end; height: 0; }
+  .offline-settings > :global(*) { margin-top: 18px; }
+  .screen { padding-top: 18px; }
+  .draft-header { align-items: center; min-height: 48px; margin-bottom: 14px; padding-right: 60px; }
+  .draft-header h1 { margin: 4px 0 0; font-size: clamp(2rem, 3.3vw, 3.6rem); }
+  .style-block .segmented strong { font: 900 1.5rem/1 var(--display); }
+  .style-block .segmented small { margin-top: 7px; font: 500 .9375rem/1.35 var(--body); }
+  @media (max-width: 679px) { .draft-header { align-items: start; gap: 10px; } .draft-header > div { padding-right: 60px; } .draft-header { padding-right: 0; } }
+  @media (min-width: 1180px) { .style-block .segmented button { min-height: 130px; padding: 22px; } .screen.shell:not(.narrow), .dynasty-shell, .offline-settings { width: min(1560px, calc(100% - 48px)); } }
   /* Tela de resultado (a mais rara do offline): título revelado por clip-path, brilho único no título de campeão e cards em cascata de 60 ms. */
   .result-screen .result-hero{position:relative;overflow:hidden}.result-screen .result-hero>*{position:relative;z-index:1}
+  .result-first { display: grid; gap: 12px; margin-bottom: 12px; }
+  .result-first .result-hero { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; min-height: 300px; margin: 0; padding: 22px; text-align: left; }
+  .result-first .result-hero h1 { margin: 8px 0 0; font-size: clamp(3rem, 7vw, 7.5rem); line-height: .86; }
+  .result-first .result-hero p { margin-top: 10px; font-size: clamp(1.4rem, 2vw, 2.1rem); }
+  .result-first .result-hero:not(.success) p { color: var(--text); }
+  .result-screen .result-hero .result-art { position: absolute; inset: 0; z-index: 0; background-position: center; background-size: cover; opacity: .42; -webkit-mask-image: linear-gradient(200deg, #000 8%, transparent 78%); mask-image: linear-gradient(200deg, #000 8%, transparent 78%); }
+  .result-next { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .result-first .match-history { margin: 0; padding: 18px 20px; }
+  .result-screen > .campaign-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 26px; }
+  .result-screen > .campaign-grid article { min-height: 0; padding: 12px 14px; }
+  .result-awards .section-heading { margin-bottom: 12px; }
+  .map-selection-screen { max-width: none; }
+  .map-selection-screen .screen-header { margin-bottom: 14px; }
+  .map-selection-status { margin: 12px 0; }
+  @media (min-width: 1000px) { .result-first { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .result-first .result-hero { padding: 34px; } }
+  @media (max-width: 679px) {
+    /* A engrenagem fica no canto: o título não passa por baixo dela. */
+    .screen > .screen-header.centered { text-align: left; }
+    .screen > .screen-header.centered h1 { padding-right: 60px; }
+    .result-next, .result-next button { width: 100%; }
+    .map-selection-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .map-years { display: none; }
+    .map-contributors { gap: 3px; }
+    .map-contributors span { width: 22px; height: 22px; }
+  }
   .result-screen .result-hero h1{animation:heroTitleIn 600ms var(--ease-out-strong) both}
   .result-screen .result-hero.success::after{content:'';position:absolute;inset:0;z-index:0;background:radial-gradient(circle at 50% 100%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 65%);opacity:0;animation:heroGlow 600ms var(--ease-out-soft) both;pointer-events:none}
   .result-screen>.campaign-grid article{animation:offline-lineup-in var(--dur-reveal) var(--ease-out-strong) backwards;animation-delay:var(--lineup-delay,0ms)}
@@ -1918,30 +1929,22 @@
   @keyframes heroTitleIn{from{clip-path:inset(0 100% 0 0);opacity:.4}to{clip-path:inset(0 -2% 0 0);opacity:1}}
   @keyframes heroGlow{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
   @media (prefers-reduced-motion:reduce){.result-screen .result-hero h1,.result-screen .result-hero.success::after,.result-screen>.campaign-grid article{animation:none}}
-  .live-actions{position:sticky;top:8px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0 0 12px;padding:6px 10px;border:1px solid var(--line);background:var(--surface)}
-  .live-actions small{color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-  @media (max-width:560px){.live-actions{flex-wrap:wrap}.live-actions small{order:3;flex-basis:100%}}
   .dynasty-history ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.dynasty-history li{font-size:.85rem}.dynasty-history b{color:var(--accent)}
   .circuit-live-view{display:grid;gap:14px;min-width:0}
+  /* O circuito roda dentro da tela dele, que rola: a Transmissão tem a altura da janela e não muda de tamanho. */
+  .circuit-air{height:clamp(560px,calc(100dvh - 96px),1010px);min-width:0}
+  @media(max-width:679px){.circuit-air{width:calc(100vw - 16px);margin-left:calc(50% - 50vw + 8px)}}
   .circuit-live-controls{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding:12px}
   .circuit-live-controls .secondary{min-height:42px}
   .circuit-live-controls .control-group{min-width:200px}
   .circuit-live-bracket{padding:14px;overflow-x:auto}
   .org-name-block{display:grid;gap:10px;padding:16px 20px;margin-bottom:18px}
   .org-name-field{display:grid;gap:6px}
-  .org-name-field span,.org-name-locked span{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
-  .org-name-field input{width:100%;max-width:420px;padding:12px 14px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:800 1.1rem 'Arial Narrow',Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;outline:none;transition:border-color .15s ease}
+  .org-name-field span,.org-name-locked span{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
+  .org-name-field input{width:100%;max-width:420px;padding:12px 14px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:800 1.1rem var(--display);letter-spacing:.04em;text-transform:uppercase;outline:none;transition:border-color .15s ease}
   .org-name-field input::placeholder{color:var(--muted);opacity:.7}
   .org-name-field input:focus-visible{border-color:var(--accent)}
   .org-name-locked{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0}
-  .org-name-locked strong{font:800 1.1rem 'Arial Narrow',Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
-  .sim-tools{display:flex;gap:8px;align-items:stretch}
-  .sim-pause-button{display:inline-flex;align-items:center;justify-content:center;height:100%;min-height:var(--gear-size,48px);aspect-ratio:1/1;padding:0;border:1px solid var(--line);border-radius:2px;color:var(--muted);background:var(--surface-2);cursor:pointer;transition:color .18s ease,border-color .18s ease}
-  .sim-pause-button:hover,.sim-pause-button:focus-visible,.sim-pause-button[aria-pressed="true"]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-  .sim-pause-button svg{width:18px;height:18px}
-  .sim-paused-indicator{color:var(--accent);font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .org-name-locked strong{font:800 1.1rem var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
   /* Card 05 · Carreira de Jogador: link (outra rota), cobre a fileira inteira. */
-  .mode-card.career{grid-column:1/-1;aspect-ratio:auto;min-height:220px;text-decoration:none}
-  .mode-card.career .mode-icon{border-color:#4fb286;color:#4fb286}
-  .mode-card.career b{color:#4fb286}
 </style>

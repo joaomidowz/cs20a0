@@ -25,6 +25,14 @@
   // Country comes from the page's catalog; career world cards never resolve, so the career sheet shows no flag.
   const catalog = getCatalogContext();
   $: country = $catalog.playerCountry(player);
+  $: team = player.teamId ? $catalog.teamById.get(player.teamId) : null;
+  $: teamLabel = team ? `${team.name}${player.year ? ` ${player.year}` : ''}` : (player.teamId ?? '');
+  // Os mesmos nomes de atributo da Carreira.
+  const ATTRIBUTES = {
+    'pt-BR': { firepower: 'Mira', clutch: 'Clutch', entry: 'Entrada', awp: 'AWP', support: 'Suporte', igl: 'IGL', experience: 'Experiência', consistency: 'Consistência', mental: 'Mental' },
+    en: { firepower: 'Firepower', clutch: 'Clutch', entry: 'Entry', awp: 'AWP', support: 'Support', igl: 'IGL', experience: 'Experience', consistency: 'Consistency', mental: 'Mental' },
+    es: { firepower: 'Puntería', clutch: 'Clutch', entry: 'Entrada', awp: 'AWP', support: 'Apoyo', igl: 'IGL', experience: 'Experiencia', consistency: 'Consistencia', mental: 'Mental' }
+  } as const;
   $: eligibleRoles = getEligibleSlotRoles(player);
   $: detailsValidation = validatePlayerPick(player, lineup, undefined, playerLookup, { unlimitedRoles });
   $: dualRoleOptions = allowDualRole && eligibleRoles.length >= 2 && eligibleRoles.length <= 4
@@ -68,7 +76,7 @@
     <div class="sheet-player">
       <PlayerAvatar {player} variant="huge" />
       <div>
-        <span class="eyebrow"><CountryFlag code={country} {language} /> {#if showFullIntel}{player.rarity ?? 'common'} · {/if}{player.teamId ?? ''}</span>
+        <span class="eyebrow"><CountryFlag code={country} {language} /> {#if showFullIntel}{player.rarity ?? 'common'}{' · '}{/if}{teamLabel}</span>
         <h2>{player.nickname ?? 'Unknown'}</h2>
         <p>{translateTitle(language, playerTitle(player))} · {player.role ?? 'rifler'}</p>
       </div>
@@ -76,8 +84,8 @@
     </div>
     {#if showFullIntel}
       <div class="attribute-grid">
-        {#each ['firepower', 'clutch', 'entry', 'awp', 'support', 'igl', 'experience', 'consistency', 'mental'] as attribute}
-          <div><span>{attribute}</span><b>{player[attribute as keyof Player] ?? 70}</b><i><em style={`width:${Number(player[attribute as keyof Player] ?? 70)}%`}></em></i></div>
+        {#each Object.entries(ATTRIBUTES[language] ?? ATTRIBUTES.en) as [attribute, label]}
+          <div><span>{label}</span><b>{player[attribute as keyof Player] ?? 70}</b><i><em style={`width:${Number(player[attribute as keyof Player] ?? 70)}%`}></em></i></div>
         {/each}
       </div>
       {#if player.traits?.length}<div class="trait-list">{#each player.traits.slice(0, 4) as trait}<span>{trait}</span>{/each}{#if player.traits.length > 4}<span>+{player.traits.length - 4}</span>{/if}</div>{/if}
@@ -93,7 +101,7 @@
         <div>
           {#each eligibleRoles as role}
             {@const roleValidation = validatePlayerPick(player, lineup, role, playerLookup, { unlimitedRoles })}
-            <button class="secondary role-option" type="button" disabled={!roleValidation.ok} on:click={() => onConfirm(player, role)}>
+            <button class="{eligibleRoles.length === 1 ? 'primary' : 'secondary'} role-option" type="button" disabled={!roleValidation.ok} on:click={() => onConfirm(player, role)}>
               <span>{translate(language, eligibleRoles.length === 1 ? 'addAs' : 'useAs')} {getRoleLabel(role)}</span>
               {#if !roleValidation.ok}<small>{getPickReasonText(language, roleValidation.reason)}</small>{/if}
             </button>

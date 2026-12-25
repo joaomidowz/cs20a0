@@ -51,7 +51,7 @@
   .pool-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
   .pool-head h2 { margin: 2px 0 4px; }
   .pool-head p { margin: 0; color: var(--muted); font-size: .8rem; max-width: 60ch; }
-  .pool-head small { flex: none; color: var(--muted); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pool-head small { flex: none; color: var(--muted); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 980px; margin: 0 auto; width: 100%; }
   .coach-slot { min-width: 0; animation: coachIn var(--dur-reveal) var(--ease-out-strong) both; animation-delay: var(--reveal-delay, 0ms); transition: opacity 420ms var(--ease-out-soft), filter 420ms var(--ease-out-soft), transform 420ms var(--ease-out-strong); }
   .coach-slot.taken { opacity: .42; filter: grayscale(.7); transform: scale(.97); }

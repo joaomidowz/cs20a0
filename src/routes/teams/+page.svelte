@@ -83,6 +83,8 @@
 <SeoHead metadata={SEO_BY_ROUTE['/teams']} />
 
 <PageLayout
+  wide
+  full
   language={$language}
   theme={$theme}
   onLanguage={(l) => $language = l}
@@ -135,28 +137,20 @@
 
 <style>
   .teams-page-header { margin-bottom: 24px; }
-  .teams-page-header h1 { margin: 10px 0 14px; font-size: clamp(2.6rem, 9vw, 5rem); }
+  .teams-page-header h1 { margin: 6px 0 8px; font-size: clamp(2.2rem, 3.6vw, 4rem); }
   .teams-page-header p { max-width: 760px; color: var(--muted); line-height: 1.65; }
   /* Filtros no cromo dos menus do Time: três selects e o contador; no celular empilham. */
   .teams-filters { position: sticky; top: 0; z-index: 20; display: grid; gap: 10px; margin-bottom: 26px; padding: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); }
   .teams-filters-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
-  .teams-filters-meta .ghost { min-height: 36px; padding: 0 12px; font-size: .66rem; }
+  .teams-filters-meta .ghost { min-height: 36px; padding: 0 12px; font-size: .75rem; }
   .teams-empty { padding: 28px 12px; border: 1px dashed var(--line); color: var(--muted); text-align: center; }
   .teams-year-list { display: grid; gap: 34px; }
   .teams-year-section { display: grid; gap: 14px; }
   .teams-year-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .teams-year-heading h2 { margin: 4px 0 0; font-size: clamp(2rem, 6vw, 3.5rem); }
-  .teams-grid { display: grid; gap: 12px; }
+  .teams-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
 
   @media (min-width: 680px) {
     .teams-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; }
-  }
-
-  @media (min-width: 820px) {
-    .teams-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
-  @media (min-width: 1180px) {
-    .teams-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 </style>

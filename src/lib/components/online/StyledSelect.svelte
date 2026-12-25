@@ -40,12 +40,12 @@
 
 <style>
   .styled-select { position: relative; width: 100%; min-width: 0; text-align: left; }
-  .select-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .select-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
   .trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; transition: border-color .18s ease; }
   .trigger:hover, .expanded .trigger { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; text-align: left; }
   .value.muted { color: var(--muted); font-weight: 600; }
-  .trigger small { color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+  .trigger small { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
   .arrow { flex: none; color: var(--muted); font-size: 1rem; transition: transform .18s ease; }
   .expanded .arrow { transform: rotate(180deg); color: var(--accent); }
   .menu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 16px 45px #0009; }
@@ -53,7 +53,7 @@
   .option:hover { border-color: var(--line); background: var(--surface-2); }
   .option.chosen { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--accent); }
   .option-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .option small { flex: none; margin-left: auto; color: var(--muted); font-size: .58rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+  .option small { flex: none; margin-left: auto; color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
   .option.chosen small { color: inherit; }
   .check { flex: none; color: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

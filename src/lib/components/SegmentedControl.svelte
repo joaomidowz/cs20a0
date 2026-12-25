@@ -6,7 +6,7 @@
   export let onChange: (value: string) => void = () => {};
 </script>
 
-<div class="segmented-control" role="group" aria-label={label}>
+<div class="segmented-control" class:many={options.length > 4} role="group" aria-label={label}>
   {#each options as option}
     <button
       class:active={value === option.value}

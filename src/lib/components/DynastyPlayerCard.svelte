@@ -76,7 +76,7 @@
 
 <style>
   .dynasty-card { --rarity: var(--line); display: grid; gap: 8px; min-width: 0; perspective: 900px; }
-  .card-inner { --rarity: var(--line); position: relative; min-height: 176px; border: 1px solid var(--rarity); border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 35%, transparent); transform-style: preserve-3d; transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
+  .card-inner { --rarity: var(--line); position: relative; min-height: 176px; border: 1px solid var(--rarity); border-radius: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 35%, transparent); transform-style: preserve-3d; transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
   .rarity-rare { --rarity: #4f8cff; }
   .rarity-elite { --rarity: #a66bff; }
   .rarity-superstar { --rarity: #ff7a45; }
@@ -84,41 +84,41 @@
   .rarity-goat { --rarity: #ff4d6d; }
   .selected .card-inner { outline: 2px solid var(--accent); outline-offset: 2px; }
   .flipped .card-inner { transform: rotateY(180deg); }
-  .face { position: absolute; inset: 0; display: grid; align-content: start; gap: 6px; padding: 12px; border-radius: 6px; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--rarity) 12%, var(--surface-2)), var(--surface)); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .face { position: absolute; inset: 0; display: grid; align-content: start; gap: 6px; padding: 12px; border-radius: 0; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--rarity) 12%, var(--surface-2)), var(--surface)); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .back { transform: rotateY(180deg); }
   header { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
-  .portrait { display: block; flex: 0 0 auto; width: 52px; height: 52px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 60%, var(--line)); border-radius: 6px; background: var(--surface-2); }
+  .portrait { display: block; flex: 0 0 auto; width: 52px; height: 52px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 60%, var(--line)); border-radius: 0; background: var(--surface-2); }
   .name { display: flex; align-items: center; gap: 6px; }
-  .ovr { font: 900 2.2rem/1 'Arial Narrow', Impact, sans-serif; color: var(--accent); }
-  .rarity { font-size: .56rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--rarity) 70%, var(--muted)); }
+  .ovr { font: 900 2.2rem/1 var(--display); color: var(--accent); }
+  .rarity { font-size: .6875rem; font-weight: 900; letter-spacing:.03em; text-transform: uppercase; color: color-mix(in srgb, var(--rarity) 70%, var(--muted)); }
   .name { font-size: 1.15rem; overflow-wrap: anywhere; }
   .team { color: var(--muted); font-size: .7rem; overflow-wrap: anywhere; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-  .role, .delta { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: .62rem; font-weight: 900; text-transform: uppercase; }
+  .role, .delta { padding: 2px 8px; border: 1px solid var(--line); border-radius: 0; font-size: .6875rem; font-weight: 900; text-transform: uppercase; }
   .role.warn { border-color: var(--accent-2); color: var(--accent-2); }
   .delta.up { color: var(--accent); border-color: var(--accent); }
   .delta.down { color: var(--danger); border-color: var(--danger); }
   ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .68rem; }
+  li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .6875rem; }
   li i { height: 5px; background: linear-gradient(90deg, var(--accent) var(--value), var(--line) var(--value)); }
-  li b small { color: var(--accent); font-size: .56rem; }
+  li b small { color: var(--accent); font-size: .6875rem; }
   footer { display: flex; flex-wrap: wrap; gap: 6px; }
-  .card-action { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 800 .62rem/1 Inter, Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+  .card-action { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 800 .6875rem/1 var(--body); text-transform: uppercase; cursor: pointer; }
   .card-action:hover { color: var(--text); }
   .card-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .compact { container-type: inline-size; gap: 0; overflow: hidden; border: 1px solid var(--rarity); border-radius: 6px; background: var(--surface); }
-  .compact .card-inner { display: grid; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
-  .compact .face { position: relative; inset: auto; grid-area: 1 / 1; gap: 4px; padding: 10px; border-radius: 0; }
+  .compact { container-type: inline-size; gap: 0; overflow: hidden; border: 1px solid var(--rarity); border-radius: 0; background: var(--surface); }
+  .compact .card-inner { display: grid; min-height: 0; border: 0; border-radius:0; box-shadow: none; }
+  .compact .face { position: relative; inset: auto; grid-area: 1 / 1; gap: 4px; padding: 10px; border-radius:0; }
   .compact .ovr { font-size: 1.8rem; }
   .compact .portrait { width: 40px; height: 40px; }
   .compact .name { font-size: 1rem; line-height: 1.15; }
   .compact .team { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .compact .tags { margin-top: 2px; }
   .compact ul { gap: 4px; }
-  .compact li { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 6px; font-size: .62rem; }
+  .compact li { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 6px; font-size: .6875rem; }
   .compact li b small { display: none; }
   .key-attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 2px 0 0; }
-  .key-attrs div { display: flex; justify-content: space-between; gap: 4px; min-width: 0; padding: 3px 6px; border-radius: 4px; background: color-mix(in srgb, var(--line) 45%, transparent); font-size: .6rem; }
+  .key-attrs div { display: flex; justify-content: space-between; gap: 4px; min-width: 0; padding: 3px 6px; border-radius: 0; background: color-mix(in srgb, var(--line) 45%, transparent); font-size: .6875rem; }
   .key-attrs dt { overflow: hidden; color: var(--muted); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
   .key-attrs dd { margin: 0; font-weight: 900; }
   @container (max-width: 190px) { .key-attrs { grid-template-columns: 1fr; } }

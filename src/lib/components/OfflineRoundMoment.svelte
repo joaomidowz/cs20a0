@@ -43,7 +43,7 @@
   .offline-moment-space { min-height: 76px; display: grid; align-items: center; }
   .offline-moment { --moment-color: var(--accent-2); position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 18px; overflow: hidden; color: var(--text); background: color-mix(in srgb,var(--moment-color) 10%,var(--surface)); border: 1px solid var(--moment-color); animation: moment-enter .45s cubic-bezier(.16,1,.3,1); }
   .offline-moment.mine { --moment-color: var(--accent); }
-  .emblem { font: 900 2.6rem/1 'Arial Narrow',Impact,sans-serif; color: var(--moment-color); }
+  .emblem { font: 900 2.6rem/1 var(--display); color: var(--moment-color); }
   strong { display: block; font-size: 1.25rem; color: var(--moment-color); }
   .performer { display: block; margin-top: 4px; font-size: .8rem; overflow-wrap: anywhere; }
   .offline-moment > div { min-width: 0; }
@@ -55,5 +55,5 @@
   @keyframes comeback-rise { from { transform: translateY(12px); } }
   @keyframes ace-mark { from { transform: scaleY(.1); opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .offline-moment,.clutch .emblem,.comeback .emblem,.ace-marks i { animation: none; } }
-  @media (max-width: 420px) { .offline-moment { padding: 10px; gap: 10px; } strong { font-size: 1.1rem; } .performer { font-size: .73rem; } }
+  @media (max-width: 420px) { .offline-moment { padding: 10px; gap: 10px; } strong { font-size: 1.1rem; } .performer { font-size: .75rem; } }
 </style>

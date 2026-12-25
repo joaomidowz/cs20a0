@@ -28,26 +28,40 @@ describe('mobile match presentation contract', () => {
     }
   });
 
-  it('does not render locked speed controls for queue matches', () => {
+  it('does not render locked speed controls to whoever does not control them', () => {
     const online = source('src/routes/online/+page.svelte');
     const offline = source('src/routes/+page.svelte');
     const sandbox = source('src/routes/sandbox/+page.svelte');
 
-    expect(online).toContain("snapshot.origin === 'queue'");
-    expect(online).toContain('queue-match-tools');
-    expect(online).toContain('compact-match-controls');
-    expect(offline).toContain('compact-match-controls');
+    // Fila e convidado: o modo e a velocidade aparecem escritos na faixa; os botões só existem para o host da sala.
+    expect(online).toContain("{@const hostControls = isHost && snapshot.origin !== 'queue'}");
+    expect(online).toContain("state={hostControls ? '' : snapshot.origin === 'queue'");
+    for (const setting of ['simulationMode', 'simulationSpeed']) {
+      expect(online).toMatch(new RegExp(`\\{#if hostControls\\}\\s*<SegmentedControl value=\\{snapshot\\?\\.config\\.${setting}`));
+      expect(online.match(new RegExp(`configureSimulation\\(\\{ ${setting}:`, 'g'))).toHaveLength(1);
+    }
+    expect(online).not.toContain('disabled={!isHost} options=');
+    expect(offline).toContain('<MatchFrame');
+    expect(online).toContain('<MatchFrame');
     expect(sandbox).toContain('compact-match-controls');
   });
 
   it('stacks mobile controls and keeps every revealed round visible', () => {
     const app = source('src/app.css');
-    const online = source('src/routes/online/+page.svelte');
+    const frame = source('src/lib/components/live/MatchFrame.svelte');
+    const cast = source('src/lib/components/live/LiveCast.svelte');
     const strip = source('src/lib/components/RoundStrip.svelte');
 
+    // Sandbox: os controles empilham. Normal e online: a faixa da partida se divide em linhas em volta do mapa.
     expect(app).toMatch(/\.compact-match-controls\{grid-template-columns:1fr/);
-    expect(online).toContain('.online-major-screen :global(.compact-match-controls)');
-    expect(online).toContain('flex-direction:column');
+    expect(frame).toContain('grid-template-rows: 40px 44px minmax(0, 1fr) 50px');
+    for (const area of ['.strip .tabs { grid-area: 2 / 1; }', '.strip .mode { grid-area: 2 / 2; }']) expect(frame).toContain(area);
+    expect(frame).toMatch(/\.strip \.hand \{[^}]*grid-area: 4 \/ 1/);
+    // Todo round revelado continua à vista no celular: todas as casas em duas fileiras, sem rolagem para o lado.
+    expect(cast).toContain('{#each cells as cell');
+    expect(cast).toMatch(/--half: \$\{[^}]*cells\.length \/ 2/);
+    expect(cast).toContain('grid-template-columns: repeat(var(--half), minmax(0, 1fr))');
+    expect(cast).not.toContain('overflow-x: auto');
     expect(strip).toContain('class:mobile={Boolean(onInspect)}');
     expect(strip).toContain('.round-strip.mobile{display:grid');
     expect(strip).toContain('grid-template-columns:repeat(12,minmax(0,1fr))');

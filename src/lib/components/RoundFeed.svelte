@@ -165,13 +165,13 @@
   .round-detail{display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
   .mobile-round-summary{display:none}
   .round-economy{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
-  .round-economy .buy{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-size:.62rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}.round-economy .buy.right{justify-content:flex-end}
-  .round-economy .buy i{padding:2px 5px;border:1px solid var(--line);color:var(--text);font-size:.5rem;font-style:normal}.round-economy .buy.mine i{border-color:var(--accent);color:var(--accent)}
-  .round-economy .buy em{padding:2px 5px;background:var(--accent-2);color:var(--bg);font-size:.5rem;font-style:normal;letter-spacing:.06em}
+  .round-economy .buy{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-size:.75rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}.round-economy .buy.right{justify-content:flex-end}
+  .round-economy .buy i{padding:2px 5px;border:1px solid var(--line);color:var(--text);font-size:.75rem;font-style:normal}.round-economy .buy.mine i{border-color:var(--accent);color:var(--accent)}
+  .round-economy .buy em{padding:2px 5px;background:var(--accent-2);color:var(--bg);font-size:.75rem;font-style:normal;letter-spacing:.03em}
   .round-economy .buy.full{color:var(--text)}.round-economy .buy.eco{color:var(--danger)}.round-economy .buy.force{color:var(--accent-2)}
   .round-center{display:flex;align-items:center;gap:6px;min-height:20px}
-  .round-number{color:var(--muted);font:900 .8rem 'Arial Narrow',Impact,sans-serif;letter-spacing:.1em}
-  .round-tag{padding:2px 6px;border:1px solid var(--accent-2);color:var(--accent-2);font-size:.5rem;font-weight:900;letter-spacing:.08em;white-space:nowrap;animation:tagIn var(--dur-ui) var(--ease-out-strong)}
+  .round-number{color:var(--muted);font:900 .8rem var(--display);letter-spacing:.1em}
+  .round-tag{padding:2px 6px;border:1px solid var(--accent-2);color:var(--accent-2);font-size:.75rem;font-weight:900;letter-spacing:.03em;white-space:nowrap;animation:tagIn var(--dur-ui) var(--ease-out-strong)}
   .round-tag.mine{border-color:var(--accent);color:var(--accent)}.round-tag.clutch,.round-tag.eco-win{background:var(--accent-2);color:var(--bg)}.round-tag.clutch.mine,.round-tag.eco-win.mine{background:var(--accent)}
   .round-tag.timeout{border-style:dashed}
   /* Fixed footprint: five rows are reserved so the HUD never jumps while kills trickle in and the timeout button stays put. */
@@ -183,15 +183,15 @@
   .kill-feed .victim{overflow:hidden;color:var(--muted);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
   .kill-feed .weapon{display:inline-flex;flex:none;width:46px;height:16px;color:var(--text)}.kill-feed .weapon :global(svg){width:100%;height:100%}
   .kill-feed .flag{display:inline-flex;flex:none;width:19px;height:19px;color:var(--text)}.kill-feed .flag :global(svg){width:100%;height:100%}
-  .kill-feed .assist{display:inline-flex;align-items:center;gap:3px;min-width:0;color:var(--muted);font-size:.68rem;white-space:nowrap}.kill-feed .assist .flag{width:17px;height:17px}.kill-feed .assist .flag.plus{width:8px;height:8px;color:inherit}
-  .kill-feed time{flex:none;margin-left:auto;color:var(--muted);font-size:.6rem;font-variant-numeric:tabular-nums}
+  .kill-feed .assist{display:inline-flex;align-items:center;gap:3px;min-width:0;color:var(--muted);font-size:.75rem;white-space:nowrap}.kill-feed .assist .flag{width:17px;height:17px}.kill-feed .assist .flag.plus{width:8px;height:8px;color:inherit}
+  .kill-feed time{flex:none;margin-left:auto;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}
   .kill-feed li.bomb-event{gap:8px;color:var(--text);font-weight:700;border-left-style:dashed}
   .kill-feed li.bomb-event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .kill-feed .c4{flex:none;padding:1px 5px;border:1px solid var(--accent-2);color:var(--accent-2);font:900 .55rem/1.2 'Arial Narrow',Impact,sans-serif;font-style:normal;letter-spacing:.06em}
-  .round-ending{min-height:1.2em;color:var(--muted);font-size:.6rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.round-ending.user{color:var(--accent)}.round-ending.enemy{color:var(--danger)}
+  .kill-feed .c4{flex:none;padding:1px 5px;border:1px solid var(--accent-2);color:var(--accent-2);font:900 .75rem/1.2 var(--display);font-style:normal;letter-spacing:.03em}
+  .round-ending{min-height:1.2em;color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.round-ending.user{color:var(--accent)}.round-ending.enemy{color:var(--danger)}
   .frag-leaders{display:flex;flex-wrap:wrap;gap:6px 16px;min-height:30px;margin:0;padding:8px 0 0;border-top:1px solid var(--line);list-style:none}
-  .frag-leaders li{display:flex;align-items:baseline;gap:4px;color:var(--muted);font-size:.66rem}.frag-leaders li span{font-weight:800;text-transform:uppercase}.frag-leaders li.user span{color:var(--accent)}.frag-leaders b{color:var(--text);font:900 .95rem 'Arial Narrow',Impact,sans-serif}.frag-leaders small{font-size:.58rem}
-  .compact .kill-feed li{font-size:.7rem}
+  .frag-leaders li{display:flex;align-items:baseline;gap:4px;color:var(--muted);font-size:.75rem}.frag-leaders li span{font-weight:800;text-transform:uppercase}.frag-leaders li.user span{color:var(--accent)}.frag-leaders b{color:var(--text);font:900 .95rem var(--display)}.frag-leaders small{font-size:.75rem}
+  .compact .kill-feed li{font-size:.75rem}
   @keyframes slideIn{from{transform:translateX(-8px);opacity:0}}
   @keyframes tagIn{from{transform:scale(.9);opacity:0}}
   @keyframes feedFade{from{opacity:0}}
@@ -199,9 +199,9 @@
   @media(max-width:679px){
     .round-detail{padding-top:6px}
     .mobile-round-summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px 9px;width:100%;min-height:52px;padding:7px 10px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 86%,transparent);color:var(--text);text-align:left;cursor:pointer}
-    .mobile-round-summary>span{grid-row:1 / span 2;color:var(--accent);font-size:.7rem;font-weight:900;letter-spacing:.1em}
+    .mobile-round-summary>span{grid-row:1 / span 2;color:var(--accent);font-size:.75rem;font-weight:900;letter-spacing:.03em}
     .mobile-round-summary strong{overflow:hidden;font-size:.82rem;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap}
-    .mobile-round-summary small{overflow:hidden;color:var(--muted);font-size:.69rem;text-overflow:ellipsis;white-space:nowrap}
+    .mobile-round-summary small{overflow:hidden;color:var(--muted);font-size:.75rem;text-overflow:ellipsis;white-space:nowrap}
     .mobile-round-summary>b{grid-column:3;grid-row:1 / span 2;color:var(--accent);font-size:1.35rem}
     .mobile-round-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .round-economy,.kill-feed,.round-ending,.frag-leaders{display:none}

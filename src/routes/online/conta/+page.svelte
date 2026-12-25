@@ -186,7 +186,7 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<PageLayout wide language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
+<PageLayout wide full language={$language} theme={$theme} onLanguage={(value) => $language = value} onTheme={() => $theme = $theme === 'dark' ? 'light' : 'dark'}>
   <section class="account">
     <header class="screen-header centered">
       <span class="eyebrow">ONLINE · {t('account').toUpperCase()}</span>
@@ -318,7 +318,7 @@
   .box { display: grid; gap: 14px; padding: 22px; align-content: start; }
   .narrow { max-width: 560px; width: 100%; margin: 0 auto; }
   .box label { display: grid; gap: 7px; }
-  .box label span { color: var(--muted); font-size: .6rem; font-weight: 800; text-transform: uppercase; }
+  .box label span { color: var(--muted); font-size: .75rem; font-weight: 800; text-transform: uppercase; }
   .box input { min-height: 46px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; }
   .note, .muted { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
   .note.dev a { color: var(--accent); overflow-wrap: anywhere; }
@@ -326,7 +326,7 @@
   .profile { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .link { display: inline-flex; align-items: center; min-height: 50px; padding: 0 20px; text-decoration: none; }
-  .count { color: var(--accent); font: 900 1.3rem/1 'Arial Narrow', Impact, sans-serif; white-space: nowrap; }
+  .count { color: var(--accent); font: 900 1.3rem/1 var(--display); white-space: nowrap; }
   .awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
   .awards li { display: flex; justify-content: space-between; gap: 8px; padding: 9px 11px; border-left: 3px solid var(--accent); background: var(--surface-2); font-size: .78rem; }
   .awards li.gold { border-left-color: #d9a441; } .awards li.gold b { color: #d9a441; }
@@ -334,18 +334,18 @@
   .champion span { color: var(--muted); } .champion b { color: #d9a441; }
   .prizes { margin: -4px 0 0; font-size: .78rem; }
   .standings { width: 100%; border-collapse: collapse; font-size: .82rem; }
-  .standings th { padding: 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .58rem; letter-spacing: .1em; text-align: left; text-transform: uppercase; }
+  .standings th { padding: 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .75rem; letter-spacing:.03em; text-align: left; text-transform: uppercase; }
   .standings td { padding: 9px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
   .standings tr.me td { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
-  .standings .prize { margin-left: 7px; color: #d9a441; font: 900 .72rem/1 'Arial Narrow', Impact, sans-serif; letter-spacing: .02em; }
+  .standings .prize { margin-left: 7px; color: #d9a441; font: 900 .75rem/1 var(--display); letter-spacing: .02em; }
   .online-error { padding: 12px; border: 1px solid var(--danger); color: #ff9b90; }
   .admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
   .admin-form .check { display: flex; align-items: center; gap: 8px; min-height: 46px; } .admin-form .check span { text-transform: none; font-size: .8rem; color: var(--text); }
   .admin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .admin-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); }
   .admin-list li.dead { border-left-color: var(--line); opacity: .7; }
-  .admin-list li.archived { opacity: .45; } .admin-main b small { margin-left: 6px; color: var(--muted); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; }
+  .admin-list li.archived { opacity: .45; } .admin-main b small { margin-left: 6px; color: var(--muted); font-size: .75rem; letter-spacing:.03em; text-transform: uppercase; }
   .admin-main { display: grid; gap: 2px; min-width: 0; } .admin-main b { font-size: 1rem; letter-spacing: .06em; } .admin-main span { color: var(--muted); font-size: .76rem; }
-  .admin-actions { display: flex; gap: 8px; } .admin-actions button { min-height: 38px; padding: 0 12px; font-size: .7rem; }
+  .admin-actions { display: flex; gap: 8px; } .admin-actions button { min-height: 38px; padding: 0 12px; font-size: .75rem; }
   @media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
 </style>

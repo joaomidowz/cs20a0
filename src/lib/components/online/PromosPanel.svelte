@@ -129,8 +129,8 @@
 <style>
   .promos { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); background: var(--surface); }
   .promos-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; justify-content: space-between; }
-  .promos-head h3 { margin: 4px 0 0; font: 900 1.25rem/1 'Arial Narrow', Impact, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
-  .promos-clock { color: var(--muted); font-size: .7rem; font-style: normal; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .promos-head h3 { margin: 4px 0 0; font: 900 1.25rem/1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+  .promos-clock { color: var(--muted); font-size: .75rem; font-style: normal; font-weight: 800; letter-spacing:.03em; text-transform: uppercase; }
   .promos-clock b { color: var(--accent); font-variant-numeric: tabular-nums; }
   .note { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
   .promos-error { margin: 0; padding: 10px 12px; border: 1px solid var(--danger); color: #ff9b90; font-size: .78rem; }
@@ -139,16 +139,16 @@
   .promo { --rarity: var(--line); display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px; border: 1px solid var(--line); border-top: 3px solid var(--rarity); background: var(--surface-2); }
   .rarity-elite { --rarity: #a66bff; } .rarity-superstar { --rarity: #ff7a45; } .rarity-legend { --rarity: #f2c14e; } .rarity-goat { --rarity: #ff5ad8; } .rarity-rare { --rarity: #5ad1ff; }
   .promo-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .promo-kind { color: color-mix(in srgb, var(--rarity) 70%, var(--text)); font-size: .62rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
-  .promo-off { padding: 3px 7px; background: var(--accent-2); color: #0a0d08; font-size: .72rem; font-weight: 900; }
-  .promo-card { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: zoom-in; text-align: inherit; }
+  .promo-kind { color: color-mix(in srgb, var(--rarity) 70%, var(--text)); font-size: .75rem; font-weight: 900; letter-spacing:.03em; text-transform: uppercase; }
+  .promo-off { padding: 3px 7px; background: var(--accent-2); color: #0a0d08; font-size: .75rem; font-weight: 900; }
+  .promo-card { display: block; width: 100%; padding: 0; border: 0; border-radius:0; background: none; color: inherit; cursor: zoom-in; text-align: inherit; }
   .promo-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .promo-price { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: center; font-variant-numeric: tabular-nums; }
   .promo-price s { color: var(--muted); font-size: .78rem; }
-  .promo-price strong { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font: 900 1.25rem/1 'Arial Narrow', Impact, sans-serif; }
-  .promo-price i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
-  .promo button.primary, .promo button.secondary { width: 100%; min-height: 44px; border-radius: 0; font-size: .72rem; }
-  .promo-left { color: var(--muted); font-size: .66rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .promo-price strong { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font: 900 1.25rem/1 var(--display); }
+  .promo-price i { width: 12px; height: 12px; border-radius:0; background: radial-gradient(circle at 35% 35%, #ffe9a8, #d9a441 60%, #8a5d10); }
+  .promo button.primary, .promo button.secondary { width: 100%; min-height: 44px; border-radius:0; font-size: .75rem; }
+  .promo-left { color: var(--muted); font-size: .75rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
   .promo.done .promo-card, .promo.done .promo-price { opacity: .55; }
   .coach-big { max-width: 300px; margin: 0 auto; }
   @media (max-width: 1000px) { .promos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

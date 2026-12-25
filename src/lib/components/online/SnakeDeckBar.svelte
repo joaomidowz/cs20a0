@@ -58,18 +58,18 @@
 <style>
   .deck-bar { display: grid; gap: 8px; padding: 10px 14px 12px; border: 1px solid var(--line); background: var(--surface); }
   .deck-head { display: flex; justify-content: space-between; align-items: baseline; }
-  .deck-head small { color: var(--muted); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .deck-head small { color: var(--muted); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
   .deck-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
   .deck-slot { --rarity: var(--line); position: relative; min-width: 0; border: 1px solid var(--rarity); background: linear-gradient(165deg, color-mix(in srgb, var(--rarity) 14%, var(--surface-2)), var(--surface)); }
   .rarity-rare { --rarity: #4f8cff; } .rarity-elite { --rarity: #a66bff; } .rarity-superstar { --rarity: #ff7a45; } .rarity-legend { --rarity: #f2c14e; } .rarity-goat { --rarity: #ff4d6d; }
   .deck-slot button { display: grid; width: 100%; gap: 3px; justify-items: center; padding: 6px 4px 7px; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; min-height: 0; }
   .photo { display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 55%, var(--line)); background: var(--surface-2); color: var(--muted); font-weight: 900; }
   .photo :global(img), .photo :global(svg) { width: 100%; height: 100%; object-fit: cover; }
-  .ovr { position: absolute; top: 4px; left: 4px; padding: 1px 4px; background: var(--rarity); color: #0b0d12; font: 900 .8rem/1.1 'Arial Narrow', Impact, sans-serif; }
+  .ovr { position: absolute; top: 4px; left: 4px; padding: 1px 4px; background: var(--rarity); color: #0b0d12; font: 900 .8rem/1.1 var(--display); }
   .rarity-common .ovr, .deck-slot:not([class*="rarity-"]) .ovr { background: #b9c0cc; }
-  .nick { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; font-weight: 800; }
-  .role { color: var(--muted); font-size: .56rem; font-weight: 800; letter-spacing: .08em; }
-  .deck-slot.star::after { content: '★'; position: absolute; top: 2px; right: 4px; color: #d9a441; font-size: .7rem; }
+  .nick { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 800; }
+  .role { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing:.03em; }
+  .deck-slot.star::after { content: '★'; position: absolute; top: 2px; right: 4px; color: #d9a441; font-size: .75rem; }
   .deck-slot.empty { display: grid; gap: 3px; justify-items: center; padding: 6px 4px 7px; border-style: dashed; }
   .deck-slot.empty .nick { color: var(--muted); }
   .deck-slot.suggested { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); }
@@ -82,7 +82,7 @@
     .deck-row { gap: 6px; }
     .photo { width: 36px; height: 36px; }
     .deck-slot button, .deck-slot.empty { padding: 4px 2px 5px; gap: 2px; }
-    .nick { font-size: .6rem; }
+    .nick { font-size: .75rem; }
     .role { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .deck-slot.filled { animation: none; } }

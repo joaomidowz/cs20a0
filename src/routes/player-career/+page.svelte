@@ -77,7 +77,7 @@
   import { castPlayer, coachCastLine, coachOverLine, comebackOf, mapFacts, mySideOf } from '$lib/game/playerCareer/broadcast';
   import { eventGains, settleEvent } from '$lib/game/playerCareer/eventClose';
   import { aggregatePlayerLines } from '$lib/game/majorAwards';
-  import LiveCast from '$lib/components/career/LiveCast.svelte';
+  import LiveCast from '$lib/components/live/LiveCast.svelte';
   import EventOver from '$lib/components/career/EventOver.svelte';
   import { GOAL_MISS_MORALE, canPickGoal, pickGoal } from '$lib/game/playerCareer/personalGoals';
   import { SEVERITY_LABEL, pendingHappeningView, TRIGGER_LABEL, happeningSuccessChance, resolveHappening, rollHappening, type HappeningChip } from '$lib/game/playerCareer/happenings';
@@ -1919,9 +1919,6 @@
 
 <svelte:head>
   <title>Carreira de Jogador · 13a0</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" />
 </svelte:head>
 
 <svelte:window on:keydown={onKey} bind:innerWidth={viewWidth} bind:innerHeight={viewHeight} />
@@ -3821,7 +3818,7 @@
   .opp-bench li.me { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
   .opp-bench li b { font-weight: 800; }
   .opp-bench li span { overflow: hidden; color: var(--muted); font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
-  .opp-bench .opp-bench-ovr { color: var(--text); font: 900 1rem 'Arial Narrow', Impact, sans-serif; }
+  .opp-bench .opp-bench-ovr { color: var(--text); font: 900 1rem var(--display); }
   .opp-bench li small { grid-column: 1 / -1; color: var(--muted); font-size: .72rem; }
   .opp-bench-empty { margin: 0; color: var(--muted); font-size: .78rem; }
   .scout-hit.status-coach { border-left-color: var(--gold); }

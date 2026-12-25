@@ -56,28 +56,28 @@
   .face:disabled { cursor: default; }
   .face:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .top { display: flex; justify-content: space-between; align-items: start; }
-  .kind { padding: 3px 7px; border: 1px solid var(--accent); color: var(--accent); font-size: .56rem; font-weight: 900; letter-spacing: .14em; }
+  .kind { padding: 3px 7px; border: 1px solid var(--accent); color: var(--accent); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; }
   .card { --ovr-chip: var(--rarity); --ovr-ink: #0b0d12; } .rarity-common { --ovr-chip: #b9c0cc; }
-  .ovr { display: grid; justify-items: end; color: var(--accent); font: 900 2rem/1 'Arial Narrow', Impact, sans-serif; } .ovr small { color: var(--muted); font: 700 .5rem Inter, Arial, sans-serif; }
-  .rarity { color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .56rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-  .name { overflow: hidden; font: 800 1.3rem/1.1 'Arial Narrow', Impact, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-  .team { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); color: var(--muted); font-size: .66rem; }
+  .ovr { display: grid; justify-items: end; color: var(--accent); font: 900 2rem/1 var(--display); } .ovr small { color: var(--muted); font: 700 .6875rem var(--body); }
+  .rarity { color: color-mix(in srgb, var(--rarity) 75%, var(--text)); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; text-transform: uppercase; }
+  .name { overflow: hidden; font: 800 1.3rem/1.1 var(--display); text-overflow: ellipsis; white-space: nowrap; }
+  .team { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); color: var(--muted); font-size: .6875rem; }
   .team em { overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
   .attrs { display: grid; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; }
-  .attrs li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; gap: 6px; align-items: center; font-size: .6rem; }
+  .attrs li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; gap: 6px; align-items: center; font-size: .6875rem; }
   .attrs span { color: var(--muted); font-weight: 800; } .attrs b { text-align: right; }
   .attrs i { height: 4px; background: linear-gradient(90deg, var(--accent) var(--v), var(--line) var(--v)); }
   .showcase .face { gap: 8px; padding: 16px; }
   .showcase .top { align-items: end; }
   .photo { display: block; width: 58%; aspect-ratio: 1; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rarity) 60%, var(--line)); background: var(--surface-2); }
-  .showcase .ovr { font-size: 3.4rem; } .showcase .ovr small { font-size: .62rem; }
-  .showcase .rarity { font-size: .66rem; } .showcase .name { font-size: 1.9rem; }
+  .showcase .ovr { font-size: 3.4rem; } .showcase .ovr small { font-size: .6875rem; }
+  .showcase .rarity { font-size: .6875rem; } .showcase .name { font-size: 1.9rem; }
   .role { color: var(--muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; }
   .showcase .team { padding: 7px 8px; font-size: .8rem; }
   .showcase .attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin-top: 4px; }
-  .showcase .attrs li { grid-template-columns: 1fr auto; gap: 2px 6px; font-size: .56rem; letter-spacing: .1em; }
+  .showcase .attrs li { grid-template-columns: 1fr auto; gap: 2px 6px; font-size: .6875rem; letter-spacing:.03em; }
   .showcase .attrs i { grid-column: 1 / -1; grid-row: 2; height: 3px; background: linear-gradient(90deg, var(--rarity) var(--v), var(--surface) var(--v)); }
-  .showcase .attrs b { font: 900 1.05rem/1 'Arial Narrow', Impact, sans-serif; }
+  .showcase .attrs b { font: 900 1.05rem/1 var(--display); }
   .compact:not(.showcase) .attrs { display: none; }
   /* Compact mirrors CollectionCard's compact: same 52px photo, OVR, name and padding — coach and player cards line up. */
   .compact:not(.showcase) .photo { flex: 0 0 auto; width: 52px; height: 52px; }
@@ -85,9 +85,9 @@
   .compact:not(.showcase) .name { font-size: 1.1rem; }
   .compact:not(.showcase) .face { padding: 10px; }
   footer { display: flex; gap: 4px; padding: 0 12px 12px; } footer :global(button) { flex: 1; }
-  .tag { position: absolute; top: -9px; left: 10px; z-index: 2; padding: 3px 8px; background: var(--accent); color: #0a0d08; font-size: .56rem; font-weight: 900; letter-spacing: .14em; }
-  .quantity { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-width: 25px; padding: 3px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .68rem/1 'Arial Narrow', Impact, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
-  .selection-mark { position: absolute; left: 4px; bottom: 4px; z-index: 4; padding: 3px 5px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .52rem; font-weight: 900; letter-spacing: .05em; }
+  .tag { position: absolute; top: -9px; left: 10px; z-index: 2; padding: 3px 8px; background: var(--accent); color: #0a0d08; font-size: .6875rem; font-weight: 900; letter-spacing:.03em; }
+  .quantity { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-width: 25px; padding: 3px 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: 900 .6875rem/1 var(--display); text-align: center; font-variant-numeric: tabular-nums; }
+  .selection-mark { position: absolute; left: 4px; bottom: 4px; z-index: 4; padding: 3px 5px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .6875rem; font-weight: 900; letter-spacing:.03em; }
   .selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .selection-disabled { opacity: .52; }
   .active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -102,10 +102,10 @@
     .dense:not(.showcase) .photo { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--rarity) 45%, var(--line)); }
     .dense .ovr { position: absolute; top: 3px; left: 3px; justify-items: start; padding: 1px 4px 0; border: 1px solid color-mix(in srgb, var(--ovr-chip) 70%, #000); background: var(--ovr-chip); color: var(--ovr-ink); font-size: clamp(.95rem, 4.2vw, 1.15rem); }
     .dense .ovr small { display: none; }
-    .dense .kind { position: absolute; left: 3px; bottom: 3px; padding: 1px 4px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: .46rem; letter-spacing: .08em; }
+    .dense .kind { position: absolute; left: 3px; bottom: 3px; padding: 1px 4px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: .6875rem; letter-spacing:.03em; }
     .dense .rarity, .dense .team, .dense .attrs, .dense footer { display: none; }
-    .dense .name { padding: 4px 4px 5px; font-size: clamp(.68rem, 3.1vw, .82rem); line-height: 1.15; text-align: center; }
-    .dense .quantity { top: 3px; right: 3px; bottom: auto; min-width: 0; padding: 2px 4px; font-size: .58rem; }
-    .dense .tag { top: -7px; left: 4px; padding: 2px 5px; font-size: .48rem; letter-spacing: .08em; }
+    .dense .name { padding: 4px 4px 5px; font-size: clamp(.6875rem, 3.1vw, .82rem); line-height: 1.15; text-align: center; }
+    .dense .quantity { top: 3px; right: 3px; bottom: auto; min-width: 0; padding: 2px 4px; font-size: .6875rem; }
+    .dense .tag { top: -7px; left: 4px; padding: 2px 5px; font-size: .6875rem; letter-spacing:.03em; }
   }
 </style>
