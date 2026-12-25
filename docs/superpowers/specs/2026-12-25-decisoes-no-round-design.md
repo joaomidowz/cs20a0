@@ -27,6 +27,24 @@ online continua 13.
 - Toda origem pode passar de 90 treinando e escolhendo bem: prodígio perto de 65%, talento bruto 45%, estreia tardia 25%,
   sólido 10%. O que derruba: pouco treino, mídia demais no ano e time de tier baixo (`growth.ts`, TEAM_CEILING: 78 na lan
   house, 82 no Tier C, 88 no Tier B, 94 no Tier A, sem limite no Tier S). O limite do time nunca tira overall de ninguém.
+- Perto da vida real, sem ser igual: o arcade fica, e time bom com boas escolhas precisa poder ganhar.
+- Cada time troca em média 2 dos 5 titulares por ano, e no seu time chega sempre alguém real novo (1 a 3 por ano). A sua
+  vaga e a de quem você trouxe não entram na conta. O clube contrata pelo nível de hoje dele, não pelo do catálogo.
+- O Tier S e o Tier A só chamam quem está perto dos titulares deles: até 6 abaixo da média (7 no Tier A, mais 3 de desconto
+  até os 20 anos). O outro caminho segue aberto: subir com o seu time pelos títulos e pelo ranking.
+- Acontecimento ou dilema que promete proposta de time só aparece quando existe um clube que chamaria você (`offerWaiting`).
+
+## Trocas e campeões, vida real e jogo
+
+| | Vida real | Jogo antes | Jogo agora |
+|---|---|---|---|
+| Titulares trocados por ano, top 16 | 1,5 (elencos de 2016 a 2026 do catálogo) | 0,5 | 1,9 |
+| Campeões diferentes por ano nos eventos grandes | 8 em 21 eventos de 2026 | 6,9 | 6,8 |
+| Fatia do time que mais ganha | 33% em 2026 | 36% | 39% |
+| Major vencido por time fora do top 16 | nenhum confirmado | 0% | 0% |
+
+Jogo: 15 a 18 mundos de 6 temporadas. A regra das trocas é `transferWindow` em `world.ts` e liga por temporada no save
+(`windowFrom`; save de antes, a partir da seguinte). A régua do clube é `overallNeeded` em `offers.ts`.
 
 ## Onde está cada coisa
 

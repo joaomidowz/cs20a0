@@ -8,7 +8,7 @@ import rawEventsV3 from '$lib/data/cs/career-events-v3.game.json';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
 import { lifeOf, withFlags } from './life';
 import { createSeededRng } from '../simulation';
-import { addExtraEvent, happeningOffers, orgOf, playedCount, skipEvent, trophyCase, type PlayerCareerState, type PlayerRole, type TournamentResult } from './engine';
+import { addExtraEvent, happeningOffers, offerWaiting, orgOf, playedCount, skipEvent, trophyCase, type PlayerCareerState, type PlayerRole, type TournamentResult } from './engine';
 import { answerRoleOffer, roleOfferFor, ROLE_OFFER_CHOICES } from './roleOffers';
 import { addReserve, bestOtherRole, matesOf, myPlayerOf, planOf, promoteReserve, synergyBump, takeRole, type ReserveKind } from './squad';
 import { retier } from './tiers';
@@ -263,6 +263,10 @@ function allowedBySchedule(event: Happening, state: PlayerCareerState, now: numb
   return true;
 }
 
+/** Acontecimento com proposta de time ("equipe maior", "outra região") só vale com um clube que chamaria você de verdade. */
+const keepsPromise = (state: PlayerCareerState, eventId: string): boolean =>
+  Object.values(CALENDAR_CHOICES[eventId] ?? {}).every((move) => (move !== 'up' && move !== 'region') || offerWaiting(state, move));
+
 /** O arco volta com mais chance se uma escolha sua deixou marca nele (até +70%). */
 function arcBoost(event: Happening, flags: string[]): number {
   if (!event.arc) return 1;
@@ -305,7 +309,7 @@ export function rollHappening(state: PlayerCareerState, trigger: HappeningTrigge
   const fresh = HAPPENINGS_V3.filter((event) => inBand(event) && conditionsHold(event.conditions ?? [], ctx)
     && (trigger !== 'pre' || (event.conditions ?? []).some((clause) => ['em_serie', 'antes_da_partida'].includes(clause))));
   const flags = lifeOf(state).flags;
-  const pool = [...legacy, ...fresh].filter((event) => allowedBySchedule(event, state, now)).map((event) => ({ event, weight: event.weight * arcBoost(event, flags) }));
+  const pool = [...legacy, ...fresh].filter((event) => allowedBySchedule(event, state, now) && keepsPromise(state, event.id)).map((event) => ({ event, weight: event.weight * arcBoost(event, flags) }));
   const total = pool.reduce((sum, item) => sum + item.weight, 0);
   if (!total) return state;
   let ticket = rng() * total;

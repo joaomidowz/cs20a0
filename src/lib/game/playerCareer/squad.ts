@@ -8,7 +8,7 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { randomNick } from './extraTeams';
 import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
@@ -89,6 +89,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     contractsFrom: state.contractsFrom ?? state.seasonNumber + 1,
     // Save de antes das regras v2 do mundo: elas valem a partir da próxima temporada.
     worldRulesFrom: state.worldRulesFrom ?? state.seasonNumber + 1,
+    // Save de antes da janela de transferências: os times começam a trocar mais gente a partir da próxima temporada.
+    windowFrom: state.windowFrom ?? state.seasonNumber + 1,
     // Save de antes do rodízio de mapas: os 7 do competitivo valem a partir da próxima temporada.
     mapsFrom: state.mapsFrom ?? state.seasonNumber + 1
   }));
@@ -206,6 +208,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerBenchStart(state.seed, state.benchFrom);
   registerContractStart(state.seed, state.contractsFrom);
   registerWorldRules(state.seed, state.worldRulesFrom);
+  registerTransferWindow(state.seed, state.windowFrom, state.squadHolds);
   // Quem você trouxe sem time (no banco ou já no time) sai do mercado do mundo.
   const reserve = state.squadPlan?.reserve;
   registerCareerTaken(state.seed, [
@@ -299,6 +302,39 @@ function withoutSeat(players: Player[], state: PlayerCareerState, members: Caree
   const bySeat = players.find((player) => nicks.includes((player.nickname ?? '').toLowerCase()));
   const leaving = bySeat ?? world.find((player) => player.role === state.role) ?? world.at(-1) ?? players.at(-1);
   return players.filter((player) => player !== leaving).slice(0, 4);
+}
+
+export interface SquadArrival {
+  nick: string;
+  /** De onde ele veio: o time da temporada passada, 'banco' (o do seu próprio time) ou null (estava sem time). */
+  from: string | null;
+}
+export interface SquadExit {
+  nick: string;
+  /** Para onde foi: o time de agora, 'banco' (o do seu time), 'parou' (aposentou) ou null (sem time). */
+  to: string | null;
+}
+
+/** Quem chegou e quem saiu do seu time na última virada, sem contar você nem quem você trouxe. null: você não estava neste
+ *  time no fim da temporada passada (todo mundo é novo para você). */
+export function squadChanges(state: PlayerCareerState): { arrived: SquadArrival[]; left: SquadExit[] } | null {
+  const { seed, orgId, seasonNumber: season } = state;
+  if (season < 2 || state.history.at(-1)?.orgId !== orgId || state.movedSeason === season) return null;
+  const own = new Set(membersAt(state).map((member) => member.nick.toLowerCase()));
+  const seated = new Set(seatsWithSeason(state).filter((seat) => seat.orgId === orgId).flatMap((seat) => seatedNicks(state, seat)));
+  const before = worldRosterIn(seed, season - 1, orgId).map(memberNick);
+  const was = new Set(before.map((nick) => nick.toLowerCase()));
+  const now = new Set(worldRosterIn(seed, season, orgId).map((member) => memberNick(member).toLowerCase()));
+  const nameOf = (id: string | null, at: number) => (id ? orgIn(seed, at, id)?.name ?? null : null);
+  const benched = (at: number, nick: string) => benchIn(seed, at, orgId).some((entry) => memberNick(entry.member).toLowerCase() === nick.toLowerCase());
+  const arrived = matesOf(state).map((mate) => mate.player.nickname ?? '').filter((nick) => nick && !own.has(nick.toLowerCase()) && !was.has(nick.toLowerCase()))
+    .map((nick) => ({ nick, from: nameOf(worldOrgOfNick(seed, season - 1, nick), season - 1) ?? (benched(season - 1, nick) ? 'banco' : null) }));
+  const stopped = new Set(worldHistory(seed, season).retirements.map((entry) => entry.nick.toLowerCase()));
+  // Quem você ou um parceiro seu já cobria não estava jogando com você: a saída dele não é notícia.
+  const covered = new Set((state.careerMembers ?? []).filter((member) => member.orgId === orgId && member.since < season).map((member) => before[member.slot]?.toLowerCase()));
+  const left = before.filter((nick) => !now.has(nick.toLowerCase()) && !seated.has(nick.toLowerCase()) && !covered.has(nick.toLowerCase()))
+    .map((nick) => ({ nick, to: stopped.has(nick.toLowerCase()) ? 'parou' : nameOf(worldOrgOfNick(seed, season, nick), season) ?? (benched(season, nick) ? 'banco' : null) }));
+  return { arrived, left };
 }
 
 /** O idioma da call do seu time e o quanto você fala (lan house: a galera fala o seu idioma). */

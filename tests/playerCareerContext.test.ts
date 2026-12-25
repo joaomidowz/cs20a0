@@ -2,7 +2,7 @@
 // O que a tela afirma tem que ser verdade: a situação do round bate com o placar, a sequência e o dinheiro, e o
 // acontecimento bate com o resultado real do campeonato (quem foi campeão não "perde a final após abrir 12 a 4").
 import { describe, expect, it } from 'vitest';
-import { createPlayerCareer, seatToTake, startSeason, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
+import { createPlayerCareer, offerWaiting, seatToTake, startSeason, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { situationFits, situationsFor, type RoundContext } from '../src/lib/game/playerCareer/decisions';
 import { HAPPENING_BY_ID, resolveHappening, rollHappening } from '../src/lib/game/playerCareer/happenings';
@@ -93,10 +93,24 @@ describe('escolhas que mexem no calendário e no time', () => {
   it('"Aceitar verbalmente" a proposta de time maior abre a tela de mercado com oferta de cima', () => {
     const base = createPlayerCareer({ nick: 't', country: 'Brazil', role: 'rifler', seed: 'cal-3' });
     const org = sceneOrgs.find((candidate) => candidate.level === 2 && candidate.region === 'sa')!;
-    const state = startSeason({ ...base, orgId: org.id, pendingDraw: null, drawDone: true, seatsTaken: [] });
+    // Nível de Tier S: abaixo da régua do clube (offers.ts, overallNeeded) nenhum time grande chama.
+    const state = startSeason({ ...base, orgId: org.id, pendingDraw: null, drawDone: true, seatsTaken: [], overall: 84, truePotential: 90 });
     const { state: after } = choose(state, 'EV067', 1);
     expect(after.pendingMove?.kind).toBe('poach');
     expect(after.pendingMove!.offers.length).toBeGreaterThan(0);
+  });
+
+  it('acontecimento e dilema que prometem proposta não aparecem quando nenhum clube chamaria você', () => {
+    const base = createPlayerCareer({ nick: 't', country: 'Brazil', role: 'rifler', seed: 'cal-3' });
+    const org = sceneOrgs.find((candidate) => candidate.level === 2 && candidate.region === 'sa')!;
+    const at = (overall: number, seed: string) => startSeason({ ...base, seed, orgId: org.id, pendingDraw: null, drawDone: true, seatsTaken: [], overall, truePotential: 90 });
+    expect(offerWaiting(at(84, 'cal-3'), 'up')).toBe(true);
+    expect(offerWaiting(at(66, 'cal-3'), 'up')).toBe(false);
+    const promised = new Set(['EV005', 'EV067', 'EV145']);
+    for (let index = 0; index < 150; index += 1) {
+      const rolled = rollHappening(at(66, `sem-clube-${index}`), 'between', { eventIndex: 0 });
+      expect(promised.has(rolled.pendingHappening?.id ?? '')).toBe(false);
+    }
   });
 });
 

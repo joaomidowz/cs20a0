@@ -5,7 +5,7 @@
 // forte) e os pesos do worldGen. Tudo determinístico por seed da carreira.
 import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
-import { orgIn, rosterIn } from './world';
+import { orgIn, rosterIn, seatMovesOf, seatSlotOf, windowActive, type SquadHold } from './world';
 import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
@@ -15,7 +15,7 @@ import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tie
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
-import { pickOffers, rememberOffers, type OfferGroup, type RecentOffer } from './offers';
+import { pickOffers, rememberOffers, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import { closePersonalGoal, type PersonalGoal } from './personalGoals';
@@ -523,7 +523,7 @@ export interface PlayerCareerState {
   /** Temporada em que você já pediu para sair (uma vez por temporada). */
   transferRequestedSeason?: number;
   /** Times de call em inglês que te queriam no fim da temporada, mas o seu inglês ficou abaixo do exigido. */
-  blockedOffers?: Array<{ orgName: string; need: number }>;
+  blockedOffers?: BlockedOffer[];
   /** Quem te fez proposta nesta temporada e na anterior (o sorteio das próximas dá a vez a outras orgs). */
   recentOffers?: RecentOffer[];
   /** Campeonatos que você passa no banco (aceitou perder a vaga num acontecimento): o substituto joga. */
@@ -536,6 +536,11 @@ export interface PlayerCareerState {
   contractsFrom?: number;
   /** Temporada a partir da qual valem as regras v2 do mundo (world.ts, registerWorldRules). */
   worldRulesFrom?: number;
+  /** Temporada a partir da qual cada time do mundo troca em média 2 titulares por ano (world.ts, registerTransferWindow). */
+  windowFrom?: number;
+  /** O seu time em cada virada (pela temporada que começa) e as posições que a janela não mexe nele: a sua e as de quem
+   *  você trouxe. Gravado no fechamento da temporada. */
+  squadHolds?: Record<number, SquadHold>;
   /** Temporada a partir da qual o competitivo tem 7 mapas com troca depois do Major (mapRotation.ts). */
   mapsFrom?: number;
   /** Temporada a partir da qual o mundo parte da cena de 21/12/2026 e, do Tier B para cima, só joga gente real (world.ts,
@@ -709,6 +714,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     benchFrom: 2,
     contractsFrom: 2,
     worldRulesFrom: 2,
+    windowFrom: 2,
     mapsFrom: 1,
     realSceneFrom: 1,
     year: 2026,
@@ -883,6 +889,19 @@ function growBench(plan: SquadPlan | null | undefined, year: number, rng: () => 
   return { ...plan, reserve: plan.reserve ? growPlayer(plan.reserve, year, rng) : null, lineup: Object.fromEntries(Object.entries(plan.lineup).map(([key, player]) => [key, growPlayer(player, year, rng)])) };
 }
 
+/** As posições do seu time que a janela da próxima temporada não mexe: a sua e as de quem você trouxe (os outros parceiros
+ *  podem mudar de time, e chega gente nova no lugar deles). */
+function squadHoldOf(state: PlayerCareerState, level: number): Pick<PlayerCareerState, 'squadHolds'> {
+  const next = state.seasonNumber + 1;
+  if (state.orgId === LAN_HOUSE.id || !windowActive(state.seed, next)) return {};
+  const seat = [...state.seatsTaken].reverse().find((taken) => taken.orgId === state.orgId);
+  const slots = new Set((state.careerMembers ?? []).filter((member) => member.orgId === state.orgId && member.since <= state.seasonNumber).map((member) => member.slot));
+  if (seat) slots.add(seatSlotOf(state.seed, seat));
+  slots.delete(-1);
+  const stays = seatMovesOf(state.seed).flatMap((move) => [move.nick.toLowerCase(), move.standIn.toLowerCase()]);
+  return { squadHolds: { ...(state.squadHolds ?? {}), [next]: { orgId: state.orgId, slots: [...slots].sort((a, b) => a - b), level: Math.min(4, level), ...(stays.length ? { stays } : {}) } } };
+}
+
 /**
  * `playerTop`: o ranking de jogadores do fim do ano (playerRanking.ts, a mesma lista da tela Mundo com todos os blocos
  * fechados). A página passa quando o circuito do mundo fechou a temporada; ele vira o Top 20 HLTV, a sua posição e o
@@ -957,7 +976,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
 
   // O mercado olha a temporada no nível em que ela foi jogada (a promoção vale para a próxima). Com contrato, a janela
   // depende dele (contractWindow): sob contrato só quem paga a multa; no último ano, renovação ou livre.
-  const blockedOffers: Array<{ orgName: string; need: number }> = [];
+  const blockedOffers: BlockedOffer[] = [];
   const offers = buildOffers(state, seasonRating, titles, rng, blockedOffers);
   // Temporada ruim sem título numa org real: rescindem (sob contrato) ou não renovam. Sem "Ficar"; sobram as ofertas ou a Lan House.
   const rescinded = org.id !== LAN_HOUSE.id && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
@@ -970,6 +989,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
     ...promotedState,
     ...(log.goalMet !== undefined ? { morale: Math.max(0, Math.min(100, (state.morale ?? 60) + (log.goalMet ? GOAL_MORALE : -GOAL_MORALE))) } : {}),
     clubWarning: null,
+    ...squadHoldOf(state, newLevel),
     // Férias na virada da temporada: sobra só um quinto do cansaço.
     fatigue: Math.round((state.fatigue ?? 0) * 0.2),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
@@ -1174,7 +1194,7 @@ export function englishGate(state: PlayerCareerState, candidate: SceneOrg): numb
   return myFluency(state, 'en') >= need ? null : need;
 }
 
-function buildOffers(state: PlayerCareerState, seasonRating: number, titles: number, rng: () => number, blocked: Array<{ orgName: string; need: number }> = []): CareerOffer[] {
+function buildOffers(state: PlayerCareerState, seasonRating: number, titles: number, rng: () => number, blocked: BlockedOffer[] = []): CareerOffer[] {
   const org = orgOf(state.orgId, state);
   const decentFor = (level: number) => decentRatingFor(state.role, level);
   const decent = seasonRating >= decentFor(org.level) || titles >= 1;
@@ -1502,6 +1522,9 @@ export function addExtraEvent(state: PlayerCareerState): { state: PlayerCareerSt
   const entry: CalendarEntry = { ...extra, index: calendar.length, month: Math.min(12, Math.max(lastMonth, extra.month ?? lastMonth)) };
   return { state: { ...state, calendar: [...calendar, entry] }, name: entry.name };
 }
+
+/** Existe um time que chamaria você agora? A história que promete proposta só aparece quando ela pode virar oferta. */
+export const offerWaiting = (state: PlayerCareerState, kind: 'up' | 'region'): boolean => state.orgId === LAN_HOUSE.id || Boolean(happeningOffers({ ...state, pendingMove: null }, kind, '').pendingMove);
 
 /** Proposta que nasce de um acontecimento ("aceitar a proposta em dólar", "salário recorde", "outra região"): vira
  *  oferta de verdade na tela de mercado, que você aceita ou recusa. `up`: um degrau acima (ou o topo); `region`: mesmo

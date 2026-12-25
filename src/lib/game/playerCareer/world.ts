@@ -253,6 +253,27 @@ const contractsActive = (seed: string, season: number) => benchActive(seed, seas
 const rulesStart = new Map<string, number>();
 const rulesV2 = (seed: string, season: number) => season >= (rulesStart.get(seed) ?? Infinity);
 
+/**
+ * A janela de transferências do fim do ano (2026-12-25): cada time troca em média 2 dos 5 titulares por temporada, como na
+ * vida real (os elencos de 2016 a 2026 do catálogo dão 1,5 no top 16 e 2,2 logo abaixo). Liga numa temporada guardada no
+ * save (carreira nova: 2; save de antes: a seguinte), para não reescrever temporada já jogada.
+ */
+const windowStart = new Map<string, number>();
+export const windowActive = (seed: string, season: number) => season >= (windowStart.get(seed) ?? Infinity);
+
+/** O seu time em cada virada e as posições que a janela não mexe nele: a sua e as de quem você trouxe. O save guarda no
+ *  fechamento da temporada (squadHolds): o que você fizer depois não muda uma virada que já aconteceu. */
+export interface SquadHold {
+  orgId: string;
+  slots: number[];
+  /** O nível do time nesta carreira (o ranking pode ter levado ele acima do catálogo): é nele que o clube contrata. */
+  level?: number;
+  /** Quem mudou de time por causa das suas vagas (seatMove): a troca deles já foi contada, a janela não faz outra. */
+  stays?: string[];
+}
+const squadHolds = new Map<string, { signature: string; bySeason: Readonly<Record<number, SquadHold>> }>();
+const holdSignature = (hold: SquadHold | undefined) => (hold ? `${hold.orgId}@${hold.slots.join(',')}@${hold.level ?? ''}@${(hold.stays ?? []).join(',')}` : '');
+
 /** Jogadores do mundo que a sua carreira contratou (sem time → seu reserva ou seu time): o mundo não os oferece mais a
  *  ninguém a partir da temporada seguinte à contratação. */
 const careerTaken = new Map<string, string>();
@@ -298,12 +319,15 @@ function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
 }
 
 /** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
-export const worldStamp = (seed: string): string =>
-  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}`;
+const gateStamp = (seed: string): string =>
+  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}`;
 
-/** Trocar a trava descarta os mundos e elencos guardados dessa seed. */
-function forgetWorld(seed: string) {
-  for (const key of [...cache.keys()]) if (key.startsWith(`${seed}:`)) cache.delete(key);
+/** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
+export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}`;
+
+/** Trocar a trava descarta os mundos e elencos guardados dessa seed, a partir da temporada que mudou. */
+function forgetWorld(seed: string, since = 1) {
+  for (const key of [...cache.keys()]) if (key.startsWith(`${seed}:`) && Number(key.slice(seed.length + 1).split(':')[0]) >= since) cache.delete(key);
   // As vagas e os membros foram calculados sobre o mundo antigo: o próximo registro refaz.
   seatRegistry.delete(seed);
   overlaid.delete(seed);
@@ -317,6 +341,21 @@ export function registerWorldRules(seed: string, from: number | undefined) {
   if (from === undefined) rulesStart.delete(seed);
   else rulesStart.set(seed, from);
   forgetWorld(seed);
+}
+
+/** A página registra a temporada do save em que a janela de transferências passa a valer, e o seu time em cada virada. */
+export function registerTransferWindow(seed: string, from: number | undefined, holds: Readonly<Record<number, SquadHold>> = {}) {
+  const signature = from === undefined ? '' : Object.entries(holds).map(([season, hold]) => `${season}@${holdSignature(hold)}`).sort().join('|');
+  const before = squadHolds.get(seed);
+  if (windowStart.get(seed) === from && (before?.signature ?? '') === signature) return;
+  // Só a temporada que fechou agora entrou: os mundos das anteriores continuam valendo.
+  const seasons = [...new Set([...Object.keys(before?.bySeason ?? {}), ...Object.keys(holds)].map(Number))].sort((a, b) => a - b);
+  const since = windowStart.get(seed) === from ? seasons.find((season) => holdSignature(before?.bySeason[season]) !== holdSignature(holds[season])) ?? 1 : 1;
+  if (from === undefined) windowStart.delete(seed);
+  else windowStart.set(seed, from);
+  if (signature) squadHolds.set(seed, { signature, bySeason: holds });
+  else squadHolds.delete(seed);
+  forgetWorld(seed, since);
 }
 
 /** A página registra quem a carreira tirou do mercado do mundo (nick e temporada da contratação). */
@@ -766,9 +805,10 @@ const withOverall = (rosters: Map<string, SceneRosterMember[]>, dev: Map<string,
 /** O mundo na temporada N da carreira (a 1 é a cena coletada, sem trocas). Evolui pelo nível BASE do catálogo
  *  (`org.level`), nunca pelo nível desta carreira (a fonte única de tiers.ts): aposentadoria, trocas entre níveis
  *  vizinhos, olheiros e a vaga de quem cede o lugar a você dependem só da seed, então uma temporada não depende do
- *  resultado da outra (D6). Quem mostra o mundo na tela é que passa o nível de hoje (headlineTransfers). */
+ *  resultado da outra (D6). A exceção é o seu time na janela de transferências: a posição e o nível dele ficam gravados
+ *  no save a cada virada (squadHolds). Quem mostra o mundo na tela é que passa o nível de hoje (headlineTransfers). */
 export function sceneWorld(seed: string, season: number): WorldSeason {
-  const key = `${seed}:${season}:${worldStamp(seed)}`;
+  const key = `${seed}:${season}:${gateStamp(seed)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   if (season <= 1) {
@@ -903,8 +943,10 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     if (contractsOn) freeAgents = contractMarket(turn, seed, rosters, previous.rosters, previous.contracts, benches, freeAgents, benchMoves, dev, taken, v2);
     freeAgents = benchMarket(turn, seed, rosters, benches, freeAgents, benchMoves, v2);
   }
+  // 5) A janela de transferências: as trocas que faltam para cada time mudar perto de 2 titulares no ano.
+  if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, squadHolds.get(seed)?.bySeason[season] ?? null);
   const previousOverall = new Map([...previous.dev].map(([memberId, entry]) => [memberId, entry.overall]));
-  // 5) Contratos: quem segue no mesmo time mantém o dele; quem chegou (ou renovou) assina um novo nesta temporada.
+  // 6) Contratos: quem segue no mesmo time mantém o dele; quem chegou (ou renovou) assina um novo nesta temporada.
   const contracts = signContracts(seed, season, rosters, previous.contracts, false);
   const world = { rosters, contracts, benches, freeAgents, benchMoves, transfers, retirements, debuts, dev, previousOverall };
   remember(key, world);
@@ -1292,6 +1334,130 @@ function promoteRisers(turn: Turn, rng: () => number, rosters: Map<string, Scene
   }
 }
 
+/** Quantos titulares cada time troca no ano (chance de 0, 1, 2, 3 e 4): média 2. No seu time chega sempre alguém, e nunca
+ *  os quatro parceiros de uma vez. */
+const WINDOW_CHANGES = [0.08, 0.23, 0.32, 0.26, 0.11];
+const WINDOW_CHANGES_YOURS = [0, 0.28, 0.44, 0.28];
+/** A diferença de overall numa troca: primeiro entre parecidos (o time grande não desmonta nem vira seleção), depois até o
+ *  dobro. */
+const WINDOW_GAPS = [3, 6];
+/** Estrela muda menos de time. */
+const WINDOW_STAR = 90;
+const WINDOW_STAR_WEIGHT = 0.4;
+/** Quem acabou de chegar (trocou na virada passada) quase sempre fica mais um ano, e nunca volta direto para o time de onde
+ *  saiu. */
+const WINDOW_SETTLING_WEIGHT = 0.15;
+
+function changesFor(chances: number[], roll: number): number {
+  let left = roll;
+  for (let count = 0; count < chances.length; count += 1) {
+    left -= chances[count];
+    if (left < 0) return count;
+  }
+  return chances.length - 1;
+}
+
+/**
+ * A janela do fim do ano, depois de aposentadorias, olheiros, contratos e banco: cada time tem quantos titulares muda no
+ * ano; o que já mudou na virada conta, e o resto sai em trocas um por um, na mesma função e entre times do mesmo nível ou
+ * vizinhos. Entre níveis diferentes o mais forte sobe. Ninguém muda duas vezes no mesmo ano, os dois times mantêm a cara
+ * e, do Tier B para cima, só entra gente real. No seu time (`mine`) a sua posição não conta e quem chega é real sempre
+ * que há um.
+ */
+function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], mine: SquadHold | null) {
+  const { season, scene } = turn;
+  const rng = createSeededRng(`${seed}:janela:${season}`);
+  const mineId = mine ? scene.get(mine.orgId)?.id ?? null : null;
+  const held = (orgId: string, slot: number) => orgId === mineId && mine!.slots.includes(slot);
+  const stays = new Set(mine?.stays ?? []);
+  const levelIn = (org: SceneOrg) => (org.id === mineId ? mine!.level ?? org.level : org.level);
+  // De onde cada um saiu na virada passada.
+  const cameFrom = new Map(previous.transfers.flatMap((move) => [[move.nick.toLowerCase(), move.fromId], [move.swappedNick.toLowerCase(), move.toId]] as Array<[string, string]>));
+  const left = new Map<string, number>();
+  const settled = new Set<SceneRosterMember>();
+  interface Seat { org: SceneOrg; member: SceneRosterMember; power: number }
+  const market = new Map<string, Seat[]>();
+  const around = new Map<string, Seat[]>();
+  const seatKey = (level: number, role: string | null) => `${level}:${role ?? ''}`;
+  for (const org of scene.orgs) {
+    const roster = rosters.get(org.id) ?? [];
+    const was = new Set((previous.rosters.get(org.id) ?? []).map((member) => memberKey(member)));
+    let changed = 0;
+    roster.forEach((member, slot) => {
+      const arrived = !was.has(memberKey(member));
+      if (arrived && !held(org.id, slot)) changed += 1;
+      if (arrived || member.careerMade || held(org.id, slot) || stays.has(member.nick.toLowerCase())) { settled.add(member); return; }
+      const key = seatKey(levelIn(org), mainRole(member));
+      const seat = { org, member, power: strength(member, org) };
+      const list = market.get(key);
+      if (list) list.push(seat);
+      else market.set(key, [seat]);
+    });
+    left.set(org.id, changesFor(org.id === mineId ? WINDOW_CHANGES_YOURS : WINDOW_CHANGES, rng()) - changed);
+  }
+  // O seu time escolhe primeiro (sempre acha com quem trocar); depois, de cima para baixo, em ordem sorteada.
+  const order = scene.orgs.map((org) => ({ org, roll: rng() })).sort((a, b) => Number(b.org.id === mineId) - Number(a.org.id === mineId) || a.org.level - b.org.level || a.roll - b.roll);
+  for (const { org } of order) {
+    const yours = org.id === mineId;
+    // Quem sai: sorteado, e a estrela e quem acabou de chegar saem menos.
+    const weightOf = (member: SceneRosterMember) => (strength(member, org) >= WINDOW_STAR ? WINDOW_STAR_WEIGHT : 1) * (cameFrom.has(member.nick.toLowerCase()) ? WINDOW_SETTLING_WEIGHT : 1);
+    const leaving = (rosters.get(org.id) ?? []).filter((member) => !settled.has(member))
+      .map((member) => ({ member, roll: rng() ** (1 / weightOf(member)) }))
+      .sort((a, b) => b.roll - a.roll);
+    for (const { member } of leaving) {
+      if ((left.get(org.id) ?? 0) <= 0) break;
+      if (settled.has(member)) continue;
+      const deal = swapFor(member, org, yours);
+      if (!deal) continue;
+      const fromRoster = rosters.get(org.id)!;
+      const toRoster = rosters.get(deal.org.id)!;
+      rosters.set(org.id, swapIn(fromRoster, member, deal.member));
+      rosters.set(deal.org.id, swapIn(toRoster, deal.member, member));
+      for (const id of [org.id, deal.org.id]) left.set(id, (left.get(id) ?? 0) - 1);
+      settled.add(member).add(deal.member);
+      transfers.push({ season, nick: memberNick(member), fromId: org.id, fromName: org.name, toId: deal.org.id, toName: deal.org.name, swappedNick: memberNick(deal.member) });
+    }
+  }
+
+  /** Os titulares da função no nível e nos vizinhos (a lista é a mesma a virada inteira). */
+  function nearby(level: number, role: string | null): Seat[] {
+    const key = seatKey(level, role);
+    let list = around.get(key);
+    if (!list) around.set(key, (list = [level - 1, level, level + 1].flatMap((at) => market.get(seatKey(at, role)) ?? [])));
+    return list;
+  }
+
+  function swapFor(member: SceneRosterMember, org: SceneOrg, yours: boolean): Seat | null {
+    const power = strength(member, org);
+    const role = mainRole(member);
+    const roster = rosters.get(org.id)!;
+    const nick = member.nick.toLowerCase();
+    const level = levelIn(org);
+    const near = nearby(level, role);
+    // De um ponto sorteado da lista, o primeiro par bom: força parecida, quem não acabou de chegar e, no seu time, gente real.
+    const start = Math.floor(rng() * near.length);
+    let best: Seat | null = null;
+    let bestRank = Infinity;
+    for (let index = 0; index < near.length && bestRank > 0; index += 1) {
+      const seat = near[(start + index) % near.length];
+      if (seat.org.id === org.id || settled.has(seat.member) || (!yours && (left.get(seat.org.id) ?? 0) <= 0)) continue;
+      const gap = seat.power - power;
+      const size = Math.abs(gap);
+      if (size > WINDOW_GAPS[1] || (levelIn(seat.org) > level && gap < 0) || (levelIn(seat.org) < level && gap > 0)) continue;
+      const theirNick = seat.member.nick.toLowerCase();
+      const rank = (size <= WINDOW_GAPS[0] ? 0 : 1) + (cameFrom.has(theirNick) ? 2 : 0) + (yours && isInvented(seat.member) ? 4 : 0);
+      if (rank >= bestRank || cameFrom.get(nick) === seat.org.id || cameFrom.get(theirNick) === org.id) continue;
+      if (!turn.allows(seat.member, org) || !turn.allows(member, seat.org)) continue;
+      const other = rosters.get(seat.org.id)!;
+      if (other.some((mate) => mate.nick.toLowerCase() === nick) || roster.some((mate) => mate.nick.toLowerCase() === theirNick)) continue;
+      if (!turn.keeps(org.id, roster, swapIn(roster, member, seat.member)) || !turn.keeps(seat.org.id, other, swapIn(other, seat.member, member))) continue;
+      best = seat;
+      bestRank = rank;
+    }
+    return best;
+  }
+}
+
 /** Quem cedeu a vaga para você não fica parado: assina com um time do mesmo nível (ou um abaixo) que joga na
  *  mesma função, trocando com o mais fraco dela. O trocado vira o reserva do seu time (e volta a jogar quando você
  *  sai). A página registra as vagas da carreira; sem registro (simulação, testes) o mundo é só o da seed. */
@@ -1411,6 +1577,13 @@ export function slotOfNick(seed: string, season: number, orgId: string, nick: st
   return -1;
 }
 
+/** A posição, no mundo sem as trocas das suas vagas, de quem cedeu o lugar a você quando você chegou. */
+export function seatSlotOf(seed: string, seat: { orgId: string; nick: string; season?: number }): number {
+  const since = Math.max(1, seat.season ?? 1);
+  const at = (sceneWorld(seed, since).rosters.get(rosterKey(seed, since, seat.orgId)) ?? []).findIndex((member) => sameNick(member, seat.nick));
+  return at >= 0 ? at : slotOfNick(seed, since, seat.orgId, seat.nick);
+}
+
 /** O time do mundo em que o jogador está na temporada (sem os membros da carreira); null se em nenhum. */
 export function worldOrgOfNick(seed: string, season: number, nick: string): string | null {
   for (const [orgId, roster] of agedSeatRostersOf(seed, season)) if (roster.some((member) => sameNick(member, nick))) return orgId;
@@ -1477,7 +1650,7 @@ export const npcContractIn = (seed: string, season: number, member: SceneRosterM
 export const freeAgentsIn = (seed: string, season: number): BenchEntry[] => sceneWorld(seed, season).freeAgents;
 
 /** Média dos 5 melhores do elenco (a força que entra em quadra). */
-function topFive(roster: SceneRosterMember[], org: SceneOrg): number | null {
+export function topFive(roster: SceneRosterMember[], org: SceneOrg): number | null {
   const values = roster.map((member) => strength(member, org)).sort((a, b) => b - a).slice(0, 5);
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }

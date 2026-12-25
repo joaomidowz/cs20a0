@@ -73,7 +73,7 @@
   import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
-  import { TRAIN_CAP, trainingWindowOf, canRecruit, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
+  import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
   import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
@@ -1373,6 +1373,14 @@
   $: oppLanguage = career && opponentOrg ? orgLanguage(orgIn(career.seed, career.seasonNumber, opponentOrg.id) ?? opponentOrg) : 'en';
   $: myPlayer = career ? myPlayerOf(career) : null;
   $: squadMates = career ? matesOf(career) : [];
+  /** Quem chegou e quem saiu do seu time na virada: a etiqueta na carta de quem é novo e a linha do ano que fechou. */
+  $: squadMoves = career ? squadChanges(career) : null;
+  $: arrivals = Object.fromEntries((squadMoves?.arrived ?? []).map(({ nick, from }) => [nick.toLowerCase(), from === 'banco' ? 'Novo, subiu do banco' : from ? `Novo, ex-${from}` : 'Novo, estava sem time']));
+  const EXIT_TEXT: Record<string, string> = { parou: 'pendurou o mouse', banco: 'foi para o banco' };
+  const squadMovesText = (moves: NonNullable<ReturnType<typeof squadChanges>>) => [
+    moves.arrived.length ? `Chega${moves.arrived.length > 1 ? 'm' : ''} ${moves.arrived.map(({ nick, from }) => `${nick} (${from === 'banco' ? 'do banco' : from ? `ex-${from}` : 'estava sem time'})`).join(', ')}.` : '',
+    moves.left.length ? `${moves.left.length > 1 ? 'Saem' : 'Sai'} ${moves.left.map(({ nick, to }) => `${nick} (${to === null ? 'ficou sem time' : EXIT_TEXT[to] ?? `agora ${to}`})`).join(', ')}.` : ''
+  ].filter(Boolean).join(' ');
   $: coach = career ? coachOf(career) : null;
   $: myCoach = career ? careerCoachOf(career) : null;
   $: benchReserve = career && career.orgId !== 'lan-house' ? planOf(career).reserve : null;
@@ -1715,7 +1723,12 @@
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
     if (log.retireHint) add('corpo', 'bad', 'O corpo pede para parar', 'Você pode seguir até os 40 ou pendurar o mouse agora.');
-    if (state.pendingOffers && state.blockedOffers?.length) add('ingles', 'bad', 'Recusaram por causa do inglês', `${state.blockedOffers.map((entry) => `${entry.orgName} (pede ${entry.need})`).join(', ')}. O seu inglês: ${myFluency(state, 'en')}. Aulas na semana e jogar em time de call em inglês sobem o nível.`);
+    const tooLow = state.pendingOffers ? state.blockedOffers?.find((entry) => entry.why === 'overall') : undefined;
+    if (tooLow) add('overall', 'bad', `Faltou overall para o ${teamTierLabel(Math.max(0, log.orgLevel - 1))}`, `O seu rating chamou atenção, mas ${tooLow.orgName} pede ${tooLow.need} de overall e você tem ${state.overall}.`);
+    const noEnglish = state.blockedOffers?.filter((entry) => entry.why !== 'overall') ?? [];
+    if (state.pendingOffers && noEnglish.length) add('ingles', 'bad', 'Recusaram por causa do inglês', `${noEnglish.map((entry) => `${entry.orgName} (pede ${entry.need})`).join(', ')}. O seu inglês: ${myFluency(state, 'en')}. Aulas na semana e jogar em time de call em inglês sobem o nível.`);
+    const moves = squadChanges(state);
+    if (moves && (moves.arrived.length || moves.left.length)) add('elenco', '', `${orgOf(state.orgId, state).name} para ${state.year}`, squadMovesText(moves));
     if (log.moves?.length) add('trocas', '', 'Trocas na temporada', `${log.moves.join('. ')}.`);
     return notes;
   }
@@ -2222,7 +2235,7 @@
         {/if}
       {/snippet}
 
-      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
+      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
       {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}

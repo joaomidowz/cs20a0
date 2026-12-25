@@ -19,6 +19,8 @@
   export let honorsOf: (nick: string | null | undefined) => PlayerHonors | null;
   export let notice: { id: string; who: string; text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
   export let onNoticeClose: () => void = () => {};
+  /** Quem chegou nesta temporada e de onde veio (squad.ts squadChanges), pelo nick em minúsculas. */
+  export let arrivals: Record<string, string> = {};
   export let onOpen: (mate: SquadMate) => void;
   export let onChat: (mateId: string) => void;
   /** Banco, troca de função e pedido para sair: só o que dá para fazer agora. */
@@ -50,8 +52,9 @@
     {#each mates as mate (mate.player.id)}
       {@const bump = synergyBump(mate.relationship)}
       {@const tone = bump > 0 ? 'good' : bump < 0 ? 'bad' : ''}
-      <li>
-        <CareerCard size={phone ? 'tile' : 'lineup'} player={mate.player} roleLabel={roleOf(mate.player)} profile={profileOf?.(mate.player) ?? null} caption={profileOf ? '' : teamName} honors={honorsOf(mate.player.nickname)} onOpen={() => onOpen(mate)} notice={notice?.id === mate.player.id ? notice : null} {onNoticeClose}>
+      {@const fresh = arrivals[(mate.player.nickname ?? '').toLowerCase()] ?? ''}
+      <li class:fresh={Boolean(fresh)}>
+        <CareerCard size={phone ? 'tile' : 'lineup'} player={mate.player} roleLabel={roleOf(mate.player)} profile={profileOf?.(mate.player) ?? null} caption={fresh || (profileOf ? '' : teamName)} honors={honorsOf(mate.player.nickname)} onOpen={() => onOpen(mate)} notice={notice?.id === mate.player.id ? notice : null} {onNoticeClose}>
           <div class="bond" title={`Relação ${mate.relationship} de 100${bumpText(bump)}`}>
             <span class="bond-line"><span class="wide">Relação</span><span class="tight">Rel.</span><b class={bump > 0 ? 'cx-good' : bump < 0 ? 'cx-bad' : ''}>{mate.relationship}{#if bump}<small>{bump > 0 ? '+' : '−'}{Math.abs(bump)}</small>{/if}</b></span>
             <span class="cx-bar {tone}" aria-hidden="true"><i style={`width: ${mate.relationship}%`}></i></span>
@@ -76,6 +79,8 @@
 <style>
   .five { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px 12px; list-style: none; }
   .five > li { display: grid; min-width: 0; }
+  /* Nome de time comprido desce para a segunda linha em vez de cortar. */
+  .fresh :global(.cap:not(.meta)) { overflow: visible; color: var(--accent); font-weight: 700; line-height: 1.2; white-space: normal; }
   .five.coached { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(176px, 224px); }
   .coach-row { padding: 8px 8px 0; }
   /* Notebook: com o coach na fila as cartas estreitam, então o pé delas fala curto. */

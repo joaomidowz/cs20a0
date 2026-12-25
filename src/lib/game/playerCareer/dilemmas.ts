@@ -6,7 +6,7 @@
 // escolha deixa uma marca na vida (para o histórico e para o que vem depois).
 import rawDilemmas from '$lib/data/cs/career-dilemmas.game.json';
 import { createSeededRng } from '../simulation';
-import { happeningOffers, playedCount, skipEvent, type PlayerCareerState } from './engine';
+import { happeningOffers, offerWaiting, playedCount, skipEvent, type PlayerCareerState } from './engine';
 import { applyEffects, type AgendaChip, type AgendaEffects } from './agenda';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
 import { lifeOf, withFlags, type CareerLife } from './life';
@@ -83,7 +83,9 @@ function onCooldown(state: PlayerCareerState, dilemma: Dilemma): boolean {
 export function dilemmasNow(state: PlayerCareerState): Dilemma[] {
   if (state.status !== 'ACTIVE') return [];
   const ctx = careerCtx(state, 'between');
-  return DILEMMAS.filter((dilemma) => !onCooldown(state, dilemma) && conditionsHold(dilemma.condition, ctx));
+  // Dilema com proposta de time só vale com um clube que chamaria você de verdade.
+  const keepsPromise = (dilemma: Dilemma) => Object.values(MOVES[dilemma.id] ?? {}).every((move) => (move !== 'up' && move !== 'region') || offerWaiting(state, move));
+  return DILEMMAS.filter((dilemma) => !onCooldown(state, dilemma) && conditionsHold(dilemma.condition, ctx) && keepsPromise(dilemma));
 }
 
 /** Entre campeonatos, às vezes um dilema: só sem outra coisa esperando resposta e dentro dos limites do ano. */

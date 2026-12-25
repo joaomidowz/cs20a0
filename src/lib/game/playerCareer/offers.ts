@@ -7,11 +7,13 @@
 // mesmas propostas.
 import { ENGLISH_REQUIRED, levelIn, offerFrom, seatToTake, type CareerOffer, type PlayerCareerState } from './engine';
 import { keepsIdentity, memberNick, orgLanguage, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
-import { orgIn } from './world';
+import { orgIn, topFive } from './world';
 import { myFluency, type Language } from './language';
 
 /** Um pedaço da janela: os níveis (o primeiro é o principal), quantas propostas no máximo e o ajuste de salário. */
 export interface OfferGroup { levels: number[]; count: number; bump: number }
+/** Quem te queria e não fez proposta: pelo idioma da call (`need` de inglês) ou pelo overall (`why: 'overall'`). */
+export interface BlockedOffer { orgName: string; need: number; why?: 'overall' }
 export interface RecentOffer { orgId: string; season: number }
 
 /** Peso de quem está no segundo nível da janela (um degrau abaixo do principal). */
@@ -32,6 +34,19 @@ export function languageGate(state: PlayerCareerState, org: SceneOrg): { languag
   if (!need) return null;
   const language = orgLanguage(org);
   return myFluency(state, language) >= need ? null : { language, need };
+}
+
+/** Quanto abaixo da média dos 5 titulares o Tier S e o Tier A ainda chamam alguém: abaixo disso, nem com rating alto. O
+ *  jovem ganha um desconto, porque o clube compra o futuro. O time que VOCÊ leva para cima pelo ranking não passa por aqui. */
+export const CALL_MARGIN: Record<number, number> = { 0: 6, 1: 6, 2: 7 };
+export const CALL_YOUTH_AGE = 20;
+export const CALL_YOUTH_MARGIN = 3;
+
+/** O overall que o time pede para chamar você (null: do Tier B para baixo o clube olha só o rating e os títulos). */
+export function overallNeeded(state: Pick<PlayerCareerState, 'age'>, org: SceneOrg, level: number): number | null {
+  const margin = CALL_MARGIN[level];
+  const five = margin === undefined ? null : topFive(org.roster, org);
+  return five === null ? null : Math.ceil(five - margin - (state.age <= CALL_YOUTH_AGE ? CALL_YOUTH_MARGIN : 0));
 }
 
 /** O time continua com a cara dele (D3) com você no lugar de quem perde a vaga (seatToTake)? */
@@ -60,13 +75,14 @@ export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: bo
 /**
  * Sorteia as propostas da janela, grupo por grupo, sem repetir org e no máximo `max` (3). `season` é a temporada do
  * elenco em que você entraria (a vaga e a identidade são as de lá). Time de call em inglês que te barra pelo idioma
- * entra em `blocked` (a tela avisa); os de outra língua só não fazem proposta.
+ * entra em `blocked` (a tela avisa); os de outra língua só não fazem proposta. Do degrau de cima, quem te barra pelo
+ * overall entra também, só o que pede menos (é o seu próximo alvo).
  */
 export function pickOffers(
   state: PlayerCareerState,
   rng: () => number,
   groups: OfferGroup[],
-  options: { season: number; max?: number; exclude?: (org: SceneOrg) => boolean; blocked?: Array<{ orgName: string; need: number }> }
+  options: { season: number; max?: number; exclude?: (org: SceneOrg) => boolean; blocked?: BlockedOffer[] }
 ): CareerOffer[] {
   const max = options.max ?? 3;
   const offers: CareerOffer[] = [];
@@ -74,6 +90,7 @@ export function pickOffers(
     const levels = group.levels.filter((level) => level >= 0 && level <= 4);
     if (!levels.length || offers.length >= max) continue;
     const entries: Array<{ org: SceneOrg; weight: number }> = [];
+    let short: BlockedOffer | null = null;
     for (const base of sceneOrgs) {
       if (base.id === state.orgId || offers.some((offer) => offer.orgId === base.id) || options.exclude?.(base)) continue;
       const level = levelIn(state, base);
@@ -85,8 +102,14 @@ export function pickOffers(
         if (gate.language === 'en' && options.blocked && !options.blocked.some((entry) => entry.orgName === org.name)) options.blocked.push({ orgName: org.name, need: gate.need });
         continue;
       }
+      const need = overallNeeded(state, org, level);
+      if (need !== null && state.overall < need) {
+        if (group.levels.length === 1 && (!short || need < short.need)) short = { orgName: org.name, need, why: 'overall' };
+        continue;
+      }
       entries.push({ org, weight: offerWeight(state, org, level === levels[0]) });
     }
+    if (short && !entries.length) options.blocked?.push(short);
     for (let taken = 0; taken < group.count && offers.length < max && entries.length; taken += 1) {
       const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
       let roll = rng() * total;
