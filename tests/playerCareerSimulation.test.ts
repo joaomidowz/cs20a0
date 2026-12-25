@@ -8,8 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCHETYPES, ROLE_META, acceptOffer, createPlayerCareer, chooseStartingOrg, finishSeason, orgOf, recordEventResult,
-  retire, startSeason, type PlayerArchetype, type PlayerCareerState
-} from '../src/lib/game/playerCareer/engine';
+  retire, startSeason, type PlayerArchetype, type PlayerCareerState, topPotential } from '../src/lib/game/playerCareer/engine';
 import { ORG_BASE_POWER } from '../src/lib/game/playerCareer/data';
 import { CEILING_BONUS_CAP, countTrainingSession } from '../src/lib/game/playerCareer/growth';
 import { TIRED_AT } from '../src/lib/game/playerCareer/agenda';
@@ -143,10 +142,10 @@ describe('distribuição de desfechos por arquétipo (simulação N=' + N + ')',
 
   it('sem treino ninguém passa do próprio teto oculto; com treino, no máximo o teto + o teto conquistado', () => {
     for (const [archetype, outcomes] of results.none) {
-      for (const outcome of outcomes) expect(outcome.peakOverall).toBeLessThanOrEqual(ARCHETYPES[archetype].potential[1]);
+      for (const outcome of outcomes) expect(outcome.peakOverall).toBeLessThanOrEqual(topPotential(archetype));
     }
     for (const [archetype, outcomes] of results.weekly) {
-      for (const outcome of outcomes) expect(outcome.peakOverall).toBeLessThanOrEqual(Math.min(99, ARCHETYPES[archetype].potential[1] + CEILING_BONUS_CAP));
+      for (const outcome of outcomes) expect(outcome.peakOverall).toBeLessThanOrEqual(Math.min(99, topPotential(archetype) + CEILING_BONUS_CAP));
     }
   });
 
@@ -158,6 +157,17 @@ describe('distribuição de desfechos por arquétipo (simulação N=' + N + ')',
     expect(maxedRate(results.weekly.get('prodigio')!)).toBeLessThanOrEqual(0.3);
     for (const archetype of ['talento-bruto', 'solido', 'tardio'] as PlayerArchetype[]) {
       expect(maxedRate(results.weekly.get(archetype)!)).toBeLessThanOrEqual(0.05);
+    }
+  });
+
+  it('passar de 90 treinando toda semana: prodígio perto de 65%, bruto 45%, tardio 25%, sólido 10%; todo começo tem chance', () => {
+    const rate = (routine: Routine, archetype: PlayerArchetype) => results[routine].get(archetype)!.filter((o) => o.peakOverall >= 90).length / N;
+    for (const [archetype, target] of [['prodigio', 0.65], ['talento-bruto', 0.45], ['tardio', 0.25], ['solido', 0.1]] as Array<[PlayerArchetype, number]>) {
+      expect(rate('weekly', archetype), archetype).toBeGreaterThan(Math.max(0, target - 0.13));
+      expect(rate('weekly', archetype), archetype).toBeLessThan(target + 0.13);
+      expect(rate('weekly', archetype), archetype).toBeGreaterThan(0);
+      // Sem treino a chance cai.
+      expect(rate('none', archetype), archetype).toBeLessThan(rate('weekly', archetype));
     }
   });
 

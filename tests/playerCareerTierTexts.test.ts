@@ -54,7 +54,7 @@ describe('textos na régua de letras', () => {
     const at = (orgLevel: number): PlayerCareerState => ({ ...base, pendingDraw: null, drawDone: true, history: [log(orgLevel)] });
     expect(retire(at(2)).verdict!.line).toBe('Chegou ao Tier A e deixou nome.');
     expect(retire(at(3)).verdict!.line).toBe('Carreira sólida no Tier B.');
-    expect(ARCHETYPES.solido.blurb).toBe('Carreira estável no circuito. Chegar ao Tier S é raro.');
+    expect(ARCHETYPES.solido.blurb).toBe('Carreira estável no circuito. Passar de 90 é raro, mas dá.');
     expect(ARCHETYPES.tardio.blurb).toBe('Chega mais velho e pronto. Janela curta: sobe logo ou fica no Tier B.');
   });
 });

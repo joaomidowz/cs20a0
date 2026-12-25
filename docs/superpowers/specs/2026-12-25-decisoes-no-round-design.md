@@ -10,7 +10,12 @@ online continua 13.
 - Call de time (eco, forçar, timeout, "guarda todo mundo") é só do IGL. Guardar a própria arma é de qualquer função.
 - Morto, só o IGL decide, e só com jogada em time.
 - Dinheiro e arma de cada um dos 10 jogadores.
-- A tela mostra o motivo de cada opção, sem número. Duas setas: pesa muito.
+- A tela mostra só fatos: a sua Mira (ou AWP), o seu Mental, o entrosamento, o nível deles e o que fugir do normal
+  (fase, cansaço, idioma). Nada de seta nem de motivo na opção: quem decide é você. O motivo vem depois, no resultado.
+- Todo coach dá a opinião dele, e só depois de uma pausa. Coach melhor acerta mais: 72 de tática acerta perto da metade,
+  92 acerta 9 em cada 10.
+- Escolha boa pode sair na hora errada e não ajudar. Jogada em time depende do entrosamento e da fase; jogada solo, da
+  sua Mira, do seu Mental e do cansaço. Com time desentrosado, a solo vale mais.
 - Quanto maior o nível, maior o ganho do acerto. O erro não cresce.
 - A pausa é do coach: cada um aguenta de 1 a 6 rounds perdidos em sequência, menos em má fase e mais em boa fase. Se
   você é o IGL, quem pede no seu time é você.
@@ -19,6 +24,9 @@ online continua 13.
 - Viradas de 5-12, 1-12, 3-9 e 2-10 existem para os dois lados.
 - Virada é ganhar o mapa depois de estar 5 ou mais atrás. De 9 para cima ela é histórica.
 - PUG, scrim, posição e tudo o que dá habilidade contam para o overall, uma vez por semana, no mesmo teto do treino.
+- Toda origem pode passar de 90 treinando e escolhendo bem: prodígio perto de 65%, talento bruto 45%, estreia tardia 25%,
+  sólido 10%. O que derruba: pouco treino, mídia demais no ano e time de tier baixo (`growth.ts`, TEAM_CEILING: 78 na lan
+  house, 82 no Tier C, 88 no Tier B, 94 no Tier A, sem limite no Tier S). O limite do time nunca tira overall de ninguém.
 
 ## Onde está cada coisa
 
@@ -32,6 +40,9 @@ online continua 13.
 | `odds.ts`, `profile.ts` | O que pesa em cada opção e quanto a escolha muda a chance |
 | `momentum.ts` | Embalo do round decisivo, dos dois lados |
 | `pause.ts` | A conta de cada coach para pedir timeout |
+| `timing.ts` | Se a jogada saiu na hora: a chance por tipo e o que muda essa chance |
+| `coachTalk.ts` | O que o coach indica depois da pausa e quanto ele acerta |
+| `known.ts` | Os fatos que a tela mostra antes da escolha |
 | `clock.ts`, `story.ts` | Relógio, feed e o texto do resultado |
 
 Todos os números de equilíbrio estão em `tuning.ts`. O motor de rounds (`rounds.ts`) ganhou ganchos opcionais: sem eles,

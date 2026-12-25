@@ -56,6 +56,7 @@
   import { createRunStats } from '$lib/game/runStats';
   import { logDecision, mapTarget, type ClutchProfile, type ReadQuality } from '$lib/game/playerCareer/decisions';
   import { clockText } from '$lib/game/playerCareer/midround/clock';
+  import { coachOutcome, coachReadsLabel } from '$lib/game/playerCareer/midround/coachTalk';
   import { PLAY_LABEL as PLAY_TYPE } from '$lib/game/playerCareer/midround/odds';
   import { callProfileOf } from '$lib/game/playerCareer/midround/profile';
   import { CHOICE_LABEL, gunName, openRoundOf } from '$lib/game/playerCareer/midround/story';
@@ -63,7 +64,7 @@
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
-  import { CEILING_BONUS_CAP, STREAK_EVENTS, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, STREAK_EVENTS, TEAM_CEILING, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -179,7 +180,7 @@
   let stageBanner: string | null = null;
   let clutch: SceneClutchMoment | null = null;
   /** O que a escolha deu, em duas partes: se ela foi boa (e por quê) e o que aconteceu no round. */
-  type CallResult = { text: string; won: boolean; quality: ReadQuality; verdict: string; happened: string[]; quote?: { who: string; text: string }; /** O mapa e o round da call. */ at?: { map: number; round: number } };
+  type CallResult = { text: string; won: boolean; quality: ReadQuality; verdict: string; /** Se a indicação do coach na pausa era boa. */ coach?: string | null; happened: string[]; quote?: { who: string; text: string }; /** O mapa e o round da call. */ at?: { map: number; round: number } };
   let lastCall: CallResult | null = null;
   let callOutcome: CallResult | null = null;
   /** O round decisivo acabou de rodar: o kill feed ainda está contando a história. */
@@ -1001,7 +1002,7 @@
     }, `${liveIndex}:${clutch.mapIndex}:${clutch.roundNumber}`) : null;
     if (said) career = markLineUsed(career, said.key);
     const alternative = clutch.situation.alternatives[choice].text;
-    const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
+    const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice) : null, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
     usedIds = [...usedIds, clutch.situation.id];
     persistUsedIds();
     const at = { map: clutch.mapIndex, round: clutch.roundNumber };
@@ -1635,7 +1636,8 @@
     meta: myCoach ? `${career.year - myCoach.born} anos${myCoach.formerPlayer ? ', ex-jogador' : ''}` : '',
     attrs: COACH_ATTRS.map((attribute) => ({ label: attribute.label, value: coach?.[attribute.key] ?? 0 })),
     trust: life?.coachTrust ?? null, talksLeft,
-    pause: career.role === 'igl' ? null : pauseHabitOf(career.seed, myCoach)
+    pause: career.role === 'igl' ? null : pauseHabitOf(career.seed, myCoach),
+    reads: coachReadsLabel(coach.tactics)
   } satisfies CoachView) : null;
   $: contractLine = career ? contractOf(career) : null;
   /** Quanto você fala o idioma da call, em frase: "você é nativo", "seu nível é básico", "você não fala". */
@@ -1708,7 +1710,8 @@
     if (log.personalGoal) add('meta', log.personalGoal.met ? 'good' : 'bad', `Sua meta: ${log.personalGoal.met ? 'batida' : 'não veio'}`, `${log.personalGoal.text}.${log.personalGoal.met ? '' : ` Moral −${GOAL_MISS_MORALE}.`}`);
     if (log.trainingGain) add('treino', 'good', `Treino: +${log.trainingGain} de overall`, `Em ${log.trainingSessions ?? log.trainingGain} semanas de treino.`);
     if (log.ceilingGain) add('teto', 'good', `Teto conquistado: +${log.ceilingGain}`, `Muito treino e nenhuma lesão. Total +${state.ceilingBonus ?? 0} de ${CEILING_BONUS_CAP}.`);
-    else if (log.ceilingBlocked) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
+    else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
+    else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${MEDIA_FREE_BLOCKS} blocos de mídia.`);
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
     if (log.retireHint) add('corpo', 'bad', 'O corpo pede para parar', 'Você pode seguir até os 40 ou pendurar o mouse agora.');
@@ -1726,6 +1729,8 @@
     return state.sold ? 'Você foi vendido' : has('promotion') ? 'O time principal te chama' : has('loan') ? 'A base quer te emprestar' : has('return') ? 'Fim do empréstimo' : has('buyout') ? 'Querem pagar a sua multa' : 'Janela de mercado';
   };
   /** Cada proposta como carta, e as saídas que não são proposta: ficar no contrato ou recomeçar na lan house. */
+  /** Até onde o nível do time leva o seu overall (growth.ts TEAM_CEILING). No Tier S não há limite. */
+  const leadsTo = (state: PlayerCareerState, level: number) => (TEAM_CEILING[level] ? [{ label: 'Leva você até', value: `${TEAM_CEILING[level]} de overall`, warn: state.overall >= TEAM_CEILING[level] }] : []);
   function offerCards(state: PlayerCareerState): OfferCard[] {
     const level = currentLevelOf(state, state.orgId);
     const mine = orgOf(state.orgId).name;
@@ -1745,14 +1750,15 @@
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
           ...(language ? [{ label: 'Call', value: `${LANGUAGE_LABEL[language]}, ${speaks(fluency).replace(/^(seu nível é|você é) /, '')}`, warn: languagePenalty(fluency) > 0 }] : []),
-          { label: 'Campeonatos', value: `${eventsFor(offer.orgId, state)} no ano` }
+          { label: 'Campeonatos', value: `${eventsFor(offer.orgId, state)} no ano` },
+          ...leadsTo(state, offer.orgLevel)
         ],
         salary: `US$ ${offer.salaryUsd.toLocaleString('pt-BR')}`, verb: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'return' ? 'Voltar' : offer.kind === 'loan' ? 'Aceitar' : 'Assinar', run: () => choose(offer.orgId)
       };
     });
     if (state.sold) return cards;
     if (state.released) cards.push({ key: 'lan', orgId: null, orgName: 'Lan House', main: false, label: 'Recomeçar', title: 'Voltar para a Lan House', facts: [{ label: 'Como é', value: 'jogar por fora até um time chamar' }], salary: null, verb: 'Voltar', run: toLanHouse });
-    else if (!state.pendingOffers?.some((offer) => offer.kind === 'renewal' || offer.kind === 'return')) cards.unshift({ key: 'ficar', orgId: state.orgId, orgName: mine, main: true, label: state.contract ? 'Seu contrato' : 'Renovar', title: `Ficar no ${mine}`, facts: [{ label: 'Contrato', value: state.contract ? `até ${yearOfSeason(state, state.contract.until)}` : 'mantém elenco e relação' }, { label: 'Campeonatos', value: `${eventsFor(state.orgId, state)} no ano` }], salary: null, verb: 'Ficar', run: stay });
+    else if (!state.pendingOffers?.some((offer) => offer.kind === 'renewal' || offer.kind === 'return')) cards.unshift({ key: 'ficar', orgId: state.orgId, orgName: mine, main: true, label: state.contract ? 'Seu contrato' : 'Renovar', title: `Ficar no ${mine}`, facts: [{ label: 'Contrato', value: state.contract ? `até ${yearOfSeason(state, state.contract.until)}` : 'mantém elenco e relação' }, { label: 'Campeonatos', value: `${eventsFor(state.orgId, state)} no ano` }, ...leadsTo(state, level)], salary: null, verb: 'Ficar', run: stay });
     return cards;
   }
   $: offerSub = career ? `Hoje: ${orgOf(career.orgId).name}, ${teamTierTitle(currentLevel)}${career.contract && !career.released && !career.sold ? (career.contract.until >= career.seasonNumber ? `. Contrato até ${yearOfSeason(career, career.contract.until)}` : '. O contrato acabou') : ''}` : '';
@@ -2292,7 +2298,7 @@
           <span class="eyebrow">Sua escolha · {callOutcome.text}</span>
           <p class="outcome-line">{callOutcome.won ? 'Round ganho' : 'Round perdido'}</p>
           <div class="tale">
-            <p class="read-line read-{callOutcome.quality}"><b>{CHOICE_LABEL[callOutcome.quality]}</b><span>{callOutcome.verdict}</span></p>
+            <p class="read-line read-{callOutcome.quality}"><b>{CHOICE_LABEL[callOutcome.quality]}</b><span>{callOutcome.verdict}{#if callOutcome.coach}{` ${callOutcome.coach}`}{/if}</span></p>
             {#if callOutcome.happened.length}<p class="read-line"><b>No round</b><span>{callOutcome.happened.join(' ')}</span></p>{/if}
           </div>
           {#if callOutcome.quote}<p class="outcome-quote"><b>{callOutcome.quote.who}:</b> “{callOutcome.quote.text}”</p>{/if}
@@ -2301,7 +2307,7 @@
       {/if}{/snippet}
       {#snippet callPanel()}{#if clutch && board}
           {@const facts = clutch.facts}
-          <section class="clutch" class:inside={Boolean(clutch.cut)} use:scrollToPanel aria-label="Sua escolha neste round">
+          <section class="clutch" class:inside={Boolean(clutch.cut)} class:talk={Boolean(clutch.coach && coachView)} use:scrollToPanel aria-label="Sua escolha neste round">
             {#if !liveFixed}
             <div class="board" aria-label="Situação do round">
               <span class="side-cell left"><b class="side side-{board.left.side}">{sideLabel(board.left.side)}</b><span class="money">{money(board.left.money)}</span></span>
@@ -2326,16 +2332,14 @@
               {#if (!liveFixed || livePhone) && clutch.kills.length}
                 <p class="clutch-kills">{#each livePhone ? clutch.kills.slice(-2) : clutch.kills as kill}<span class:up={kill.killerSide === clutchSide}>{kill.killerName} <i aria-hidden="true">›</i> {kill.victimName}</span>{/each}</p>
               {/if}
+              <dl class="known" aria-label="O que você sabe agora">{#each clutch.known as fact (fact.label)}<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}</dl>
+              {#if clutch.coach && coachView}<p class="clutch-coach"><b>{coachView.name}, na pausa:</b> “{clutch.situation.alternatives[clutch.coach.choice].text}”</p>{/if}
             </div>
             <div class="calls">
               {#each clutch.situation.alternatives as alternative, index}
-                {@const option = clutch.options[index]}
                 <button class="call" on:click={() => pick(index as 0 | 1 | 2)}>
-                  <span class="risk risk-{option.type}">{PLAY_TYPE[option.type]}</span>
+                  <span class="risk risk-{clutch.options[index].type}">{PLAY_TYPE[clutch.options[index].type]}</span>
                   <b>{alternative.text}</b>
-                  <span class="why">
-                    {#each option.reasons as reason (reason.text)}<i class:good={reason.good}><svg class:strong={reason.strong} viewBox={reason.strong ? '0 0 10 16' : '0 0 10 10'} aria-hidden="true"><path d={reason.good ? 'M5 1l4 7H1z' : 'M5 9L1 2h8z'} />{#if reason.strong}<path d={reason.good ? 'M5 8l4 7H1z' : 'M5 16L1 9h8z'} />{/if}</svg><span class="sr-only">{reason.good ? 'A favor' : 'Contra'}{reason.strong ? ', pesa muito' : ''}:</span>{reason.text}</i>{:else}<i class="flat">Nada pesa a favor nem contra</i>{/each}
-                  </span>
                 </button>
               {/each}
             </div>
@@ -2908,11 +2912,15 @@
           {/each}
         </ol>
         <p class="evo-phase"><b>{phase.label}.</b> {phase.detail}</p>
-        <div class="evo-growth" class:stopped={look.stage === 'maximo' || look.stage === 'segura'}>
+        <div class="evo-growth" class:stopped={look.stage === 'maximo' || look.stage === 'segura' || look.stage === 'time'}>
           {#if look.stage === 'sobe'}
             <b>Ainda cresce com treino.</b> {everyWeeks(look)}, +1 de overall: falta{look.left > 1 ? 'm' : ''} {look.left} {look.left === 1 ? 'treino' : 'treinos'}.
           {:else if look.stage === 'fura'}
             <b>Você chegou no teto. O treino fura.</b> {everyWeeks(look)}, +1 acima dele: falta{look.left > 1 ? 'm' : ''} {look.left}. Sem lesão até o fim da temporada, vira teto novo.
+          {:else if look.stage === 'time'}
+            <b>Este time leva você até {look.team}.</b> Daqui para cima, só num time de tier maior. O treino feito agora fica guardado.
+          {:else if look.stage === 'espera' && look.media}
+            <b>Mídia demais neste ano.</b> O treino não fura o teto até a virada. O que você treinar fica guardado.
           {:else if look.stage === 'espera'}
             <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.more}{' '}Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{/if}
           {:else if look.stage === 'maximo'}
@@ -2927,6 +2935,7 @@
           {:else if look.stage === 'sobe' || look.stage === 'fura'}
             Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
+          {#if look.media && look.stage !== 'espera' && look.stage !== 'maximo'} <b>Mídia demais neste ano:</b> o +1 pede uma semana a mais, e o que passar do teto não vira teto novo.{/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>
         <p class="label">Treino nas habilidades (teto +{TRAIN_CAP})</p>
@@ -3393,6 +3402,7 @@
               <b class="display">{offer.orgName}</b>
               <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
                   {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
+              {#if TEAM_CEILING[offer.orgLevel]}<span class="ln">Leva você até <b class:warn-text={career.overall >= TEAM_CEILING[offer.orgLevel]}>{TEAM_CEILING[offer.orgLevel]}</b> de overall</span>{/if}
               {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
               {#if offer.buyoutUsd}<span class="ln">Paga a sua multa de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
               <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
@@ -3711,11 +3721,17 @@
   .in-match .clutch-q { align-self: center; text-align: center; }
   .in-match .clutch-q .eyebrow { margin-bottom: clamp(2px, 1.4cqh, 8px); }
   .in-match .clutch-q h2 { font-size: clamp(22px, 9cqh, 56px); }
-  .in-match .clutch-now { justify-content: center; margin-top: clamp(3px, 1.4cqh, 8px); }
+  .in-match .clutch-now, .in-match .known { justify-content: center; }
+  .in-match .clutch-now { margin-top: clamp(3px, 1.4cqh, 8px); }
+  .in-match .known { margin-top: clamp(6px, 3cqh, 18px); }
+  .in-match .clutch-coach { width: fit-content; margin: clamp(6px, 3cqh, 16px) auto 0; }
   /* O round parou no meio: o feed fica na direita, a pergunta na esquerda. */
-  .in-match .clutch.inside .clutch-q { justify-self: start; width: 52%; text-align: left; }
+  .in-match .clutch.inside .clutch-q { justify-self: start; width: 68%; text-align: left; }
   .in-match .clutch.inside .clutch-q h2 { font-size: clamp(20px, 7.6cqh, 42px); }
-  .in-match .clutch.inside .clutch-now { justify-content: flex-start; }
+  .in-match .clutch.inside .clutch-now, .in-match .clutch.inside .known { justify-content: flex-start; }
+  .in-match .clutch.inside .known div { padding: 0 12px; }
+  .in-match .clutch.inside .known div:first-child { padding-left: 0; }
+  .in-match .clutch.inside .clutch-coach { margin-left: 0; }
   .in-match .clutch, .in-match .outcome { --muted: #b3bdc4; --text: #edf2f3; --surface: #101418; --surface-2: #161b20; color: #edf2f3; }
   .in-match .call { background: rgb(16 20 24 / .94); min-height: clamp(0px, 24cqh, 150px); gap: clamp(4px, 1.6cqh, 10px); padding: clamp(7px, 2.6cqh, 16px); }
   .in-match .call b { font-size: clamp(18px, 4.6cqh, 28px); }
@@ -3728,12 +3744,12 @@
   .in-match .outcome-btn { flex: none; margin-top: clamp(4px, 5cqh, 34px); background: #101418; min-height: clamp(34px, 9cqh, 48px); }
   @container lance (max-height: 339px) {
     .in-match .risk { padding: 3px 7px; font-size: 11px; }
-    .in-match .why { font-size: 12px; line-height: 1.25; }
     .in-match .clutch-now { font-size: 12px; }
+    .in-match .known { margin-top: 5px; }
+    .in-match .known dt, .in-match .clutch-coach { font-size: 12px; }
+    .in-match .known dd { font-size: 18px; }
+    .in-match .clutch-coach { margin-top: 6px; padding: 4px 8px; }
     .in-match .outcome-story, .in-match .outcome-quote { margin: 0; font-size: 13.5px; line-height: 1.35; }
-  }
-  @container lance (max-height: 249px) {
-    .in-match .why i:nth-child(n + 2) { display: none; }
   }
   @media (max-width: 1499px) {
     .live-bar { gap: 10px; }
@@ -3786,8 +3802,13 @@
     .in-match .clutch-q h2 { font-size: clamp(20px, 7.4cqh, 30px); }
     .in-match .clutch { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
     .in-match .clutch.inside .clutch-q { width: 100%; }
+    .in-match .clutch.inside .known div, .in-match .clutch.inside .known div:first-child { padding: 0 5px; }
     .in-match .clutch.inside .clutch-q h2 { font-size: clamp(18px, 6cqh, 24px); }
     .in-match .clutch-now { gap: 1px 10px; margin-top: 3px; }
+    .in-match .known, .in-match .clutch-coach { margin-top: 6px; }
+    /* Com a fala do coach, os últimos abates saem (o placar já mostra) para as 3 opções caberem sem rolar. */
+    .in-match .talk .clutch-kills { display: none; }
+    .in-match .talk .call { min-height: 44px; }
     .in-match .calls { gap: clamp(4px, 1.6cqh, 8px); }
     .in-match .call { min-height: clamp(44px, 14.5cqh, 62px); padding: 4px 10px; }
     .in-match .call b { font-size: clamp(17px, 5cqh, 21px); }
@@ -3818,6 +3839,13 @@
   .clutch-now b.planted, .clutch-now .down { color: var(--accent-2); }
   .clutch-kills { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; color: var(--danger); font-size: 13px; }
   .clutch-kills .up { color: var(--accent); }
+  /* Só fatos: rótulo e número. A tela não diz qual opção é a melhor. */
+  .known { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 12px 0 0; }
+  .known div { display: grid; flex: 0 1 auto; align-content: start; justify-items: center; gap: 3px; padding: 0 16px; border-left: 1px solid color-mix(in srgb, var(--muted) 35%, var(--line)); }
+  .known div:first-child { border-left: 0; }
+  .known dt { color: var(--muted); font-size: 13px; line-height: 1.1; white-space: nowrap; }
+  .known dd { margin: 0; color: var(--text); font: 800 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .clutch-coach { margin: 10px 0 0; padding: 7px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px; line-height: 1.35; }
   .timeout-btn { flex: none; white-space: nowrap; }
   .timeout-btn.link-btn { min-height: 32px; font-size: 12px; }
   .timeout-btn:disabled { color: var(--muted); text-decoration: none; cursor: default; }
@@ -4150,12 +4178,6 @@
   .risk-team { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
   .risk-save { background: color-mix(in srgb, var(--muted) 22%, var(--surface)); color: var(--text); }
   /* Os motivos de agora: a favor em verde para cima, contra em laranja para baixo. */
-  .why { display: grid; gap: 3px; color: var(--muted); font-size: 14px; line-height: 1.3; }
-  .why i { display: flex; align-items: baseline; gap: 6px; color: var(--accent-2); font-style: normal; }
-  .why i.good { color: var(--accent); }
-  .why i.flat { color: var(--muted); }
-  .why svg { flex: none; width: 9px; height: 9px; fill: currentColor; }
-  .why svg.strong { height: 14px; margin-block: -3px; }
   .tale { display: grid; gap: 6px; width: min(100%, 620px); text-align: left; }
   .tale .read-line { display: grid; gap: 2px; }
   .auto { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 14px; cursor: pointer; }
@@ -4397,7 +4419,6 @@
     .board .label { grid-column: 1 / -1; grid-row: 1; }
     .clutch { padding: 12px; }
     .call { min-height: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 12px; }
-    .call .why { grid-column: 1 / -1; font-size: 13px; }
     .call b { font-size: 22px; }
     .retired-grid { grid-template-columns: minmax(0, 1fr); }
     .live-tag-tier { display: none; }
@@ -4452,7 +4473,7 @@
     .room-tabs button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 10px; }
     .modal.confirm h2 { font-size: 28px; }
     /* Round decisivo no celular: lados e dinheiro numa linha só, a situação e as 3 calls na mesma tela (cada uma com
-       52px de toque), com o motivo de cada opção embaixo do nome dela. */
+       52px de toque), e os fatos do momento logo acima delas. */
     .clutch { gap: 8px; margin: 8px -6px 0; padding: 10px; }
     .board { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-bottom: 8px; }
     .board .label { grid-column: auto; grid-row: auto; font-size: 10px; letter-spacing: .06em; line-height: 1.25; }
@@ -4467,8 +4488,12 @@
     .call { grid-template-columns: 72px minmax(0, 1fr); align-content: center; gap: 4px 10px; min-height: 52px; padding: 8px 10px; }
     .call .risk { justify-self: stretch; padding: 5px 4px; font-size: 10px; letter-spacing: .06em; text-align: center; }
     .call b { font-size: 18px; line-height: 1; }
-    .call .risk { grid-row: 1 / span 2; align-self: center; white-space: normal; }
-    .call .why { gap: 1px; font-size: 12px; line-height: 1.2; }
+    .call .risk { align-self: center; white-space: normal; }
+    .known { gap: 5px 0; margin-top: 7px; }
+    .known div { flex: 1 0 auto; gap: 2px; padding: 0 5px; }
+    .known dt { font-size: 11.5px; }
+    .known dd { font-size: 19px; }
+    .clutch-coach { margin-top: 7px; padding: 5px 8px; font-size: 13px; line-height: 1.25; }
     .clutch-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .clutch-foot .auto { gap: 8px; font-size: 12px; line-height: 1.25; }
     .clutch-foot .link-btn { max-width: 10em; padding: 0; font-size: 11px; letter-spacing: .06em; line-height: 1.25; text-align: right; }

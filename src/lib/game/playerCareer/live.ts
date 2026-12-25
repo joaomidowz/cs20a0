@@ -19,12 +19,14 @@ import {
 import type { LiveSeriesState } from '../online/live-series';
 import { requestTimeout, type MapState } from '../rounds';
 import type { ClutchProfile, ClutchSituation, ReadQuality } from './decisions';
+import type { CoachTip } from './midround/coachTalk';
 import { CareerDesk, startsHalf, type DeskMoment } from './midround/desk';
 import { plainProfile, type CallProfile, type PlayType } from './midround/odds';
 import type { PlayEffect } from './midround/plays';
 import { pauseAfterFor, pauseHabitOf } from './midround/pause';
 import { callProfileOf } from './midround/profile';
 import { gunName, verdictLine, whatHappened } from './midround/story';
+import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
 import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
@@ -612,6 +614,10 @@ export interface SceneClutchOutcome {
   reason: string;
   /** O rival acertou a resposta dele e cortou parte do seu ganho. */
   answered: boolean;
+  /** A jogada saiu na hora? Null quando não depende disso. */
+  timing: Timing | null;
+  /** O que o coach tinha indicado na pausa (null quando ele não falou). */
+  coach: CoachTip | null;
   /** Sem a sua escolha o round acabava do outro jeito. */
   flipped: 'won' | 'lost' | null;
   effect: PlayEffect | null;
@@ -634,7 +640,7 @@ export function playClutchRound(campaign: CampaignMajorState, moment: SceneClutc
   let stepped = campaign;
   const played = table?.desk.play(table.map, play.choice, () => { stepped = stepCampaignSeries(campaign); }) ?? null;
   const intent = moment.situation.alternatives[play.choice].intent;
-  if (!table || !played) return { campaign, won: false, type: 'safe', profile: 'solid', kills: 0, killsAfter: 0, quality: 'ok', best: 0, reason: '', answered: false, flipped: null, effect: null, intent, survived: true, planted: false, defused: false, assisted: false, verdict: '', happened: [], detail: null };
+  if (!table || !played) return { campaign, won: false, type: 'safe', profile: 'solid', kills: 0, killsAfter: 0, quality: 'ok', best: 0, reason: '', answered: false, timing: null, coach: null, flipped: null, effect: null, intent, survived: true, planted: false, defused: false, assisted: false, verdict: '', happened: [], detail: null };
   const { detail, verdict, effect, flipped, brokeRun } = played;
   const mine = (id: string | undefined) => id !== undefined && id === table.desk.meId;
   const kills = detail?.kills.filter((kill) => mine(kill.killerId)).length ?? 0;
@@ -650,13 +656,13 @@ export function playClutchRound(campaign: CampaignMajorState, moment: SceneClutc
   return {
     campaign: stepped,
     won: detail?.winner === table.desk.mine,
-    type: verdict.type, profile: verdict.profile, quality: verdict.quality, best: verdict.best, reason: verdict.reason, answered: verdict.answered, flipped, effect, intent,
+    type: verdict.type, profile: verdict.profile, quality: verdict.quality, best: verdict.best, reason: verdict.reason, answered: verdict.answered, timing: verdict.timing, coach: moment.coach, flipped, effect, intent,
     kills, killsAfter: kills - moment.kills.filter((kill) => mine(kill.killerId)).length,
     survived: !detail?.kills.some((kill) => mine(kill.victimId)),
     planted: mine(detail?.bomb?.plantedById),
     defused: mine(detail?.bomb?.defusedById),
     assisted: Boolean(detail?.kills.some((kill) => mine(kill.flashAssistId))),
-    verdict: verdictLine(verdict.quality, moment.options[play.choice], { text: moment.situation.alternatives[best].text, view: moment.options[best] }), happened, detail
+    verdict: verdictLine(verdict.quality, moment.options[play.choice], { text: moment.situation.alternatives[best].text, view: moment.options[best] }, verdict.timing), happened, detail
   };
 }
 

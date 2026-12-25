@@ -7,9 +7,11 @@ import { createSeededRng, getWinProbability, type SeededRng } from '../../simula
 import type { ClutchIntent, MapSide, Player, Roster, RoundDetail, RoundKill, TeamEconomy, TeamSide, Weapon } from '../../types';
 import { starFactor, type ClutchSituation, type RoundContext } from '../decisions';
 import type { PlayerRole } from '../engine';
-import { FOLLOW_BAD, FOLLOW_GOOD, MAX_ROUND_PUSH, MOMENTS_PER_MAP } from '../tuning';
+import { COACH_TIP, FOLLOW_BAD, FOLLOW_GOOD, MAX_ROUND_PUSH, MOMENTS_PER_MAP } from '../tuning';
 import { chanceNow } from './chance';
+import { coachTipFor, type CoachTip } from './coachTalk';
 import type { MomentFacts, MomentKind } from './facts';
+import { knownFacts, type Known } from './known';
 import { decisiveFor, pointsToWin, runAfter, runEdge, type MomentumRun } from './momentum';
 import { pauseThisHalf } from './pause';
 import { duelEdge, judgeCall, plainProfile, weighOptions, type CallProfile, type CallVerdict, type OptionView } from './odds';
@@ -34,6 +36,10 @@ export interface DeskMoment {
   situation: ClutchSituation;
   facts: MomentFacts;
   options: [OptionView, OptionView, OptionView];
+  /** Os fatos que a tela mostra antes da escolha. */
+  known: Known[];
+  /** O que o coach indicou na última pausa (null quando não houve pausa há pouco). */
+  coach: CoachTip | null;
   /** Null quando a escolha é antes do round (compra e plano). */
   cut: RoundCut | null;
   /** O que já aconteceu no round, para a tela. */
@@ -90,6 +96,8 @@ export class CareerDesk implements RoundRules {
   private follow = 0;
   private answered = -1;
   private moneyAsked = new Set<number>();
+  /** Round da última pausa: é quando o coach fala. */
+  private talkedAt: number | null = null;
   private lastCall: { round: number; quality: CallVerdict['quality'] } | null = null;
   private readonly targets: [number, number];
 
@@ -225,6 +233,7 @@ export class CareerDesk implements RoundRules {
     if (this.pauseNext || (autoPause && this.pause(state, this.mine))) requestTimeout(state, team.team.id, !this.pauseNext);
     // O timeout deles já ocupava este round: o seu continua na fila.
     if (state.pendingTimeout !== other(this.mine)) this.pauseNext = false;
+    if (state.pendingTimeout) this.talkedAt = state.rounds.length;
     this.cutRun(state);
     this.comeback = comeback;
     this.push = 0;
@@ -325,7 +334,9 @@ export class CareerDesk implements RoundRules {
     if (this.used >= MOMENTS_PER_MAP) return false;
     const decisive = decisiveFor(state.rounds, this.mine);
     if (this.used === MOMENTS_PER_MAP - 1) return decisive === 'match-point' || (decisive !== null && index >= 16);
-    return decisive !== null || index + 1 >= this.targets[this.used];
+    // Depois da pausa o coach acabou de falar: é uma boa hora para a escolha livre (uma por half).
+    const talked = this.talkedAt === index && this.used < (index < HALF ? 1 : 2);
+    return decisive !== null || talked || index + 1 >= this.targets[this.used];
   }
 
   private profileOf(context: MomentContext): CallProfile {
@@ -346,12 +357,30 @@ export class CareerDesk implements RoundRules {
     const picked = plays.find((play) => { cursor -= weight(play); return cursor <= 0; }) ?? plays[plays.length - 1];
     const situation = forRole(picked, context.role);
     const { draft } = state;
+    const options = this.optionsOf(situation, context, facts);
+    const me = this.profileOf(context);
+    const purse = context.role === 'igl' && isMoneyCall(situation.id) ? this.purse() : null;
+    const pause = ([0, 1, 2] as const).some((choice) => effectOf(situation.id, choice, context.role)?.kind === 'timeout');
     return {
-      situation, facts, options: this.optionsOf(situation, context, facts), cut, free, seed, context,
+      situation, facts, options, cut, free, seed, context,
+      known: knownFacts(me, facts, this.theirs(), purse, pause), coach: this.tipFor(state, me, options, seed),
       kills: draft && cut ? draft.kills.slice(0, cut.index) : [], plantedByName: cut?.planted ? draft?.bomb?.plantedByName ?? null : null,
       economy: draft && cut ? draft.economy : null,
       sideA: getCurrentSideA(state) ?? 'ct', roundNumber: state.rounds.length + 1
     };
+  }
+
+  /** O coach falou na pausa há pouco, neste half: ele indica uma das três. */
+  private tipFor(state: MapState, me: CallProfile, options: readonly OptionView[], seed: string): CoachTip | null {
+    const index = state.rounds.length;
+    if (typeof me.coach !== 'number' || this.talkedAt === null || index - this.talkedAt >= COACH_TIP.rounds || halfOf(index) !== halfOf(this.talkedAt)) return null;
+    return coachTipFor(options, me.coach, createSeededRng(`${seed}:coach`));
+  }
+
+  /** As carteiras por jogador, e a de vocês no round seguinte se perderem este. */
+  private purse() {
+    const kits = this.kits[this.mine];
+    return { ours: teamMoney(kits), theirs: teamMoney(this.kits[other(this.mine)]), next: teamMoney(kits) + LOSS_BONUS[Math.min(LOSS_BONUS.length - 1, this.steps[this.mine])] };
   }
 
   private optionsOf(situation: ClutchSituation, context: MomentContext, facts: MomentFacts): [OptionView, OptionView, OptionView] {
@@ -474,7 +503,8 @@ export class CareerDesk implements RoundRules {
         : cut && intent === 'save' && facts.alive ? [this.meId!] : [];
     const verdict = judgeCall({
       options, choice, me, facts, seed: moment.seed, money: moment.free || (context.role === 'igl' && isMoneyCall(situation.id)),
-      rival: state.teams[other(mine)].team.power - state.teams[mine].team.power, givesUp: safe.length >= ours.length
+      rival: state.teams[other(mine)].team.power - state.teams[mine].team.power, givesUp: safe.length >= ours.length,
+      timed: !effect
     });
     this.spend(state, moment);
     this.pending = null;
@@ -483,7 +513,7 @@ export class CareerDesk implements RoundRules {
     if (!cut) {
       if (effect?.kind === 'team') this.plan = effect.plan;
       if (effect?.kind === 'own') this.own = effect.plan;
-      if (effect?.kind === 'timeout') { const run = this.run; requestTimeout(state, state.teams[mine].team.id); this.cutRun(state); brokeRun = run !== null && this.run === null; }
+      if (effect?.kind === 'timeout') { const run = this.run; requestTimeout(state, state.teams[mine].team.id); this.talkedAt = state.rounds.length; this.cutRun(state); brokeRun = run !== null && this.run === null; }
       this.push = verdict.after - verdict.before;
       this.lift(state);
       state.draft = openRound(state);

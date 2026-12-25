@@ -8,7 +8,7 @@ import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
 import { orgOf, playedCount, type PlayerCareerState, type PlayerRole, type TrainedAttribute, type TrainedBonus } from './engine';
-import { countTrainingSession, trainingOutlook } from './growth';
+import { countTrainingSession, MEDIA_FREE_BLOCKS, mediaBlocksOf, trainingOutlook, withMedia } from './growth';
 import { coachOf, matesOf, myLanguageFit, myPlayerOf, relationshipOf, TRAIN_CAP, trainingWindowOf } from './squad';
 import { LANGUAGE_LABEL, learn, myFluency, NON_NATIVE_MAX } from './language';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
@@ -228,6 +228,17 @@ const COST_OVERRIDE: Record<string, number> = { 'bootcamp-europa': 3, 'treino-ma
  *  semana, no mesmo ritmo e com o mesmo teto do treino (growth.ts). */
 export const countsForOverall = (action: Pick<AgendaAction, 'effects'>): boolean =>
   Boolean(action.effects.trainStep) || Object.values(action.effects.attrs ?? {}).some((value) => (value ?? 0) > 0);
+
+/** Quantos blocos de mídia a ação soma no ano: tudo do tipo Stream que dá fãs. Sair das redes tira dois. */
+export const mediaOf = (action: AgendaAction): number =>
+  action.category !== 'stream' ? 0 : (action.effects.fame ?? 0) > 0 ? costOf(action) : -2;
+
+/** Avisa quando a mídia chega no limite do ano e quando passa dele. */
+function mediaNote(before: number, after: number): string | null {
+  if (after <= before) return null;
+  return after > MEDIA_FREE_BLOCKS ? 'Mídia demais neste ano: o +1 pede uma semana a mais e o treino não fura o teto até a virada.'
+    : after === MEDIA_FREE_BLOCKS ? 'Mais mídia neste ano começa a atrasar o treino.' : null;
+}
 
 /** Depois de uma semana que contou: quanto falta para o próximo +1. */
 function overallNote(state: PlayerCareerState): string | null {
@@ -574,6 +585,8 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
   const session = trainStep ? countTrainingSession(next) : null;
   const overallUp = Boolean(session?.overallUp);
   next = spend(session?.state ?? next, window, action.id, action.category, cost, trainStep, drawAgenda(state).map((card) => card.id));
+  const media = mediaOf(action);
+  if (media) next = withMedia(next, media);
   const merged = mergeChips(chips);
   const contact = contactOf(state, action);
   const line = [
@@ -583,7 +596,8 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? 'Furou o teto: overall +1.' : 'Treino em dia: overall +1.') : null,
-    session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null
+    session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null,
+    mediaNote(mediaBlocksOf(state), mediaBlocksOf(next))
   ].filter(Boolean).join(' ');
   return { state: next, action, line, chips: merged, riskHit, overallUp };
 }

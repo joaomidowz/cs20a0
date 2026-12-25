@@ -8,6 +8,7 @@ import type { ReadQuality } from '../decisions';
 import type { OpenRound } from './clock';
 import type { DeskMoment, DeskOutcome } from './desk';
 import type { OptionView } from './odds';
+import { LATE_LINE, type Timing } from './timing';
 
 /** O round parado, do jeito que a transmissão mostra (null quando a escolha é antes do round). */
 export function openRoundOf(moment: Pick<DeskMoment, 'cut' | 'economy' | 'kills' | 'plantedByName' | 'sideA' | 'roundNumber'>): OpenRound | null {
@@ -26,13 +27,14 @@ export const CHOICE_LABEL: Record<ReadQuality, string> = { good: 'Boa escolha', 
 const lower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 /** Por que a escolha foi boa, razoável ou ruim: o motivo dela e, quando não era a melhor, qual era. */
-export function verdictLine(quality: ReadQuality, chosen: OptionView, best: { text: string; view: OptionView }): string {
+export function verdictLine(quality: ReadQuality, chosen: OptionView, best: { text: string; view: OptionView }, timing: Timing | null = null): string {
+  const late = timing === 'off' && chosen.type !== 'save' ? LATE_LINE[chosen.type] : null;
   const plus = chosen.reasons.find((reason) => reason.good)?.text;
   const minus = chosen.reasons.find((reason) => !reason.good)?.text;
-  if (quality === 'good') return plus ? `${plus}.` : 'Era a que mais cabia no momento.';
+  if (quality === 'good') return `${plus ?? 'Era a que mais cabia no momento'}${late ? `, mas ${late}` : ''}.`;
   const why = best.view.reasons.find((reason) => reason.good)?.text;
   const more = plus && why && plus !== why && !minus ? `${plus}, mas pesava menos. ` : minus ? `${minus}. ` : '';
-  return `${more}A melhor era ${lower(best.text)}${why ? `: ${lower(why)}` : ''}.`;
+  return `${more}A melhor era ${lower(best.text)}${why ? `: ${lower(why)}` : ''}.${late ? ` E ${late}.` : ''}`;
 }
 
 export interface TaleFacts {

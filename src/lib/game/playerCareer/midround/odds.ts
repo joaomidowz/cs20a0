@@ -5,9 +5,10 @@
 import { createSeededRng } from '../../simulation';
 import type { PlayerRole } from '../engine';
 import type { ClutchAlternative, ClutchProfile, ClutchSituation, ReadQuality } from '../decisions';
-import { AWPER_NO_AWP, CHOICE_BAD, CHOICE_FIT, CHOICE_OK, CHOICE_SWING, LEVEL_IMPACT, MAX_GOOD_IMPACT, REPLY_KEEPS, ROLE_IMPACT, SAVE_KEEPS, STUDY_IMPACT } from '../tuning';
+import { AWPER_NO_AWP, CHOICE_BAD, CHOICE_FIT, CHOICE_OK, CHOICE_SWING, LEVEL_IMPACT, MAX_GOOD_IMPACT, REPLY_KEEPS, ROLE_IMPACT, SAVE_KEEPS, STUDY_IMPACT, TIMING_MISS } from '../tuning';
 import type { MomentFacts } from './facts';
 import { replyChance } from './momentum';
+import { timingChance, type Timing } from './timing';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -41,6 +42,8 @@ export interface CallProfile {
   role?: PlayerRole;
   /** Estudou o rival na semana deste campeonato. */
   studied?: boolean;
+  /** Tática do coach, que fala na pausa (sem coach, ninguém fala). */
+  coach?: number | null;
 }
 
 /** Perfil a partir do que qualquer chamador tem: overall, parceiros e relação. O resto fica neutro. */
@@ -53,11 +56,11 @@ export const plainProfile = (overall: number, mates: number, bond: number | null
 export type PlayType = 'team' | 'read' | 'duel' | 'safe' | 'save';
 export const PLAY_LABEL: Record<PlayType, string> = { team: 'Em time', read: 'Solo, na leitura', duel: 'Solo, no duelo', safe: 'Segura', save: 'Guardar' };
 
-export interface Reason { text: string; good: boolean; /** Pesa muito agora: a tela mostra duas setas. */ strong?: boolean }
+export interface Reason { text: string; good: boolean; /** Pesa muito agora. */ strong?: boolean }
 
 export interface OptionView {
   type: PlayType;
-  /** O que pesa a favor e contra agora, sem número: no máximo um de cada. */
+  /** O que pesa a favor e contra agora: no máximo um de cada. A tela só conta depois da escolha. */
   reasons: Reason[];
   fit: number;
 }
@@ -174,7 +177,7 @@ const NOISE = 0.16;
 /** A partir daqui o motivo pesa muito. */
 const STRONG = 0.2;
 /** Diferença de encaixe até a melhor opção: quase empate vale como certa; longe dela é escolha ruim. */
-const TIE = 0.06;
+export const TIE = 0.06;
 const FAR = { last: 0.2, middle: 0.5 };
 
 /** Quanto cada opção encaixa no momento, e o motivo que a tela mostra. `whole` marca as que guardam a arma do time todo. */
@@ -232,6 +235,8 @@ export interface CallVerdict {
   after: number;
   /** O rival acertou a call dele e cortou parte do seu ganho. */
   answered: boolean;
+  /** A jogada saiu na hora? Null quando não depende disso (dinheiro, timeout, guardar). */
+  timing: Timing | null;
 }
 
 export interface JudgeInput {
@@ -246,10 +251,12 @@ export interface JudgeInput {
   money: boolean;
   /** Ninguém fica jogando o round: guarda todo mundo, ou você era o último. */
   givesUp: boolean;
+  /** A opção é uma jogada (compra e timeout não têm hora certa). */
+  timed?: boolean;
 }
 
 /** Julga a escolha e diz para onde ela leva a chance do round. */
-export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp }: JudgeInput): CallVerdict {
+export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp, timed = false }: JudgeInput): CallVerdict {
   const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => options[right].fit - options[left].fit);
   const rank = order.indexOf(choice);
   const { type, fit } = options[choice];
@@ -257,18 +264,21 @@ export function judgeCall({ options, choice, me, facts, rival, seed, money, give
   const quality: ReadQuality = rank === 0 || gap < TIE ? 'good' : gap >= (rank === 2 ? FAR.last : FAR.middle) ? 'bad' : 'ok';
   const before = facts.chance;
   const replied = createSeededRng(`${seed}:reply`)() < replyChance(rival);
+  const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < timingChance(type, me, facts) ? 'on' : 'off';
   let after = before;
   if (type === 'save' && facts.kind !== 'buy') after = before * (givesUp ? (clockFavour(facts) > 0.5 ? 0.6 : 0.04) : SAVE_KEEPS);
   else if (!money && type !== 'save') {
     const room = 4 * before * (1 - before);
     const base = quality === 'good' ? Math.min(MAX_GOOD_IMPACT, levelImpact(levelFor(type, me, facts)) * roleImpact(type, me, facts)) : quality === 'ok' ? CHOICE_OK : CHOICE_BAD;
     // O encaixe conta por si: a mesma jogada em time rende mais com entrosamento, mesmo sem ser a melhor das três.
-    const push = base + CHOICE_FIT * clamp(fit, -1, 1);
+    const planned = base + CHOICE_FIT * clamp(fit, -1, 1);
+    // Fora da hora, o ganho some e o time ainda paga pelo passo em falso.
+    const push = timing === 'off' ? Math.min(planned, 0) - TIMING_MISS : planned;
     after = clamp(before + CHOICE_SWING * (push > 0 && replied ? push * REPLY_KEEPS : push) * room, 0.02, 0.98);
   }
   return {
     type, profile: PROFILE_OF[type], quality, best: order[0], worst: order[2],
     reason: options[order[0]].reasons.find((reason) => reason.good)?.text ?? 'Era a jogada que mais cabia no momento', before, after,
-    answered: replied && quality === 'good' && after > before
+    answered: replied && quality === 'good' && after > before, timing
   };
 }

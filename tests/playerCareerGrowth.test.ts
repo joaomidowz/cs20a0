@@ -7,15 +7,19 @@ import { describe, expect, it } from 'vitest';
 import {
   CEILING_BONUS_CAP, CEILING_STREAK_ROOM, GROWTH_LAST_AGE, VETERAN_HOLD_RATING, YOUTH_BONUS_MAX_AGE, ageDecline, careerCeiling, careerGrowth,
   ceilingBonusOf, countTrainingSession, growthDefaults, onStreak, seasonPerformance, seasonSwing, seasonTrainOf, sessionsPerOverall, trainingCeiling,
-  trainingOutlook, youthBonus, type CareerGrowthInput
+  trainingOutlook, youthBonus, type CareerGrowthInput,
+  MEDIA_FREE_BLOCKS, mediaBlocksOf, mediaHeavy, teamCeilingOf, withMedia
 } from '../src/lib/game/playerCareer/growth';
-import { chooseStartingOrg, createPlayerCareer, finishSeason, recordEventResult, startSeason, type CalendarEntry, type PlayerCareerState, type SeasonLog, type TournamentResult } from '../src/lib/game/playerCareer/engine';
+import { sceneOrgs } from '../src/lib/game/playerCareer/data';
+import { ARCHETYPES, chooseStartingOrg, createPlayerCareer, finishSeason, potentialFor, recordEventResult, startSeason, topPotential, type CalendarEntry, type PlayerCareerState, type SeasonLog, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 
 const grow = (patch: Partial<CareerGrowthInput>) => careerGrowth({
   seed: 'growth', seasonNumber: 1, age: 24, overall: 80, truePotential: 80, ceilingBonus: 0, seasonRating: 1, injured: false, ...patch
 });
 
-const player = (patch: Partial<PlayerCareerState>): PlayerCareerState => ({ ...createPlayerCareer({ nick: 't', country: 'Brazil', role: 'rifler', seed: 'growth-p' }), ...patch });
+// Num time do Tier S, que não segura ninguém: o limite do time tem testes próprios.
+const TOP_ORG = sceneOrgs.find((org) => org.level === 1)!.id;
+const player = (patch: Partial<PlayerCareerState>): PlayerCareerState => ({ ...createPlayerCareer({ nick: 't', country: 'Brazil', role: 'rifler', seed: 'growth-p' }), orgId: TOP_ORG, orgLevels: { [TOP_ORG]: 1 }, ...patch });
 
 describe('desempenho da temporada', () => {
   it('faixas do rating: abaixo de 0,75 −2; até 0,90 −1; até 1,00 zero; até 1,10 +1; até 1,20 +2; acima +3', () => {
@@ -235,6 +239,49 @@ describe('boa sequência', () => {
   });
 });
 
+describe('as suas escolhas pesam: time e mídia', () => {
+  const inTeam = (level: number, patch: Partial<PlayerCareerState>) => player({ orgLevels: { [TOP_ORG]: level }, age: 20, ceilingBonus: 0, trainProgress: 1, history: [], calendar: [], ...patch });
+
+  it('cada nível de time leva até um ponto; acima dele o treino guarda e o rating não sobe, e nada cai', () => {
+    expect([5, 4, 3, 2, 1, 0].map((level) => teamCeilingOf(inTeam(level, {})))).toEqual([78, 82, 88, 94, 99, 99]);
+    const stuck = inTeam(3, { overall: 88, truePotential: 95 });
+    expect(countTrainingSession(stuck)).toMatchObject({ overallUp: false, state: { overall: 88, trainProgress: 2 } });
+    expect(trainingOutlook(stuck)).toMatchObject({ stage: 'time', team: 88 });
+    // Subiu de tier: o treino guardado vale na hora.
+    expect(countTrainingSession(inTeam(2, { overall: 88, truePotential: 95 })).state.overall).toBe(89);
+    expect(grow({ age: 20, overall: 87, truePotential: 95, seasonRating: 1.3, teamCeiling: 88 }).overall).toBe(88);
+    expect(grow({ age: 20, overall: 92, truePotential: 95, seasonRating: 1.3, teamCeiling: 88 }).overall).toBe(92);
+    // Quem já está no próprio máximo vê "máximo", não "o time não leva".
+    expect(trainingOutlook(inTeam(3, { overall: 90, truePotential: 86, ceilingBonus: 4 })).stage).toBe('maximo');
+  });
+
+  it('mídia demais: semana a mais por +1, o treino não fura o teto e o que furou não vira teto novo', () => {
+    const calm = inTeam(1, { overall: 80, truePotential: 90 });
+    const busy = withMedia(calm, MEDIA_FREE_BLOCKS + 1);
+    expect(mediaHeavy(withMedia(calm, MEDIA_FREE_BLOCKS))).toBe(false);
+    expect(mediaHeavy(busy)).toBe(true);
+    expect(countTrainingSession(calm).overallUp).toBe(true);
+    expect(countTrainingSession(busy).overallUp).toBe(false);
+    expect(trainingOutlook(busy)).toMatchObject({ stage: 'sobe', need: 3, usual: 3, media: true });
+    expect(trainingOutlook({ ...busy, overall: 90 })).toMatchObject({ stage: 'espera', media: true, streakOpens: false });
+    expect(grow({ age: 20, overall: 91, truePotential: 90, media: true })).toMatchObject({ overall: 91, ceilingGain: 0, ceilingBonus: 0, ceilingBlocked: true });
+    // Sair das redes desconta, e o ano novo zera.
+    expect(mediaHeavy(withMedia(busy, -2))).toBe(false);
+    expect(mediaBlocksOf({ ...busy, seasonNumber: busy.seasonNumber + 1 })).toBe(0);
+  });
+
+  it('todo começo pode passar de 90, e o tamanho da chance é o do teto: 67%, 47%, 25% e 10%', () => {
+    // O teto sorteado mais o que o treino fura tem que chegar a 90.
+    const chance = (archetype: keyof typeof ARCHETYPES) => Math.round(Array.from({ length: 1000 }, (_, index) => potentialFor(ARCHETYPES[archetype], index / 1000)).filter((ceiling) => ceiling + CEILING_BONUS_CAP >= 90).length / 10);
+    expect((['prodigio', 'talento-bruto', 'tardio', 'solido'] as const).map(chance)).toEqual([67, 47, 25, 10]);
+    // O sólido comum segue com o teto de antes: só 1 em 10 nasce para mais.
+    expect(potentialFor(ARCHETYPES.solido, 0)).toBe(70);
+    expect(potentialFor(ARCHETYPES.solido, 0.899)).toBe(82);
+    expect(potentialFor(ARCHETYPES.solido, 0.9)).toBe(86);
+    expect(potentialFor(ARCHETYPES.solido, 0.9999)).toBe(topPotential('solido'));
+  });
+});
+
 describe('tela', () => {
   it('a temporada mostra o começo antes do treino, o treino e o fechamento', () => {
     expect(seasonSwing({ overallBefore: 84, overallAfter: 85, trainingGain: 3 })).toEqual({ start: 81, end: 85, training: 3, close: 1 });
@@ -242,7 +289,7 @@ describe('tela', () => {
   });
 
   it('a Evolução diz se o treino sobe, fura, espera, está no máximo ou só segura', () => {
-    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0, streak: false, usual: 2, streakOpens: false, more: true });
+    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0, streak: false, usual: 2, streakOpens: false, more: true, media: false, team: 99 });
     expect(trainingOutlook(player({ age: 25, overall: 90, truePotential: 90, ceilingBonus: 0, trainProgress: 0 })).stage).toBe('fura');
     expect(trainingOutlook(player({ age: 25, overall: 91, truePotential: 90, ceilingBonus: 0 })).stage).toBe('espera');
     expect(trainingOutlook(player({ age: 25, overall: 94, truePotential: 90, ceilingBonus: 4 })).stage).toBe('maximo');
@@ -269,7 +316,7 @@ describe('fechamento no motor', () => {
     for (let index = 0; index < 6; index += 1) {
       const career = createPlayerCareer({ nick: 't', country: 'Brazil', role: 'rifler', seed: `snap-${index}` });
       const signed = chooseStartingOrg(career, career.pendingDraw!.find((option) => option.kind === 'real')!.orgId);
-      let state = startSeason({ ...signed, age: 25, overall: 85, truePotential: 85, ceilingBonus: 0, trainProgress: 5 });
+      let state = startSeason({ ...signed, orgLevels: { [signed.orgId]: 1 }, age: 25, overall: 85, truePotential: 85, ceilingBonus: 0, trainProgress: 5 });
       state = countTrainingSession(state).state; // 6ª sessão no teto: fura para 86
       expect(state.overall).toBe(86);
       for (const entry of state.calendar!) state = recordEventResult(state, entry.index, { name: entry.name, placement: 'Quartas', rating: 1.0, seriesWins: 0, seriesLosses: 1 });

@@ -55,7 +55,8 @@ describe('idade', () => {
 
   it('o treino passa do teto 1 por temporada (até +4 na carreira); depois dos 34 só até o teto', () => {
     const base = seasonAt('vet-train', 30, 84);
-    const state = { ...base, truePotential: 84, ceilingBonus: 0 };
+    // Num time do Tier S: abaixo dele o time tem o seu próprio limite (tests/playerCareerGrowth.test.ts).
+    const state = { ...base, orgLevels: { [base.orgId]: 1 }, truePotential: 84, ceilingBonus: 0 };
     expect(trainingCeiling(state)).toBe(84 + CEILING_SEASON_ROOM);
     expect(trainingCeiling({ ...state, age: 24 })).toBe(84 + CEILING_SEASON_ROOM);
     expect(trainingCeiling({ ...state, ceilingBonus: CEILING_BONUS_CAP })).toBe(84 + CEILING_BONUS_CAP);

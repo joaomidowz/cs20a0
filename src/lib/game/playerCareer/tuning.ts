@@ -20,6 +20,11 @@
 //   errando tudo 21%; overall 95: 57%. Azarão, em séries: 28% sem escolha, 41% acertando. Já com a pausa de cada coach
 //   viradas sem escolha: 5-12 2,3% · 1-12 0,8% · 3-9 11,4% · 2-10 6,7%
 //   guardar a arma: com o round em 6% o seguinte sobe de 41% para 44%; com o round em 45% custa 8 pontos de mapa
+// Com a hora da jogada (TIMING), no mesmo dia: 17% das escolhas saem na hora errada (entrosamento 30: 23%; 90: 12%).
+//   Rifler em times iguais: sem escolha 51%, no chute 52%, 3 certas 57% (59% com overall 95), 3 erradas 49%.
+//   Entrosamento 90: só jogada em time 54%, só solo 50%. Entrosamento 30: em time 47%, solo 54%.
+//   Vitality, 118 campeonatos por linha: overall 91 acertando tudo 41%, no chute 34%, sem escolha 29%; overall 95, 64%.
+//   Azarão, em séries: 28% sem escolha, 41% acertando.
 // Para medir uma troca sem mexer no jogo:
 //   CAREER_ARC=1 npx vitest run tests/playerCareerArcCalibration.test.ts -t "temporadas seguidas"
 //   CAREER_UNDERDOG=1 npx vitest run tests/playerCareerArcCalibration.test.ts -t "rival 3 a 6"
@@ -61,7 +66,8 @@
 // Fora desta tabela: a progressão do overall do seu jogador tem os números no topo de growth.ts (faixas do rating no
 // fechamento RATING_MINUS_2_BELOW 0,75 · RATING_MINUS_1_BELOW 0,90 · RATING_PLUS_1/2/3_ABOVE 1,00/1,10/1,20; +1 de jovem
 // YOUTH_BONUS até YOUTH_BONUS_MAX_AGE 21 com rating acima de YOUTH_BONUS_RATING 1,10; VETERAN_HOLD_RATING 1,09 depois
-// dos 34; CEILING_BONUS_CAP 4; semanas de treino por +1 em sessionsPerOverall).
+// dos 34; CEILING_BONUS_CAP 4; semanas de treino por +1 em sessionsPerOverall;
+// até onde cada nível de time leva, TEAM_CEILING; mídia que atrasa o treino, MEDIA_FREE_BLOCKS e MEDIA_EXTRA_WEEKS).
 
 // ── Embalo das calls ────────────────────────────────────────────────────────────────────────────────────────────────
 /** Acerto na call (favorito ou confronto parelho): o medidor sobe este passo. */
@@ -131,6 +137,14 @@ export const AWPER_NO_AWP = 1.3;
 export const MAX_GOOD_IMPACT = 3.2;
 /** Quem estudou o rival na semana acerta mais fundo na leitura e na jogada em time; o suporte é quem mais aproveita. */
 export const STUDY_IMPACT = { support: 1.25, others: 1.12 } as const;
+/** O timing (midround/timing.ts): chance de a jogada sair na hora, no jogador médio. Em time vai de 45% a 95% conforme o
+ *  entrosamento e a fase; no solo, conforme a sua mão. */
+export const TIMING = { team: 0.74, solo: 0.8, safe: 0.88, min: 0.35, max: 0.96 } as const;
+/** Fora da hora, a escolha certa perde o ganho e ainda custa isto; a errada custa isto a mais. */
+export const TIMING_MISS = 0.4;
+/** O coach na pausa (midround/coachTalk.ts): com 72 de tática acerta 54%, com 80, 68%, com 92, 90%. A indicação vale para
+ *  a próxima escolha, até 3 rounds depois da pausa. */
+export const COACH_TIP = { base: 0.5, from: 70, perPoint: 0.018, min: 0.42, max: 0.92, rounds: 3 } as const;
 /** A escolha certa ainda ajuda o round seguinte; a errada atrapalha. */
 export const FOLLOW_GOOD = 0.012;
 export const FOLLOW_BAD = 0.012;

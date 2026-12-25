@@ -17,7 +17,10 @@ import { decisiveFor, replyChance, runAfter, runEdge } from '../src/lib/game/pla
 import { judgeCall, levelImpact, plainProfile, roleImpact, weighOptions, type CallProfile, type OptionView, type PlayType } from '../src/lib/game/playerCareer/midround/odds';
 import { pauseAfterFor, pauseHabitOf, pauseThisHalf } from '../src/lib/game/playerCareer/midround/pause';
 import { effectOf, forRole, playFits, playRuleIds, playsFor, playWhen } from '../src/lib/game/playerCareer/midround/plays';
+import { coachReads, coachReadsLabel, coachTipFor } from '../src/lib/game/playerCareer/midround/coachTalk';
+import { knownFacts } from '../src/lib/game/playerCareer/midround/known';
 import { verdictLine } from '../src/lib/game/playerCareer/midround/story';
+import { timingChance } from '../src/lib/game/playerCareer/midround/timing';
 import { aliveSteps } from '../src/lib/game/playerCareer/midround/timeline';
 import { buyRound, freshKit, isRifle, LOSS_BONUS, MAX_MONEY, settleRound, START_MONEY, type BuyContext, type Kit } from '../src/lib/game/playerCareer/midround/wallet';
 import { MAX_ROUND_PUSH, MOMENTS_PER_MAP, RUN_EDGE } from '../src/lib/game/playerCareer/tuning';
@@ -57,9 +60,9 @@ const dice: Pick3 = (moment) => Math.floor(createSeededRng(`${moment.seed}:p`)()
 const ranked = (moment: DeskMoment) => ([0, 1, 2] as Array<0 | 1 | 2>).sort((x, y) => moment.options[y].fit - moment.options[x].fit);
 
 /** Joga o mapa inteiro. Sem `pick`, ninguém para. */
-function playMap({ state, desk }: Table, role: PlayerRole, pick: Pick3 | null, on: { moment?: (moment: DeskMoment) => void; round?: (detail: RoundDetail, moment: DeskMoment | null) => void } = {}): MapState {
+function playMap({ state, desk }: Table, role: PlayerRole, pick: Pick3 | null, on: { moment?: (moment: DeskMoment) => void; round?: (detail: RoundDetail, moment: DeskMoment | null) => void; coach?: number } = {}): MapState {
   const used: string[] = [];
-  const context = { role, me: plainProfile(80, 80, 60, role === 'igl'), usedSituationIds: used };
+  const context = { role, me: { ...plainProfile(80, 80, 60, role === 'igl'), ...(on.coach ? { coach: on.coach } : {}) }, usedSituationIds: used };
   while (!state.finished) {
     if (pendingDecision(state)) { autoDecide(state); continue; }
     const moment = desk.advance(state, { context: pick ? context : null, comeback: 0, autoPause: role !== 'igl' });
@@ -345,6 +348,86 @@ describe('o que faz a escolha dar certo', () => {
     expect(quality([0.5, 0.42, 0.38], 2)).toBe('ok');
     expect(quality([0.5, 0.42, 0.1], 2)).toBe('bad');
     expect(verdictLine('good', { type: 'duel', fit: 1, reasons: [{ text: 'Sua Mira é melhor que a deles', good: true, strong: true }] }, { text: 'X', view: view('duel', 1) })).toBe('Sua Mira é melhor que a deles.');
+  });
+
+  it('timing: em time depende do entrosamento e da fase; no solo, só de você', () => {
+    const chance = (type: PlayType, me: Partial<CallProfile> = {}, on: Partial<MomentFacts> = {}) => timingChance(type, { ...plainProfile(80, 80, 60), ...me }, { ...facts, ...on });
+    expect(chance('team', { bond: 90 })).toBeGreaterThan(chance('team', { bond: 30 }) + 0.25);
+    expect(chance('team', { phase: 1 })).toBeGreaterThan(chance('team', { phase: -1 }));
+    expect(chance('team', { speaks: false })).toBeLessThan(chance('team') - 0.1);
+    expect(chance('team', { aim: 99, mental: 99 })).toBe(chance('team', { aim: 60, mental: 60 }));
+    for (const type of ['duel', 'read'] as const) expect(chance(type, { bond: 99, phase: 1 })).toBe(chance(type, { bond: 20, phase: -1 }));
+    expect(chance('duel', { aim: 95 })).toBeGreaterThan(chance('duel', { aim: 65 }) + 0.1);
+    expect(chance('read', { mental: 95 })).toBeGreaterThan(chance('read', { mental: 65 }) + 0.1);
+    // Time que não se entende: a jogada solo de quem tem mão sai mais na hora que a do time. Time entrosado: o contrário.
+    expect(chance('duel', { aim: 92, bond: 30 })).toBeGreaterThan(chance('team', { aim: 92, bond: 30 }) + 0.2);
+    expect(chance('team', { bond: 92, phase: 1 })).toBeGreaterThan(chance('duel', { bond: 92 }) + 0.05);
+    expect(chance('save')).toBe(1);
+    for (const type of ['team', 'read', 'duel', 'safe'] as const) { expect(chance(type, { bond: 100, phase: 1, aim: 99, mental: 99, consistency: 99, form: 3 })).toBeLessThan(1); expect(chance(type, { bond: 0, phase: -1, speaks: false, fatigue: 100 })).toBeGreaterThan(0.3); }
+  });
+
+  it('fora da hora, a escolha certa continua certa mas custa o round; compra e timeout não têm hora', () => {
+    const call = (seed: string, timed: boolean, choice: 0 | 1 | 2 = 0) => judgeCall({
+      options: [view('team', 0.5), view('safe', 0.2), view('read', -0.4)], choice, me: plainProfile(80, 80, 40), facts, rival: -40, seed, money: false, givesUp: false, timed
+    });
+    const seeds = Array.from({ length: 200 }, (_, index) => `t${index}`);
+    const late = seeds.find((seed) => call(seed, true).timing === 'off')!;
+    const sharp = seeds.find((seed) => call(seed, true).timing === 'on' && !call(seed, true).answered)!;
+    expect(call(late, true).quality).toBe('good');
+    expect(call(late, true).after).toBeLessThan(call(late, true).before);
+    expect(call(sharp, true).after).toBeGreaterThan(call(sharp, true).before);
+    expect(call(late, false).timing).toBeNull();
+    expect(call(late, false).after).toBeGreaterThan(call(late, false).before);
+    const good: OptionView = { type: 'team', fit: 1, reasons: [{ text: 'O time está entrosado', good: true }] };
+    expect(verdictLine('good', good, { text: 'X', view: good }, 'off')).toBe('O time está entrosado, mas o time não entrou junto.');
+  });
+
+  it('todo coach fala, o de mais tática acerta mais, e nenhum acerta sempre', () => {
+    const options = [view('duel', 0.1), view('safe', 0.6), view('read', -0.4)];
+    const hits = (tactics: number) => { const rng = createSeededRng(`coach-${tactics}`); return Array.from({ length: 2000 }, () => coachTipFor(options, tactics, rng)).filter((tip) => { expect(tip.right).toBe(tip.choice === 1); return tip.right; }).length / 2000; };
+    const [weak, middle, elite] = [hits(70), hits(82), hits(92)];
+    expect(weak).toBeGreaterThan(0.44);
+    expect(weak).toBeLessThan(0.56);
+    expect(middle).toBeGreaterThan(weak + 0.1);
+    expect(elite).toBeGreaterThan(middle + 0.1);
+    expect(coachReads(99)).toBeLessThan(1);
+    expect([92, 82, 72, 60].map(coachReadsLabel)).toEqual(['acerta quase sempre', 'acerta mais do que erra', 'acerta metade das vezes', 'erra mais do que acerta']);
+  });
+
+  it('o coach só fala quando houve pausa há pouco, de qualquer lado; sem coach, ninguém fala', () => {
+    const half = (round: number) => (round <= 24 ? Math.ceil(round / 12) : 2 + Math.ceil((round - 24) / 3));
+    let spoke = 0;
+    let quiet = 0;
+    for (let index = 0; index < 60; index += 1) {
+      const pauses: number[] = [];
+      playMap(table(`coach-${index}`, 'rifler'), 'rifler', dice, {
+        coach: 90,
+        round: (detail, moment) => {
+          if (detail.timeout) pauses.push(detail.number);
+          if (!moment) return;
+          const recent = pauses.some((round) => detail.number - round < 3 && half(round) === half(detail.number));
+          expect(Boolean(moment.coach), `coach-${index} R${detail.number}`).toBe(recent);
+          if (moment.coach) spoke += 1; else quiet += 1;
+        }
+      });
+      playMap(table(`coach-${index}`, 'rifler'), 'rifler', dice, { moment: (moment) => expect(moment.coach).toBeNull() });
+    }
+    expect(spoke).toBeGreaterThan(20);
+    expect(quiet).toBeGreaterThan(20);
+  }, 30_000);
+
+  it('a tela mostra só fatos: você, o time e eles; na pergunta de dinheiro, só carteira', () => {
+    const me = { ...plainProfile(80, 80, 60), aim: 88, mental: 81, awp: 93 };
+    const labels = (known: ReturnType<typeof knownFacts>) => known.map((fact) => fact.label);
+    expect(knownFacts(me, facts, 83.4, null, false).slice(0, 2)).toEqual([{ label: 'Sua Mira', value: '88' }, { label: 'Seu Mental', value: '81' }]);
+    expect(knownFacts(me, facts, 83.4, null, false)).toContainEqual({ label: 'Nível deles', value: '83' });
+    expect(labels(knownFacts(me, { ...facts, awp: true }, 83, null, false))[0]).toBe('Sua AWP');
+    expect(labels(knownFacts(me, { ...facts, us: 1 }, 83, null, false))).toEqual(['Sua Mira', 'Seu Mental', 'Seu Clutch', 'Nível deles']);
+    expect(labels(knownFacts(me, { ...facts, us: 3, alive: false }, 83, null, false))).toEqual(['Seu comando', 'Entrosamento', 'Nível deles']);
+    expect(labels(knownFacts(me, facts, 83, { ours: 2100, theirs: 4300, next: 4500 }, false))).toEqual(['Seu time', 'Time deles', 'Se perder este', 'Perdidos seguidos']);
+    expect(knownFacts({ ...me, form: -3, fatigue: 80, phase: -1, speaks: false }, { ...facts, us: 2 }, 83, null, true).length).toBe(5);
+    // Um de cada lado do normal: o que atrapalha vem antes do que ajuda.
+    expect(knownFacts({ ...me, fatigue: 80, phase: 1 }, facts, 83, null, false).at(-1)).toEqual({ label: 'Cansaço', value: 'alto' });
   });
 
   it('acertar tudo ganha mais mapas que chutar, e chutar ganha mais que errar tudo', () => {

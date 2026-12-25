@@ -8,11 +8,14 @@
 // que o treino conquistou é apagado no fim da temporada. Boa sequência (onStreak): semifinal ou melhor nos dois últimos
 // campeonatos jogados; nela cada +1 pede metade das semanas. Só vale para você: o mundo (world.ts) e os parceiros
 // (advanceRosterLight em engine.ts) seguem no applyAging de career/aging.ts, sem mudança.
+// As suas escolhas também pesam: cada nível de time leva até um ponto (TEAM_CEILING), e mídia demais no ano atrasa o treino
+// e fecha o teto até a virada (MEDIA_FREE_BLOCKS). Nenhuma das duas tira overall.
 import { createSeededRng } from '../simulation';
 import { retirementHazard } from '../career/aging';
 import { calibration } from './data';
 import type { PlayerCareerState, SeasonLog, TournamentResult } from './engine';
 import { entryKind } from './qualifiers';
+import { homeLevelOf } from './tiers';
 
 /** Última idade em que o overall ainda sobe no fechamento e em que o treino ainda fura o teto. */
 export const GROWTH_LAST_AGE = 34;
@@ -26,6 +29,12 @@ export const CEILING_SEASON_ROOM = 1;
 export const CEILING_STREAK_ROOM = 2;
 /** Boa sequência: semifinal ou melhor em cada um dos últimos campeonatos jogados, este tanto deles. */
 export const STREAK_EVENTS = 2;
+/** Até onde cada nível de time leva o seu overall: abaixo do Tier S, uma hora falta adversário. Não derruba quem já passou. */
+export const TEAM_CEILING: Record<number, number> = { 5: 78, 4: 82, 3: 88, 2: 94 };
+/** Blocos de mídia (live, vídeo, react, publi) que cabem numa temporada sem pesar no treino. */
+export const MEDIA_FREE_BLOCKS = 4;
+/** Passou disso: cada +1 pede esta semana a mais, e o treino não fura o teto até o ano virar. */
+export const MEDIA_EXTRA_WEEKS = 1;
 const STREAK_PLACES = ['Semis', 'Vice', 'Campeão'];
 
 // ── Desempenho do fechamento (rating da temporada, 2 casas) ───────────────────────────────────────────────────────
@@ -69,6 +78,19 @@ export const youthBonus = (age: number, rating: number): number =>
 /** O que a idade tira por temporada depois dos 34 (pela idade nova), se a temporada não foi boa: 35-36 1, 37-38 2, 39+ 3. */
 export const ageDecline = (age: number): number => (age <= GROWTH_LAST_AGE ? 0 : age <= 36 ? 1 : age <= 38 ? 2 : 3);
 
+type TeamFields = Pick<PlayerCareerState, 'orgId' | 'orgLevels' | 'seed' | 'seasonNumber'>;
+/** Até onde o seu time de hoje leva você. */
+export const teamCeilingOf = (state: TeamFields): number => TEAM_CEILING[homeLevelOf(state, state.orgId)] ?? 99;
+
+type MediaFields = Pick<PlayerCareerState, 'seasonMedia' | 'seasonNumber'>;
+/** Blocos de mídia nesta temporada. */
+export const mediaBlocksOf = (state: MediaFields): number => (state.seasonMedia?.season === state.seasonNumber ? state.seasonMedia.blocks : 0);
+/** Mídia demais neste ano: o treino rende menos. */
+export const mediaHeavy = (state: MediaFields): boolean => mediaBlocksOf(state) > MEDIA_FREE_BLOCKS;
+/** Soma (ou tira, numa semana fora das redes) blocos de mídia da temporada. */
+export const withMedia = (state: PlayerCareerState, blocks: number): PlayerCareerState =>
+  ({ ...state, seasonMedia: { season: state.seasonNumber, blocks: Math.max(0, mediaBlocksOf(state) + blocks) } });
+
 type CeilingFields = Pick<PlayerCareerState, 'truePotential' | 'overall' | 'ceilingBonus'>;
 
 /** Teto conquistado pelo treino. Save antigo (sem o campo): o que o overall já passou do teto do arquétipo, até o máximo. */
@@ -102,13 +124,13 @@ export function onStreak(state: StreakFields): boolean {
 }
 
 /** Quanto o treino ainda pode passar do teto nesta temporada: 1 até os 34 (2 em boa sequência), zero depois ou com o teto
- *  conquistado no máximo. */
-export const ceilingRoom = (state: CeilingFields & StreakFields & Pick<PlayerCareerState, 'age'>): number =>
-  state.age > GROWTH_LAST_AGE ? 0 : Math.min(onStreak(state) ? CEILING_STREAK_ROOM : CEILING_SEASON_ROOM, CEILING_BONUS_CAP - ceilingBonusOf(state));
+ *  conquistado no máximo. Com mídia demais no ano, também zero. */
+export const ceilingRoom = (state: CeilingFields & StreakFields & MediaFields & Pick<PlayerCareerState, 'age'>): number =>
+  state.age > GROWTH_LAST_AGE || mediaHeavy(state) ? 0 : Math.min(onStreak(state) ? CEILING_STREAK_ROOM : CEILING_SEASON_ROOM, CEILING_BONUS_CAP - ceilingBonusOf(state));
 
-/** Até onde o treino leva o overall agora: o teto de hoje mais a folga da temporada. */
-export const trainingCeiling = (state: CeilingFields & StreakFields & Pick<PlayerCareerState, 'age'>): number =>
-  Math.min(99, careerCeiling(state) + ceilingRoom(state));
+/** Até onde o treino leva o overall agora: o teto de hoje mais a folga da temporada, sem passar do que o time leva. */
+export const trainingCeiling = (state: CeilingFields & StreakFields & MediaFields & TeamFields & Pick<PlayerCareerState, 'age'>): number =>
+  Math.min(99, teamCeilingOf(state), careerCeiling(state) + ceilingRoom(state));
 
 /** Semanas de treino para +1 de overall: 2 até os 21, 3 dos 22 aos 30, 4 até os 34, 6 depois. Em boa sequência, metade
  *  (1, 2, 2 e 3). Acima do teto, o dobro. */
@@ -116,6 +138,10 @@ export const sessionsPerOverall = (age: number, aboveCeiling: boolean, streak = 
   const weeks = age <= 21 ? 2 : age <= 30 ? 3 : age <= GROWTH_LAST_AGE ? 4 : 6;
   return (streak ? Math.ceil(weeks / 2) : weeks) * (aboveCeiling ? 2 : 1);
 };
+
+/** As semanas do próximo +1 na sua situação: idade, teto, boa sequência e mídia demais. */
+const weeksFor = (state: PlayerCareerState, above: boolean, streak: boolean): number =>
+  sessionsPerOverall(state.age, above, streak) + (mediaHeavy(state) ? MEDIA_EXTRA_WEEKS : 0);
 
 /** Sessões desde o último +1. Save antigo: o resto do contador antigo, que dava +1 a cada 3. */
 export const trainProgressOf = (state: Pick<PlayerCareerState, 'trainProgress' | 'trainCount'>): number =>
@@ -143,7 +169,7 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
   const ceilingBonus = ceilingBonusOf(state);
   const fixed = { ...state, ceilingBonus };
   const above = state.overall >= careerCeiling(fixed);
-  const need = sessionsPerOverall(state.age, above, onStreak(state));
+  const need = weeksFor(state, above, onStreak(state));
   const progress = trainProgressOf(state) + 1;
   const season = seasonTrainOf(state);
   const seasonCapped = season.gained >= TRAINING_SEASON_CAP;
@@ -153,7 +179,7 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
       ...fixed,
       trainCount: (state.trainCount ?? 0) + 1,
       // Guarda até o que a semana normal pede: se a boa sequência acabar, o treino feito nela não se perde.
-      trainProgress: overallUp ? 0 : Math.min(progress, sessionsPerOverall(state.age, above)),
+      trainProgress: overallUp ? 0 : Math.min(progress, weeksFor(state, above, false)),
       seasonTrain: { season: state.seasonNumber, sessions: season.sessions + 1, gained: season.gained + (overallUp ? 1 : 0) },
       ...(overallUp ? { overall: state.overall + 1 } : {})
     },
@@ -174,6 +200,10 @@ export interface CareerGrowthInput {
   /** Média de rating da temporada (base 1.00). */
   seasonRating: number;
   injured: boolean;
+  /** Até onde o time da temporada leva você (teamCeilingOf). Sem ele, 99. */
+  teamCeiling?: number;
+  /** Mídia demais na temporada (mediaHeavy): o que o treino passou do teto não vira teto novo. */
+  media?: boolean;
 }
 
 export interface CareerGrowthOutcome {
@@ -182,7 +212,7 @@ export interface CareerGrowthOutcome {
   ceilingBonus: number;
   /** Teto que o treino conquistou nesta temporada. */
   ceilingGain: number;
-  /** O treino passou do teto, mas a lesão segurou: não virou teto novo nesta temporada (o overall fica). */
+  /** O treino passou do teto, mas a lesão (ou a mídia demais) segurou: não virou teto novo nesta temporada (o overall fica). */
   ceilingBlocked: boolean;
   /** O que a idade (e a lesão depois dos 30) tirou de fato. */
   ageDecline: number;
@@ -196,13 +226,13 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   const age = input.age + 1;
   const retireHint = age >= 30 && rng() < retirementHazard(age, input.overall, calibration);
 
-  // 1. Teto conquistado: o que o treino passou do teto vira teto novo, se a temporada foi sem lesão.
+  // 1. Teto conquistado: o que o treino passou do teto vira teto novo, se a temporada foi sem lesão e sem mídia demais.
   const bonusBefore = clamp(input.ceilingBonus, 0, CEILING_BONUS_CAP);
   const overshoot = Math.max(0, input.overall - Math.min(99, input.truePotential + bonusBefore));
   // O segundo ponto só existe se a boa sequência abriu (o treino sozinho passa 1): aqui vale tudo o que ele passou.
   const room = input.age > GROWTH_LAST_AGE ? 0 : Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonusBefore);
   const earned = Math.min(overshoot, room);
-  const ceilingGain = input.injured ? 0 : earned;
+  const ceilingGain = input.injured || input.media ? 0 : earned;
   const ceilingBonus = bonusBefore + ceilingGain;
   const ceiling = Math.min(99, input.truePotential + ceilingBonus);
 
@@ -213,10 +243,10 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   let delta: number;
   let decline = 0;
   if (age <= GROWTH_LAST_AGE) {
-    // 3a. Até os 34: o desempenho bom (com o +1 de jovem) sobe só até o teto de hoje; no teto ou acima dele, zero, e
+    // 3a. Até os 34: o desempenho bom (com o +1 de jovem) sobe só até o teto de hoje (ou até onde o time leva); no teto ou acima dele, zero, e
     // nada é cortado. O ruim tira de qualquer jeito. A idade não tira nada.
     const gain = Math.max(0, performance) + youthBonus(age, rating);
-    delta = Math.min(gain, Math.max(0, ceiling - input.overall)) + Math.min(0, performance);
+    delta = Math.min(gain, Math.max(0, Math.min(ceiling, input.teamCeiling ?? 99) - input.overall)) + Math.min(0, performance);
   } else {
     // 3b. Depois dos 34: temporada boa (rating de 1,09 para cima) segura, sem subir; senão a idade tira, e a ruim tira mais.
     decline = hundredths(rating) >= hundredths(VETERAN_HOLD_RATING) ? 0 : ageDecline(age);
@@ -228,7 +258,7 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
     overall: clamp(input.overall + delta - injuryLoss, 40, 99),
     ceilingBonus,
     ceilingGain,
-    ceilingBlocked: input.injured && earned > 0,
+    ceilingBlocked: (input.injured || Boolean(input.media)) && earned > 0,
     ageDecline: decline + injuryLoss,
     retireHint
   };
@@ -255,7 +285,7 @@ export function seasonSwing(log: Pick<SeasonLog, 'overallBefore' | 'overallAfter
   return { start: log.overallBefore - training, end: log.overallAfter, training, close: log.overallAfter - log.overallBefore };
 }
 
-export type TrainingStage = 'sobe' | 'fura' | 'espera' | 'maximo' | 'segura';
+export type TrainingStage = 'sobe' | 'fura' | 'espera' | 'maximo' | 'segura' | 'time';
 export interface TrainingOutlook {
   stage: TrainingStage;
   /** Semanas de treino para o próximo +1, na situação de hoje. */
@@ -271,6 +301,10 @@ export interface TrainingOutlook {
   streakOpens: boolean;
   /** Ainda sobra ponto acima do teto para conquistar na carreira (fora o que já subiu nesta temporada). */
   more: boolean;
+  /** Mídia demais neste ano: `need` já vem com a semana a mais, e o treino não fura o teto. */
+  media: boolean;
+  /** Até onde o time de hoje leva você (no estágio 'time', você já chegou lá). */
+  team: number;
 }
 
 /** O que o treino faz pelo seu overall agora (tela de Evolução e semana). */
@@ -279,15 +313,19 @@ export function trainingOutlook(state: PlayerCareerState): TrainingOutlook {
   const ceiling = careerCeiling(state);
   const above = state.overall >= ceiling;
   const streak = onStreak(state);
-  const usual = sessionsPerOverall(state.age, above);
-  const need = sessionsPerOverall(state.age, above, streak);
+  const usual = weeksFor(state, above, false);
+  const need = weeksFor(state, above, streak);
+  const media = mediaHeavy(state);
+  const team = teamCeilingOf(state);
   const left = Math.max(1, need - trainProgressOf(state));
-  const stage: TrainingStage = state.overall < ceiling ? 'sobe'
+  const held = state.age <= GROWTH_LAST_AGE && state.overall >= team && state.overall < Math.min(99, state.truePotential + CEILING_BONUS_CAP);
+  const stage: TrainingStage = held ? 'time'
+    : state.overall < ceiling ? 'sobe'
     : state.overall < trainingCeiling(state) ? 'fura'
     : state.age > GROWTH_LAST_AGE ? 'segura'
     : bonus >= CEILING_BONUS_CAP || state.overall >= 99 ? 'maximo'
     : 'espera';
-  const streakOpens = stage === 'espera' && !streak && state.overall < Math.min(99, ceiling + Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonus));
+  const streakOpens = stage === 'espera' && !streak && !media && state.overall < Math.min(99, ceiling + Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonus));
   const more = state.overall < Math.min(99, ceiling + CEILING_BONUS_CAP - bonus);
-  return { stage, need, left, bonus, streak, usual, streakOpens, more };
+  return { stage, need, left, bonus, streak, usual, streakOpens, more, media, team };
 }

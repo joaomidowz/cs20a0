@@ -206,13 +206,16 @@ describe('criação em páginas', () => {
 });
 
 describe('round decisivo cabe na tela do celular', () => {
-  it('o motivo de cada opção fica à vista, sem toque nem número, no celular e no computador', () => {
+  it('antes da escolha a tela só mostra fatos: nenhuma seta, nenhum motivo, nada que diga qual é a melhor', () => {
     const page = source(PAGE);
-    expect(page).toContain('{#each option.reasons as reason (reason.text)}');
-    expect(page).toContain('{PLAY_TYPE[option.type]}');
-    expect(page).not.toMatch(/callHints|hints-btn/);
-    expect(page).not.toMatch(/\{option\.fit|\{option\.reasons[^}]*value/);
-    expect(lastPhoneBlock(page)).toContain('.call .why { gap: 1px; font-size: 12px; line-height: 1.2; }');
+    const start = page.indexOf('{#snippet callPanel()}');
+    const panel = page.slice(start, page.indexOf('{/snippet}', start));
+    expect(panel).toContain('{#each clutch.known as fact (fact.label)}');
+    expect(panel).toContain('{PLAY_TYPE[clutch.options[index].type]}');
+    expect(panel).not.toMatch(/reasons|\.fit|<svg|coach\.right/);
+    // O coach só aparece quando falou na pausa.
+    expect(panel).toContain('{#if clutch.coach && coachView}');
+    expect(lastPhoneBlock(page)).toContain('.known div { flex: 1 0 auto; gap: 2px; padding: 0 5px; }');
   });
 
   it('calls com 52px de toque, situação menor e lados com dinheiro numa linha só', () => {

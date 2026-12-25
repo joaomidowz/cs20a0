@@ -53,7 +53,7 @@
   /** Quadradinhos do próximo +1: aparecem sempre que o treino ainda soma, mesmo quando o +1 só sai no ano que vem
    *  (o treino feito agora fica guardado). Somem só no máximo da carreira e na idade em que o treino só segura. */
   $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && !outlook.more) ? null
-    : { need: outlook.need, saved: outlook.usual - outlook.need, done: maxedYear || outlook.stage === 'espera' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
+    : { need: outlook.need, saved: outlook.usual - outlook.need, done: maxedYear || outlook.stage === 'espera' || outlook.stage === 'time' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
   $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
@@ -176,7 +176,11 @@
     {#if maxedYear}
       <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
-      <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : 'Vale treino, PUG, scrim e tudo o que dá habilidade.'}</p>
+      <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : outlook.media ? 'Mídia demais: 1 a mais.' : 'Vale treino, PUG, scrim e tudo o que dá habilidade.'}</p>
+    {:else if outlook.stage === 'time' && steps}
+      <p><b>Este time leva você até {outlook.team}.</b> Para passar disso, só num tier maior. Guardado: {steps.done} de {steps.need}.</p>
+    {:else if outlook.stage === 'espera' && outlook.media && steps}
+      <p><b>Mídia demais neste ano:</b> o treino só passa do teto em {career.year + 1}. Guardado: {steps.done} de {steps.need}.</p>
     {:else if outlook.stage === 'espera' && steps}
       <p><b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.</p>
     {:else}

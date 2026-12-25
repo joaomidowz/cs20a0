@@ -10,7 +10,7 @@ import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
-import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, seasonTrainOf, sessionsPerOverall } from './growth';
+import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
@@ -41,6 +41,8 @@ export interface ArchetypeMeta {
   pickAge: [number, number];
   startOverall: [number, number];
   potential: [number, number];
+  /** Poucos nascem com um teto bem acima dos outros da mesma origem: a chance e a faixa deles. */
+  rare?: { chance: number; potential: [number, number] };
   devRate: [number, number];
 }
 
@@ -48,24 +50,35 @@ export const ARCHETYPES: Record<PlayerArchetype, ArchetypeMeta> = {
   prodigio: {
     label: 'Prodígio',
     blurb: 'Chama atenção cedo. Teto de estrela, mas é quem mais trava se não entregar.',
-    entryAge: [16, 16], pickAge: [16, 17], startOverall: [65, 70], potential: [86, 97], devRate: [0.85, 1.3]
+    entryAge: [16, 16], pickAge: [16, 17], startOverall: [65, 70], potential: [80, 97], devRate: [0.85, 1.3]
   },
   'talento-bruto': {
     label: 'Talento bruto',
     blurb: 'Chega cru e longe do topo. Pode explodir mais tarde.',
-    entryAge: [16, 17], pickAge: [16, 18], startOverall: [57, 62], potential: [80, 94], devRate: [0.85, 1.25]
+    entryAge: [16, 17], pickAge: [16, 18], startOverall: [57, 62], potential: [76, 94], devRate: [0.85, 1.25]
   },
   solido: {
     label: 'Player sólido',
-    blurb: 'Carreira estável no circuito. Chegar ao Tier S é raro.',
-    entryAge: [17, 18], pickAge: [17, 20], startOverall: [64, 69], potential: [70, 82], devRate: [0.9, 1.05]
+    blurb: 'Carreira estável no circuito. Passar de 90 é raro, mas dá.',
+    entryAge: [17, 18], pickAge: [17, 20], startOverall: [64, 69], potential: [70, 82], rare: { chance: 0.1, potential: [86, 88] }, devRate: [0.9, 1.05]
   },
   tardio: {
     label: 'Estreia tardia',
     blurb: 'Chega mais velho e pronto. Janela curta: sobe logo ou fica no Tier B.',
-    entryAge: [19, 20], pickAge: [19, 20], startOverall: [68, 73], potential: [76, 90], devRate: [1.0, 1.15]
+    entryAge: [19, 20], pickAge: [19, 20], startOverall: [68, 73], potential: [74, 89], devRate: [1.0, 1.15]
   }
 };
+
+/** O maior teto que a origem pode sortear. */
+export const topPotential = (archetype: PlayerArchetype): number => Math.max(ARCHETYPES[archetype].potential[1], ARCHETYPES[archetype].rare?.potential[1] ?? 0);
+
+/** O teto de um sorteio de 0 a 1. Com `rare`, a ponta de cima do sorteio é dos poucos que nascem com teto alto. */
+export function potentialFor({ potential, rare }: ArchetypeMeta, roll: number): number {
+  const at = ([low, high]: [number, number], share: number) => low + Math.floor(share * (high - low + 1));
+  if (!rare) return at(potential, roll);
+  const common = 1 - rare.chance;
+  return roll < common ? at(potential, roll / common) : at(rare.potential, (roll - common) / rare.chance);
+}
 
 /** As idades que a criação deixa escolher. */
 export const START_AGES = [16, 17, 18, 19, 20] as const;
@@ -560,6 +573,8 @@ export interface PlayerCareerState {
   trainProgress?: number;
   /** O treino da temporada em curso: sessões que contaram e o overall que elas somaram (vai para o SeasonLog). */
   seasonTrain?: { season: number; sessions: number; gained: number } | null;
+  /** Blocos de mídia da temporada em curso (growth.ts MEDIA_FREE_BLOCKS). */
+  seasonMedia?: { season: number; blocks: number } | null;
   status: 'ACTIVE' | 'RETIRED';
   verdict: CareerVerdict | null;
   /** Corte do estudo dos rivais no bloco do próximo campeonato (cartas Mudar o playbook e Estudar as demos deles). */
@@ -686,7 +701,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     archetype,
     age,
     overall: roll(meta.startOverall), // ninguém nasce pronto; o arquétipo define o começo
-    truePotential: roll(meta.potential), // o teto é oculto e a carreira revela
+    truePotential: potentialFor(meta, rng()), // o teto é oculto e a carreira revela
     developmentRate: Number(rollFraction(meta.devRate).toFixed(2)),
     orgId: LAN_HOUSE.id,
     drawDone: false,
@@ -892,7 +907,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
   const before = state.overall;
   const grown = careerGrowth({
     seed: state.seed, seasonNumber: state.seasonNumber, age: state.age, overall: state.overall, truePotential: state.truePotential,
-    ceilingBonus: ceilingBonusOf(state), seasonRating, injured
+    ceilingBonus: ceilingBonusOf(state), seasonRating, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state)
   });
   // O risco de aposentadoria pela idade vira AVISO (o corpo pede para parar); quem decide é você.
   const retireHint = grown.retireHint;
