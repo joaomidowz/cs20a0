@@ -34,12 +34,12 @@ describe('símbolos de títulos e MVPs', () => {
 });
 
 describe('tela Mundo', () => {
-  it('quatro abas em grade de duas colunas no celular e quatro no desktop, sem rolagem lateral', () => {
+  it('seis abas em grade de duas colunas no celular e seis no desktop, sem rolagem lateral', () => {
     const world = source('src/lib/components/CareerWorld.svelte');
     expect(world).toContain('role="tablist"');
-    for (const label of ['Ranking', 'Top jogadores', 'Trocas', 'Campeonatos']) expect(world).toContain(`label: '${label}'`);
+    for (const label of ['Notícias', 'Números', 'Ranking', 'Top jogadores', 'Trocas', 'Campeonatos']) expect(world).toContain(`label: '${label}'`);
     expect(world).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
-    expect(world).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))');
+    expect(world).toContain('grid-template-columns: repeat(6, minmax(0, 1fr))');
     expect(world).not.toContain('overflow-x');
     expect(world).not.toMatch(DASH);
   });

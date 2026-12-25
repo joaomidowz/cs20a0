@@ -7,6 +7,10 @@
   import CareerHltvTop from './CareerHltvTop.svelte';
   import TeamBadge from './TeamBadge.svelte';
   import CareerEventStars from './CareerEventStars.svelte';
+  import CareerNews from './CareerNews.svelte';
+  import CareerNumbers from './CareerNumbers.svelte';
+  import { careerNews, type NewsItem } from '$lib/game/playerCareer/news';
+  import { myNumbersOf, seasonTotals, type MyNumbers, type PlayerTotals } from '$lib/game/playerCareer/worldNumbers';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { playerRankingView, type PlayerRankingView } from '$lib/game/playerCareer/playerRanking';
   import { teamRanking } from '$lib/game/playerCareer/ranking';
@@ -25,8 +29,13 @@
   export let state: PlayerCareerState;
   /** Abre a ficha do time (a mesma do adversário). */
   export let onTeam: (orgId: string) => void = () => {};
+  /** A aba e a notícia que já abrem (um toque na Central). */
+  export let start: WorldTab = 'noticias';
+  export let newsKey: string | null = null;
 
   const TABS = [
+    { key: 'noticias', label: 'Notícias' },
+    { key: 'numeros', label: 'Números' },
     { key: 'ranking', label: 'Ranking' },
     { key: 'top', label: 'Top jogadores' },
     { key: 'trocas', label: 'Trocas' },
@@ -36,13 +45,16 @@
   const RANKING_TOP = 30;
   const MONTH_NAME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-  let tab: WorldTab = 'ranking';
+  let tab: WorldTab = start;
   let showAll = false;
   let tick = 0;
   let events: WorldEventsView | null = null;
   let ranking: RankingView | null = null;
   let top: PlayerRankingView | null = null;
   let moves: WorldMoveGroup[] = [];
+  let news: NewsItem[] = [];
+  let mine: MyNumbers | null = null;
+  let totals: PlayerTotals[] = [];
   let honors: Map<string, PlayerHonors> | null = null;
 
   /** Relê a aba aberta e os campeonatos (que dizem se ainda há resultado calculando). Só leitura de cache. */
@@ -52,6 +64,9 @@
     top = active === 'top' ? playerRankingView(current) : null;
     honors = active === 'top' ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
+    news = active === 'noticias' ? careerNews(current) : [];
+    mine = active === 'numeros' ? myNumbersOf(current) : null;
+    totals = active === 'numeros' ? seasonTotals(current, careerClock(current).season) : [];
   }
   $: refresh(tick, tab, state, showAll);
   $: honorsOf = (nick: string): PlayerHonors | null => honors?.get(nick.toLowerCase()) ?? null;
@@ -72,12 +87,16 @@
 <div class="world">
   <div class="world-tabs" role="tablist" aria-label="Seções do Mundo">
     {#each TABS as item (item.key)}
-      <button type="button" role="tab" id={`world-tab-${item.key}`} aria-selected={tab === item.key} aria-controls="world-panel" class:on={tab === item.key} on:click={() => (tab = item.key)}>{item.label}</button>
+      <button type="button" role="tab" id={`world-tab-${item.key}`} aria-selected={tab === item.key} aria-controls="world-panel" class:on={tab === item.key} on:click={() => { tab = item.key; newsKey = null; }}>{item.label}</button>
     {/each}
   </div>
 
   <div class="world-panel" id="world-panel" role="tabpanel" aria-labelledby={`world-tab-${tab}`}>
-    {#if tab === 'ranking' && ranking}
+    {#if tab === 'noticias'}
+      <CareerNews items={news} nick={state.nick} openKey={newsKey} />
+    {:else if tab === 'numeros'}
+      <CareerNumbers {mine} {totals} nick={state.nick} />
+    {:else if tab === 'ranking' && ranking}
       <p class="world-note">{until}. Pontos dos últimos 12 meses pelo tier do campeonato, a colocação e a força do elenco. Toque num time para ver o elenco.</p>
       <ol class="rank-list">
         {#each ranking.rows as row (row.orgId)}
@@ -188,7 +207,7 @@
 
 <style>
   .world { display: grid; gap: 12px; min-width: 0; }
-  /* Celular: 2 x 2, nada corta nem rola de lado. Fica presa no topo do modal ao rolar a lista. */
+  /* Celular: 2 colunas, nada corta nem rola de lado. Fica presa no topo do modal ao rolar a lista. */
   .world-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding-block: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
   .world-tabs button { min-width: 0; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 800 12px/1.15 var(--body); letter-spacing: .06em; text-align: center; text-transform: uppercase; overflow-wrap: anywhere; cursor: pointer; transition: border-color .14s ease, color .14s ease; }
   .world-tabs button:hover { color: var(--text); }
@@ -254,7 +273,7 @@
   @keyframes world-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
   @media (min-width: 560px) {
-    .world-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .world-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .ev-loading i::after { width: 100%; opacity: .4; animation: none; }
