@@ -64,12 +64,13 @@
   import { clockText } from '$lib/game/playerCareer/midround/clock';
   import { coachOutcome, coachReadsLabel } from '$lib/game/playerCareer/midround/coachTalk';
   import { PLAY_LABEL as PLAY_TYPE } from '$lib/game/playerCareer/midround/odds';
+  import { betterStory, storyOf } from '$lib/game/playerCareer/callStory';
   import { habitOf } from '$lib/game/playerCareer/midround/desk';
   import { isGenerated } from '$lib/game/playerCareer/midround/generator';
   import { placeText } from '$lib/game/playerCareer/midround/places';
   import { callProfileOf } from '$lib/game/playerCareer/midround/profile';
   import { CHOICE_LABEL, gunName, openRoundOf } from '$lib/game/playerCareer/midround/story';
-  import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
+  import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, withTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
@@ -467,7 +468,7 @@
 
   function chooseInterview(tone: InterviewTone) {
     if (!career?.pendingInterview) return;
-    const outcome = answerInterview(career, tone);
+    const outcome = answerInterview(career, tone, $language);
     career = outcome.state;
     interviewResult = { quote: outcome.quote, line: outcome.line, chips: outcome.chips };
   }
@@ -823,7 +824,7 @@
 
   function chooseWeek(actionId: string) {
     if (!career) return;
-    const result = applyAgenda(career, actionId);
+    const result = applyAgenda(career, actionId, $language);
     career = result.state;
     weekLine = result.line;
     weekChips = result.chips;
@@ -1048,6 +1049,11 @@
     const alternative = clutch.situation.alternatives[choice].text;
     const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice) : null, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
     career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id, habit: habitOf(clutch.rivalId, clutch.mapId, clutch.situation.id, choice), ...(auto ? {} : { style: clutch.situation.alternatives[choice].profile }) }) };
+    const story = storyOf({
+      key: `${career.seasonNumber}:${liveIndex}`, situationId: clutch.situation.id, choice, facts: clutch.facts, won: outcome.won, quality: outcome.quality, deciding,
+      mapId: clutch.mapId, round: clutch.roundNumber, team: orgOf(clutch.rivalId, career).name
+    });
+    if (story) career = { ...career, calls: { ...career.calls, story: betterStory(career.calls?.story, story) } };
     const at = { map: clutch.mapIndex, round: clutch.roundNumber };
     clutch = null;
     persistLive();
@@ -1176,8 +1182,8 @@
       if (!career.pendingHappening && !career.pendingInterview && !result.benched) {
         const key = `${career.seasonNumber}:${index}`;
         const lostMatchPoint = result.placement !== 'Campeão' && (career.decisions?.recent ?? []).some((call) => call.key === key && !call.won && call.matchPoint);
-        const postTalk = momentTalk(career, 'post', index, lostMatchPoint);
-        if (postTalk) career = { ...career, pendingTalk: postTalk };
+        const postTalk = momentTalk(career, 'post', index, lostMatchPoint, $language);
+        if (postTalk) career = withTalk(career, postTalk);
       }
       // Nada esperando resposta: pode vir um dilema da semana (conflito real, no máximo 3 por temporada).
       if (!result.benched && !career.pendingInterview) career = rollDilemma(career, index + 1);
@@ -3393,7 +3399,7 @@
         {:else if talk}
           <span class="eyebrow">{MOMENT_LABEL[talk.moment]}{talk.moment === 'season' ? '' : ` · ${SITUATION_LABEL[talk.situation]}`}</span>
           <h2 class="display" id="talk-title">{talk.speaker.name}<small class="talk-who">{talk.speaker.kind === 'coach' ? 'coach' : `${talk.speaker.kind === 'reserve' ? 'reserva · ' : ''}${ROLE_SHORT[talk.speaker.role as PlayerRole] ?? ''}`}</small></h2>
-          <p class="talk-quote">“{talk.line}”</p>
+          <p class="talk-quote">{talk.told ? talk.line : `“${talk.line}”`}</p>
           <div class="happening-choices">
             {#each talk.options as option, optionIndex (option.key)}
               <button class="happening-choice" data-autofocus={optionIndex === 0 ? '' : undefined} on:click={() => answerPendingTalk(option.key)}>{option.text}</button>
@@ -3451,7 +3457,7 @@
           {/if}
           <button class="cta" data-autofocus on:click={closeInterview}>{queuedStart ? 'Ir para o campeonato' : 'Continuar'}</button>
         {:else if career.pendingInterview}
-          {@const interview = interviewView(career.pendingInterview)}
+          {@const interview = interviewView(career.pendingInterview, $language)}
           <span class="eyebrow">Entrevista · {career.pendingInterview.moment === 'pre' ? 'antes' : 'depois'} do {career.calendar?.[career.pendingInterview.eventIndex]?.name ?? 'campeonato'}</span>
           <h2 class="display" id="interview-title">{interview.question}</h2>
           <div class="happening-choices">

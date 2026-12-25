@@ -3,7 +3,9 @@
 // e nunca com outra janela esperando. A sua frase vira notícia, e promessa é cobrada: cumpriu, a torcida cresce; falhou, a
 // próxima entrevista começa por ela. Só você fala entre aspas: rival, coach e parceiro aparecem com atitude, nunca com fala.
 import { createSeededRng } from '../simulation';
+import type { Language } from '../types';
 import { applyEffects, type AgendaChip, type AgendaEffects } from './agenda';
+import { storyFor, tellStory } from './callStory';
 import { canonicalOrgId } from './circuit';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import { formerTeams } from './headToHead';
@@ -16,7 +18,7 @@ import { FAME_UNIT, heatOf, heatRivalry, rivalOrg, rivalriesOf, RIVALRY_AT } fro
 import { seriesStreaks } from './talks';
 
 export type InterviewTone = 'humilde' | 'confiante' | 'provocador' | 'time' | 'cobra';
-export type InterviewTopic = 'major' | 'rival' | 'ex' | 'titulo' | 'final' | 'zebra' | 'virada' | 'apagao' | 'sequencia' | 'embalo' | 'craque' | 'queda' | 'campanha' | 'estreia' | 'promessa';
+export type InterviewTopic = 'major' | 'rival' | 'ex' | 'titulo' | 'final' | 'zebra' | 'virada' | 'apagao' | 'sequencia' | 'embalo' | 'craque' | 'queda' | 'campanha' | 'estreia' | 'promessa' | 'lance' | 'risco' | 'erro';
 export type InterviewMoment = 'pre' | 'post';
 /** `titulo`: ganhar o campeonato. `time`: ganhar do time citado. `serie`: ganhar pelo menos um jogo no próximo. */
 export type PromiseKind = 'titulo' | 'time' | 'serie';
@@ -31,6 +33,9 @@ export interface Interview {
   rival?: string;
   /** Quantas séries seguidas, o placar da virada, o rating ou a colocação. */
   detail?: string;
+  /** O round seu de que se fala. */
+  map?: string;
+  round?: number;
   /** Qual versão da pergunta e das respostas. */
   pick: number;
 }
@@ -40,7 +45,7 @@ export interface PressMemory { /** O último campeonato com entrevista. */ last:
 /** Com assunto, a chance de o repórter aparecer: dá entrevista em cerca de metade dos campeonatos. O de antes é mais raro,
  *  para sobrar entrevista para o que acontecer no campeonato. */
 export const INTERVIEW_CHANCE: Record<InterviewTopic, number> = {
-  major: 0.7, estreia: 0.9, ex: 0.6, rival: 0.35, titulo: 1, final: 1, zebra: 0.95, virada: 0.95, apagao: 0.95, sequencia: 0.9, embalo: 0.9, craque: 0.9, queda: 0.85, campanha: 0.7, promessa: 1
+  major: 0.7, estreia: 0.9, ex: 0.6, rival: 0.35, titulo: 1, final: 1, zebra: 0.95, virada: 0.95, apagao: 0.95, sequencia: 0.9, embalo: 0.9, craque: 0.9, queda: 0.85, campanha: 0.7, promessa: 1, lance: 0.95, risco: 0.85, erro: 0.85
 };
 const KEPT = 24;
 const STREAK = 3;
@@ -50,7 +55,7 @@ const STAR_RATING = 1.2;
 const EARLY = ['Fase suíça', 'Stage 2', 'Stage 1'];
 const STAGE_TEXT: Record<string, string> = { Semis: 'na semi', Quartas: 'nas quartas' };
 /** Assunto que dura vários campeonatos não volta nas duas entrevistas seguintes. */
-const RESTING: InterviewTopic[] = ['sequencia', 'embalo', 'craque', 'queda', 'rival', 'ex'];
+const RESTING: InterviewTopic[] = ['sequencia', 'embalo', 'craque', 'queda', 'rival', 'ex', 'lance', 'risco', 'erro'];
 const TOPIC_REST = 2;
 /** Zebra: ganhou de um time do top 20 pelo menos este tanto acima do seu. */
 const UPSET_GAP = 15;
@@ -194,15 +199,96 @@ export const SCRIPTS: Record<InterviewTopic, Script> = {
       { tone: 'time', quotes: ['A promessa foi minha, não do time. Cobrem de mim.', 'O time fez a parte dele. Faltou a minha.'] },
       { tone: 'confiante', quotes: ['Prefiro prometer e tentar do que ficar em cima do muro.', 'Não veio agora. Vai vir.'] }
     ]
+  },
+  lance: {
+    questions: ['O seu {detail} na {map} já é o clipe do {event}. O que você viu ali?', 'Round {round} da {map}, {detail}, e você ganhou. Teve cálculo ou foi no instinto?', 'Quando ficou {detail} na {map} contra {team}, você acreditou?'],
+    answers: [
+      { tone: 'confiante', quotes: ['Nessa hora o jogo fica lento para mim.', 'Instinto também se treina.', 'Acreditei desde o primeiro que caiu.'] },
+      { tone: 'time', quotes: ['O time me deu a info. Eu só terminei.', 'Quem caiu antes deixou eles sem vida.', 'Todo mundo ficou quieto e me deixou ouvir. Isso ganha round.'] },
+      { tone: 'humilde', quotes: ['Um round desses sai em dez que não saem.', 'Deu certo. Amanhã pode dar errado.', 'Eu só pensei em jogar um de cada vez.'] }
+    ]
+  },
+  risco: {
+    questions: ['No round {round} da {map} você arriscou, e o round valia muito. Foi combinado?', 'Aquele risco na {map} contra {team} podia custar caro. Por que ir?'],
+    answers: [
+      { tone: 'confiante', quotes: ['Quando abre, eu vou.', 'Quem espera a hora perfeita não joga.'] },
+      { tone: 'time', quotes: ['O time confia quando eu peço esse espaço.', 'Se desse errado, eles seguravam por mim.'] },
+      { tone: 'provocador', quotes: ['Eles deixaram a porta aberta.', 'Achei que eles iam esperar isso. Não esperaram.'] }
+    ]
+  },
+  erro: {
+    questions: ['O round {round} da {map} decidia, e a sua escolha não deu certo. Já reviu?', 'Contra {team}, na {map}, aquele round escapou. Faria diferente?'],
+    answers: [
+      { tone: 'humilde', quotes: ['Já revi. Escolhi mal, e vou treinar isso.', 'Faria. É um round que eu preciso ganhar.'] },
+      { tone: 'time', quotes: ['Esse round é meu. O time fez a parte dele.', 'Pode pôr na minha conta.'] },
+      { tone: 'confiante', quotes: ['Na próxima eu vou de novo, e vou acertar.', 'Não. A ideia era boa, faltou executar.'] }
+    ]
   }
 };
+
+/** Os assuntos dos seus rounds também existem em inglês e espanhol; os outros ainda são só em português. */
+export const SCRIPTS_IN: Record<Exclude<Language, 'pt-BR'>, Partial<Record<InterviewTopic, Script>>> = {
+  en: {
+    lance: {
+      questions: ['Your {detail} on {map} is already the clip of {event}. What did you see there?', 'Round {round} on {map}, {detail}, and you won it. Was it calculated or pure instinct?', 'When it came down to {detail} on {map} against {team}, did you believe?'],
+      answers: [
+        { tone: 'confiante', quotes: ['The game slows down for me in those moments.', 'You can train instinct too.', 'I believed from the first kill.'] },
+        { tone: 'time', quotes: ['The team gave me the info. I just finished it.', 'The guys who died first left them low.', 'Everyone went quiet and let me listen. That wins rounds.'] },
+        { tone: 'humilde', quotes: ['You win one of those out of ten.', "It worked today. Tomorrow it might not.", 'I just took them one at a time.'] }
+      ]
+    },
+    risco: {
+      questions: ['On round {round} of {map} you took a risk with a lot on the line. Was it planned?', 'That risk on {map} against {team} could have cost you. Why go for it?'],
+      answers: [
+        { tone: 'confiante', quotes: ['When it opens, I go.', 'If you wait for the perfect moment, you never play.'] },
+        { tone: 'time', quotes: ['The team trusts me when I ask for that space.', 'If it went wrong, they had my back.'] },
+        { tone: 'provocador', quotes: ['They left the door open.', "I thought they'd expect it. They didn't."] }
+      ]
+    },
+    erro: {
+      questions: ['Round {round} of {map} was a big one, and your choice did not work out. Have you watched it back?', 'Against {team} on {map}, that round got away. Would you change anything?'],
+      answers: [
+        { tone: 'humilde', quotes: ["I have. Bad choice, and I'll work on it.", 'I would. I need to win that round.'] },
+        { tone: 'time', quotes: ['That round is on me. The team did its part.', 'You can put that one on me.'] },
+        { tone: 'confiante', quotes: ["Next time I'll go again, and I'll get it right.", 'No. The idea was good, the execution was not.'] }
+      ]
+    }
+  },
+  es: {
+    lance: {
+      questions: ['Tu {detail} en {map} ya es el clip de {event}. ¿Qué viste ahí?', 'Ronda {round} de {map}, {detail}, y la ganaste. ¿Fue cálculo o puro instinto?', 'Cuando quedó {detail} en {map} contra {team}, ¿creíste?'],
+      answers: [
+        { tone: 'confiante', quotes: ['En esos momentos el juego se me pone lento.', 'El instinto también se entrena.', 'Creí desde la primera kill.'] },
+        { tone: 'time', quotes: ['El equipo me dio la info. Yo solo terminé.', 'Los que cayeron antes los dejaron sin vida.', 'Todos se callaron y me dejaron escuchar. Eso gana rondas.'] },
+        { tone: 'humilde', quotes: ['De esas sale una de cada diez.', 'Hoy salió. Mañana quizá no.', 'Solo pensé en ir de a uno.'] }
+      ]
+    },
+    risco: {
+      questions: ['En la ronda {round} de {map} arriesgaste, y la ronda valía mucho. ¿Estaba hablado?', 'Ese riesgo en {map} contra {team} podía salir caro. ¿Por qué ir?'],
+      answers: [
+        { tone: 'confiante', quotes: ['Cuando se abre, voy.', 'El que espera el momento perfecto no juega.'] },
+        { tone: 'time', quotes: ['El equipo confía cuando pido ese espacio.', 'Si salía mal, ellos aguantaban por mí.'] },
+        { tone: 'provocador', quotes: ['Dejaron la puerta abierta.', 'Pensé que lo iban a esperar. No lo esperaron.'] }
+      ]
+    },
+    erro: {
+      questions: ['La ronda {round} de {map} era decisiva, y tu elección no salió. ¿Ya la viste de nuevo?', 'Contra {team}, en {map}, esa ronda se escapó. ¿Harías algo distinto?'],
+      answers: [
+        { tone: 'humilde', quotes: ['Ya la vi. Elegí mal, y voy a entrenar eso.', 'Sí. Es una ronda que tengo que ganar.'] },
+        { tone: 'time', quotes: ['Esa ronda es mía. El equipo hizo su parte.', 'Pónganla en mi cuenta.'] },
+        { tone: 'confiante', quotes: ['La próxima voy de nuevo, y la voy a ganar.', 'No. La idea era buena, faltó ejecutar.'] }
+      ]
+    }
+  }
+};
+const scriptOf = (topic: InterviewTopic, language: Language): Script => (language === 'pt-BR' ? undefined : SCRIPTS_IN[language][topic]) ?? SCRIPTS[topic];
 
 export const pressOf = (state: PlayerCareerState): PressMemory => state.press ?? { last: '', log: [] };
 /** Pelo nome (que traz o ano): passar numa qualificatória empurra a posição dos campeonatos no calendário. */
 const eventKey = (state: PlayerCareerState, eventIndex: number) => state.calendar?.[eventIndex]?.name ?? '';
 const promiseText = (promise: PressPromise) => (promise.kind === 'titulo' ? 'o título' : promise.kind === 'time' ? `ganhar de ${promise.team}` : 'voltar a ganhar');
 
-type Subject = Pick<Interview, 'topic' | 'event' | 'team' | 'rival' | 'detail'>;
+type Subject = Pick<Interview, 'topic' | 'event' | 'team' | 'rival' | 'detail' | 'map' | 'round'>;
 /** De que dá para falar antes do campeonato: o Major, um rival quente ou o ex-time na chave. */
 function subjectsBefore(state: PlayerCareerState, eventIndex: number, event: string): Subject[] {
   const field = sceneEventField(state, eventIndex).filter((team) => !team.isUser);
@@ -220,7 +306,7 @@ function subjectsBefore(state: PlayerCareerState, eventIndex: number, event: str
 }
 
 /** Depois: título, final perdida, zebra, virada, fase ruim ou boa, campanha sua, queda cedo e até onde o time foi, do mais forte ao mais fraco. */
-function subjectsAfter(state: PlayerCareerState, result: TournamentResult): Subject[] {
+function subjectsAfter(state: PlayerCareerState, result: TournamentResult, eventIndex: number): Subject[] {
   const event = result.name;
   const found: Subject[] = [];
   if (result.placement === 'Campeão') found.push({ topic: 'titulo', event });
@@ -238,6 +324,9 @@ function subjectsAfter(state: PlayerCareerState, result: TournamentResult): Subj
     const score = comeback.back.from.split('-').map(Number).sort((a, b) => b - a).join(' a ');
     found.push({ topic: did ? 'virada' : 'apagao', event, team: orgOf(comeback.winner === me ? comeback.loser : comeback.winner).name, detail: score });
   }
+  // O seu round: o clutch, o risco que deu certo ou o erro que custou.
+  const story = storyFor(state, 'press', `${state.seasonNumber}:${eventIndex}`);
+  if (story) found.push({ topic: story.kind, event, team: story.team, detail: story.alive, map: story.map, round: story.round });
   const { won, lost } = seriesStreaks(state);
   if (lost >= STREAK) found.push({ topic: 'sequencia', event, detail: String(lost) });
   if (won >= WIN_STREAK) found.push({ topic: 'embalo', event, detail: String(won) });
@@ -264,11 +353,11 @@ export function rollInterview(state: PlayerCareerState, moment: InterviewMoment,
   if (press.last === eventKey(state, eventIndex)) return state;
   const rng = createSeededRng(`${state.seed}:interview:${state.seasonNumber}:${eventIndex}:${moment}`);
   const ask = (subject: Subject): PlayerCareerState => ({
-    ...state, pendingInterview: { ...subject, moment, eventIndex, pick: pickOf(state, subject.topic) }, press: { ...press, last: eventKey(state, eventIndex), asked: { ...press.asked, [subject.topic]: (press.asked?.[subject.topic] ?? 0) + 1 } }
+    ...(subject.map ? tellStory(state, 'press') : state), pendingInterview: { ...subject, moment, eventIndex, pick: pickOf(state, subject.topic) }, press: { ...press, last: eventKey(state, eventIndex), asked: { ...press.asked, [subject.topic]: (press.asked?.[subject.topic] ?? 0) + 1 } }
   });
   // Promessa quebrada: a próxima entrevista é sempre sobre ela.
   if (press.broken) return ask({ topic: 'promessa', event: press.broken.event, detail: promiseText(press.broken) });
-  const subjects = moment === 'pre' ? subjectsBefore(state, eventIndex, entry.name) : result ? subjectsAfter(state, result) : [];
+  const subjects = moment === 'pre' ? subjectsBefore(state, eventIndex, entry.name) : result ? subjectsAfter(state, result, eventIndex) : [];
   const recent = press.log.slice(-TOPIC_REST).map((record) => record.topic);
   const fresh = subjects.find((subject) => !RESTING.includes(subject.topic) || !recent.includes(subject.topic));
   return fresh && rng() < INTERVIEW_CHANCE[fresh.topic] ? ask(fresh) : state;
@@ -277,10 +366,10 @@ export function rollInterview(state: PlayerCareerState, moment: InterviewMoment,
 /** Título e final perdida: o repórter chega antes de qualquer conversa de vestiário. */
 export const pressFirst = (result: TournamentResult) => result.placement === 'Campeão' || result.placement === 'Vice';
 
-const fill = (text: string, interview: Interview) => text.replace(/\{(event|team|rival|detail)\}/g, (_, key: 'event' | 'team' | 'rival' | 'detail') => interview[key] ?? '');
+const fill = (text: string, interview: Interview) => text.replace(/\{(event|team|rival|detail|map|round)\}/g, (_, key: 'event' | 'team' | 'rival' | 'detail' | 'map' | 'round') => String(interview[key] ?? ''));
 export interface InterviewView { question: string; answers: Array<{ tone: InterviewTone; label: string; quote: string; hint: string }> }
-export function interviewView(interview: Interview): InterviewView {
-  const script = SCRIPTS[interview.topic];
+export function interviewView(interview: Interview, language: Language = 'pt-BR'): InterviewView {
+  const script = scriptOf(interview.topic, language);
   const question = fill(script.questions[interview.pick] ?? script.questions[0], interview);
   return {
     question: question[0].toUpperCase() + question.slice(1),
@@ -310,9 +399,9 @@ const reaction = (interview: Interview, tone: InterviewTone, playedWell: boolean
 };
 
 /** A sua resposta: efeito, promessa anotada e a frase guardada para virar notícia. */
-export function answerInterview(state: PlayerCareerState, tone: InterviewTone): InterviewOutcome {
+export function answerInterview(state: PlayerCareerState, tone: InterviewTone, language: Language = 'pt-BR'): InterviewOutcome {
   const interview = state.pendingInterview;
-  const answer = interview && SCRIPTS[interview.topic].answers.find((item) => item.tone === tone);
+  const answer = interview && scriptOf(interview.topic, language).answers.find((item) => item.tone === tone);
   if (!interview || !answer) return { state: { ...state, pendingInterview: null }, quote: '', line: '', chips: [] };
   const played = (state.calendar ?? []).filter((entry) => entry.result && !entry.result.benched && !entry.result.skipped).at(-1)?.result;
   const playedWell = (played?.rating ?? 0) >= PLAYED_WELL;
@@ -351,6 +440,7 @@ export function answerInterview(state: PlayerCareerState, tone: InterviewTone): 
 
 /** O que cada assunto vira na notícia, em terceira pessoa. */
 const STORY: Record<InterviewTopic, string> = {
+  lance: 'A sua resposta sobre o clutch no {event}.', risco: 'A sua resposta sobre o risco que deu certo no {event}.', erro: 'A sua resposta sobre um round perdido no {event}.',
   major: 'A sua resposta sobre o que esperar do time no {event}.', rival: 'A sua resposta sobre um possível reencontro com um rival no {event}.', ex: 'A sua resposta sobre um possível reencontro com o ex-time no {event}.',
   titulo: 'A sua resposta depois do título do {event}.', final: 'A sua resposta depois da final perdida do {event}.', zebra: 'A sua resposta depois da zebra no {event}.',
   virada: 'A sua resposta depois da virada no {event}.', apagao: 'A sua resposta depois de levar a virada no {event}.', sequencia: 'A sua resposta sobre a fase ruim, no {event}.', embalo: 'A sua resposta sobre a boa fase do time, no {event}.',

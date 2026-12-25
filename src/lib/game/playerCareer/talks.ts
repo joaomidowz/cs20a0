@@ -4,6 +4,8 @@
 // A fala vem da função real de quem fala e do SEU momento (mental, atrito, sequência de séries). Cada conversa tem 3
 // respostas; a melhor muda com o contexto e a ordem embaralha. Efeitos pequenos, com limite, e a mesma fala não volta
 // antes do cooldown. A memória guarda as últimas conversas e quem ficou atravessado com você.
+import { fillStory, storyFor, TALK_ANSWERS, TALK_LINES, tellStory, type StoryKind } from './callStory';
+import type { Language } from '../types';
 import { wakeUp } from './living';
 import rawLines from '$lib/data/cs/career-lines.game.json';
 import { createSeededRng } from '../simulation';
@@ -13,7 +15,7 @@ import { coachOf, matesOf, myLanguageFit, planOf, relationshipOf, talkTo, traini
 import { sceneOrgEnginePlayers } from './live';
 import { orgIn } from './world';
 
-export type TalkSituation = 'mental_baixo' | 'mental_alto' | 'conflito' | 'sequencia_derrotas' | 'sequencia_vitorias' | 'inicio_temporada' | 'match_point_perdido';
+export type TalkSituation = 'mental_baixo' | 'mental_alto' | 'conflito' | 'sequencia_derrotas' | 'sequencia_vitorias' | 'inicio_temporada' | 'match_point_perdido' | 'lance_certo' | 'lance_errado';
 export type TalkMoment = 'click' | 'season' | 'pre' | 'post';
 export type TalkAnswerKey = 'ouvir' | 'propor' | 'firme';
 
@@ -24,7 +26,7 @@ export const DECISIVE_LINES = LINES.decisive;
 
 export interface TalkSpeaker { kind: 'mate' | 'coach' | 'reserve'; id: string; name: string; role: PlayerRole | 'coach' }
 export interface TalkOption { key: TalkAnswerKey; text: string }
-export interface Talk { speaker: TalkSpeaker; situation: TalkSituation; moment: TalkMoment; line: string; lineKey: string; options: TalkOption[]; eventIndex?: number }
+export interface Talk { speaker: TalkSpeaker; situation: TalkSituation; moment: TalkMoment; line: string; lineKey: string; options: TalkOption[]; eventIndex?: number; /** A linha conta o que a pessoa quer: não é fala, vai sem aspas. */ told?: boolean }
 
 export interface TalkMemoryEntry { season: number; who: string; name: string; situation: TalkSituation; answer: TalkAnswerKey; delta: number; /** A frase que você escolheu. */ text?: string }
 export interface TalkMemory {
@@ -112,12 +114,14 @@ const ANSWERS: Record<TalkSituation, Record<TalkAnswerKey, string[]>> = {
     propor: ['Pedir uma meta menor', 'Pedir para ir passo a passo'],
     firme: ['Pedir mais protagonismo', 'Pedir o time jogando por você']
   },
-  match_point_perdido: { ouvir: ['Aceitar a pausa e conversar'], propor: ['Rever só os dois rounds finais'], firme: ['Esconder o desgaste e treinar até tarde'] }
+  match_point_perdido: { ouvir: ['Aceitar a pausa e conversar'], propor: ['Rever só os dois rounds finais'], firme: ['Esconder o desgaste e treinar até tarde'] },
+  lance_certo: TALK_ANSWERS['pt-BR'].boa,
+  lance_errado: TALK_ANSWERS['pt-BR'].ruim
 };
 
 export const SITUATION_LABEL: Record<TalkSituation, string> = {
   conflito: 'Atrito', mental_baixo: 'Mental em baixa', mental_alto: 'Mental em alta', sequencia_derrotas: 'Sequência de derrotas',
-  sequencia_vitorias: 'Sequência de vitórias', inicio_temporada: 'Início da temporada', match_point_perdido: 'Match point perdido'
+  sequencia_vitorias: 'Sequência de vitórias', inicio_temporada: 'Início da temporada', match_point_perdido: 'Match point perdido', lance_certo: 'O seu round', lance_errado: 'O seu round'
 };
 export const MOMENT_LABEL: Record<TalkMoment, string> = { click: 'Conversa', season: 'Início da temporada', pre: 'Antes do campeonato', post: 'Depois do campeonato' };
 
@@ -204,7 +208,7 @@ export const markSeasonOpened = (state: PlayerCareerState): PlayerCareerState =>
  * Antes ou depois do campeonato alguém do time pode puxar conversa (pre 30%, post 45%), se houver situação.
  * Depois de um match point perdido com o mental baixo, quem fala é o coach (D09 das planilhas: fato conferido).
  */
-export function momentTalk(state: PlayerCareerState, moment: 'pre' | 'post', eventIndex: number, lostMatchPoint = false): Talk | null {
+export function momentTalk(state: PlayerCareerState, moment: 'pre' | 'post', eventIndex: number, lostMatchPoint = false, language: Language = 'pt-BR'): Talk | null {
   if (state.status !== 'ACTIVE' || state.orgId === 'lan-house' || state.pendingTalk) return null;
   const memory = memoryOf(state);
   const rng = createSeededRng(`${state.seed}:talk-moment:${state.seasonNumber}:${eventIndex}:${moment}`);
@@ -215,6 +219,8 @@ export function momentTalk(state: PlayerCareerState, moment: 'pre' | 'post', eve
       return { speaker, situation: 'match_point_perdido', moment, line: 'O coach percebe que você está se cobrando depois do match point perdido.', lineKey: 'd09', options: shuffled(state, 'match_point_perdido', `d09:${memory.n}`), eventIndex };
     }
   }
+  const aboutRound = moment === 'post' ? storyTalk(state, eventIndex, language) : null;
+  if (aboutRound) return aboutRound;
   if (rng() >= (moment === 'pre' ? 0.3 : 0.45)) return null;
   const mates = matesOf(state);
   // Quem puxa: com atrito, quem está mais distante; senão um sorteio entre titulares e coach.
@@ -230,6 +236,36 @@ export function momentTalk(state: PlayerCareerState, moment: 'pre' | 'post', eve
   }
   return null;
 }
+
+/** Quanto cada tipo de round puxa conversa. */
+const STORY_TALK: Record<StoryKind, number> = { lance: 0.55, risco: 0.45, erro: 0.7 };
+
+/** Alguém do time puxa o round que marcou o campeonato: o coach nos erros, um titular nos acertos (ou o contrário, às vezes). */
+function storyTalk(state: PlayerCareerState, eventIndex: number, language: Language): Talk | null {
+  const story = storyFor(state, 'talk', `${state.seasonNumber}:${eventIndex}`);
+  if (!story) return null;
+  const rng = createSeededRng(`${state.seed}:talk-story:${story.key}`);
+  if (rng() >= STORY_TALK[story.kind]) return null;
+  const mates = matesOf(state);
+  const coach = speakerOf(state, 'coach');
+  const mate = mates[Math.floor(rng() * mates.length)];
+  const other: TalkSpeaker | null = mate ? { kind: 'mate', id: mate.player.id, name: mate.player.nickname ?? 'Parceiro', role: (mate.player.role as PlayerRole) ?? 'rifler' } : null;
+  const speaker = rng() < (story.kind === 'erro' ? 0.65 : 0.35) ? coach ?? other : other ?? coach;
+  if (!speaker) return null;
+  const memory = memoryOf(state);
+  const situation: TalkSituation = story.kind === 'erro' ? 'lance_errado' : 'lance_certo';
+  const lines = TALK_LINES[language][story.kind];
+  // A frase usada há mais tempo (ou nunca) vem primeiro.
+  const start = Math.floor(rng() * lines.length);
+  const index = lines.map((_, step) => (start + step) % lines.length).sort((a, b) => (memory.used[`${story.kind}${a}`] ?? -1) - (memory.used[`${story.kind}${b}`] ?? -1))[0];
+  const answers = TALK_ANSWERS[language][story.kind === 'erro' ? 'ruim' : 'boa'];
+  const options = shuffled(state, situation, `story:${story.key}`).map(({ key }) => ({ key, text: answers[key][Math.floor(rng() * answers[key].length)] }));
+  return { speaker, situation, moment: 'post', line: fillStory(lines[index], story, speaker.name), lineKey: `${story.kind}${index}`, options, eventIndex, told: true };
+}
+
+/** A conversa pendente entrou na tela: o round que ela cita não volta em outra conversa. */
+export const withTalk = (state: PlayerCareerState, talk: Talk): PlayerCareerState =>
+  ({ ...(talk.situation === 'lance_certo' || talk.situation === 'lance_errado' ? tellStory(state, 'talk') : state), pendingTalk: talk });
 
 export interface TalkEffects { rel: number; mind: number; morale: number; fatigue: number; form: number; pressure: number; coachTrust: number }
 const NONE: TalkEffects = { rel: 0, mind: 0, morale: 0, fatigue: 0, form: 0, pressure: 0, coachTrust: 0 };
@@ -276,6 +312,14 @@ export function answerEffects(state: PlayerCareerState, talk: Talk, key: TalkAns
         if (key === 'ouvir') return { mind: 4, fatigue: -2 };
         if (key === 'propor') return { mind: 1, form: 1 };
         return { fatigue: 4, mind: -3 };
+      case 'lance_certo':
+        if (key === 'ouvir') return { rel: 2, mind: 1 };
+        if (key === 'propor') return fatigue >= 60 ? { rel: 1, fatigue: 2 } : { rel: 1, form: 1, fatigue: 2 };
+        return hot ? { morale: 2, pressure: 2 } : { rel: -2, pressure: 2 };
+      case 'lance_errado':
+        if (key === 'ouvir') return { rel: 3, coachTrust: talk.speaker.kind === 'coach' ? 1 : 0 };
+        if (key === 'propor') return languageOk ? { rel: 1, form: 1, fatigue: 2 } : { rel: 1, fatigue: 2 };
+        return hot ? { morale: 1, rel: -1 } : { rel: -3, mind: -1 };
     }
   })();
   // Quem está atravessado com você: o que é bom rende metade até o fim da próxima temporada.

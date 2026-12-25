@@ -4,6 +4,8 @@
 // sorteadas pelo seed da janela) e vale UMA escolha, a mesma vaga do treino. Os efeitos são reais: atributos
 // entram no bônus de treino (mesmo teto), moral puxa o Mental, forma vale no próximo campeonato, seguidores
 // contam a fama e "elenco" mexe na relação com os 4 parceiros.
+import type { Language } from '../types';
+import { fillStory, storyFor, STREAM_LINES, tellStory } from './callStory';
 import { wakeUp, yourSlump } from './living';
 import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
@@ -548,7 +550,7 @@ function spend(state: PlayerCareerState, window: string, id: string, category: A
  * tipo nas últimas 4 semanas rende menos (treino 100%, 85%, 70%; o resto 100%, 65%, 35%), e semana cheia cansa mais
  * e arrisca mais.
  */
-export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaResult {
+export function applyAgenda(state: PlayerCareerState, actionId: string, language: Language = 'pt-BR'): AgendaResult {
   const action = AGENDA_BY_ID.get(actionId) ?? null;
   const window = trainingWindowOf(state);
   const cost = action ? costOf(action) : 0;
@@ -588,12 +590,17 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
   next = spend(session?.state ?? next, window, action.id, action.category, cost, trainStep, drawAgenda(state).map((card) => card.id));
   const media = mediaOf(action);
   if (media) next = withMedia(next, media);
+  // O round que marcou o último campeonato vira assunto na live, uma vez, e traz um pouco mais de gente.
+  const story = media > 0 ? storyFor(state, 'stream') : null;
+  const chat = story ? STREAM_LINES[language][story.kind] : [];
+  if (story) next = tellStory(applyEffects(next, { fame: Math.round((base.fame ?? 0) * 0.15) }, chips), 'stream');
   const merged = mergeChips(chips);
   const contact = contactOf(state, action);
   const line = [
     tired && action.effects.attrs ? 'Cansado: rendeu metade.' : null,
     contact ? `Com ${contact.nick} (${contact.org}).` : null,
     action.line,
+    story ? fillStory(chat[Math.floor(rng() * chat.length)], story) : null,
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? 'Furou o teto: overall +1.' : 'Treino em dia: overall +1.') : null,

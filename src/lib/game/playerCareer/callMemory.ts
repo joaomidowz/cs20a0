@@ -1,6 +1,7 @@
 // src/lib/game/playerCareer/callMemory.ts
 // O que a carreira guarda das suas escolhas: quantas você quer decidir na mão, o seu estilo, as situações que já caíram
 // (para não repetir) e as jogadas que cada rival já viu. Vai no save, num campo opcional: save antigo abre sem ele.
+import type { CallStory } from './callStory';
 import type { ClutchProfile } from './decisions';
 import type { PlayerCareerState } from './engine';
 import { isGenerated, REST } from './midround/generator';
@@ -18,6 +19,8 @@ export interface CallMemory {
   used?: string[];
   /** rival|mapa|jogada, da mais antiga para a mais nova. */
   habits?: string[];
+  /** O round seu que rende assunto fora do jogo (callStory.ts). */
+  story?: CallStory;
 }
 
 /** Quantas jogadas suas os rivais lembram, somando todos. */
