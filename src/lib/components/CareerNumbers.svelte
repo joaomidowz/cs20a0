@@ -61,6 +61,8 @@
   </section>
 {/if}
 
+<slot />
+
 <section aria-labelledby="numbers-world">
   <h4 id="numbers-world">Líderes do mundo</h4>
   {#if totals.length}

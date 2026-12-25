@@ -11,6 +11,11 @@
   import CareerNumbers from './CareerNumbers.svelte';
   import CareerAwards from './CareerAwards.svelte';
   import CareerMajorRace from './CareerMajorRace.svelte';
+  import CareerCurve from './CareerCurve.svelte';
+  import CareerCompare from './CareerCompare.svelte';
+  import { ratingCurve, type RatingCurve } from '$lib/game/playerCareer/compare';
+  import CareerPickem from './CareerPickem.svelte';
+  import { pickBoard, type PickBoard } from '$lib/game/playerCareer/pickem';
   import { careerNews, type NewsItem } from '$lib/game/playerCareer/news';
   import { myNumbersOf, seasonTotals, type MyNumbers, type PlayerTotals } from '$lib/game/playerCareer/worldNumbers';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
@@ -34,6 +39,8 @@
   export let state: PlayerCareerState;
   /** Abre a ficha do time (a mesma do adversário). */
   export let onTeam: (orgId: string) => void = () => {};
+  /** Guarda o palpite do próximo Major. */
+  export let onPick: (semis: string[], champion: string) => void = () => {};
   /** A aba e a notícia que já abrem (um toque na Central). */
   export let start: WorldTab = 'noticias';
   export let newsKey: string | null = null;
@@ -47,7 +54,7 @@
     { key: 'campeonatos', label: 'Campeonatos' }
   ] as const;
   type WorldTab = (typeof TABS)[number]['key'];
-  const BOARDS = [{ key: 'times', label: 'Times' }, { key: 'jogadores', label: 'Jogadores' }, { key: 'major', label: 'Corrida do Major' }] as const;
+  const BOARDS = [{ key: 'times', label: 'Times' }, { key: 'jogadores', label: 'Jogadores' }, { key: 'major', label: 'Corrida do Major' }, { key: 'palpites', label: 'Palpites' }] as const;
   type Board = (typeof BOARDS)[number]['key'];
   const RANKING_TOP = 30;
   const MONTH_NAME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -65,6 +72,8 @@
   let sheet: PlayerSheet | null = null;
   let big: BigGames[] = [];
   let race: MajorRace | null = null;
+  let picks: PickBoard | null = null;
+  let curve: RatingCurve | null = null;
   let leader: TopStreak | null = null;
   let totals: PlayerTotals[] = [];
   let honors: Map<string, PlayerHonors> | null = null;
@@ -76,6 +85,8 @@
     ranking = shows('times') ? rankingView(teamRanking(current, careerClock(current)), current.orgId, all ? Number.POSITIVE_INFINITY : RANKING_TOP) : null;
     leader = shows('times') ? topStreak(current) : null;
     race = shows('major') ? majorRace(current) : null;
+    curve = active === 'numeros' ? ratingCurve(current) : null;
+    picks = shows('palpites') ? pickBoard(current) : null;
     top = shows('jogadores') ? playerRankingView(current) : null;
     honors = shows('jogadores') ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
@@ -113,14 +124,19 @@
     {#if tab === 'noticias'}
       <CareerNews items={news} nick={state.nick} openKey={newsKey} />
     {:else if tab === 'numeros'}
-      <CareerNumbers {mine} {totals} {sheet} {big} role={state.role} nick={state.nick} />
+      <CareerNumbers {mine} {totals} {sheet} {big} role={state.role} nick={state.nick}>
+        {#if curve}<CareerCurve {curve} />{/if}
+        <CareerCompare {state} />
+      </CareerNumbers>
     {:else if tab === 'premios'}
       <CareerAwards {state} {tick} />
     {:else if tab === 'ranking'}
       <div class="boards" role="group" aria-label="Escolher o ranking">
         {#each BOARDS as option (option.key)}<button type="button" class:on={board === option.key} aria-pressed={board === option.key} on:click={() => (board = option.key)}>{option.label}</button>{/each}
       </div>
-      {#if ranking}
+      {#if board === 'palpites'}
+      <CareerPickem board={picks} past={state.pickem ?? []} onSave={onPick} />
+      {:else if ranking}
       {#if leader && leader.months > 0}<p class="world-lead"><b>{leader.name}</b> é o número 1 {monthsAt(leader)}. O {leader.second} vem atrás, a {leader.lead.toLocaleString('pt-BR')} {leader.lead === 1 ? 'ponto' : 'pontos'}.</p>{/if}
       <p class="world-note">{until}. Pontos dos últimos 12 meses pelo tier do campeonato, a colocação e a força do elenco. Toque num time para ver o elenco.</p>
       <ol class="rank-list">

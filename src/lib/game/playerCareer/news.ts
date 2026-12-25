@@ -13,6 +13,7 @@ import { sceneOrgById } from './data';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
+import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { rankOrderAt } from './ranking';
@@ -21,7 +22,7 @@ import { worldMovesView } from './worldView';
 import { yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
-export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista';
+export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista' | 'palpite';
 export interface NewsItem {
   key: string;
   kind: NewsKind;
@@ -406,6 +407,10 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
   for (const said of pressNews(state)) if (seasons.includes(said.season)) found.push({
     at: { season: said.season, month: said.month }, key: `entrevista:${said.season}:${said.event}:${said.moment}`, kind: 'entrevista', title: said.title, text: said.text, filters: [], weight: 58,
     orgId: sceneOrgById.has(said.orgId) ? said.orgId : null, nick: state.nick, you: true, numbers: [['Campeonato', said.event], ['Tom', said.tone]]
+  });
+  for (const pick of state.pickem ?? []) if (pick.medal && seasons.includes(pick.season)) found.push({
+    at: { season: pick.season, month: pick.month }, key: `palpite:${pick.key}`, kind: 'palpite', title: `Palpite de ${MEDAL_LABEL[pick.medal].toLowerCase()} no Major`, text: `Você acertou ${pick.hits} dos ${PICKS} semifinalistas do ${pick.event}${pick.champ ? ', e o campeão' : ''}.`,
+    filters: ['premios'], weight: 45, orgId: pick.champion, you: true, numbers: [['Seu campeão', nameOf(pick.champion)], ['Semifinalistas certos', `${pick.hits} de ${PICKS}`]]
   });
   for (const mark of milestonesOf(state)) if (seasons.includes(mark.season)) found.push({
     at: { season: mark.season, month: mark.month }, key: `marco:${mark.kind}:${mark.value}`, kind: 'marco', title: milestoneTitle(mark), text: milestoneText(mark), filters: ['premios'], weight: 65,

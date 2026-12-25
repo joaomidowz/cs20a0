@@ -96,6 +96,8 @@
   import { eventStarsOf } from '$lib/game/playerCareer/worldView';
   import { careerPhotoFor, licensedImageSrc, orgLogoFor, ownPhotoFor } from '$lib/game/visuals/licensed';
   import CareerEventStars from '$lib/components/CareerEventStars.svelte';
+  import CareerSouvenirs from '$lib/components/CareerSouvenirs.svelte';
+  import { majorStickers, medalCount, savePick, settlePicks } from '$lib/game/playerCareer/pickem';
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { circuitReady } from '$lib/game/playerCareer/circuit';
@@ -105,6 +107,7 @@
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
   import { cardInfoFor, scoutPlayers, type ScoutHit } from '$lib/game/playerCareer/scout';
   import { MONTH_LABEL, TIER_LABEL, type EventTier } from '$lib/game/playerCareer/calendar';
+  import { CROWD_LABEL, crowdOf } from '$lib/game/playerCareer/crowd';
   import { eventArcOf, type EventArc, type FormPhase } from '$lib/game/playerCareer/form';
   import { currentLevelOf, eventTierLabel, seasonLevelOf, TEAM_TIER_ABOUT, TEAM_TIER_LABEL, teamTierAbout, teamTierLabel, teamTierTitle, type TeamTier } from '$lib/game/playerCareer/tiers';
 
@@ -537,6 +540,8 @@
     // O diário do mundo anota o ano antes de fechar: depois da virada o cache já pode não ter mais estes campeonatos.
     if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state));
   }
+  // O palpite do Major é conferido assim que o Major termina no mundo.
+  $: if (career && !live && $circuitProgress.tick >= 0) { const settled = settlePicks(career); if (settled !== career) career = settled; }
   $: if (seasonClosing && career && $circuitProgress.tick >= 0 && circuitReady(career)) closeSeason(career);
 
   /** Antes de cada campeonato pode rolar um acontecimento; ele espera a sua escolha e o campeonato segue depois. */
@@ -1838,6 +1843,7 @@
       const saved = state.liveEvent?.eventIndex === entry.index;
       const benched = (state.benchedEvents ?? 0) > 0;
       const qualifier = entryKind(entry) === 'qualifier';
+      const crowd = benched ? null : crowdOf(state, entry.index);
       const target = qualifier ? qualifierTargetName(state, entry) : null;
       return {
         ...base,
@@ -1849,6 +1855,7 @@
           ...(entry.format === 'major' ? [stage ? `Vocês entram no ${STAGE_NAME[stage]}` : 'Sem vaga pelo ranking'] : [FORMAT_SHORT(entry)]),
           SERIES_SHORT(entry),
           ...(entry.location ? [placePt(entry.location)] : []),
+          ...(crowd ? [CROWD_LABEL[crowd]] : []),
           ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
         ],
         strength: entry.format === 'major' && !stage ? null : fieldStrength(field),
@@ -3145,7 +3152,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <CareerWorld state={career} onTeam={worldTeam} start={worldTab} newsKey={worldNews} />
+        <CareerWorld state={career} onTeam={worldTeam} onPick={(semis, champion) => { if (career) career = savePick(career, semis, champion); }} start={worldTab} newsKey={worldNews} />
       </div>
     </div>
   {/if}
@@ -3167,6 +3174,7 @@
 
         {#if roomTab === 'titulos'}
           {#if shelf.length}<CareerTrophyShelf items={shelf} />{/if}
+          <CareerSouvenirs stickers={majorStickers(career)} medals={medalCount(career)} nick={career.nick} />
           <dl class="trophy-tiers">
             {#each TROPHY_TIERS as tier (tier)}
               <div class:has={trophies.byTier[tier] > 0} class:major={tier === 'Major'}><dt>{tier === 'Major' ? 'Majors' : `Títulos ${TIER_LABEL[tier]}`}</dt><dd>{trophies.byTier[tier]}</dd></div>

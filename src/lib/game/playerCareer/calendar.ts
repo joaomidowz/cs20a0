@@ -63,6 +63,8 @@ const MAJOR_HOSTS: Array<[string, string]> = [
   ['Perfect World Major Pequim', 'Pequim, China']
 ];
 
+export const MAJOR_LOCATIONS = [...MAJOR_HOSTS.map(([, location]) => location), 'Singapura'];
+
 export function majorsOf(year: number): EventTemplate[] {
   const major = (name: string, month: number, location: string) => E(name, 'Major', month, 'major', 5, { location, prizePool: 1250000 });
   if (year <= 2026) return [E('IEM Cologne Major', 'Major', 6, 'major', 5), major('PGL Major Singapore', 11, 'Singapura')];

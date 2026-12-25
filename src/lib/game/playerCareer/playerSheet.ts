@@ -30,7 +30,8 @@ const NOTES: Record<SheetKey, { label: string; about: string; metrics: Metric[] 
 };
 /** O nome da função no meio de uma frase. */
 export const ROLE_NAME: Record<PlayerRole, string> = { awper: 'AWPer', rifler: 'rifler', entry: 'entry', igl: 'IGL', lurker: 'lurker', support: 'suporte' };
-export const SHEET_KEYS = Object.keys(NOTES) as SheetKey[];
+const KEYS = Object.keys(NOTES) as SheetKey[];
+export const SHEET_NOTES = KEYS.map((key) => ({ key, label: NOTES[key].label, about: NOTES[key].about }));
 
 /** Quanto da lista fica abaixo do valor, de 0 a 100 (empate conta metade). */
 function percentile(values: number[], value: number): number {
@@ -41,22 +42,28 @@ function percentile(values: number[], value: number): number {
 
 /** As notas de cada linha contra o campo inteiro. */
 function notesOf(field: PlayerTotals[]): (s: PackedStats) => Record<SheetKey, number> {
-  const columns = SHEET_KEYS.map((key) => NOTES[key].metrics.map((metric) => field.map((entry) => metric(entry.s))));
-  return (s) => Object.fromEntries(SHEET_KEYS.map((key, index) => {
+  const columns = KEYS.map((key) => NOTES[key].metrics.map((metric) => field.map((entry) => metric(entry.s))));
+  return (s) => Object.fromEntries(KEYS.map((key, index) => {
     const { metrics } = NOTES[key];
     return [key, Math.round(metrics.reduce((sum, metric, column) => sum + percentile(columns[index][column], metric(s)), 0) / metrics.length)];
   })) as Record<SheetKey, number>;
+}
+
+/** Os regulares da temporada (ou da passada, se esta mal começou), sem você, e a conta das notas contra eles. */
+export function sheetField(state: PlayerCareerState): { season: number; field: PlayerTotals[]; score: (s: PackedStats) => Record<SheetKey, number> } | null {
+  const now = circuitClock(state).season;
+  const me = state.nick.toLowerCase();
+  const found = [now, now - 1].map((season) => ({ season, field: regulars(seasonTotals(state, season)).filter((entry) => entry.nick.toLowerCase() !== me) })).find(({ field }) => field.length >= SHEET_FIELD);
+  return found ? { ...found, score: notesOf(found.field) } : null;
 }
 
 /** A sua ficha na temporada; null com poucos rounds ou sem mundo para comparar. */
 export function mySheet(state: PlayerCareerState): PlayerSheet | null {
   const mine = myTotals(state);
   if (!mine || statOf(mine, 'rounds') < SHEET_ROUNDS) return null;
-  const now = circuitClock(state).season;
-  const me = state.nick.toLowerCase();
-  const found = [now, now - 1].map((season) => ({ season, field: regulars(seasonTotals(state, season)).filter((entry) => entry.nick.toLowerCase() !== me) })).find(({ field }) => field.length >= SHEET_FIELD);
+  const found = sheetField(state);
   if (!found) return null;
-  const score = notesOf(found.field);
+  const { score } = found;
   const roles = new Map<string, Map<string, PlayerRole>>();
   const peers = found.field.filter(({ nick, orgId }) => {
     if (!roles.has(orgId)) roles.set(orgId, rolesIn(state, found.season, orgId));
@@ -65,6 +72,6 @@ export function mySheet(state: PlayerCareerState): PlayerSheet | null {
   const values = score(mine);
   return {
     season: found.season,
-    notes: SHEET_KEYS.map((key) => ({ key, label: NOTES[key].label, about: NOTES[key].about, value: values[key], peers: peers.length ? Math.round(peers.reduce((sum, entry) => sum + entry[key], 0) / peers.length) : null }))
+    notes: SHEET_NOTES.map(({ key, label, about }) => ({ key, label, about, value: values[key], peers: peers.length ? Math.round(peers.reduce((sum, entry) => sum + entry[key], 0) / peers.length) : null }))
   };
 }

@@ -523,6 +523,8 @@ export interface PlayerCareerState {
   pendingTalk?: Talk | null;
   /** Dilema da semana esperando a sua escolha (career-dilemmas). */
   pendingDilemma?: { id: string; eventIndex: number } | null;
+  /** Os seus palpites de Major (pickem.ts): valem medalha. */
+  pickem?: import('./pickem').MajorPick[];
   /** Entrevista esperando a sua resposta (interviews.ts). */
   pendingInterview?: import('./interviews').Interview | null;
   /** O que você já disse à imprensa e a promessa em aberto. */

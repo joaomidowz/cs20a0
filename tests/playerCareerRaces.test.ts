@@ -6,7 +6,7 @@ import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import type { PlayerCareerState, TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { bigGames, formerTeams, headToHead } from '../src/lib/game/playerCareer/headToHead';
 import { fiveOf } from '../src/lib/game/playerCareer/honors';
-import { mySheet, SHEET_KEYS } from '../src/lib/game/playerCareer/playerSheet';
+import { mySheet, SHEET_NOTES } from '../src/lib/game/playerCareer/playerSheet';
 import { majorRace, titleThatCovers, topStreak } from '../src/lib/game/playerCareer/races';
 import { rankOrderAt, teamRanking } from '../src/lib/game/playerCareer/ranking';
 import { career, line, log, mine, played } from './helpers/careerWorld';
@@ -103,7 +103,7 @@ describe('ficha de 7 notas', () => {
 
   it('nota alta para quem passa o mundo, baixa para quem fica atrás, com a média da função', () => {
     const top = mySheet(world('sheet-top', { kills: 300, damage: 30000, triples: 30, tradeKills: 40 }))!;
-    expect(top.notes.map((note) => note.key)).toEqual(SHEET_KEYS);
+    expect(top.notes.map((note) => note.key)).toEqual(SHEET_NOTES.map((note) => note.key));
     const value = (key: string) => top.notes.find((note) => note.key === key)!;
     expect(value('fogo').value).toBe(100);
     expect(value('troca').value).toBe(100);
