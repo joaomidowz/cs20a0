@@ -557,6 +557,9 @@ export interface PlayerCareerState {
   worldRulesFrom?: number;
   /** Temporada a partir da qual cada time do mundo troca em média 2 titulares por ano (world.ts, registerTransferWindow). */
   windowFrom?: number;
+  /** Temporada a partir da qual as organizações vivas valem (parte 4: time grande repõe no nível dele): carreira nova na 2;
+   *  save de antes, na seguinte à em que abriu esta versão. */
+  orgLifeFrom?: number;
   /** Temporada a partir da qual o contrato garantido de um elenco inteiro vale (world.ts, registerGuaranteed): carreira nova
    *  desde a 1; save que ainda está em 2026, da 2; quem já passou da virada para 2027 fica como está. */
   guaranteedFrom?: number;
@@ -746,6 +749,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     realSceneFrom: 1,
     livingWorldFrom: 1,
     guaranteedFrom: 1,
+    orgLifeFrom: 2,
     year: 2026,
     history: [],
     calendar: null,

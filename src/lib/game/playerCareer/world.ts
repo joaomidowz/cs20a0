@@ -262,6 +262,9 @@ const rulesV2 = (seed: string, season: number) => season >= (rulesStart.get(seed
  * save (carreira nova: 2; save de antes: a seguinte), para não reescrever temporada já jogada.
  */
 const windowStart = new Map<string, number>();
+/** Temporada em que as organizações vivas (parte 4) passam a valer nesta carreira. */
+const orgLifeStart = new Map<string, number>();
+export const orgLifeActive = (seed: string, season: number) => season >= (orgLifeStart.get(seed) ?? Infinity);
 /** Temporada em que o contrato garantido (career-birth-years.game.json) passa a valer nesta carreira. */
 const guaranteedStart = new Map<string, number>();
 export const windowActive = (seed: string, season: number) => season >= (windowStart.get(seed) ?? Infinity);
@@ -325,7 +328,7 @@ function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
 
 /** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
 const gateStamp = (seed: string): string =>
-  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}`;
+  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}:${orgLifeStart.get(seed) ?? '-'}`;
 
 /** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
 export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
@@ -403,6 +406,14 @@ export function registerGuaranteed(seed: string, from: number | undefined) {
   if (guaranteedStart.get(seed) === from) return;
   if (from === undefined) guaranteedStart.delete(seed);
   else guaranteedStart.set(seed, from);
+  forgetWorld(seed);
+}
+
+/** A página registra a temporada do save em que as organizações vivas passam a valer. */
+export function registerOrgLife(seed: string, from: number | undefined) {
+  if (orgLifeStart.get(seed) === from) return;
+  if (from === undefined) orgLifeStart.delete(seed);
+  else orgLifeStart.set(seed, from);
   forgetWorld(seed);
 }
 
@@ -539,6 +550,8 @@ interface Turn {
   realOnly(org: SceneOrg): boolean;
   /** Esse jogador pode jogar nesse time? (inventado, só no Tier C; depois de INVENTED_RISE_SEASON sobe quem já jogou um ano lá) */
   allows(member: SceneRosterMember, org: SceneOrg): boolean;
+  /** Os times que brigam por título: quando um titular para, buscam alguém do nível dele (signContender). */
+  contenders: ReadonlySet<string>;
   /** Quem tem contrato garantido (boundIn): não para, não é trocado e nenhum time tira. */
   bound: ReadonlySet<string>;
   /** O time mantém a cara dele (identidade da cena da temporada) e quem tem contrato garantido? */
@@ -623,7 +636,8 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     rosters.set(org.id, swapIn(roster, leaving, incoming));
     return incoming;
   };
-  const outside = market.market ? fromOutside(turn, org, roster, leaving, role, market.benches, market.free, market.moves) : null;
+  const contender = turn.contenders.has(org.id) && turn.bornBelow(org);
+  const outside = market.market && !contender ? fromOutside(turn, org, roster, leaving, role, market.benches, market.free, market.moves) : null;
   if (outside) {
     market.free = market.free.filter((entry) => entry.member !== outside);
     return put(outside);
@@ -645,6 +659,10 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
   };
   const take = (donor: SceneOrg, candidate: SceneRosterMember) => (fillSeat(turn, market, donor, candidate, filler) ? put(candidate) : null);
   const gives = (donor: SceneOrg) => donor.level > org.level || (donor.level === org.level && !turn.bornBelow(donor));
+  if (contender) {
+    const signed = signContender(turn, market, org, leaving, (other) => can(other, true) && keepsCore(other), (donor, candidate) => gives(donor) && take(donor, candidate) !== null, put);
+    if (signed) return signed;
+  }
   // Um time sorteado um ou dois níveis abaixo, como sempre foi.
   let near = turn.donors.get(org.level);
   if (!near) turn.donors.set(org.level, (near = turn.scene.orgs.filter((donor) => gives(donor) && donor.level <= org.level + 2)));
@@ -675,6 +693,65 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     market.free = market.free.filter((entry) => entry !== free);
     market.moves.push({ season: turn.season, nick: memberNick(free.member), kind: 'faSigned', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
     return put(free.member);
+  }
+  return null;
+}
+
+/** Quantos times brigam por título (os mais fortes da temporada que acabou). */
+export const CONTENDERS = 8;
+/** Entre os melhores que servem, qual o time leva: quase sempre o primeiro, às vezes o segundo ou o terceiro. */
+const CONTENDER_PICK = [0.6, 0.25, 0.15];
+/** O substituto pode ser até isto melhor que quem saiu: o time grande se mantém, não vira seleção. */
+const CONTENDER_GAIN = 2;
+
+/** Os times mais fortes da temporada passada, e o seu se ele joga no Tier S. */
+function contendersIn(scene: StartScene, rosters: ReadonlyMap<string, SceneRosterMember[]>, mine: SquadHold | null): ReadonlySet<string> {
+  const power = (org: SceneOrg) => {
+    const roster = rosters.get(org.id) ?? [];
+    return roster.length ? roster.reduce((sum, member) => sum + strength(member, org), 0) / roster.length : 0;
+  };
+  const top = scene.orgs.map((org) => ({ id: org.id, power: power(org) })).sort((a, b) => b.power - a.power).slice(0, CONTENDERS).map((org) => org.id);
+  const yours = mine ? scene.get(mine.orgId) : undefined;
+  return new Set(yours && (mine!.level ?? yours.level) <= 1 ? [...top, yours.id] : top);
+}
+
+/**
+ * A vaga num time que briga por título: olha o próprio banco, quem está sem time e os titulares até dois níveis abaixo, na
+ * mesma função e com a cara do time, e leva um dos três mais fortes. Sem ninguém assim, a vaga segue a regra comum.
+ */
+function signContender(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRosterMember, fits: (other: SceneRosterMember) => boolean, take: (donor: SceneOrg, candidate: SceneRosterMember) => boolean, put: (incoming: SceneRosterMember) => SceneRosterMember): SceneRosterMember | null {
+  const { season } = turn;
+  const role = mainRole(leaving);
+  const cap = strength(leaving, org) + CONTENDER_GAIN;
+  const options: Array<{ member: SceneRosterMember; power: number; sign: () => boolean }> = [];
+  const add = (member: SceneRosterMember, power: number, sign: () => boolean) => { if (power <= cap && !isInvented(member) && fits(member)) options.push({ member, power, sign }); };
+  if (market.market) {
+    for (const entry of market.benches.get(org.id) ?? []) add(entry.member, strength(entry.member, org), () => {
+      market.benches.set(org.id, (market.benches.get(org.id) ?? []).filter((other) => other !== entry));
+      market.moves.push({ season, nick: memberNick(entry.member), kind: 'promoted', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
+      return true;
+    });
+    for (const entry of market.free) add(entry.member, strength(entry.member, org), () => {
+      market.free = market.free.filter((other) => other !== entry);
+      market.moves.push({ season, nick: memberNick(entry.member), kind: 'faSigned', orgId: org.id, orgName: org.name, swappedNick: memberNick(leaving) });
+      return true;
+    });
+  }
+  for (let level = org.level + 1; level <= Math.min(4, org.level + 2); level += 1) {
+    let found = 0;
+    for (const { donor, candidate, power, role: own } of rankedAt(turn, market, level)) {
+      if (found >= CONTENDER_PICK.length) break; // a lista vem do mais forte ao mais fraco
+      if (own !== role || !market.rosters.get(donor.id)?.includes(candidate)) continue;
+      const before = options.length;
+      add(candidate, power, () => take(donor, candidate));
+      found += options.length - before;
+    }
+  }
+  options.sort((a, b) => b.power - a.power);
+  let roll = market.rng();
+  const first = Math.max(0, CONTENDER_PICK.findIndex((chance) => (roll -= chance) < 0));
+  for (const option of [...options.slice(first, first + 1), ...options.slice(0, 3)]) {
+    if (option.sign()) return market.rosters.get(org.id)!.includes(option.member) ? option.member : put(option.member);
   }
   return null;
 }
@@ -920,6 +997,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   const turn: Turn = {
     season, year, scene, real, realOnly, bornBelow,
     bound,
+    contenders: orgLifeActive(seed, season) ? contendersIn(scene, previous.rosters, squadHolds.get(seed)?.bySeason[season] ?? null) : NOBODY,
     keeps: (orgId, was, now) => !losesBound(bound, was, now) && keepsIdentity(orgId, was, now, scene.identity(orgId)),
     allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
     retireLeft: Infinity,
@@ -1593,6 +1671,7 @@ function turnOf(seed: string, season: number, bound: ReadonlySet<string>): Turn 
   return {
     season, year, scene, real, realOnly, bornBelow,
     bound,
+    contenders: NOBODY,
     keeps: (orgId, was, now) => !losesBound(bound, was, now) && keepsIdentity(orgId, was, now, scene.identity(orgId)),
     allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
     retireLeft: 0,
