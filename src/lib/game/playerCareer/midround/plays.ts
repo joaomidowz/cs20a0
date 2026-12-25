@@ -8,6 +8,7 @@ import { situationFits, situationNeeds, situationsFor, type ClutchSituation } fr
 import type { PlayerRole } from '../engine';
 import type { MomentFacts, MomentKind } from './facts';
 import type { OwnPlan, TeamPlan } from './wallet';
+import { sceneAllows, sceneNeeds } from './sceneRules';
 
 const KIND: Record<string, MomentKind> = { b: 'buy', o: 'open', m: 'mid', c: 'clock', p: 'planted' };
 
@@ -217,7 +218,7 @@ export function playFits(situation: ClutchSituation, facts: MomentFacts, role: P
   if (facts.kind !== 'buy' && !facts.alive && !(role === 'igl' && rule.tokens.includes('ghost'))) return false;
   // Opção impossível não aparece: guardar pede uma arma e um round seguinte.
   if (facts.noTomorrow && savesSomething(situation, role)) return false;
-  return rule.tokens.every((token) => TOKENS[token].check(facts, role)) && situationFits(situation, facts.score);
+  return rule.tokens.every((token) => TOKENS[token].check(facts, role)) && situationFits(situation, facts.score) && sceneAllows(situation.id, facts);
 }
 
 /** Quanto mais fatos a situação cita, mais ela combina com o que está na tela. */
@@ -316,6 +317,6 @@ export function playWhen(situation: Pick<ClutchSituation, 'id' | 'text'>): { sid
   return {
     side: rule.side === 't' ? 'TR' : rule.side === 'c' ? 'CT' : 'qualquer',
     moment: rule.kinds.map((kind) => KIND_LABEL[kind]).join(', '),
-    needs: [...rule.tokens.map((token) => TOKENS[token].label), ...situationNeeds(situation)].join('; ')
+    needs: [...rule.tokens.map((token) => TOKENS[token].label), ...situationNeeds(situation), ...sceneNeeds(situation.id)].join('; ')
   };
 }

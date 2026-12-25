@@ -152,6 +152,12 @@ export const FOLLOW_BAD = 0.012;
 export const REPLY_KEEPS = 0.4;
 /** Escolhas por mapa: 3, uma guardada para round decisivo; na prorrogação, mais 1 por bloco. */
 export const MOMENTS_PER_MAP = 3;
+/** Final e jogo que classifica ou elimina: até 5, cada uma pesando 3/5, para o total do mapa ficar igual. */
+export const MOMENTS_BIG_MATCH = 5;
+/** Metade das escolhas dentro do round sai do gerador (midround/generator.ts); a outra metade, das 330. */
+export const NEW_SITUATIONS = 0.5;
+/** Quantas vezes o rival precisa ver a mesma jogada sua, no mesmo mapa, para já esperar por ela. */
+export const HABIT_SEEN = 3;
 /** Guardar a sua arma com parceiros vivos: quanto da chance do round sobra para eles. */
 export const SAVE_KEEPS = 0.3;
 

@@ -58,10 +58,15 @@
   import { MAP_NAMES, getMapName } from '$lib/game/maps';
   import { toSeriesResult } from '$lib/game/online/live-series';
   import { createRunStats } from '$lib/game/runStats';
+  import { language } from '$lib/game/pageState';
+  import { adoptUsed, CALL_MODES, callModeOf, callStyleOf, rememberCall, stopsForYou, type CallMode } from '$lib/game/playerCareer/callMemory';
   import { logDecision, mapTarget, type ClutchProfile, type ReadQuality } from '$lib/game/playerCareer/decisions';
   import { clockText } from '$lib/game/playerCareer/midround/clock';
   import { coachOutcome, coachReadsLabel } from '$lib/game/playerCareer/midround/coachTalk';
   import { PLAY_LABEL as PLAY_TYPE } from '$lib/game/playerCareer/midround/odds';
+  import { habitOf } from '$lib/game/playerCareer/midround/desk';
+  import { isGenerated } from '$lib/game/playerCareer/midround/generator';
+  import { placeText } from '$lib/game/playerCareer/midround/places';
   import { callProfileOf } from '$lib/game/playerCareer/midround/profile';
   import { CHOICE_LABEL, gunName, openRoundOf } from '$lib/game/playerCareer/midround/story';
   import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
@@ -189,7 +194,7 @@
   let stageBanner: string | null = null;
   let clutch: SceneClutchMoment | null = null;
   /** O que a escolha deu, em duas partes: se ela foi boa (e por quê) e o que aconteceu no round. */
-  type CallResult = { text: string; won: boolean; quality: ReadQuality; verdict: string; /** Se a indicação do coach na pausa era boa. */ coach?: string | null; happened: string[]; quote?: { who: string; text: string }; /** O mapa e o round da call. */ at?: { map: number; round: number } };
+  type CallResult = { text: string; won: boolean; /** Saiu sozinha, no seu estilo. */ auto?: boolean; quality: ReadQuality; verdict: string; /** Se a indicação do coach na pausa era boa. */ coach?: string | null; happened: string[]; quote?: { who: string; text: string }; /** O mapa e o round da call. */ at?: { map: number; round: number } };
   let lastCall: CallResult | null = null;
   let callOutcome: CallResult | null = null;
   /** O round decisivo acabou de rodar: o kill feed ainda está contando a história. */
@@ -202,14 +207,18 @@
   let running = false;
   let speed: keyof typeof SPEED_DELAYS = 'ultra';
   let runToken = 0;
-  let usedIds: string[] = [];
   let detailsPlayer: Player | null = null;
   let sheetMate: SquadMate | null = null;
   let sheetIsMe = false;
   let opponentOrgId: string | null = null;
-  /** Nas próximas calls o jogo decide no seu estilo (o perfil da última call que você fez). */
-  let autoCall = false;
+  /** Quantas escolhas você faz na mão. As outras saem no seu estilo (o perfil da última que você fez). Fica no save. */
+  let callMode: CallMode = 'all';
   let autoProfile: ClutchProfile = 'solid';
+  $: callMode = career ? callModeOf(career) : 'all';
+  $: autoProfile = career ? callStyleOf(career) : 'solid';
+  function setCallMode(event: Event) {
+    if (career) career = { ...career, calls: { ...career.calls, mode: (event.currentTarget as HTMLSelectElement).value as CallMode } };
+  }
   let menuOpen = false;
   let statsOpen = false;
   let trophiesOpen = false;
@@ -327,13 +336,10 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* modo anônimo: só na memória */ }
   }
 
-  function persistUsedIds() {
+  /** As situações que já caíram ficavam só no navegador: entram no save na primeira vez. */
+  function adoptOldCalls(seed: string) {
     if (!career) return;
-    try { localStorage.setItem(`${STORAGE_KEY}:situations:${career.seed}`, JSON.stringify(usedIds)); } catch { /* noop */ }
-  }
-
-  function loadUsedIds(seed: string) {
-    try { usedIds = JSON.parse(localStorage.getItem(`${STORAGE_KEY}:situations:${seed}`) ?? '[]') as string[]; } catch { usedIds = []; }
+    try { career = adoptUsed(career, JSON.parse(localStorage.getItem(`${STORAGE_KEY}:situations:${seed}`) ?? '[]') as string[]); } catch { /* lista estragada: começa vazia */ }
   }
 
   const rollNick = () => { nick = randomNick(`${Date.now()}:${Math.random()}`); };
@@ -883,7 +889,7 @@
       localStorage.removeItem(STORAGE_KEY);
       if (career) localStorage.removeItem(`${STORAGE_KEY}:situations:${career.seed}`);
     } catch { /* noop */ }
-    career = null; live = null; clutch = null; lastCall = null; callOutcome = null; resolving = false; frozenView = null; pendingOutcome = null; usedIds = []; liveArc = null;
+    career = null; live = null; clutch = null; lastCall = null; callOutcome = null; resolving = false; frozenView = null; pendingOutcome = null; liveArc = null;
   }
 
   function openSeason() { if (career) career = startSeason(career); }
@@ -950,7 +956,7 @@
     pendingOutcome = null;
     ending = null;
     lastEventReport = null;
-    loadUsedIds(me.seed);
+    adoptOldCalls(me.seed);
     if (live.finished) {
       // "Só as finais" e você caiu antes da final: o campeonato fecha direto.
       finalizeEvent(index, sceneEventResult(me, index, live, stage, carry));
@@ -974,7 +980,7 @@
     running = true;
     // A call automática acabou de jogar um round: ele aparece inteiro antes do próximo.
     if (wait) await sleep(wait);
-    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: usedIds, profile: callProfileOf(career, liveArc) };
+    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $language, profile: callProfileOf(career, liveArc) };
     while (live && !eventDone(live, liveSetup) && token === runToken) {
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
@@ -984,7 +990,7 @@
         clutch = step.clutch;
         persistLive();
         running = false;
-        if (autoCall) {
+        if (!stopsForYou(callMode, clutch)) {
           const index = clutch.situation.alternatives.findIndex((alternative) => alternative.profile === autoProfile);
           pick((index >= 0 ? index : 0) as 0 | 1 | 2, true);
         }
@@ -1022,7 +1028,6 @@
   function pick(choice: 0 | 1 | 2, auto = false) {
     if (!live || !career || !clutch) return;
     if (!auto) {
-      autoProfile = clutch.situation.alternatives[choice].profile;
       frozenView = { map: clutch.mapIndex, round: clutch.roundNumber };
     }
     const { us, them } = clutch.facts.score;
@@ -1042,14 +1047,13 @@
     if (said) career = markLineUsed(career, said.key);
     const alternative = clutch.situation.alternatives[choice].text;
     const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice) : null, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
-    usedIds = [...usedIds, clutch.situation.id];
-    persistUsedIds();
+    career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id, habit: habitOf(clutch.rivalId, clutch.mapId, clutch.situation.id, choice), ...(auto ? {} : { style: clutch.situation.alternatives[choice].profile }) }) };
     const at = { map: clutch.mapIndex, round: clutch.roundNumber };
     clutch = null;
     persistLive();
     if (auto) {
       // Call no seu estilo: o resultado vira o chip da última call e o campeonato segue sem parar.
-      lastCall = { ...told, at };
+      lastCall = { ...told, at, auto: true };
       void run(roundPause(live));
       return;
     }
@@ -1222,8 +1226,7 @@
   /** Passar a vez: o round segue como já ia seguir. */
   function skipClutch() {
     if (!live || !clutch) return;
-    usedIds = [...usedIds, clutch.situation.id];
-    persistUsedIds();
+    if (career) career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id }) };
     skipSceneClutch(live);
     clutch = null;
     void run();
@@ -1284,6 +1287,9 @@
     };
   }
 
+  const NADE_NAME = { S: 'smoke', F: 'flash', M: 'molotov' } as const;
+  /** As granadas na sua mão: "smoke, 2 flash". */
+  const nadeLine = (nades: Array<keyof typeof NADE_NAME>) => [...new Set(nades)].map((nade) => { const count = nades.filter((entry) => entry === nade).length; return `${count > 1 ? `${count} ` : ''}${NADE_NAME[nade]}`; }).join(', ');
   const money = (value: number) => `US$ ${value.toLocaleString('pt-BR')}`;
   const sideLabel = (side: 'ct' | 't' | null) => (side === 'ct' ? 'CT' : side === 't' ? 'TR' : '');
 
@@ -2389,6 +2395,11 @@
                   {#if facts.gun && facts.gunPrice >= 1000}<span>{gunName(facts.gunModel)} na mão</span>{/if}
                 {/if}
                 <span>Você tem {money(facts.money)}</span>
+                {#if clutch.cut && facts.scene && facts.alive}
+                  {#if isGenerated(clutch.situation.id) && facts.scene.place}<span>{placeText(facts.scene.place, $language, 'em')}</span>{/if}
+                  <span>{facts.scene.hp} de vida</span>
+                  <span>{facts.scene.mine.length ? nadeLine(facts.scene.mine) : 'sem granada'}</span>
+                {/if}
               </p>
               {#if (!liveFixed || livePhone) && clutch.kills.length}
                 <p class="clutch-kills">{#each livePhone ? clutch.kills.slice(-2) : clutch.kills as kill}<span class:up={kill.killerSide === clutchSide}>{kill.killerName} <i aria-hidden="true">›</i> {kill.victimName}</span>{/each}</p>
@@ -2407,10 +2418,7 @@
             {#if !livePhone}
             <div class="clutch-foot">
               {#if !liveFixed}
-                <label class="auto">
-                  <input type="checkbox" bind:checked={autoCall} />
-                  <span>Nas próximas, decidir no meu estilo <b>({STYLE[autoProfile]})</b></span>
-                </label>
+                {@render callModePick()}
               {/if}
               <button class="link-btn" on:click={skipClutch}>Pular e deixar o time decidir</button>
             </div>
@@ -2420,6 +2428,12 @@
       {#snippet timeoutBtn(look = 'link-btn')}{#if timeoutNow}
         <button type="button" class="{look} timeout-btn" disabled={timeoutNow !== 'ready' || Boolean(over)} title="Um por half. Vale antes do próximo round: ajuda o time e corta o embalo deles." on:click={askTimeout}>{timeoutNow === 'ready' ? 'Pedir timeout' : timeoutNow === 'asked' ? 'Timeout pedido' : 'Timeout já usado'}</button>
       {/if}{/snippet}
+      {#snippet callModePick(look = '')}
+        <label class="auto {look}" title="As que você não decide saem sozinhas, no seu estilo: {STYLE[autoProfile]}">
+          <span>Você decide</span>
+          <select value={callMode} on:change={setCallMode}>{#each CALL_MODES as mode (mode.value)}<option value={mode.value}>{mode.label}</option>{/each}</select>
+        </label>
+      {/snippet}
       {#snippet cast()}
         {#if ending && over}
           <EventOver {...ending.view} cta={livePhone ? null : over.cta} />
@@ -2445,10 +2459,7 @@
             >
               {#snippet decision()}{#if clutch && board}{@render callPanel()}{:else}{@render callResult()}{/if}{/snippet}
               {#snippet controls()}
-                <label class="auto cast-auto">
-                  <input type="checkbox" bind:checked={autoCall} />
-                  <span>Nas próximas, decidir no meu estilo <b>({STYLE[autoProfile]})</b></span>
-                </label>
+                {@render callModePick('cast-auto')}
                 {#if castLine?.who}<button type="button" class="link-btn cast-tips" on:click={toggleTips}>Desligar dicas</button>{/if}
               {/snippet}
             </LiveCast>
@@ -2582,13 +2593,11 @@
             {:else if callOutcome}
               <button class="cta" on:click={continueAfterCall}>Continuar</button>
             {:else if clutch}
-              <label class="auto">
-                <input type="checkbox" bind:checked={autoCall} />
-                <span>Nas próximas, decidir no meu estilo <b>({STYLE[autoProfile]})</b></span>
-              </label>
+              {@render callModePick()}
               <button class="secondary-btn fone-skip" on:click={skipClutch}>Deixar o time decidir</button>
             {:else}
-              <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
+              <!-- Parada, o lugar da velocidade é o de quantas escolhas são suas. -->
+              {#if !running && !resolving && !over}{@render callModePick()}{:else}<SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />{/if}
               {#if !running && !resolving && !over}
                 <button class="cta fone-go" aria-label={lastCall ? 'Continuar' : 'Jogar'} on:click={() => void run()}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg></button>
               {:else}
@@ -2666,11 +2675,7 @@
               {/if}
               {@render timeoutBtn('secondary-btn')}
               <button class="secondary-btn" on:click={simulateRest}>Simular o resto</button>
-              {#if autoCall}
-                <button class="secondary-btn auto-off" on:click={() => (autoCall = false)} title="As próximas calls voltam a parar para você escolher">
-                  Escolhas no seu estilo ({STYLE[autoProfile]}) · voltar a escolher
-                </button>
-              {/if}
+              {@render callModePick()}
             </div>
           {/if}
           {#if stageBanner}<p class="stage-banner" role="status">{stageBanner}</p>{/if}
@@ -2686,7 +2691,7 @@
           {:else if resolving}
             <p class="last-call resolving" role="status">O round segue com a sua escolha…</p>
           {:else if lastCall && !callOutcome && !clutch}
-            <p class="last-call chip-note" class:won={lastCall.won}>Sua escolha: {lastCall.text} · round {lastCall.won ? 'ganho' : 'perdido'} · {CHOICE_LABEL[lastCall.quality].toLowerCase()}{autoCall ? ' · no seu estilo' : ''}{#if autoCall} <button class="link-btn inline-off" on:click={() => (autoCall = false)}>Voltar a escolher</button>{/if}</p>
+            <p class="last-call chip-note" class:won={lastCall.won}>Sua escolha: {lastCall.text} · round {lastCall.won ? 'ganho' : 'perdido'} · {CHOICE_LABEL[lastCall.quality].toLowerCase()}{lastCall.auto ? ` · saiu sozinha, no seu estilo (${STYLE[autoProfile]})` : ''}</p>
           {/if}
 
         {:else}
@@ -3813,7 +3818,6 @@
   .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }
   /* Linha do coach: a escolha automática e o desligar ficam sempre no mesmo canto. */
   .cast-auto { flex: none; min-height: 32px; margin-left: auto; font-size: 13px; white-space: nowrap; }
-  .cast-auto input { width: 18px; height: 18px; }
   .cast-tips { flex: none; min-height: 32px; padding: 0 4px; font-size: 12px; }
   .live-wait { display: grid; align-items: center; justify-items: center; height: 100%; padding: 16px; }
   .live-wait > * { width: 100%; }
@@ -4295,7 +4299,7 @@
   .tale { display: grid; gap: 6px; width: min(100%, 620px); text-align: left; }
   .tale .read-line { display: grid; gap: 2px; }
   .auto { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 14px; cursor: pointer; }
-  .auto input { width: 20px; min-height: 0; height: 20px; padding: 0; accent-color: var(--accent); }
+  .auto select { min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: var(--panel, var(--bg)); color: var(--text); font: 700 13px/1 var(--body); }
   .auto b { color: var(--text); }
   .last-call { margin: 0; color: var(--muted); font: 700 13px/1.3 var(--body); letter-spacing: .04em; text-transform: uppercase; }
   .last-call.chip-note.won { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }

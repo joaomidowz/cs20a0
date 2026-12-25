@@ -174,6 +174,10 @@ function factorsFor(type: PlayType, me: CallProfile, facts: MomentFacts, theirs:
 }
 
 const NOISE = 0.16;
+/** O que os fatos da cena somam ou tiram de uma opção, no máximo. */
+const SCENE_MAX = 0.1;
+/** No texto do resultado, o fato da cena passa na frente dos motivos de sempre do mesmo tamanho: é o que mudou neste round. */
+const REASON_BOOST = 1.5;
 /** A partir daqui o motivo pesa muito. */
 const STRONG = 0.2;
 /** Diferença de encaixe até a melhor opção: quase empate vale como certa; longe dela é escolha ruim. */
@@ -185,15 +189,19 @@ export function weighOptions(situation: ClutchSituation, me: CallProfile, facts:
   return situation.alternatives.map((alternative, index) => {
     const type = whole[index] ? 'save' : playTypeOf(alternative);
     const factors = factorsFor(type, me, whole[index] ? { ...facts, gunPrice: facts.teamGuns } : facts, theirs, whole[index]);
+    const weight = factors.reduce((sum, factor) => sum + factor.value, 0);
     // Um desempate fixo por situação evita que a resposta vire fórmula decorada.
-    const noise = (createSeededRng(`${situation.id}:${index}:weigh`)() - 0.5) * NOISE;
+    // Nas situações novas quem desempata são os fatos da cena, do mesmo tamanho, e o resultado conta qual pesou.
+    const noise = alternative.factors ? 0 : (createSeededRng(`${situation.id}:${index}:weigh`)() - 0.5) * NOISE;
+    const scene = clamp((alternative.factors ?? []).reduce((sum, factor) => sum + factor.value, 0), -SCENE_MAX, SCENE_MAX);
+    for (const { value, text } of alternative.factors ?? []) factors.push({ value: value * REASON_BOOST, good: text, bad: text });
     const plus = factors.filter((factor) => factor.value >= 0.05 && factor.good).sort((left, right) => right.value - left.value)[0];
     const minus = factors.filter((factor) => factor.value <= -0.05 && factor.bad).sort((left, right) => left.value - right.value)[0];
     const reasons: Reason[] = [
       ...(plus ? [{ text: plus.good, good: true, strong: plus.value >= STRONG }] : []),
       ...(minus ? [{ text: minus.bad!, good: false, strong: minus.value <= -STRONG }] : [])
     ];
-    return { type, reasons, fit: factors.reduce((sum, factor) => sum + factor.value, 0) + noise };
+    return { type, reasons, fit: weight + scene + noise };
   }) as [OptionView, OptionView, OptionView];
 }
 
@@ -253,10 +261,12 @@ export interface JudgeInput {
   givesUp: boolean;
   /** A opção é uma jogada (compra e timeout não têm hora certa). */
   timed?: boolean;
+  /** Partida com mais escolhas: cada uma pesa menos, e o total do mapa fica igual. */
+  weight?: number;
 }
 
 /** Julga a escolha e diz para onde ela leva a chance do round. */
-export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp, timed = false }: JudgeInput): CallVerdict {
+export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp, timed = false, weight = 1 }: JudgeInput): CallVerdict {
   const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => options[right].fit - options[left].fit);
   const rank = order.indexOf(choice);
   const { type, fit } = options[choice];
@@ -274,7 +284,7 @@ export function judgeCall({ options, choice, me, facts, rival, seed, money, give
     const planned = base + CHOICE_FIT * clamp(fit, -1, 1);
     // Fora da hora, o ganho some e o time ainda paga pelo passo em falso.
     const push = timing === 'off' ? Math.min(planned, 0) - TIMING_MISS : planned;
-    after = clamp(before + CHOICE_SWING * (push > 0 && replied ? push * REPLY_KEEPS : push) * room, 0.02, 0.98);
+    after = clamp(before + weight * CHOICE_SWING * (push > 0 && replied ? push * REPLY_KEEPS : push) * room, 0.02, 0.98);
   }
   return {
     type, profile: PROFILE_OF[type], quality, best: order[0], worst: order[2],

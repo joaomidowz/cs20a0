@@ -3,6 +3,7 @@
 // Major), mercado de ofertas, envelhecimento pelo motor calibrado (career/aging.ts) e veredito de aposentadoria.
 // Assimetrias de função seguem o desenho do artifact (AWPer rating alto/oscila; IGL rating menor mas time mais
 // forte) e os pesos do worldGen. Tudo determinístico por seed da carreira.
+import type { CallMemory } from './callMemory';
 import type { EventFacts, PackedStats } from './eventStats';
 import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
@@ -517,6 +518,8 @@ export interface PlayerCareerState {
   kickRequestedSeason?: number;
   /** As suas calls no round decisivo: leituras certas, razoáveis e erradas, rounds ganhos, por estilo. */
   decisions?: DecisionLog;
+  /** As suas escolhas nos rounds: quantas na mão, o estilo e o que já caiu (callMemory.ts). */
+  calls?: CallMemory;
   /** Banco e escalação do seu time: o reserva, quem joga no lugar de quem e as funções trocadas pelo IGL. */
   squadPlan?: SquadPlan | null;
   /** Vida fora do servidor: Mental, saudade, adaptação, pressão, confiança do coach, condição física (saves antigos: padrão). */

@@ -4,18 +4,22 @@
 import { botShouldTimeout, TIMEOUT_LOSS_STREAK } from '../../bot-policies';
 import { getCurrentSideA, openRound, requestTimeout, setCareerLift, type MapState, type RoundDraft, type RoundRules } from '../../rounds';
 import { createSeededRng, getWinProbability, type SeededRng } from '../../simulation';
-import type { ClutchIntent, MapSide, Player, Roster, RoundDetail, RoundKill, TeamEconomy, TeamSide, Weapon } from '../../types';
+import type { ClutchIntent, Language, MapSide, Player, Roster, RoundDetail, RoundKill, TeamEconomy, TeamSide, Weapon } from '../../types';
 import { starFactor, type ClutchSituation, type RoundContext } from '../decisions';
 import type { PlayerRole } from '../engine';
-import { COACH_TIP, FOLLOW_BAD, FOLLOW_GOOD, MAX_ROUND_PUSH, MOMENTS_PER_MAP } from '../tuning';
+import { COACH_TIP, FOLLOW_BAD, FOLLOW_GOOD, HABIT_SEEN, MAX_ROUND_PUSH, MOMENTS_BIG_MATCH, MOMENTS_PER_MAP, NEW_SITUATIONS } from '../tuning';
 import { chanceNow } from './chance';
 import { coachTipFor, type CoachTip } from './coachTalk';
 import type { MomentFacts, MomentKind } from './facts';
+import { adversitiesFor, generate, partsOf } from './generator';
 import { knownFacts, type Known } from './known';
 import { decisiveFor, pointsToWin, runAfter, runEdge, type MomentumRun } from './momentum';
 import { pauseThisHalf } from './pause';
 import { duelEdge, judgeCall, plainProfile, weighOptions, type CallProfile, type CallVerdict, type OptionView } from './odds';
 import { effectOf, forRole, isMoneyCall, playsFor, playWeight, type PlayEffect } from './plays';
+import { sceneOf } from './scene';
+import { withRealHp } from './sceneRules';
+import { gunName } from './story';
 import { aliveAfter, BOMB_SECONDS, layTimeline, resumeRound, ROUND_SECONDS, type Plant, type RoundAct, type RoundCut } from './timeline';
 import { awpersOf, buyRound, freshKit, handsAfter, isRifle, kitValue, LOSS_BONUS, OVERTIME_MONEY, PRICE, settleRound, teamEdge, teamMoney, teamWealth, type Kit, type OwnPlan, type TeamPlan } from './wallet';
 
@@ -51,6 +55,11 @@ export interface DeskMoment {
   roundNumber: number;
   /** Pergunta de dinheiro do IGL: não gasta uma das 3 escolhas. */
   free: boolean;
+  /** A escolha decisiva do mapa: no modo "Só a decisiva", é a única que para. */
+  deciding: boolean;
+  /** Contra quem e em que mapa: é por aí que o rival lembra das suas jogadas. */
+  rivalId: string;
+  mapId: string | undefined;
   seed: string;
   context: MomentContext;
 }
@@ -60,7 +69,19 @@ export interface MomentContext {
   /** Você no dia do jogo. Sem ele, sai da sua carta no elenco. */
   me?: CallProfile;
   usedSituationIds: readonly string[];
+  /** A língua das situações novas (as 330 só existem em português). */
+  language?: Language;
+  /** Final ou jogo que classifica ou elimina: mais escolhas, cada uma pesando menos. */
+  big?: boolean;
+  /** As suas jogadas passadas, uma por linha: rival|mapa|jogada. */
+  habits?: readonly string[];
 }
+
+/** A linha que a carreira guarda da sua jogada (null nas situações antigas). */
+export const habitOf = (rivalId: string, mapId: string | undefined, situationId: string, choice: number): string | null => {
+  const move = partsOf(situationId)?.moves.split('+')[choice];
+  return move ? `${rivalId}|${mapId ?? ''}|${move}` : null;
+};
 
 export interface DeskOutcome {
   detail: RoundDetail | null;
@@ -99,13 +120,17 @@ export class CareerDesk implements RoundRules {
   /** Round da última pausa: é quando o coach fala. */
   private talkedAt: number | null = null;
   private lastCall: { round: number; quality: CallVerdict['quality'] } | null = null;
-  private readonly targets: [number, number];
+  private readonly targets: number[];
+  private readonly bigTargets: number[];
+  /** A escolha decisiva deste mapa já apareceu. */
+  private decided = false;
 
   constructor(readonly seed: string, readonly mine: TeamSide, readonly meId: string | null, private readonly rosters: Record<TeamSide, Roster>) {
     this.rng = createSeededRng(`${seed}:wallet`);
     const spread = createSeededRng(`${seed}:targets`);
     // Os dois momentos livres do mapa caem em horas diferentes; o terceiro espera o round decisivo.
     this.targets = [2 + Math.floor(spread() * 6), 10 + Math.floor(spread() * 7)];
+    this.bigTargets = [2 + Math.floor(spread() * 3), 6 + Math.floor(spread() * 3), 11 + Math.floor(spread() * 3), 15 + Math.floor(spread() * 3)];
   }
 
   // ── O que o motor pergunta ────────────────────────────────────────────────────────────────────────────────────────
@@ -212,6 +237,7 @@ export class CareerDesk implements RoundRules {
     this.answered = state.rounds.length;
     if (moment.free) this.moneyAsked.add(halfOf(state.rounds.length));
     else this.used += 1;
+    if (moment.deciding) this.decided = true;
     state.clutchCallsUsed = this.used;
   }
 
@@ -320,23 +346,30 @@ export class CareerDesk implements RoundRules {
       myPace: this.paceOf(state, this.meId ?? undefined), theirAwpPace: this.paceOf(state, theirAwper?.id), entryPace: this.paceOf(state, entry?.id),
       badCall: this.lastCall?.quality === 'bad' && this.lastCall.round === index,
       doubt: !cut && !pistol && !noTomorrow && wealth >= 1500 && wealth < 3500,
-      chance: cut ? chanceNow(before, side, cut.planted, left, ours.length, theirs.length) : before
+      chance: cut ? chanceNow(before, side, cut.planted, left, ours.length, theirs.length) : before,
+      ...(cut && this.meId ? {
+        scene: sceneOf({
+          seed: this.seed, index, map: state.mapId, role: (this.rosters[mine].players.find((player) => player.id === this.meId)?.role ?? 'rifler') as PlayerRole, side, mine,
+          meId: this.meId, cut, plant: this.plant, kills, players: { a: this.rosters.a.players, b: this.rosters.b.players }, kits: this.kits, hands
+        })
+      } : {})
     };
   }
 
   // ── O momento ─────────────────────────────────────────────────────────────────────────────────────────────────────
   /** Dá para parar neste round? As duas primeiras escolhas têm hora; a última espera um round decisivo. Na prorrogação,
    *  mais uma por bloco. */
-  private canStop(state: MapState): boolean {
+  private canStop(state: MapState, big = false): boolean {
     const index = state.rounds.length;
+    const limit = big ? MOMENTS_BIG_MATCH : MOMENTS_PER_MAP;
     if (!this.meId || this.answered === index) return false;
-    if (index >= REGULATION) return this.used < MOMENTS_PER_MAP + 1 + Math.floor((index - REGULATION) / 6);
-    if (this.used >= MOMENTS_PER_MAP) return false;
+    if (index >= REGULATION) return this.used < limit + 1 + Math.floor((index - REGULATION) / 6);
+    if (this.used >= limit) return false;
     const decisive = decisiveFor(state.rounds, this.mine);
-    if (this.used === MOMENTS_PER_MAP - 1) return decisive === 'match-point' || (decisive !== null && index >= 16);
+    if (this.used === limit - 1) return decisive === 'match-point' || (decisive !== null && index >= 16);
     // Depois da pausa o coach acabou de falar: é uma boa hora para a escolha livre (uma por half).
-    const talked = this.talkedAt === index && this.used < (index < HALF ? 1 : 2);
-    return decisive !== null || talked || index + 1 >= this.targets[this.used];
+    const talked = this.talkedAt === index && this.used < (index < HALF ? (limit - 1) / 2 : limit - 1);
+    return decisive !== null || talked || index + 1 >= (big ? this.bigTargets : this.targets)[this.used];
   }
 
   private profileOf(context: MomentContext): CallProfile {
@@ -355,19 +388,44 @@ export class CareerDesk implements RoundRules {
     const weight = (play: ClutchSituation) => playWeight(play.id) * (seen.has(play.id) ? 0.02 : 1);
     let cursor = createSeededRng(`${seed}:situation`)() * plays.reduce((sum, play) => sum + weight(play), 0);
     const picked = plays.find((play) => { cursor -= weight(play); return cursor <= 0; }) ?? plays[plays.length - 1];
-    const situation = forRole(picked, context.role);
     const { draft } = state;
-    const options = this.optionsOf(situation, context, facts);
     const me = this.profileOf(context);
+    const old = picked ? forRole(picked, context.role) : null;
+    const { situation, options } = this.newSituation(state, context, facts, me, seed, old !== null)
+      ?? { situation: { ...old!, text: withRealHp(old!.text, facts.scene) }, options: this.optionsOf(old!, context, facts) };
+    const index = state.rounds.length;
+    const stakes = decisiveFor(state.rounds, this.mine);
     const purse = context.role === 'igl' && isMoneyCall(situation.id) ? this.purse() : null;
-    const pause = ([0, 1, 2] as const).some((choice) => effectOf(situation.id, choice, context.role)?.kind === 'timeout');
+    const pause = ([0, 1, 2] as const).some((choice) => effectIn(situation, choice, context.role)?.kind === 'timeout');
     return {
-      situation, facts, options, cut, free, seed, context,
+      situation, facts, options, cut, free, seed, context, rivalId: state.teams[other(this.mine)].team.id, mapId: state.mapId,
+      deciding: !free && !this.decided && (index >= REGULATION || stakes === 'match-point' || (stakes !== null && index >= 16)),
       known: knownFacts(me, facts, this.theirs(), purse, pause), coach: this.tipFor(state, me, options, seed),
       kills: draft && cut ? draft.kills.slice(0, cut.index) : [], plantedByName: cut?.planted ? draft?.bomb?.plantedByName ?? null : null,
       economy: draft && cut ? draft.economy : null,
       sideA: getCurrentSideA(state) ?? 'ct', roundNumber: state.rounds.length + 1
     };
+  }
+
+  /** Uma situação nova, montada com a cena. Metade das vezes, ou sempre que nenhuma das 330 couber. */
+  private newSituation(state: MapState, context: MomentContext, facts: MomentFacts, me: CallProfile, seed: string, hasOld: boolean): { situation: ClutchSituation; options: [OptionView, OptionView, OptionView] } | null {
+    const { scene } = facts;
+    if (!scene || (hasOld && createSeededRng(`${seed}:new?`)() >= NEW_SITUATIONS)) return null;
+    const at = `${state.teams[other(this.mine)].team.id}|${state.mapId ?? ''}|`;
+    const seen = (context.habits ?? []).filter((line) => line.startsWith(at)).map((line) => line.slice(at.length));
+    const expected = [...new Set(seen)].filter((move) => seen.filter((entry) => entry === move).length >= HABIT_SEEN);
+    let best: { situation: ClutchSituation; options: [OptionView, OptionView, OptionView]; gap: number } | null = null;
+    // Uma opção muito melhor que as outras não é escolha: sorteia as jogadas de novo.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const situation = generate({ role: context.role, facts, scene, language: context.language ?? 'pt-BR', gunName: gunName(facts.gunModel), seed, bond: me.bond, used: context.usedSituationIds, expected }, attempt);
+      if (!situation) break;
+      const options = this.optionsOf(situation, context, facts);
+      const fits = options.map((option) => option.fit).sort((left, right) => right - left);
+      const gap = fits[0] - fits[1];
+      if (!best || gap < best.gap) best = { situation, options, gap };
+      if (gap <= 0.25) break;
+    }
+    return best;
   }
 
   /** O coach falou na pausa há pouco, neste half: ele indica uma das três. */
@@ -384,7 +442,7 @@ export class CareerDesk implements RoundRules {
   }
 
   private optionsOf(situation: ClutchSituation, context: MomentContext, facts: MomentFacts): [OptionView, OptionView, OptionView] {
-    const effects = ([0, 1, 2] as const).map((choice) => effectOf(situation.id, choice, context.role));
+    const effects = ([0, 1, 2] as const).map((choice) => effectIn(situation, choice, context.role));
     const options = weighOptions(situation, this.profileOf(context), facts, this.theirs(), effects.map((effect) => effect?.kind === 'save-all' || effect?.kind === 'save-guns'));
     const money = context.role === 'igl' && isMoneyCall(situation.id);
     return options.map((option, index) => {
@@ -430,7 +488,7 @@ export class CareerDesk implements RoundRules {
       const money = plays.filter((play) => isMoneyCall(play.id));
       if (money.length) return this.momentOf(state, context, money, facts, null, true);
     }
-    if (!this.canStop(state)) return null;
+    if (!this.canStop(state, context.big)) return null;
     const plain = captain ? plays.filter((play) => !isMoneyCall(play.id)) : plays;
     if (!plain.length) return null;
     // A maior parte das escolhas é dentro do round; depois de uma sequência ruim ou de um timeout, conversar vem antes.
@@ -441,7 +499,7 @@ export class CareerDesk implements RoundRules {
   /** Com o round aberto: o instante mais importante em que cabe uma escolha sua. */
   private duringRound(state: MapState, context: MomentContext): DeskMoment | null {
     const { draft } = state;
-    if (!draft || !this.canStop(state)) return null;
+    if (!draft || !this.canStop(state, context.big)) return null;
     const noise = createSeededRng(`${this.seed}:R${state.rounds.length + 1}:cut`);
     let best: { score: number; cut: RoundCut; facts: MomentFacts; plays: ClutchSituation[] } | null = null;
     for (const cut of this.cutsOf(draft)) {
@@ -449,7 +507,7 @@ export class CareerDesk implements RoundRules {
       const facts = this.factsAt(state, draft, cut);
       if (!facts.us || !facts.them || facts.left < (cut.planted ? MIN_LEFT.planted : MIN_LEFT.clock)) continue;
       const plays = playsFor(context.role, facts);
-      if (!plays.length) continue;
+      if (!plays.length && !(facts.scene && adversitiesFor(context.role, facts, facts.scene).length)) continue;
       const score = { planted: 5, clock: 4, mid: 3.7, open: 2.6, buy: 0 }[facts.kind]
         + (facts.us === 1 && facts.alive ? 2 : 0) + (facts.us + facts.them <= 5 ? 0.8 : 0)
         + 6 * facts.chance * (1 - facts.chance) + (facts.alive ? 0 : -2) + luck * 2.4;
@@ -492,7 +550,7 @@ export class CareerDesk implements RoundRules {
     const { mine } = this;
     const { situation, facts, options, context, cut } = moment;
     const me = this.profileOf(context);
-    const effect = effectOf(situation.id, choice, context.role);
+    const effect = effectIn(situation, choice, context.role);
     const number = moment.roundNumber;
     const intent = situation.alternatives[choice].intent;
     const kills = cut ? state.draft!.kills.slice(0, cut.index) : [];
@@ -504,7 +562,7 @@ export class CareerDesk implements RoundRules {
     const verdict = judgeCall({
       options, choice, me, facts, seed: moment.seed, money: moment.free || (context.role === 'igl' && isMoneyCall(situation.id)),
       rival: state.teams[other(mine)].team.power - state.teams[mine].team.power, givesUp: safe.length >= ours.length,
-      timed: !effect
+      timed: !effect, weight: context.big ? MOMENTS_PER_MAP / MOMENTS_BIG_MATCH : 1
     });
     this.spend(state, moment);
     this.pending = null;
@@ -542,6 +600,10 @@ export class CareerDesk implements RoundRules {
     return { detail: state.details.find((entry) => entry.number === number) ?? null, verdict, effect, flipped, brokeRun };
   }
 }
+
+/** O que a opção faz fora do round: a tabela das 330, ou o "todo mundo guarda" das situações novas. */
+const effectIn = (situation: ClutchSituation, choice: 0 | 1 | 2, role: PlayerRole): PlayEffect | null =>
+  situation.alternatives[choice].saveAll ? { kind: 'save-all' } : effectOf(situation.id, choice, role);
 
 function pauseReason(facts: MomentFacts): Pick<OptionView, 'fit' | 'reasons'> {
   const cold = facts.score.lossStreak >= 2 && facts.score.lossStreak <= 4;

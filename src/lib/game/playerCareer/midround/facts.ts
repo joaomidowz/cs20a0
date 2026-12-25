@@ -3,6 +3,7 @@
 // aparecem quando os fatos batem com o que elas dizem (plays.ts), e as opções são julgadas por eles (odds.ts).
 import type { BuyType, MapSide, Weapon } from '../../types';
 import type { RoundContext } from '../decisions';
+import type { Scene } from './scene';
 
 /** Quando o round para: antes dele (compra), na abertura, no meio, com o tempo acabando ou com a C4 no chão. */
 export type MomentKind = 'buy' | 'open' | 'mid' | 'clock' | 'planted';
@@ -66,4 +67,6 @@ export interface MomentFacts {
   doubt: boolean;
   /** Chance do seu time no round agora (0 a 1), pela força e pelo que está na tela. */
   chance: number;
+  /** A cena do round (scene.ts): bomb, posição, C4, granadas e vida. Só existe com o round em andamento. */
+  scene?: Scene;
 }

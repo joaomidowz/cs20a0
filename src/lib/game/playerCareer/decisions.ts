@@ -18,6 +18,10 @@ export interface ClutchAlternative {
   intent: ClutchIntent;
   /** Só para 'kill': quantas kills a escolha garante. */
   kills?: number;
+  /** Só nas situações novas (midround/generator.ts): os fatos da cena que pesam nesta opção, no lugar do sorteio fixo. */
+  factors?: Array<{ value: number; text: string }>;
+  /** O IGL mandou todo mundo guardar a arma. */
+  saveAll?: boolean;
 }
 
 export interface ClutchSituation {

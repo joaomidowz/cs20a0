@@ -30,7 +30,7 @@ import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
 import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
-import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
+import type { ClutchIntent, HistoricalTeam, Language, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
@@ -515,6 +515,9 @@ export interface SceneClutchContext {
   profile?: CallProfile;
   /** O IGL é você, mas ninguém está na tela para pedir timeout (medição): o time pede sozinho. */
   autoTimeout?: boolean;
+  /** A língua das situações novas, e as suas jogadas passadas (o rival lembra das repetidas). */
+  language?: Language;
+  habits?: readonly string[];
 }
 
 /** O round parou para você: a situação da sua função, os fatos na tela e o que pesa em cada opção. */
@@ -547,6 +550,15 @@ export function deskOf(campaign: CampaignMajorState): { desk: CareerDesk; map: M
   return { desk, map, live };
 }
 
+/** Final, ou jogo da suíça que classifica ou elimina: é onde cabem mais escolhas. */
+export function isBigMatch(campaign: CampaignMajorState, live: LiveSeriesState): boolean {
+  if (live.config.phase === 'final') return true;
+  const stage = userStage(campaign);
+  if (!stage || live.config.phase !== stage) return false;
+  const { wins, losses } = swissRecord(campaign, stage);
+  return wins === 2 || losses === 2;
+}
+
 /** Um passo do evento: as outras séries rodam sozinhas; a sua anda um round por vez e para quando a escolha é sua. */
 export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchContext): SceneStepResult {
   let next = campaign;
@@ -561,7 +573,7 @@ export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchCo
     if (table) {
       const { desk, map } = table;
       const moment = desk.advance(map, {
-        context: ctx ? { role: ctx.role, usedSituationIds: ctx.usedSituationIds, ...(ctx.profile ? { me: ctx.profile } : {}) } : null,
+        context: ctx ? { role: ctx.role, usedSituationIds: ctx.usedSituationIds, big: isBigMatch(next, live), ...(ctx.language ? { language: ctx.language } : {}), ...(ctx.habits ? { habits: ctx.habits } : {}), ...(ctx.profile ? { me: ctx.profile } : {}) } : null,
         comeback: ctx ? comebackLiftFor(live, desk.mine) : 0,
         // Quem não é o IGL (ou está simulando) tem um IGL que pede timeout na hora dele.
         autoPause: !ctx || ctx.role !== 'igl' || Boolean(ctx.autoTimeout)

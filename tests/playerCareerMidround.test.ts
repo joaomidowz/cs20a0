@@ -24,60 +24,10 @@ import { timingChance } from '../src/lib/game/playerCareer/midround/timing';
 import { aliveSteps } from '../src/lib/game/playerCareer/midround/timeline';
 import { buyRound, freshKit, isRifle, LOSS_BONUS, MAX_MONEY, settleRound, START_MONEY, type BuyContext, type Kit } from '../src/lib/game/playerCareer/midround/wallet';
 import { MAX_ROUND_PUSH, MOMENTS_PER_MAP, RUN_EDGE } from '../src/lib/game/playerCareer/tuning';
+import { dice, playMap, ranked, table, type Pick3, type Table } from './helpers/careerMap';
 
 const ROLES: PlayerRole[] = ['awper', 'rifler', 'entry', 'support', 'lurker', 'igl'];
 const ALL = [...Object.values(DECISION_MATRIX).flat(), ...SHARED_SITUATIONS];
-const MAPS: MapId[] = ['mirage', 'inferno', 'nuke', 'ancient', 'anubis', 'dust2'];
-
-function squad(id: string, overall: number, seed: string, mine: PlayerRole | null) {
-  const roles = [...SLOTS] as PlayerRole[];
-  if (mine && !roles.includes(mine)) roles[4] = mine;
-  const players = roles.map((role) => {
-    const mineNow = role === mine;
-    return enginePlayer(mineNow ? `${id}:me` : `${id}:${role}`, mineNow ? 'eu' : `${id}-${role}`, overall, role, createSeededRng(`${seed}:${id}:${role}`));
-  });
-  const base: HistoricalTeam = { id, name: id, year: null, players: players.map((player) => player.id), tier: 'contender', teamPowerPreview: overall, style: null } as never;
-  const roster: Roster = { players, roles: new Map(players.map((player) => [player.id, player.role])) } as never;
-  return { combat: calculateHistoricalTeamPower(base, players), players, roster };
-}
-
-/** Um mapa da carreira com a mesa do lado A. */
-function table(seed: string, role: PlayerRole, overall = 80, gap = 0) {
-  const a = squad('A', overall, seed, role);
-  const b = squad('B', overall + gap, seed, null);
-  const state = createMapState(a.combat, b.combat, {
-    rng: createSeededRng(seed), mapId: MAPS[Math.floor(createSeededRng(`${seed}:m`)() * MAPS.length)], mode: 'premier',
-    rosterA: a.roster, rosterB: b.roster, controllers: { a: 'human', b: 'bot' }
-  } as never);
-  const desk = new CareerDesk(seed, 'a', 'A:me', { a: a.roster, b: b.roster });
-  state.rules = desk;
-  return { state, desk, ids: { a: a.players.map((player) => player.id), b: b.players.map((player) => player.id) } };
-}
-
-type Table = ReturnType<typeof table>;
-type Pick3 = (moment: DeskMoment) => 0 | 1 | 2;
-const dice: Pick3 = (moment) => Math.floor(createSeededRng(`${moment.seed}:p`)() * 3) as 0 | 1 | 2;
-const ranked = (moment: DeskMoment) => ([0, 1, 2] as Array<0 | 1 | 2>).sort((x, y) => moment.options[y].fit - moment.options[x].fit);
-
-/** Joga o mapa inteiro. Sem `pick`, ninguém para. */
-function playMap({ state, desk }: Table, role: PlayerRole, pick: Pick3 | null, on: { moment?: (moment: DeskMoment) => void; round?: (detail: RoundDetail, moment: DeskMoment | null) => void; coach?: number } = {}): MapState {
-  const used: string[] = [];
-  const context = { role, me: { ...plainProfile(80, 80, 60, role === 'igl'), ...(on.coach ? { coach: on.coach } : {}) }, usedSituationIds: used };
-  while (!state.finished) {
-    if (pendingDecision(state)) { autoDecide(state); continue; }
-    const moment = desk.advance(state, { context: pick ? context : null, comeback: 0, autoPause: role !== 'igl' });
-    if (!moment || !pick) {
-      const detail = playNextRound(state);
-      on.round?.(detail, null);
-      continue;
-    }
-    on.moment?.(moment);
-    used.push(moment.situation.id);
-    const { detail } = desk.play(state, pick(moment), () => { playNextRound(state); })!;
-    on.round?.(detail!, moment);
-  }
-  return state;
-}
 
 /** O que não pode acontecer num round, nunca. */
 function broken(detail: RoundDetail, ids: Table['ids']): string[] {
@@ -429,15 +379,6 @@ describe('o que faz a escolha dar certo', () => {
     // Um de cada lado do normal: o que atrapalha vem antes do que ajuda.
     expect(knownFacts({ ...me, fatigue: 80, phase: 1 }, facts, 83, null, false).at(-1)).toEqual({ label: 'Cansaço', value: 'alto' });
   });
-
-  it('acertar tudo ganha mais mapas que chutar, e chutar ganha mais que errar tudo', () => {
-    const wins = (pick: Pick3) => Array.from({ length: 900 }, (_, index) => playMap(table(`peso-${index}`, 'rifler'), 'rifler', pick).winner === 'a').filter(Boolean).length / 900;
-    const [best, random, worst] = [wins((moment) => ranked(moment)[0]), wins(dice), wins((moment) => ranked(moment)[2])];
-    expect(best).toBeGreaterThan(random + 0.02);
-    expect(random).toBeGreaterThan(worst + 0.02);
-    expect(best).toBeLessThan(0.62);
-    expect(worst).toBeGreaterThan(0.38);
-  }, 30_000);
 });
 
 describe('a pausa de cada coach', () => {
