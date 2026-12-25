@@ -16,6 +16,7 @@ import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
 import { MAP_NAMES } from '../maps';
 import type { MapId } from '../types';
 import { mindBump } from './life';
+import { playbookOf, progressLine, tacticById, trainTactic } from './playbook';
 import { entryKind } from './qualifiers';
 import { languagePenalty, learn, myFluency, nativeLanguage, NON_NATIVE_MAX, type Language } from './language';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros e o live consome.
@@ -500,16 +501,20 @@ export function celebrateResult(state: PlayerCareerState, placement: string, lev
   };
 }
 
-/** Treina um mapa com o time (uma vez por semana): +8 no mapa (até +30), cansa 5. */
-export function trainMap(state: PlayerCareerState, mapId: MapId): { state: PlayerCareerState; line: string } {
+/** Treina um mapa com o time (uma vez por semana): +8 no mapa (até +30), cansa 5. Com `tacticId`, o treino também
+ *  passa essa jogada do caderno. */
+export function trainMap(state: PlayerCareerState, mapId: MapId, tacticId?: string): { state: PlayerCareerState; line: string } {
   const window = trainingWindowOf(state);
   if (!window || state.mapTrainedWindow === window) return { state, line: 'O treino de mapa da semana já foi feito.' };
   const before = state.mapTraining?.[mapId] ?? 0;
   const after = Math.min(MAP_TRAIN_CAP, before + MAP_TRAIN_STEP);
   const name = MAP_NAMES[mapId] ?? mapId;
+  const tactic = tacticId ? tacticById(tacticId) : null;
+  const trained = tactic?.map === mapId ? trainTactic(state, tactic.id) : state;
+  const line = after > before ? `${name}: +${after - before} de entrosamento no mapa. Cansaço +5.` : `${name} já está no máximo de treino.`;
   return {
-    state: { ...state, mapTraining: { ...(state.mapTraining ?? {}), [mapId]: after }, mapTrainedWindow: window, fatigue: clamp((state.fatigue ?? 0) + 5, 0, 100) },
-    line: after > before ? `${name}: +${after - before} de entrosamento no mapa. Cansaço +5.` : `${name} já está no máximo de treino.`
+    state: { ...trained, mapTraining: { ...(state.mapTraining ?? {}), [mapId]: after }, mapTrainedWindow: window, fatigue: clamp((state.fatigue ?? 0) + 5, 0, 100) },
+    line: trained === state ? line : `${line} ${tactic!.name['pt-BR']}: ${progressLine(playbookOf(trained).tactics[tactic!.id].p)}.`
   };
 }
 

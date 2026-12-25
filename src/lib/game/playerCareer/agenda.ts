@@ -19,6 +19,8 @@ import { sceneFor } from './startScene';
 import { orgIn } from './world';
 import { currentLevelOf } from './tiers';
 import { cutRivalStudy, rivalStudyOf, studyCardOpen } from './form';
+import { MAP_NAMES } from '../maps';
+import { changePlaybook, studyDemos } from './playbook';
 
 /** As 9 categorias originais e as 14 da planilha nova da semana. */
 export type AgendaCategory = 'treino' | 'amigos' | 'bootcamp' | 'stream' | 'coach' | 'externo' | 'time' | 'descanso' | 'mercado'
@@ -543,6 +545,17 @@ function spend(state: PlayerCareerState, window: string, id: string, category: A
   };
 }
 
+/** O que as duas cartas contra o estudo dos rivais fazem no caderno de táticas, com o recado. */
+function playbookCard(state: PlayerCareerState, actionId: string): { state: PlayerCareerState; line: string | null } {
+  if (actionId === 'mudar-playbook') {
+    const { state: next, changed } = changePlaybook(state);
+    return { state: next, line: changed.length ? `Jogadas refeitas: ${changed.map((tactic) => `${tactic.name['pt-BR']} (${MAP_NAMES[tactic.map]})`).join(' e ')}.` : null };
+  }
+  if (actionId !== 'demos-rivais') return { state, line: null };
+  const { state: next, freed } = studyDemos(state);
+  return { state: next, line: `A aba Táticas mostra o que eles mais fazem.${freed ? ` ${freed.name['pt-BR']} (${MAP_NAMES[freed.map]}) não está mais manjada.` : ''}` };
+}
+
 /**
  * Faz uma ação da semana. A semana tem 3 blocos (2 antes de Major): dá para fazer de 1 a 3 coisas. Repetir o mesmo
  * tipo nas últimas 4 semanas rende menos (treino 100%, 85%, 70%; o resto 100%, 65%, 35%), e semana cheia cansa mais
@@ -577,6 +590,8 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
     const after = upcoming === undefined ? 0 : rivalStudyOf(next, upcoming);
     if (after !== before) chips.push({ label: 'Estudo dos rivais', value: Math.round((after - before) * 10) / 10, kind: 'team' });
   }
+  const book = playbookCard(next, action.id);
+  next = book.state;
   const rng = createSeededRng(`${state.seed}:agenda:${window}:${action.id}`);
   const riskHit = Boolean(action.risk && rng() < action.risk.chance + busy * 0.05);
   if (riskHit && action.risk) next = applyEffects(next, action.risk.effects, chips);
@@ -594,6 +609,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string): AgendaR
     tired && action.effects.attrs ? 'Cansado: rendeu metade.' : null,
     contact ? `Com ${contact.nick} (${contact.org}).` : null,
     action.line,
+    book.line,
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? 'Furou o teto: overall +1.' : 'Treino em dia: overall +1.') : null,

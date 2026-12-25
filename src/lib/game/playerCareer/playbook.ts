@@ -1,0 +1,324 @@
+// src/lib/game/playerCareer/playbook.ts
+// O caderno de táticas do seu time. As 49 táticas são dados fixos (playbookData.ts); aqui mora o que muda na carreira:
+// quanto o time domina cada uma, quantas vezes usou e ganhou, qual está manjada e o quanto você estudou a sua parte.
+// O domínio é do time e a sua parte é sua: coach ou parceiro novo derruba o domínio, nunca o que você estudou.
+// Trocar uma tática é refazer a jogada: a versão nova volta a "nova", com o placar zerado, e os rivais não conhecem.
+// Nada daqui mexe no round ainda: quem for ligar lê `tacticCall` e grava com `registerTacticUse`.
+import { createSeededRng } from '../simulation';
+import type { MapId } from '../types';
+import { playedCount, type PlayerCareerState, type PlayerRole } from './engine';
+import { rivalStudyOf } from './form';
+import { lifeOf } from './life';
+import { careerMonth, careerPool } from './mapRotation';
+import { TACTICS, type Localized, type Tactic, type TacticSide } from './playbookData';
+import { careerCoachOf, matesOf, trainingWindowOf } from './squad';
+
+export type { Localized, Tactic, TacticSide } from './playbookData';
+export type TacticLevel = 'nova' | 'treinada' | 'decorada';
+
+/** O que o save guarda de cada tática. Sem registro: nova, nunca usada. */
+export interface TacticRecord {
+  /** Pontos de domínio (0 a 5): treino vale 1, uso vale meio. */
+  p: number;
+  uses?: number;
+  wins?: number;
+  /** Usos seguidos no mesmo mapa jogado: a chave da partida e quantos. */
+  run?: { key: string; n: number };
+  /** Manjada desde este campeonato (contagem da carreira). */
+  hot?: number;
+  /** Quantas vezes a jogada foi refeita neste time. */
+  v?: number;
+}
+
+/** A última coisa que mexeu no caderno sem você pedir. */
+export interface PlaybookNews { kind: 'coach' | 'parceiro' | 'time'; at: number; name?: string; ids?: string[] }
+
+export interface PlaybookState {
+  orgId: string;
+  coach: string | null;
+  /** Os parceiros (nick em minúsculas) com quem o domínio foi construído. */
+  mates: string[];
+  tactics: Record<string, TacticRecord>;
+  /** O que você estudou da sua parte: "função:tática" → pontos (0 a 5). */
+  part: Record<string, number>;
+  /** O que você decorou nos times antigos: leitura extra contra eles. */
+  known?: Record<string, string[]>;
+  /** A semana do último estudo, da última troca pedida e das demos dos rivais. */
+  studied?: string;
+  swapped?: string;
+  demos?: string;
+  news?: PlaybookNews;
+}
+
+/** Pontos para cada nível: 2 treinos, e 5 treinos ou 10 usos. */
+export const TRAINED_AT = 2;
+export const MASTERED_AT = 5;
+const USE_POINTS = 0.5;
+/** Quantas usadas no mesmo mapa deixam a tática manjada, e quantos campeonatos ela descansa. */
+export const BURN_USES = 3;
+export const BURN_REST = 2;
+/** Confiança do coach para ele aceitar a troca que você sugere (quem é IGL troca direto). */
+export const SWAP_TRUST = 60;
+/** Quanto o estudo do IGL rende em relação às outras funções. */
+export const IGL_STUDY = 2;
+
+const BY_ID = new Map(TACTICS.map((tactic) => [tactic.id, tactic]));
+export const tacticById = (id: string): Tactic | null => BY_ID.get(id) ?? null;
+export const tacticsOf = (map: MapId, side?: TacticSide): Tactic[] => TACTICS.filter((tactic) => tactic.map === map && (!side || tactic.side === side));
+
+export const levelOfPoints = (points: number): TacticLevel => (points >= MASTERED_AT ? 'decorada' : points >= TRAINED_AT ? 'treinada' : 'nova');
+const cap = (points: number) => Math.max(0, Math.min(MASTERED_AT, points));
+/** Desce um nível: decorada vira treinada, treinada vira nova. */
+const levelDown = (points: number) => (points >= MASTERED_AT ? TRAINED_AT : 0);
+const shuffled = <T>(items: readonly T[], seed: string): T[] => {
+  const rng = createSeededRng(seed);
+  return items.map((item) => ({ item, at: rng() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+};
+
+const mateNicks = (state: PlayerCareerState): string[] => matesOf(state, careerMonth(state)).map((mate) => (mate.player.nickname ?? mate.player.id).toLowerCase()).sort();
+
+/** O caderno que o time tem quando você abre pela primeira vez: sai da seed. Coach com muita tática já traz jogada
+ *  treinada; `trained` conta o treino de mapa que o save já tinha. */
+function newPlaybook(state: PlayerCareerState, trained: boolean): PlaybookState {
+  const coach = careerCoachOf(state);
+  const { maps, fresh } = careerPool(state);
+  const tactics: Record<string, TacticRecord> = {};
+  for (const map of maps) {
+    const house = map === fresh || !coach ? 0 : coach.tactics >= 85 ? 2 : coach.tactics >= 70 ? 1 : 0;
+    const training = trained ? state.mapTraining?.[map] ?? 0 : 0;
+    // Cada sessão de treino que o mapa já teve (8 pontos) conta uma jogada; a primeira traz duas, uma de cada lado.
+    const count = house + (training > 0 ? 1 + Math.ceil(training / 8) : 0);
+    const order = (side: TacticSide) => shuffled(tacticsOf(map, side), `${state.seed}:playbook:${state.orgId}:${map}:${side}`);
+    const [tr, ct] = [order('tr'), order('ct')];
+    const mixed = tr.flatMap((tactic, index) => (ct[index] ? [tactic, ct[index]] : [tactic]));
+    for (const tactic of mixed.slice(0, count)) tactics[tactic.id] = { p: TRAINED_AT };
+  }
+  return { orgId: state.orgId, coach: coach?.id ?? null, mates: mateNicks(state), tactics, part: {} };
+}
+
+/** Você trocou de time: caderno novo. O que estava decorado no antigo fica com você, para jogar contra ele. */
+function movedPlaybook(state: PlayerCareerState, old: PlaybookState): PlaybookState {
+  const learned = Object.entries(old.tactics).filter(([, record]) => levelOfPoints(record.p) === 'decorada').map(([id]) => id);
+  const known = { ...(old.known ?? {}), ...(learned.length ? { [old.orgId]: learned } : {}) };
+  return { ...newPlaybook(state, false), ...(Object.keys(known).length ? { known } : {}), news: { kind: 'time', at: playedCount(state) } };
+}
+
+/** O caderno de agora. Save sem caderno, ou que acabou de trocar de time, ganha um sem precisar gravar antes. */
+export function playbookOf(state: PlayerCareerState): PlaybookState {
+  const saved = state.playbook;
+  if (!saved) return newPlaybook(state, true);
+  return saved.orgId === state.orgId ? saved : movedPlaybook(state, saved);
+}
+
+const withBook = (state: PlayerCareerState, book: PlaybookState): PlayerCareerState => ({ ...state, playbook: book });
+const edit = (book: PlaybookState, id: string, change: (record: TacticRecord) => TacticRecord): PlaybookState =>
+  ({ ...book, tactics: { ...book.tactics, [id]: change(book.tactics[id] ?? { p: 0 }) } });
+/** A jogada refeita: domínio e placar do zero, e ninguém conhece. */
+const redone = (record: TacticRecord): TacticRecord => ({ p: 0, v: (record.v ?? 0) + 1 });
+
+/** Coach novo: refaz 2 ou 3 das 7 jogadas de cada mapa, e as que ficam descem um nível. */
+export function applyNewCoach(state: PlayerCareerState, coachId: string, coachName?: string): PlayerCareerState {
+  let book = playbookOf(state);
+  const ids: string[] = [];
+  for (const map of careerPool(state).maps) {
+    const seed = `${state.seed}:playbook-coach:${coachId}:${state.orgId}:${map}`;
+    const all = shuffled(tacticsOf(map), seed);
+    const count = 2 + Math.floor(createSeededRng(`${seed}:n`)() * 2);
+    all.forEach((tactic, index) => {
+      if (index < count) { book = edit(book, tactic.id, redone); ids.push(tactic.id); }
+      else if (book.tactics[tactic.id]) book = edit(book, tactic.id, (record) => ({ ...record, p: levelDown(record.p) }));
+    });
+  }
+  return withBook(state, { ...book, coach: coachId, news: { kind: 'coach', at: playedCount(state), ...(coachName ? { name: coachName } : {}), ids } });
+}
+
+/** Parceiro novo: o time perde um ponto de domínio em tudo por cara nova (até 2). A sua parte fica. */
+export function applyNewMates(state: PlayerCareerState, mates: string[]): PlayerCareerState {
+  const book = playbookOf(state);
+  const drop = Math.min(2, mates.filter((nick) => !book.mates.includes(nick)).length);
+  const tactics = drop ? Object.fromEntries(Object.entries(book.tactics).map(([id, record]) => [id, { ...record, p: cap(record.p - drop) }])) : book.tactics;
+  return withBook(state, { ...book, mates, tactics, ...(drop ? { news: { kind: 'parceiro' as const, at: playedCount(state) } } : {}) });
+}
+
+/** Põe o caderno em dia com o time deste mês: cria, troca de time, coach novo, parceiro novo e mapa que saiu. Nada
+ *  mudou: devolve o mesmo estado. Fora da temporada (janela, virada) espera o calendário. */
+export function syncPlaybook(state: PlayerCareerState): PlayerCareerState {
+  if (state.status !== 'ACTIVE' || !state.calendar?.length) return state;
+  let next = state.playbook?.orgId === state.orgId ? state : withBook(state, playbookOf(state));
+  const coach = careerCoachOf(next);
+  if (coach && coach.id !== next.playbook!.coach) {
+    next = next.playbook!.coach ? applyNewCoach(next, coach.id, coach.name) : withBook(next, { ...next.playbook!, coach: coach.id });
+  }
+  const mates = mateNicks(next);
+  if (mates.join('|') !== next.playbook!.mates.join('|')) next = applyNewMates(next, mates);
+  // Mapa fora da rotação: a jogada fica guardada com o placar, e se o mapa voltar ela volta como nova.
+  const { maps } = careerPool(next);
+  const gone = Object.entries(next.playbook!.tactics).filter(([id, record]) => record.p > 0 && !maps.includes(tacticById(id)?.map as MapId));
+  if (gone.length) next = withBook(next, { ...next.playbook!, tactics: { ...next.playbook!.tactics, ...Object.fromEntries(gone.map(([id, record]) => [id, { ...record, p: 0 }])) } });
+  return next;
+}
+
+/** A tática já foi muito usada no mesmo mapa e ainda não descansou, ou é a mais usada do lado e os rivais do próximo
+ *  campeonato estudaram vocês. */
+export function isBurned(state: PlayerCareerState, id: string, book = playbookOf(state)): boolean {
+  const record = book.tactics[id];
+  if (!record) return false;
+  if (record.hot !== undefined && playedCount(state) - record.hot < BURN_REST) return true;
+  if ((record.uses ?? 0) < BURN_USES) return false;
+  const next = state.calendar?.find((entry) => entry.status === 'UPCOMING')?.index;
+  if (next === undefined || rivalStudyOf(state, next) <= 0) return false;
+  const tactic = tacticById(id)!;
+  return tacticsOf(tactic.map, tactic.side).every((other) => (book.tactics[other.id]?.uses ?? 0) <= (record.uses ?? 0));
+}
+
+/** Marca a tática como manjada agora (3 usos no mesmo mapa fazem isso sozinhos). */
+export const markBurned = (state: PlayerCareerState, id: string): PlayerCareerState =>
+  tacticById(id) ? withBook(state, edit(playbookOf(state), id, (record) => ({ ...record, hot: playedCount(state) }))) : state;
+
+/** O time usou a tática num round. `match` identifica o mapa jogado (série e número do mapa): é nele que os usos
+ *  seguidos contam para ficar manjada. */
+export function registerTacticUse(state: PlayerCareerState, id: string, won: boolean, match: string): PlayerCareerState {
+  if (!tacticById(id)) return state;
+  let n = 0;
+  const book = edit(playbookOf(state), id, (record) => {
+    n = record.run?.key === match ? record.run.n + 1 : 1;
+    return { ...record, p: cap(record.p + USE_POINTS), uses: (record.uses ?? 0) + 1, wins: (record.wins ?? 0) + (won ? 1 : 0), run: { key: match, n } };
+  });
+  const next = withBook(state, book);
+  return n >= BURN_USES ? markBurned(next, id) : next;
+}
+
+/** O treino de mapa da semana também treina uma jogada (squad.ts, trainMap): +1 ponto. */
+export function trainTactic(state: PlayerCareerState, id: string): PlayerCareerState {
+  return tacticById(id) ? withBook(state, edit(playbookOf(state), id, (record) => ({ ...record, p: cap(record.p + 1) }))) : state;
+}
+
+const partKey = (role: PlayerRole, id: string) => `${role}:${id}`;
+export const partPoints = (book: PlaybookState, role: PlayerRole, id: string): number => book.part[partKey(role, id)] ?? 0;
+
+/** Pode estudar nesta semana? (uma tática por semana, não gasta bloco) */
+export const canStudyTactic = (state: PlayerCareerState): boolean => {
+  const window = trainingWindowOf(state);
+  return Boolean(window && state.status === 'ACTIVE' && state.playbook?.studied !== window);
+};
+
+/** Estudar a tática. Você aprende a sua parte; o IGL estuda a jogada inteira: rende o dobro e sobe o domínio do time. */
+export function studyTactic(state: PlayerCareerState, id: string): PlayerCareerState {
+  if (!tacticById(id) || !canStudyTactic(state)) return state;
+  const igl = state.role === 'igl';
+  const gain = igl ? IGL_STUDY : 1;
+  let book = playbookOf(state);
+  if (igl) book = edit(book, id, (record) => ({ ...record, p: cap(record.p + gain) }));
+  const key = partKey(state.role, id);
+  return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + gain) }, studied: trainingWindowOf(state)! });
+}
+
+export const canSwapTactic = (state: PlayerCareerState): boolean => {
+  const window = trainingWindowOf(state);
+  return Boolean(window && state.status === 'ACTIVE' && state.playbook?.swapped !== window);
+};
+
+/** Trocar uma tática por uma versão nova (uma vez por semana). O IGL troca direto; nas outras funções você sugere e a
+ *  confiança do coach decide. Sem coach (lan house), a galera topa. Recusa também gasta a vez da semana. */
+export function swapTactic(state: PlayerCareerState, id: string): { state: PlayerCareerState; result: 'trocada' | 'recusada' | 'fechada' } {
+  if (!tacticById(id) || !canSwapTactic(state)) return { state, result: 'fechada' };
+  const book = { ...playbookOf(state), swapped: trainingWindowOf(state)! };
+  const accepted = state.role === 'igl' || !careerCoachOf(state) || lifeOf(state).coachTrust >= SWAP_TRUST;
+  return accepted ? { state: withBook(state, edit(book, id, redone)), result: 'trocada' } : { state: withBook(state, book), result: 'recusada' };
+}
+
+/** Carta "Mudar o playbook": refaz as 2 jogadas que os rivais mais conhecem (as manjadas, depois as mais usadas). */
+export function changePlaybook(state: PlayerCareerState): { state: PlayerCareerState; changed: Tactic[] } {
+  let book = playbookOf(state);
+  const { maps } = careerPool(state);
+  const order = shuffled(TACTICS.filter((tactic) => maps.includes(tactic.map)), `${state.seed}:playbook-card:${trainingWindowOf(state)}`)
+    .map((tactic) => ({ tactic, burned: isBurned(state, tactic.id, book) ? 1 : 0, uses: book.tactics[tactic.id]?.uses ?? 0, p: book.tactics[tactic.id]?.p ?? 0 }))
+    .sort((a, b) => b.burned - a.burned || b.uses - a.uses || b.p - a.p);
+  const changed = order.slice(0, 2).map((item) => item.tactic);
+  for (const tactic of changed) book = edit(book, tactic.id, redone);
+  return { state: withBook(state, book), changed };
+}
+
+/** Carta "Estudar as demos deles": nesta semana a aba mostra o que os rivais mais fazem, e vocês acham como tirar a
+ *  marca de uma jogada manjada (a de mais domínio). */
+export function studyDemos(state: PlayerCareerState): { state: PlayerCareerState; freed: Tactic | null } {
+  let book = playbookOf(state);
+  const marked = Object.entries(book.tactics)
+    .filter(([, record]) => record.hot !== undefined && playedCount(state) - record.hot < BURN_REST)
+    .sort((a, b) => b[1].p - a[1].p)[0];
+  if (marked) book = edit(book, marked[0], ({ hot: _hot, run: _run, ...record }) => record);
+  return { state: withBook(state, { ...book, demos: trainingWindowOf(state) ?? undefined }), freed: marked ? tacticById(marked[0]) : null };
+}
+
+/** Vocês viram as demos dos rivais para o próximo campeonato? */
+export const sawDemos = (state: PlayerCareerState): boolean => {
+  const window = trainingWindowOf(state);
+  return Boolean(window && state.playbook?.demos === window);
+};
+
+/** A jogada preferida de um rival num mapa e lado, fixa pela carreira, pelo time e pela temporada. */
+export const rivalFavorite = (state: Pick<PlayerCareerState, 'seed' | 'seasonNumber'>, orgId: string, map: MapId, side: TacticSide): Tactic | null =>
+  shuffled(tacticsOf(map, side), `${state.seed}:rival-playbook:${orgId}:${state.seasonNumber}:${map}:${side}`)[0] ?? null;
+
+/** O que você decorou quando jogava neste time: leitura extra contra ele. */
+export const knownFrom = (state: PlayerCareerState, orgId: string): Tactic[] =>
+  (playbookOf(state).known?.[orgId] ?? []).flatMap((id) => tacticById(id) ?? []);
+
+/** Uma tática como o seu time a tem hoje. */
+export interface TacticView {
+  tactic: Tactic;
+  /** A parte da função pedida, nas 3 línguas. */
+  part: Localized;
+  /** Domínio do time, e o quanto você estudou essa parte. */
+  level: TacticLevel;
+  partLevel: TacticLevel;
+  points: number;
+  partPoints: number;
+  uses: number;
+  wins: number;
+  burned: boolean;
+}
+
+export function tacticView(state: PlayerCareerState, tactic: Tactic, role: PlayerRole = state.role, book = playbookOf(state)): TacticView {
+  const record = book.tactics[tactic.id];
+  const mine = partPoints(book, role, tactic.id);
+  const points = record?.p ?? 0;
+  return {
+    tactic, part: tactic.parts[role], level: levelOfPoints(points), partLevel: levelOfPoints(mine), points, partPoints: mine,
+    uses: record?.uses ?? 0, wins: record?.wins ?? 0, burned: isBurned(state, tactic.id, book)
+  };
+}
+
+/** Quanto cada nível pesa na escolha da call, e quanto sobra do peso quando está manjada. */
+const CALL_WEIGHT: Record<TacticLevel, number> = { nova: 1, treinada: 2, decorada: 3 };
+const BURNED_WEIGHT = 0.25;
+
+/**
+ * A integração com o round: que tática o time chama neste mapa e lado, e a parte de quem joga nesta função. O mesmo
+ * `salt` (a chave do round) dá sempre a mesma call; sem ele, é a preferida do time. `tacticId` é para quando o IGL
+ * escolheu. Mapa sem táticas escritas: null.
+ */
+export function tacticCall(state: PlayerCareerState, map: MapId, side: TacticSide, role: PlayerRole = state.role, options: { salt?: string; tacticId?: string } = {}): TacticView | null {
+  const book = playbookOf(state);
+  const views = shuffled(tacticsOf(map, side), `${state.seed}:playbook-order:${state.orgId}:${map}:${side}`).map((tactic) => tacticView(state, tactic, role, book));
+  if (!views.length) return null;
+  const chosen = options.tacticId ? views.find((view) => view.tactic.id === options.tacticId) : null;
+  if (chosen) return chosen;
+  const weighted = views.map((view) => ({ view, weight: CALL_WEIGHT[view.level] * (view.burned ? BURNED_WEIGHT : 1) }));
+  if (options.salt === undefined) return weighted.reduce((best, item) => (item.weight > best.weight ? item : best)).view;
+  let roll = createSeededRng(`${state.seed}:playbook-call:${map}:${side}:${options.salt}`)() * weighted.reduce((sum, item) => sum + item.weight, 0);
+  for (const item of weighted) {
+    roll -= item.weight;
+    if (roll < 0) return item.view;
+  }
+  return weighted.at(-1)!.view;
+}
+
+/** Quanto falta para o próximo nível, em frase curta (o recado da semana, que é só em português). */
+export function progressLine(points: number): string {
+  const level = levelOfPoints(points);
+  if (level === 'decorada') return 'decorada';
+  const target = level === 'nova' ? TRAINED_AT : MASTERED_AT;
+  const left = Math.ceil(target - points);
+  return `${level}, falta${left > 1 ? 'm' : ''} ${left} treino${left > 1 ? 's' : ''} para ${level === 'nova' ? 'treinada' : 'decorada'}`;
+}
