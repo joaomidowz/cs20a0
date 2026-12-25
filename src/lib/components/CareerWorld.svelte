@@ -196,7 +196,7 @@
       {/if}
     {:else if tab === 'trocas'}
       {#if !moves.length}
-        <p class="world-empty">Nenhuma troca no mundo nesta temporada. O mercado mexe na virada do ano.</p>
+        <p class="world-empty">Nenhuma troca no mundo até agora.</p>
       {:else}
         {#each moves as group (group.kind)}
           <section class="moves" aria-label={group.label}>

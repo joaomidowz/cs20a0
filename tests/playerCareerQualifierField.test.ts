@@ -1,6 +1,6 @@
 // tests/playerCareerQualifierField.test.ts
-// As vagas de qualificatória do circuito do mundo saem das qualificatórias regionais (plano 04): o Major com 2 por região,
-// sem convidados; save antigo sem `kind` é campeonato.
+// As vagas de qualificatória do circuito do mundo saem das qualificatórias regionais (plano 04), sem
+// convidados; o Major não tem qualificatória (majorSlots.ts); save antigo sem `kind` é campeonato.
 import { afterEach, describe, expect, it } from 'vitest';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { createPlayerCareer, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
@@ -18,6 +18,7 @@ afterEach(() => clearWorldCache());
 describe('vagas de qualificatória por região', () => {
   it('as vagas de cada campeonato somam o qualifierSlots dele, e a Europa sempre tem uma', () => {
     for (const event of worldEventsOf(seasonAt('qual-slots', (org) => org.level === 4), 1)) {
+      if (event.format === 'major') { expect(event.qualifierSlots).toBe(0); continue; }
       const regions = qualifierRegions(event);
       expect(Object.values(regions).reduce((sum, value) => sum + (value ?? 0), 0)).toBe(QUALIFIER_SLOTS[event.format]);
       expect(regions.eu).toBeGreaterThan(0);
@@ -27,17 +28,15 @@ describe('vagas de qualificatória por região', () => {
     expect(qualifierRegionOf('sa')).toBe('sa');
   });
 
-  it('as vagas de qualificatória de quem não jogou saem das qualificatórias regionais simuladas: Major com 2 por região', () => {
+  it('as vagas de quem não jogou saem das qualificatórias regionais simuladas: suíça de 16 com 1 por região', () => {
     const state = seasonAt('qual-bots', (org) => org.level === 4);
-    const major = worldEventsOf(state, 1).find((event) => event.format === 'major')!;
-    const field = worldFieldOf(state, major);
+    const event = worldEventsOf(state, 1).find((item) => item.format === 'swiss16')!;
+    const field = worldFieldOf(state, event);
     const invited = field.filter((slot) => slot.via === 'invite').map((slot) => slot.orgId);
     const qualified = field.filter((slot) => slot.via === 'qualifier').map((slot) => slot.orgId);
-    expect(qualified).toHaveLength(8);
     expect(qualified.some((orgId) => invited.includes(orgId))).toBe(false);
-    const regions = qualified.map((orgId) => qualifierRegionOf(sceneOrgs.find((org) => org.id === orgId)!.region));
-    for (const region of ['eu', 'sa', 'na', 'apac'] as const) expect(regions.filter((item) => item === region)).toHaveLength(2);
-    expect(worldFieldOf(state, major)).toEqual(field);
+    expect(qualified.map((orgId) => qualifierRegionOf(sceneOrgs.find((org) => org.id === orgId)!.region)).sort()).toEqual(['apac', 'eu', 'na', 'sa']);
+    expect(worldFieldOf(state, event)).toEqual(field);
   });
 
   it('entrada sem kind (save antigo) é campeonato', () => {

@@ -8,7 +8,7 @@ import { acceptMove, addExtraEvent, createPlayerCareer, recordEventResult, start
 import { trainingWindowOf } from '../src/lib/game/playerCareer/squad';
 import { clearWorldCache, worldEventByKey, worldFieldOf, worldInvites } from '../src/lib/game/playerCareer/circuit';
 import {
-  EXTRA_QUALIFIERS, applyQualifierResult, entryKind, needsQualifierFor, qualifierEntriesFor, qualifierField, qualifierRegions,
+  EXTRA_MAJORS, EXTRA_QUALIFIERS, applyQualifierResult, entryKind, needsQualifierFor, qualifierEntriesFor, qualifierField, qualifierRegions,
   resolveInvitedQualifier, userQualifierRegion
 } from '../src/lib/game/playerCareer/qualifiers';
 
@@ -42,12 +42,12 @@ function qualifierResult(state: PlayerCareerState, entry: CalendarEntry, place: 
 afterEach(() => clearWorldCache());
 
 describe('qualificatórias no calendário', () => {
-  it('Tier A (nível 2) ganha qualificatória de um Tier S e de Major do mundo, na região dele, no mês do campeonato', () => {
+  it('Tier A (nível 2) ganha qualificatória de Tier S na região dele, no mês do campeonato; o Major entra direto, sem qualificatória', () => {
     const state = seasonAt('qual-tier-b', (org) => org.level === 2 && org.region === 'sa');
     const qualifiers = qualifiersOf(state);
-    expect(qualifiers.length).toBeGreaterThanOrEqual(2);
+    expect(qualifiers.length).toBeGreaterThanOrEqual(1);
     expect(qualifiers.some((entry) => mainOf(state, entry).tier === 'S')).toBe(true);
-    expect(qualifiers.some((entry) => mainOf(state, entry).tier === 'Major')).toBe(true);
+    expect(qualifiers.some((entry) => mainOf(state, entry).tier === 'Major')).toBe(false);
     for (const entry of qualifiers) {
       expect(entry.name).toContain('qualificatória América do Sul');
       expect(entry.month).toBe(mainOf(state, entry).month);
@@ -57,7 +57,7 @@ describe('qualificatórias no calendário', () => {
     expect(state.calendar!.map((entry) => entry.index)).toEqual(state.calendar!.map((_, index) => index));
     const months = state.calendar!.map((entry) => entry.month ?? 0);
     expect(months).toEqual([...months].sort((a, b) => a - b));
-    expect(state.calendar!.some((entry) => entryKind(entry) === 'event' && entry.format === 'major')).toBe(false);
+    expect(state.calendar!.filter((entry) => entryKind(entry) === 'event' && entry.format === 'major')).toHaveLength(2);
   });
 
   it('Nível 1 (Tier S sem o selo Elite) joga os campeonatos de Tier S e o Major direto, sem qualificatória (D5 revisada)', () => {
@@ -74,7 +74,7 @@ describe('qualificatórias no calendário', () => {
     for (const level of [2, 3, 4]) {
       const state = seasonAt(`qual-extra-${level}`, (org) => org.level === level);
       const [, max] = EVENT_RANGE[level];
-      expect(state.calendar!.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[level]);
+      expect(state.calendar!.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[level] + EXTRA_MAJORS);
     }
     expect(qualifierEntriesFor({ ...createPlayerCareer({ nick: 'x', country: 'Brazil', role: 'igl', seed: 'qual-lan' }), calendar: [] }, 1)).toEqual([]);
   });

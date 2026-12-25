@@ -38,6 +38,8 @@
   /** Só na hora de uma escolha antes do round: o lado e o dinheiro por jogador antes da compra. */
   export let board: { side: 'ct' | 't' | null; ours: number | null; theirs: number | null } | null = null;
   export let decisionOpen = false;
+  /** Tempo mínimo de tela de cada kill, em ms, no round em que você decide (0: o round todo cabe no `delay`). */
+  export let beat = 0;
   /** O resultado da call ocupa o quadro inteiro: o feed sai para o texto ficar no centro. */
   export let feedOff = false;
   /** A linha debaixo do mapa: o coach ou um recado da partida. Sem ela, a linha só tem os controles. */
@@ -171,20 +173,32 @@
     if (roundDelay < 400 || typeof window === 'undefined') { shownEvents = list.length; second = end; finish(); return; }
     shownEvents = from ? Math.min(from.events, list.length) : 0;
     const start = from ? Math.min(from.second, end - 1) : 0;
-    const step = roundDelay * 0.85 / Math.max(1, end - start);
     const ahead = list.slice(shownEvents);
     second = start;
     if (!ahead.length && cut === null && !from) { finish(); return; }
+    // Quando cada coisa aparece: no segundo dela, com pelo menos um `beat` depois da anterior.
+    const total = roundDelay * 0.85;
+    const pins: Array<[ms: number, second: number]> = [[0, start]];
+    for (const event of ahead) pins.push([Math.max(pins.at(-1)![0] + beat, (event.second - start) * total / Math.max(1, end - start)), event.second]);
+    const lastPin = pins.at(-1)!;
+    const length = Math.max(total, lastPin[0] + (cut !== null && ahead.length ? beat : 0));
+    if (cut !== null || !ahead.length) pins.push([length, end]);
     ahead.forEach((event, index) => {
       timers.push(window.setTimeout(() => {
         shownEvents = list.length - ahead.length + index + 1;
         if (index === ahead.length - 1 && cut === null) finish();
-      }, Math.round((event.second - start) * step)));
+      }, Math.round(pins[index + 1][0])));
     });
-    if (cut !== null || !ahead.length) timers.push(window.setTimeout(finish, Math.round(roundDelay * 0.85)));
+    if (cut !== null || !ahead.length) timers.push(window.setTimeout(finish, Math.round(length)));
     if (timed) {
       const began = performance.now();
-      ticker = window.setInterval(() => { second = Math.min(end, start + (performance.now() - began) / step); }, 100);
+      ticker = window.setInterval(() => {
+        const now = performance.now() - began;
+        const next = pins.findIndex(([at]) => at > now);
+        if (next < 1) { second = end; return; }
+        const [[fromMs, fromSecond], [toMs, toSecond]] = [pins[next - 1], pins[next]];
+        second = Math.min(end, fromSecond + (toSecond - fromSecond) * (now - fromMs) / Math.max(1, toMs - fromMs));
+      }, 100);
     }
   }
 

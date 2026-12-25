@@ -75,7 +75,7 @@ export const projectRating = (role: PlayerRole): number => Number(starRatingFor(
 function projectOrg(state: PlayerCareerState, season: number): { org: SceneOrg; mentor: string } | null {
   if (!PROJECT_ROLES.includes(state.role) || state.age > PROJECT_MAX_AGE || state.orgId === LAN_HOUSE.id) return null;
   for (const orgId of MENTOR_ORGS) {
-    const org = orgId === state.orgId ? null : orgIn(state.seed, season, orgId);
+    const org = orgId === state.orgId ? null : orgIn(state.seed, season, orgId, 12);
     const mentor = org && mentorIn(org);
     if (org && mentor && orgIdentity(org.id).nation === state.country && seatKeepsIdentity(state, org)) return { org, mentor: memberNick(mentor) };
   }
@@ -146,7 +146,7 @@ export function pickOffers(
       if (base.id === state.orgId || offers.some((offer) => offer.orgId === base.id) || options.exclude?.(base)) continue;
       const level = levelIn(state, base);
       if (!levels.includes(level)) continue;
-      const org = orgIn(state.seed, options.season, base.id) ?? base;
+      const org = orgIn(state.seed, options.season, base.id, 12) ?? base;
       if (callTaken(state, org) || !seatKeepsIdentity(state, org)) continue;
       const gate = languageGate(state, org);
       if (gate) {

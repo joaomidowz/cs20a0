@@ -9,7 +9,8 @@ import { orgIdByName, teamNameOf } from './startScene';
 import { evpsOf, orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import { teamRanking, type RankedTeam } from './ranking';
 import { teamTierTitle, type TeamTier } from './tiers';
-import { orgIn, seatMovesOf, worldHistory, yearOfSeason } from './world';
+import { realNewsUntil } from './livingNews';
+import { orgIn, seatMovesOf, worldHistory, worldRosters, yearOfSeason } from './world';
 
 export type CareerClock = CircuitClock;
 
@@ -149,7 +150,8 @@ function teamByName(state: PlayerCareerState, name: string): WorldTeamRef {
 }
 
 /** "8 times: 6 convidados pelo ranking e 2 da qualificatória". */
-export function fieldLabel(event: Pick<WorldEvent, 'invites' | 'qualifierSlots'>): string {
+export function fieldLabel(event: Pick<WorldEvent, 'invites' | 'qualifierSlots'> & Partial<Pick<WorldEvent, 'format'>>): string {
+  if (event.format === 'major') return `${event.invites} times pelo ranking, com vagas por região`;
   const total = event.invites + event.qualifierSlots;
   return event.qualifierSlots > 0
     ? `${total} times: ${event.invites} convidados pelo ranking e ${event.qualifierSlots} da qualificatória`
@@ -300,7 +302,7 @@ function overallsIn(seed: string, season: number): Map<string, number> {
   return overalls;
 }
 
-export type WorldMoveKind = 'julho' | 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
+export type WorldMoveKind = 'ano' | 'julho' | 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
 export interface WorldMoveLine {
   key: string;
   nick: string;
@@ -324,7 +326,7 @@ export interface WorldMoveLine {
 }
 export interface WorldMoveGroup { kind: WorldMoveKind; label: string; lines: WorldMoveLine[] }
 
-const MOVE_LABEL: Record<WorldMoveKind, string> = { vaga: 'Sua vaga', julho: 'Janela de julho', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
+const MOVE_LABEL: Record<WorldMoveKind, string> = { ano: 'Trocas de 2026', vaga: 'Sua vaga', julho: 'Janela de julho', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
 const UNRANKED = 999;
 /** Overall de craque: a mudança dele é notícia em qualquer tier. */
 export const STAR_OVERALL = 88;
@@ -351,7 +353,15 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
   // A troca que era boato já tem notícia no diário, e a de julho também.
   const told = new Set((state.diary?.log ?? []).filter((entry) => entry.k === 'fim' && entry.b === 'troca' && entry.y === 1 && entry.s === season && entry.m === 1).map((entry) => entry.n!));
   type Raw = Omit<WorldMoveLine, 'title' | 'newsKey' | 'move'> & Partial<Pick<WorldMoveLine, 'title' | 'newsKey' | 'move'>>;
+  // 2026 como foi (real2026.ts): quem trocou de time até agora, a mais recente primeiro.
+  const teamAt = (nick: string, month: number) => [...worldRosters(state.seed, 1, month)].find(([, roster]) => roster.some((member) => memberNick(member).toLowerCase() === nick.toLowerCase()))?.[0] ?? null;
+  const real = season === 1 ? realNewsUntil(state, circuitClock(state)).reverse().flatMap(({ id, month, in: arrived = [] }) => arrived.map(([nick, orgId]): Raw => {
+    const fromId = teamAt(nick, month - 1);
+    const to = orgOf(orgId, state).name;
+    return { key: `ano:${id}:${nick}`, nick, orgId, orgName: to, detail: fromId ? `${orgOf(fromId, state).name} → ${to}` : `Novo time: ${to}`, note: MONTH_LABEL[month - 1], rank: -month, title: `${nick} é da ${to}`, newsKey: `2026:${id}`, move: { fromId, toId: orgId, month } };
+  })) : [];
   const groups: Array<[WorldMoveKind, Raw[]]> = [
+    ['ano', real],
     ['vaga', seatMovesOf(state.seed).filter((move) => move.season === season).map((move) => ({
       key: `vaga:${move.nick}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
       detail: `${move.fromName} → ${move.toName}`, note: `Abriu a vaga para você. Troca com ${move.standIn}.`, rank: best(move.fromId, move.toId),

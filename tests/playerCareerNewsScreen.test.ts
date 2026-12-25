@@ -24,7 +24,7 @@ describe('telas de notícias e números', () => {
 
   it('a corrida do Major mostra a linha de corte e o que falta', () => {
     const race = readFileSync(FILES[5], 'utf8');
-    for (const text of ['Linha de corte', 'hoje iria para a qualificatória', 'para o convite']) expect(race).toContain(text);
+    for (const text of ['Corte da região', 'Fora do Major', 'para a vaga']) expect(race).toContain(text);
   });
 
   it('os cinco filtros e a imagem de compartilhar', () => {

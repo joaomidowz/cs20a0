@@ -194,6 +194,26 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
   };
 }
 
+/** Quanto o treino ainda pode somar agora: o que falta do máximo da temporada e do limite de hoje. */
+export const trainingRoom = (state: PlayerCareerState): number =>
+  Math.max(0, Math.min(trainingCapOf(state) - seasonTrainOf(state).gained, trainingCeiling({ ...state, ceilingBonus: ceilingBonusOf(state) }) - state.overall));
+
+/** Uma semana que rende overall de uma vez (bootcamp, mentoria que encaixou): soma até `points`, dentro dos mesmos limites
+ *  do treino. O progresso do próximo +1 fica guardado como estava. Sem espaço para nenhum ponto, vale como semana comum. */
+export function countBigTraining(state: PlayerCareerState, points: number): TrainingSession & { gain: number } {
+  const gain = Math.min(points, trainingRoom(state));
+  if (gain <= 0) { const session = countTrainingSession(state); return { ...session, gain: session.overallUp ? 1 : 0 }; }
+  const fixed = { ...state, ceilingBonus: ceilingBonusOf(state) };
+  const season = seasonTrainOf(state);
+  return {
+    state: { ...fixed, trainCount: (state.trainCount ?? 0) + 1, overall: state.overall + gain, seasonTrain: { season: state.seasonNumber, sessions: season.sessions + 1, gained: season.gained + gain } },
+    overallUp: true,
+    aboveCeiling: state.overall + gain > careerCeiling(fixed),
+    seasonCapped: false,
+    gain
+  };
+}
+
 export interface CareerGrowthInput {
   seed: string;
   seasonNumber: number;

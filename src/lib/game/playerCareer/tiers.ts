@@ -20,7 +20,7 @@ export const TEAM_TIER_LABEL: Record<TeamTier, string> = { S: 'Tier S', A: 'Tier
 export const TEAM_TIER_ABOUT: Record<TeamTier, string> = {
   S: 'A elite global: IEM, BLAST, Pro League e o Major, com estrutura de ponta. O top 8 leva o selo Elite.',
   A: 'Bate de frente com o Tier S, mas oscila. Joga os torneios grandes e cai cedo na chave.',
-  B: 'O celeiro de talentos: times profissionais fortes na região, em ligas online e qualificatórias do Major.',
+  B: 'O celeiro de talentos: times profissionais fortes na região, em ligas online, atrás de pontos no ranking para o Major.',
   C: 'O cenário de acesso: times em formação em qualificatórias abertas e ligas semiprofissionais.',
   LAN: 'O começo amador.'
 };

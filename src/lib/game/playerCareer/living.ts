@@ -15,6 +15,7 @@ import { pickOffers, rememberOffers } from './offers';
 import { orgFates } from './orgLife';
 import { placeShare, rankOrderAt } from './ranking';
 import { matesOf, registerCareerWorld } from './squad';
+import { LEAVES_2026 } from './real2026';
 import { sceneFor } from './startScene';
 import { comebackMember, isInvented, MID_YEAR_MONTH, midYearWindow, npcContractIn, possibleMove, rosterIn, worldHistory, yearOfSeason } from './world';
 
@@ -60,7 +61,23 @@ export function closeDiaryYear(state: PlayerCareerState): PlayerCareerState {
   if (!livingIn(state, state.seasonNumber)) return state;
   const next = catchUpDiary(state);
   const end = diaryAt(state.seasonNumber, 12);
-  return startAt(next) >= end ? next : { ...next, diary: { upTo: end, log: next.diary?.log ?? [] } };
+  const closed = startAt(next) >= end ? next : { ...next, diary: { upTo: end, log: next.diary?.log ?? [] } };
+  return realNow(closed, closed.seasonNumber) ? leavers2026(closed) : closed;
+}
+
+/** Esta temporada segue 2026 como foi? As trocas vêm de real2026.ts: o mundo não inventa troca, banco, coach nem lesão. */
+const realNow = (state: PlayerCareerState, season: number) => Boolean(state.realYear) && season === 1;
+
+/** Quem fechou 2026 fora do time titular ganha um destino, que a virada tenta primeiro. */
+function leavers2026(state: PlayerCareerState): PlayerCareerState {
+  registerCareerWorld(state);
+  const log = [...(state.diary?.log ?? [])];
+  for (const { nick, orgId, to } of LEAVES_2026) {
+    if (orgId === canonicalOrgId(state.orgId) || log.some((entry) => entry.k === 'boato' && entry.b === 'troca' && [entry.n, entry.w].includes(nick))) continue;
+    const move = to ? { fromId: orgId, nick, toId: to[0], with: to[1] } : possibleMove(state.seed, 1, 12, orgId, nick, holdNow(state), `2026:${nick}`);
+    if (move && move.toId !== canonicalOrgId(state.orgId)) log.push({ s: 1, m: 12, k: 'boato', b: 'troca', o: orgId, n: nick, t: move.toId, w: move.with, y: 1, u: diaryAt(2, 1), ...(to ? { f: 'real' as const } : {}) });
+  }
+  return { ...state, diary: { upTo: state.diary!.upTo, log } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -97,8 +114,9 @@ function closeMonth(state: PlayerCareerState, season: number, month: number): Pl
     results: worldResultsUntil(state, season, month).filter((result) => result.month === month)
   };
   const pressure = pressures(ctx);
-  if (month === MID_YEAR_MONTH) julyWindow(ctx, pressure);
-  coaches(ctx, pressure);
+  const real = realNow(state, season);
+  if (month === MID_YEAR_MONTH && !real) julyWindow(ctx, pressure);
+  if (!real) coaches(ctx, pressure);
   dazzle(ctx);
   benchRumours(ctx);
   chance(ctx);
@@ -223,7 +241,9 @@ function newCoach(ctx: Month, orgId: string, out: string): Pick<DiaryEntry, 'w' 
   const taken = new Set([out, ...[...world.coaches.values()].map((coach) => coach.name), ...ctx.log.flatMap((entry) => (entry.k === 'coach' && entry.w ? [entry.w] : []))].map((name) => name.toLowerCase()));
   const roll = rng();
   // Quem caiu neste mesmo mês ainda não tem time novo.
-  const free = [...world.free.values()].filter((coach) => !ctx.log.some((entry) => entry.k === 'coach' && entry.n === coach.name && entry.o === orgId) && coach.name !== out);
+  // O catálogo tem coach real em dois times: quem caiu de um e ainda treina o outro não está livre.
+  const working = new Set([...world.coaches.values()].map((coach) => coach.name.toLowerCase()));
+  const free = [...world.free.values()].filter((coach) => !working.has(coach.name.toLowerCase()) && !ctx.log.some((entry) => entry.k === 'coach' && entry.n === coach.name && entry.o === orgId) && coach.name !== out);
   if (free.length && roll < 0.5) {
     const coach = free.sort((a, b) => b.overall - a.overall)[between(rng, 0, Math.min(2, free.length - 1))];
     if (!ctx.log.some((entry) => entry.k === 'coach' && entry.s === season && entry.m === ctx.month && entry.w === coach.name)) return { w: coach.name, a: year - coach.born, f: 'livre' };
@@ -371,7 +391,7 @@ function strike(ctx: Month, kind: DiaryKind, orgId: string, member: SceneRosterM
 
 /** De 1 a 3 acasos no mês: quase todos nos times grandes, e às vezes na cena perto de você. */
 function chance(ctx: Month) {
-  const { state, season, order, mine } = ctx;
+  const { state, season, month, order, mine } = ctx;
   const rng = ctx.rng('acaso');
   const count = 1 + (rng() < 0.65 ? 1 : 0) + (rng() < 0.3 ? 1 : 0);
   const top = order.slice(0, LIVING_RANK);
@@ -383,10 +403,11 @@ function chance(ctx: Month) {
     const local = near.length > 0 && rng() < 0.35;
     const orgId = local ? near[between(rng, 0, near.length - 1)] : pick(rng, top, (id) => 1 / (ctx.rank(id) + 8));
     if (!orgId) return;
-    const roster = rosterIn(state.seed, season, orgId).filter((member) => !member.careerMade);
+    const roster = rosterIn(state.seed, season, orgId, month).filter((member) => !member.careerMade);
     const member = pick(rng, roster, (entry) => (stars.has(memberNick(entry).toLowerCase()) ? 2 : 1));
     if (!member || memberNick(member).toLowerCase() === state.nick.toLowerCase() || recently(ctx, memberNick(member)) || movedSince(ctx, memberNick(member), ctx.at)) continue;
     const kind = pick(rng, isInvented(member) ? INVENTED_CHANCES : REAL_CHANCES, ([, weight]) => weight)![0];
+    if (ABSENCES.has(kind) && realNow(state, season) && !isInvented(member)) continue;
     // No seu time ninguém some da escalação por sorteio: só a fase de cada um mexe.
     if (ABSENCES.has(kind) && orgId === mine) continue;
     if (kind === 'banco' && (member.overall ?? 70) >= BENCH_BELOW) continue;
@@ -482,7 +503,7 @@ function coachRumour(ctx: Month, rng: () => number): boolean {
 }
 
 function benchRumour(ctx: Month, rng: () => number): boolean {
-  if (ctx.month >= 11) return false;
+  if (ctx.month >= 11 || realNow(ctx.state, ctx.season)) return false;
   const bad = [...readLiving(ctx.log, ctx.at + 1).players.values()].filter((entry) => SLUMPS.has(entry.k) && entry.o !== ctx.mine && ctx.rank(entry.o!) <= LIVING_RANK && !movedSince(ctx, entry.n!, entryAt(entry))
     && !ctx.log.some((other) => other.k === 'boato' && other.n === entry.n && ctx.at - entryAt(other) < 8));
   for (const entry of bad) {
@@ -497,8 +518,8 @@ function benchRumour(ctx: Month, rng: () => number): boolean {
 function moveRumour(ctx: Month, rng: () => number, pressure: Map<string, number>): boolean {
   const { state, season, month, order, mine, at } = ctx;
   const july = month >= 3 && month < MID_YEAR_MONTH;
-  if (!july && !(month >= 8 && month <= 11)) return false;
-  const facts = order.slice(0, LIVING_RANK).filter((orgId) => orgId !== mine).flatMap((orgId) => rosterIn(state.seed, season, orgId).filter((member) => !member.careerMade && !isInvented(member)).map((member) => {
+  if (realNow(state, season) || (!july && !(month >= 8 && month <= 11))) return false;
+  const facts = order.slice(0, LIVING_RANK).filter((orgId) => orgId !== mine).flatMap((orgId) => rosterIn(state.seed, season, orgId, month).filter((member) => !member.careerMade && !isInvented(member)).map((member) => {
     const key = memberNick(member).toLowerCase();
     const slump = readLiving(ctx.log, at + 1).players.get(key);
     const last = npcContractIn(state.seed, season, member)?.until === season;

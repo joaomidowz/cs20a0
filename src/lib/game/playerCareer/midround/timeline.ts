@@ -47,6 +47,10 @@ export const aliveAfter = (roster: Roster, kills: RoundKill[]): Player[] => {
 };
 
 const PLANT_WEIGHT = [1, 2, 4, 5, 4, 3, 2, 1, 1];
+/** Segundo a partir do qual já não dá para o TR em vantagem chegar e plantar. */
+const LATE_LEAD = 105;
+/** 1 contra 1 com a C4 plantada: de vez em quando o CT clica e leva sem achar o último. */
+const NINJA_CHANCE = 0.15;
 /** O TR que elimina os CTs já tinha plantado em pouco mais da metade das vezes. */
 const PLANT_BEFORE_WIPE = 0.55;
 
@@ -65,7 +69,13 @@ export function layTimeline(draft: RoundDraft, rosters: Rosters, rng: SeededRng)
   const plantIndex = wants && both.length ? drawOne(rng, both, (index) => PLANT_WEIGHT[index] ?? 1) : null;
   if (plantIndex === null) {
     const limit = draft.ending === 'time' ? 113 : 104;
-    sorted(rng, count, 12, limit).forEach((second, index) => { draft.kills[index].second = Math.round(second); });
+    const seconds = sorted(rng, count, 12, limit);
+    // O TR em vantagem que perde no relógio: a última kill dele saiu quando já não dava para plantar.
+    if (draft.ending === 'time' && steps[count][t] > steps[count][ct]) {
+      const lead = steps.findIndex((_, index) => steps.slice(index).every((step) => step[t] > step[ct]));
+      for (let index = Math.max(0, lead - 1); index < count; index += 1) seconds[index] = Math.max(seconds[index], LATE_LEAD + index);
+    }
+    seconds.forEach((second, index) => { draft.kills[index].second = Math.round(second); });
     draft.bomb = null;
     return null;
   }
@@ -98,6 +108,8 @@ function writeBomb(draft: RoundDraft, plant: Plant | null, rosters: Rosters, rng
 export type RoundAct = 'kill' | 'save' | 'plant' | 'defuse' | 'support' | 'hold' | 'none';
 
 export interface ResumeInput {
+  /** Quem perde este round não tem o próximo (acaba o mapa ou o half): ninguém guarda, vão até o fim. */
+  allIn?: boolean;
   draft: RoundDraft;
   cut: RoundCut;
   plant: Plant | null;
@@ -134,7 +146,9 @@ export function resumeRound(input: ResumeInput): Plant | null {
   // Como o round pode acabar daqui, e se ainda vai ter plant.
   let ending: RoundEnding;
   let plantsLater = false;
-  const wipe = alive[loser].length <= 1 ? 0.8 : alive[loser].length === 2 ? 0.62 : 0.5;
+  // CT com menos gente guarda mais; com mais gente ele vai para o retake até o fim.
+  const outnumbered = winner === t && alive[ct].length < alive[t].length;
+  const wipe = input.allIn ? 0.94 : outnumbered ? (alive[ct].length <= 1 ? 0.5 : 0.35) : alive[ct].length > alive[t].length && winner === t ? 0.95 : alive[loser].length <= 1 ? 0.8 : alive[loser].length === 2 ? 0.7 : 0.6;
   if (winner === t) {
     if (plant) ending = saving || rng() >= wipe ? 'bomb' : 'elimination';
     else { ending = saving || rng() >= wipe ? 'bomb' : 'elimination'; plantsLater = ending === 'bomb' || act === 'plant' || rng() < 0.45; }
@@ -142,7 +156,9 @@ export function resumeRound(input: ResumeInput): Plant | null {
   else {
     const roll = rng();
     plantsLater = act === 'plant' ? rng() < 0.55 : !saving && roll < 0.22;
-    ending = plantsLater ? 'defuse' : saving || roll > 0.86 ? 'time' : 'elimination';
+    // TR em vantagem e sem plantar só perde no relógio com o tempo já curto.
+    const clock = roll > 0.86 && !input.allIn && (alive[t].length <= alive[ct].length || cut.second >= LATE_LEAD - 8);
+    ending = plantsLater ? 'defuse' : saving || clock ? 'time' : 'elimination';
   }
   // Tarde demais para plantar: o relógio decide.
   if (plantsLater && cut.second > ROUND_SECONDS - 6) {
@@ -151,16 +167,34 @@ export function resumeRound(input: ResumeInput): Plant | null {
   }
 
   const enemies = alive[loser].filter((player) => !safe.has(player.id)).length;
-  let winnerKills = ending === 'elimination' ? alive[loser].length : Math.min(enemies, Math.floor(rng() * alive[loser].length));
+  // Com a C4 plantada o CT só desarma depois de limpar os TRs: quem está em vantagem não vai embora.
+  const ninja = ending === 'defuse' && plant !== null && act === 'defuse' && alive[t].length === 1 && rng() < NINJA_CHANCE;
+  const cleared = ending === 'defuse' && !ninja && enemies === alive[loser].length;
+  let winnerKills = ending === 'elimination' || cleared ? alive[loser].length : ending === 'defuse' ? (ninja ? 0 : enemies) : input.allIn && ending === 'bomb' && !saving ? Math.max(0, enemies - 1) : Math.min(enemies, Math.floor(rng() * alive[loser].length));
   if (ending === 'elimination' && enemies < alive[loser].length) { winnerKills = enemies; ending = winner === t ? (plant || plantsLater ? 'bomb' : 'elimination') : plant || plantsLater ? 'defuse' : 'time'; }
   const loserRoom = Math.max(0, alive[winner].filter((player) => !safe.has(player.id)).length - (safe.size && [...safe].some((id) => alive[winner].some((player) => player.id === id)) ? 0 : 1));
-  const loserKills = saving ? Math.min(loserRoom, rng() < 0.25 ? 1 : 0) : Math.min(loserRoom, Math.floor(rng() * (Math.min(alive[loser].length, loserRoom) + 1)));
-  const order: TeamSide[] = [...Array<TeamSide>(Math.max(0, winnerKills - (ending === 'elimination' ? 1 : 0))).fill(winner), ...Array<TeamSide>(loserKills).fill(loser)];
+  let loserKills = saving ? Math.min(loserRoom, rng() < 0.25 ? 1 : 0) : Math.min(loserRoom, Math.floor(rng() * (Math.min(alive[loser].length, loserRoom) + 1)));
+  if (!saving) {
+    // O relógio só ganha do TR em vantagem quando ela veio tarde.
+    const left = alive[loser].length - winnerKills;
+    if (ending === 'time') loserKills = Math.min(loserKills, Math.max(0, alive[winner].length - left));
+  }
+  if (ending === 'bomb') {
+    // A C4 só explode com CT vivo quando ele está com menos gente. Com a mesma gente ou mais ele vai no retake, e perder
+    // o round é morrer lá: 5 CTs vivos nunca olham 2 TRs ganharem. Só quem escolheu guardar fica de fora.
+    winnerKills = Math.min(enemies, Math.max(winnerKills, alive[ct].length - alive[t].length + 1));
+    const left = alive[ct].length - winnerKills;
+    loserKills = Math.min(loserKills, Math.max(0, alive[t].length - 1 - left));
+    if (left === 0) ending = 'elimination';
+  }
+  /** O último tiro é do vencedor: ele derruba o time todo. */
+  const last = ending === 'elimination' || cleared;
+  const order: TeamSide[] = [...Array<TeamSide>(Math.max(0, winnerKills - (last ? 1 : 0))).fill(winner), ...Array<TeamSide>(loserKills).fill(loser)];
   for (let cursor = order.length - 1; cursor > 0; cursor -= 1) {
     const target = Math.floor(rng() * (cursor + 1));
     [order[cursor], order[target]] = [order[target], order[cursor]];
   }
-  if (ending === 'elimination') order.push(winner);
+  if (last) order.push(winner);
 
   // "Ir para o duelo" quer dizer que o próximo duelo é seu: você derruba ou cai nele.
   let myDuel: 'win' | 'lose' | null = null;
@@ -169,9 +203,9 @@ export function resumeRound(input: ResumeInput): Plant | null {
     const wins = rng() < clamp((mine === winner ? 0.66 : 0.2) + (input.duel - 0.5) * 0.6, 0.12, 0.9);
     const first = order.indexOf(wins ? mine : other(mine));
     if (first > 0) { order.splice(first, 1); order.unshift(wins ? mine : other(mine)); }
-    if (first >= 0 && !(ending === 'elimination' && order.at(-1) !== winner)) myDuel = wins ? 'win' : 'lose';
+    if (first >= 0 && !(last && order.at(-1) !== winner)) myDuel = wins ? 'win' : 'lose';
     // Reordenar não pode deixar o perdedor matar depois de eliminado: o último tiro é sempre do vencedor.
-    if (ending === 'elimination' && order.at(-1) !== winner) { const last = order.lastIndexOf(winner); order.splice(last, 1); order.push(winner); myDuel = null; }
+    if (last && order.at(-1) !== winner) { order.splice(order.lastIndexOf(winner), 1); order.push(winner); myDuel = null; }
   }
 
   // O relógio do que falta: plant (se ainda vem) e cada kill no seu segundo.

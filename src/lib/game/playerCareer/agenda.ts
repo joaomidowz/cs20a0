@@ -11,7 +11,7 @@ import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
 import { orgOf, playedCount, type PlayerCareerState, type PlayerRole, type TrainedAttribute, type TrainedBonus } from './engine';
-import { countTrainingSession, MEDIA_FREE_BLOCKS, mediaBlocksOf, trainingOutlook, withMedia } from './growth';
+import { countBigTraining, countTrainingSession, MEDIA_FREE_BLOCKS, mediaBlocksOf, trainingOutlook, trainingRoom, withMedia } from './growth';
 import { coachOf, matesOf, myLanguageFit, myPlayerOf, relationshipOf, TRAIN_CAP, trainingWindowOf } from './squad';
 import { LANGUAGE_LABEL, learn, myFluency, NON_NATIVE_MAX } from './language';
 import { careerCtx, conditionsHold, isUnsupported } from './conditions';
@@ -347,6 +347,34 @@ export const fatigueOf = (action: AgendaAction): number => action.effects.fatigu
 /** Cansado (70+) o treino rende metade e não conta para o +1 de overall. */
 export const TIRED_AT = 70;
 
+/** Atividade grande (o bootcamp leva a semana inteira): soma overall de uma vez. 2 sempre, mais 1 se você chega
+ *  descansado e mais 1 com o elenco unido. Repetir em seguida tira 1. */
+export const BIG_BASE = 2;
+export const BIG_RESTED = 30;
+export const BIG_UNITED = 60;
+export const isBig = (action: AgendaAction): boolean => action.category === 'bootcamp' && countsForOverall(action);
+export function bigPoints(state: PlayerCareerState, action: AgendaAction): { points: number; rested: boolean; united: boolean } {
+  const mates = matesOf(state);
+  const rested = (state.fatigue ?? 0) <= BIG_RESTED;
+  const united = mates.length > 0 && mates.reduce((sum, mate) => sum + relationshipOf(state, mate.player.id), 0) / mates.length >= BIG_UNITED;
+  return { points: BIG_BASE + Number(rested) + Number(united) - Number(diminishOf(state, action.category) < 1), rested, united };
+}
+
+/** Aprender com um jogador de outro time é aposta: pode não encaixar, render o normal ou ajudar muito. */
+export const MENTOR_NOTHING = 0.3;
+export const MENTOR_GREAT = 0.25;
+export const MENTOR_POINTS = 2;
+const PLAYER_CONTACT = /acessível|disponível/i;
+export const isMentoring = (action: AgendaAction): boolean => countsForOverall(action)
+  && Boolean(action.conditions?.some((text) => PLAYER_CONTACT.test(text) && CONTACT_ROLE.some(([pattern]) => pattern.test(text))));
+
+/** O que a carta promete de overall agora, já com o que ainda cabe na temporada: [mínimo, máximo], ou null (ritmo comum). */
+export function overallPromise(state: PlayerCareerState, action: AgendaAction): [number, number] | null {
+  if ((state.fatigue ?? 0) >= TIRED_AT) return null;
+  const top = Math.min(trainingRoom(state), isBig(action) ? bigPoints(state, action).points : isMentoring(action) ? MENTOR_POINTS : 0);
+  return top > 0 ? [isBig(action) ? top : 0, top] : null;
+}
+
 export function agendaAvailable(state: PlayerCareerState, action: AgendaAction): boolean {
   if (action.conditions && !conditionsHold(action.conditions, careerCtx(state, 'between'))) return false;
   // Carta que pede um contato de verdade só aparece se existe alguém de verdade para ser o contato.
@@ -576,7 +604,11 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
   const tired = (state.fatigue ?? 0) >= TIRED_AT;
   const factor = diminishOf(state, action.category);
   const busy = state.week?.window === window ? state.week.used : 0;
-  const base = scaleGains(weekMind(action.effects), factor);
+  const roll = isMentoring(action) ? createSeededRng(`${state.seed}:mentoria:${window}:${action.id}`)() : null;
+  const mentoring = roll === null ? null : roll < MENTOR_NOTHING ? 'nada' : roll >= 1 - MENTOR_GREAT ? 'muito' : 'normal';
+  const scaled = scaleGains(weekMind(action.effects), factor);
+  const times = mentoring === 'nada' ? 0 : mentoring === 'muito' ? 2 : 1;
+  const base = times === 1 || !scaled.attrs ? scaled : { ...scaled, attrs: Object.fromEntries(Object.entries(scaled.attrs).map(([key, value]) => [key, value > 0 ? value * times : value])) };
   const attrs = tired && base.attrs
     ? Object.fromEntries(Object.entries(base.attrs).map(([key, value]) => [key, value > 0 ? Math.floor(value / 2) : value]))
     : base.attrs;
@@ -595,13 +627,16 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
   const book = playbookCard(next, action.id);
   next = book.state;
   const rng = createSeededRng(`${state.seed}:agenda:${window}:${action.id}`);
-  const riskHit = Boolean(action.risk && rng() < action.risk.chance + busy * 0.05);
+  // Na mentoria que não encaixou ou que ajudou muito, o desfecho já é esse.
+  const riskHit = Boolean(action.risk && rng() < action.risk.chance + busy * 0.05) && (mentoring === null || mentoring === 'normal');
   if (riskHit && action.risk) next = applyEffects(next, action.risk.effects, chips);
   // A semana que conta para o overall (de 1 a 6 por +1, pela idade e pela boa sequência) conta uma vez só.
   const stepped = state.week?.window === window && state.week.trainStepped;
-  const trainStep = countsForOverall(action) && !tired && !stepped;
-  const session = trainStep ? countTrainingSession(next) : null;
+  const trainStep = countsForOverall(action) && !tired && !stepped && mentoring !== 'nada';
+  const points = isBig(action) ? bigPoints(state, action).points : mentoring === 'muito' ? MENTOR_POINTS : 0;
+  const session = !trainStep ? null : points ? countBigTraining(next, points) : countTrainingSession(next);
   const overallUp = Boolean(session?.overallUp);
+  const gain = next.overall === undefined || !session ? 0 : session.state.overall - next.overall;
   next = spend(session?.state ?? next, window, action.id, action.category, cost, trainStep, drawAgenda(state).map((card) => card.id));
   const media = mediaOf(action);
   if (media) next = withMedia(next, media);
@@ -614,12 +649,12 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
   const line = [
     tired && action.effects.attrs ? 'Cansado: rendeu metade.' : null,
     contact ? `Com ${contact.nick} (${contact.org}).` : null,
-    action.line,
+    mentoring === 'nada' ? 'Não encaixou com o seu jogo: desta vez não ajudou em nada.' : mentoring === 'muito' ? `${action.line} Encaixou demais e ajudou muito.` : action.line,
     story ? fillStory(chat[Math.floor(rng() * chat.length)], story) : null,
     book.line,
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
-    overallUp ? (session?.aboveCeiling ? 'Furou o teto: overall +1.' : 'Treino em dia: overall +1.') : null,
+    overallUp ? (session?.aboveCeiling ? `Furou o teto: overall +${gain}.` : points ? `Rendeu de verdade: overall +${gain}.` : 'Treino em dia: overall +1.') : null,
     session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null,
     mediaNote(mediaBlocksOf(state), mediaBlocksOf(next))
   ].filter(Boolean).join(' ');

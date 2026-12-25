@@ -2,6 +2,7 @@
   // O rosto de uma notícia: a foto do jogador, quando o projeto já tem uma registrada, ou o escudo do time.
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
+  import { myPhoto } from './myPhoto';
   import type { NewsItem } from '$lib/game/playerCareer/news';
 
   /** Uma notícia ou um jogador premiado. */
@@ -14,7 +15,7 @@
     const found = news.you ? ownPhotoFor(news.nick) : careerPhotoFor({ nickname: news.nick });
     return found ? licensedImageSrc(found) : null;
   };
-  $: photo = photoOf(item);
+  $: photo = (item.you && item.nick ? $myPhoto : null) ?? photoOf(item);
 </script>
 
 <span class="face" class:big aria-hidden="true">

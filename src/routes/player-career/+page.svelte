@@ -28,6 +28,8 @@
   import HubPlayer from '$lib/components/career/HubPlayer.svelte';
   import HubRanking from '$lib/components/career/HubRanking.svelte';
   import HubReport from '$lib/components/career/HubReport.svelte';
+  import MyPhoto from '$lib/components/career/MyPhoto.svelte';
+  import { myPhoto } from '$lib/components/career/myPhoto';
   import HubNews from '$lib/components/career/HubNews.svelte';
   import HubOffers, { type OfferCard } from '$lib/components/career/HubOffers.svelte';
   import HubYear from '$lib/components/career/HubYear.svelte';
@@ -82,7 +84,8 @@
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
-    type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
+    type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute,
+    chaseMajor
   } from '$lib/game/playerCareer/engine';
   import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
@@ -109,7 +112,7 @@
   import { majorStickers, medalCount, savePick, settlePicks } from '$lib/game/playerCareer/pickem';
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
-  import { entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
+  import { dropMajorQualifiers, entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
   import { freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking } from '$lib/game/playerCareer/playerRanking';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
@@ -129,6 +132,8 @@
   /** O tempo a mais que o placar do mapa fica na tela quando ele acaba. */
   /** O round da sua escolha tem ritmo de leitura mesmo no ULTRA: até ela, e dela até o fim. */
   const CALL_PACE = { before: 1300, after: 2600 } as const;
+  /** Tempo de cada kill na tela no round em que você decide: antes da escolha e depois dela. */
+  const CALL_BEAT = { before: 700, after: 1100 } as const;
   const MAP_HOLD = { normal: 1600, fast: 900, ultra: 350, insta: 0 } as const;
   const SPEED_OPTIONS = [
     { value: 'normal', label: 'Normal' },
@@ -538,8 +543,17 @@
 
   /** A próxima é uma qualificatória e o ranking do mês anterior já te convidou: ela se resolve sozinha. */
   function autoInvite(state: PlayerCareerState) {
+    // Save antigo: a qualificatória de Major que não começou vira o próprio Major (a vaga agora é só pelo ranking).
+    const current = dropMajorQualifiers(state);
+    if (current !== state) { career = current; return; }
     const resolved = resolveInvitedQualifier(state);
-    if (resolved === state) return;
+    if (resolved === state) {
+      const chase = chaseMajor(state);
+      if (!chase.name) return;
+      career = chase.state;
+      stageBanner = `Fora do corte do ${chase.major}: o clube marcou mais um campeonato, ${chase.name}, para buscar os pontos.`;
+      return;
+    }
     const next = state.calendar?.find((entry) => entry.status === 'UPCOMING');
     if (next) stageBanner = `Convidado pelo ranking: vaga direta no ${qualifierTargetName(state, next)}.`;
     career = resolved;
@@ -928,7 +942,7 @@
       if (!stage) {
         // O ranking da temporada não bateu: o Major fica como "Não classificado" e a temporada segue.
         finalizeEvent(index, notQualified(me, index));
-        stageBanner = 'Seu time não entrou no Major: faltou ranking (VRS) nesta temporada.';
+        stageBanner = 'Seu time não entrou no Major: faltaram pontos no ranking para o corte da região.';
         return;
       }
     }
@@ -1106,14 +1120,14 @@
     resolving = true;
     pendingOutcome = { ...told, at };
     // O viewer avisa quando o kill feed do round terminou (onRoundResolved); isto é só a rede de segurança.
-    resolveFallback = window.setTimeout(showOutcome, Math.round(CALL_PACE.after * LAST_ROUND_FEED_FACTOR) + 2500);
+    resolveFallback = window.setTimeout(showOutcome, Math.round(CALL_PACE.after * LAST_ROUND_FEED_FACTOR) + 2500 + CALL_BEAT.after * 10);
   }
 
   /** O kill feed do round da sua call acabou de tocar: segura um instante no último kill e mostra o resultado. */
   function onViewerRoundResolved(map: number, round: number) {
     if (!resolving || !frozenView || map !== frozenView.map || round < frozenView.round) return;
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
-    resolveFallback = window.setTimeout(showOutcome, 700);
+    resolveFallback = window.setTimeout(showOutcome, 1100);
   }
 
   function showOutcome() {
@@ -1166,7 +1180,8 @@
   function persistLive() {
     if (!career || !live) return;
     const ranking = career.liveEvent?.eventIndex === liveIndex ? career.liveEvent.ranking : undefined;
-    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(liveArc ? { arc: liveArc } : {}) } };
+    const vrs = career.liveEvent?.eventIndex === liveIndex && career.liveEvent.vrs;
+    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(vrs ? { vrs } : {}), ...(liveArc ? { arc: liveArc } : {}) } };
   }
 
   /** Fecha o campeonato (jogado ou simulado): relatório, resultado no calendário, elenco e fim de temporada. */
@@ -1594,15 +1609,15 @@
 
   // A partida em uma tela é uma transmissão (LiveCast): quem joga dos dois lados, o dinheiro na hora da call e o recado
   // da linha debaixo do mapa.
-  $: castTeams = career && live && liveFixed && liveUserSeries ? castTeamsOf(career, liveUserSeries, live.userTeamId) : null;
+  $: castTeams = career && live && liveFixed && liveUserSeries ? castTeamsOf(career, liveUserSeries, live.userTeamId, $myPhoto) : null;
   $: castBoard = board && castTeams && !openRound ? { side: board.mySide, ours: board[castTeams.mine === 'a' ? 'left' : 'right'].money, theirs: board[castTeams.mine === 'a' ? 'right' : 'left'].money } : null;
   $: castLine = castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
-  function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string) {
+  function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string, own: string | null) {
     const mine: TeamSide = series.config.teamA.id === userTeamId ? 'a' : 'b';
     const faces = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).slice(0, 5).map((player) => {
       const me = player.id === `${state.seed}:me`;
       const photo = me ? ownPhotoFor(player.nickname) : careerPhotoFor(player);
-      return castPlayer(player, photo ? licensedImageSrc(photo) : null, me);
+      return castPlayer(player, (me ? own : null) ?? (photo ? licensedImageSrc(photo) : null), me);
     });
     const foe = mine === 'a' ? series.config.teamB : series.config.teamA;
     return {
@@ -1665,7 +1680,7 @@
     const champion = Boolean(event.finished && event.run.champion);
     const mood: 'title' | 'pass' | 'out' = qualifier ? (result ? result.placement === 'Classificado' : champion) ? 'pass' : 'out' : champion ? 'title' : 'out';
     const last = lastUserSeriesOf(event);
-    const teams = last ? castTeamsOf(state, last, event.userTeamId) : null;
+    const teams = last ? castTeamsOf(state, last, event.userTeamId, $myPhoto) : null;
     const series = last ? toSeriesResult(last) : null;
     const mine = teams?.mine ?? 'a';
     const other: TeamSide = mine === 'a' ? 'b' : 'a';
@@ -2366,6 +2381,7 @@
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (fileOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               {#if coachLine}<p class="modal-note" role="status"><b>Coach:</b> {coachLine}</p>{/if}
+              <MyPhoto nick={career.nick} language={$game.language} />
               {@render file()}
             </div>
           </div>
@@ -2508,6 +2524,7 @@
               visibleRounds={viewerRounds}
               finished={viewerFinished}
               delay={resolving ? CALL_PACE.after : openRound ? CALL_PACE.before : SPEED_DELAYS[speed]}
+              beat={resolving ? CALL_BEAT.after : openRound ? CALL_BEAT.before : 0}
               timed
               open={openRound}
               board={castBoard}
@@ -2931,7 +2948,7 @@
           </div>
         {:else}
         <div class="field">
-          {#if sheetEntry.format === 'major' && !sheetStage}<p class="invites">Seu time ainda não tem ranking para o Major: com a temporada atual, ficaria de fora.</p>{/if}
+          {#if sheetEntry.format === 'major' && !sheetStage}<p class="invites">Com o ranking de hoje, seu time fica fora do corte da região e não joga este Major.</p>{/if}
           {#each sheetTeams as group, groupIndex (group.label)}
             <p class="label">{group.label} · {group.teams.length} times</p>
             <ul class="team-grid">

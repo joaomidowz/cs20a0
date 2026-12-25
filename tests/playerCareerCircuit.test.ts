@@ -58,7 +58,7 @@ describe('relógio, campeonatos e nada do futuro', () => {
     const events = worldEventsOf(career('circuit-events'), 1);
     expect(events.map((event) => event.key)).toEqual(events.map((_, index) => `1:${index}`));
     for (const event of events) expect(event.invites + event.qualifierSlots).toBe({ bracket8: 8, swiss16: 16, major: 32 }[event.format]);
-    expect(events.find((event) => event.tier === 'Major')).toMatchObject({ invites: 24, qualifierSlots: 8 });
+    expect(events.find((event) => event.tier === 'Major')).toMatchObject({ invites: 32, qualifierSlots: 0 });
   });
 
   it('o relógio é o mês antes do seu próximo campeonato', () => {
@@ -104,16 +104,15 @@ describe('relógio, campeonatos e nada do futuro', () => {
 });
 
 describe('a chave do campeonato do mundo', () => {
-  it('Major: 32 times diferentes, 24 convidados pelo ranking e 8 da qualificatória, sem o seu time quando você não joga', () => {
+  it('Major: 32 times diferentes, todos pelo ranking, sem o seu time quando você não joga', () => {
     const state = atMonth(career('circuit-major-field'), 0);
     const major = worldEventsOf(state, 1).find((event) => event.format === 'major')!;
     const field = worldFieldOf(state, major);
     expect(field).toHaveLength(32);
     expect(new Set(field.map((slot) => slot.orgId)).size).toBe(32);
-    expect(field.filter((slot) => slot.via === 'invite')).toHaveLength(24);
-    expect(field.filter((slot) => slot.via === 'qualifier')).toHaveLength(8);
-    const top = rankOrderAt(state, fieldClock(state, major)).filter((orgId) => orgId !== state.orgId).slice(0, 24);
-    expect(field.filter((slot) => slot.via === 'invite').map((slot) => slot.orgId)).toEqual(top);
+    expect(field.filter((slot) => slot.via === 'invite')).toHaveLength(32);
+    // O líder do ranking abre a chave (Stage 3).
+    expect(field[0].orgId).toBe(rankOrderAt(state, fieldClock(state, major)).filter((orgId) => orgId !== state.orgId)[0]);
     expect(field.some((slot) => slot.orgId === state.orgId)).toBe(false);
   });
 

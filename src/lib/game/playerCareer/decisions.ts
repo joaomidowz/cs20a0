@@ -115,7 +115,7 @@ const BASE_MATRIX: Record<PlayerRole, ClutchSituation[]> = {
     ['Ganhou duelo mas ficou com 10 HP', ['Recuar', 'solid'], ['Continuar pressionando', 'gamble'], ['Jogar de apoio', 'team']],
     ['Surgiu oportunidade de flanco', ['Flanquear imediatamente', 'gamble'], ['Esperar distração', 'read'], ['Continuar protegendo região', 'solid']],
     ['Está em clutch 1v2', ['Buscar duelos isolados', 'read'], ['Criar espaço com utilitário', 'team'], ['Jogar pelo objetivo e tempo', 'solid']],
-    ['Seu time prepara retake', ['Entrar com companheiros', 'team'], ['Limpar acesso lateral', 'read'], ['Usar utilitário para expulsar CT/TR', 'solid']],
+    ['Seu time prepara retake', ['Entrar com companheiros', 'team'], ['Limpar acesso lateral', 'read'], ['Usar utilitário para expulsar os TRs', 'solid']],
     ['Encontrou AWP inimiga', ['Enfrentar com flash', 'read'], ['Buscar outra rota', 'solid'], ['Aproximar usando smoke', 'team']],
     ['Defende bombsite sozinho', ['Segurar posição segura', 'solid'], ['Atrasar entrada', 'team'], ['Buscar kill e recuar', 'read']]
   ]),

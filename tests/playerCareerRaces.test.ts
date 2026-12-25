@@ -8,7 +8,7 @@ import { bigGames, formerTeams, headToHead } from '../src/lib/game/playerCareer/
 import { fiveOf } from '../src/lib/game/playerCareer/honors';
 import { mySheet, SHEET_NOTES } from '../src/lib/game/playerCareer/playerSheet';
 import { majorRace, titleThatCovers, topStreak } from '../src/lib/game/playerCareer/races';
-import { rankOrderAt, teamRanking } from '../src/lib/game/playerCareer/ranking';
+import { rankOrderAt } from '../src/lib/game/playerCareer/ranking';
 import { career, line, log, mine, played } from './helpers/careerWorld';
 
 afterEach(() => clearWorldCache());
@@ -19,24 +19,26 @@ const year = (...results: TournamentResult[]): PlayerCareerState['calendar'] => 
 const orgAt = (seed: string, position: number) => rankOrderAt(career(seed, 0), { season: 1, month: 0 })[position - 1];
 
 describe('corrida para o Major', () => {
-  it('a linha de corte é a dos convites do próprio Major, com o líder e os vizinhos', () => {
+  it('a linha de corte é a das vagas da região, com o líder dela e os vizinhos', () => {
     const state = career('race-cut', 2, { orgId: orgAt('race-cut', 10) });
     const race = majorRace(state)!;
     const event = worldEventsOf(state, 1).find((item) => item.format === 'major')!;
-    expect(race).toMatchObject({ event: event.name, month: event.month, invites: event.invites, qualifierSlots: event.qualifierSlots, year: 2026 });
+    expect(race).toMatchObject({ event: event.name, month: event.month, invites: 32, year: 2026 });
+    // O primeiro Major de 2026 tem a distribuição real de Cologne.
+    expect(race.regions.map((line) => [line.region, line.stage1, line.stage2, line.stage3, line.total])).toEqual([['eu', 6, 5, 6, 17], ['am', 6, 3, 1, 10], ['asia', 4, 0, 1, 5]]);
     expect(race.rows[0].rank).toBe(1);
-    expect(race.rows.filter((row) => row.in).at(-1)!.rank).toBe(event.invites);
-    expect(race.rows.find((row) => !row.in)!.rank).toBe(event.invites + 1);
-    expect(race.rows.filter((row) => row.mine).map((row) => row.rank)).toEqual([10]);
-    expect(race.mine).toMatchObject({ rank: 10, in: true });
+    expect(race.rows.filter((row) => row.in).at(-1)!.rank).toBe(race.slots);
+    expect(race.rows.find((row) => !row.in)!.rank).toBe(race.slots + 1);
+    expect(race.mine).toMatchObject({ world: 10, in: true });
+    expect(race.rows.filter((row) => row.mine).map((row) => row.rank)).toEqual([race.mine!.rank]);
   });
 
-  it('fora da linha diz quantos pontos passam o último convidado', () => {
-    const state = career('race-out', 2, { orgId: orgAt('race-out', 40) });
+  it('fora da linha diz quantos pontos passam o último da região que entra', () => {
+    const state = career('race-out', 2, { orgId: orgAt('race-out', 90) });
     const race = majorRace(state)!;
-    const ranking = teamRanking(state, { season: 1, month: 2 });
-    expect(race.mine!.in).toBe(false);
-    expect(ranking[race.mine!.rank - 1].points + race.mine!.points).toBeGreaterThan(ranking[race.invites - 1].points);
+    const last = race.rows.filter((row) => row.in).at(-1)!;
+    expect(race.mine).toMatchObject({ in: false, stage: null });
+    expect(race.rows.find((row) => row.mine)!.points + race.mine!.points).toBeGreaterThan(last.points);
     expect(race.rows.at(-1)).toMatchObject({ mine: true, gap: true });
   });
 

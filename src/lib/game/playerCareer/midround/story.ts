@@ -77,9 +77,14 @@ export function whatHappened(facts: TaleFacts): string[] {
 
   const end = detail.ending;
   if (end === 'defuse') lines.push(won ? (defused ? 'Você desarmou a C4.' : `${detail.bomb?.defusedByName ?? 'O seu time'} desarmou a C4.`) : `${detail.bomb?.defusedByName ?? 'O time deles'} desarmou a C4 de vocês.`);
-  else if (end === 'bomb') lines.push(attack ? 'A C4 de vocês explodiu.' : 'A C4 deles explodiu.');
+  else if (end === 'bomb') {
+    // De CT, a frase conta com quantos vocês chegaram ao fim: a C4 só explode com o seu time em menor número ou guardando.
+    const left = 5 - detail.kills.filter((kill) => kill.killerSide !== mine).length;
+    lines.push(attack ? 'A C4 de vocês explodiu.' : left > 0 ? `A C4 deles explodiu, com ${left} de vocês ${left > 1 ? 'vivos' : 'vivo'}.` : 'A C4 deles explodiu.');
+  }
   else if (end === 'time') lines.push(attack ? 'O tempo acabou antes do plant.' : 'O tempo acabou e eles não plantaram.');
   else if (won) lines.push('Vocês eliminaram o time deles.');
+  else if (!attack && detail.bomb) lines.push(fell && after.at(-1) === fell ? `Vocês perderam o retake. Você ficou por último e caiu para ${fell.killerName}.` : 'Vocês foram no retake e caíram todos.');
   else lines.push(fell && after.at(-1) === fell ? `Você ficou por último e caiu para ${fell.killerName}.` : 'Eles eliminaram o seu time.');
 
   if (facts.intent === 'save' && facts.inside && facts.wasAlive) {

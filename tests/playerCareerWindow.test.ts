@@ -13,7 +13,7 @@ afterEach(() => { for (const seed of seeds.splice(0)) registerTransferWindow(see
 
 const newCareer = (seed: string): PlayerCareerState => {
   seeds.push(seed);
-  const career = createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed });
+  const career = { ...createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed }), realYear: undefined };
   const next = chooseStartingOrg(career, career.pendingDraw!.find((option) => option.kind === 'real')!.orgId);
   registerCareerWorld(next);
   return next;

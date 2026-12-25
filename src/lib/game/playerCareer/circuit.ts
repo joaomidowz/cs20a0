@@ -1,7 +1,7 @@
 // src/lib/game/playerCareer/circuit.ts
 // O circuito do mundo (D6): os Majors e os campeonatos de Tier S e Tier A acontecem com ou sem você. Cada um é jogado no
 // motor completo (série a série, mapa a mapa, round a round), com a chave montada pelo ranking do mês anterior
-// (convites) e as vagas de qualificatória. Determinístico pela seed: a mesma carreira sempre dá o mesmo campeão. O
+// (convites) e as vagas de qualificatória; no Major, só o ranking, com o corte por região (majorSlots.ts). Determinístico pela seed: a mesma carreira sempre dá o mesmo campeão. O
 // resultado fica num cache próprio (memória + localStorage, versionado por WORLD_SIM_VERSION) que pode ser apagado: é
 // refeito igual. Nada daqui alimenta a evolução dos elencos (sceneWorld continua no nível base).
 import { completeRound, createTournamentEngine, currentRound, startNextRound, toResult, type TournamentEngineState, type TournamentOrganization } from '../online/tournament-engine';
@@ -21,7 +21,8 @@ import { careerPool } from './mapRotation';
 import { ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
 import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
-import { qualifierWinners } from './qualifiers';
+import { majorChasers, majorInvited, majorSlotsOf } from './majorSlots';
+import { qualifierWinners, wonOldQualifier } from './qualifiers';
 import { eventFactsOf, packStats, type EventFacts } from './eventStats';
 import { fieldOrg } from './diary';
 import { advanceDiary, diaryAllows } from './living';
@@ -66,9 +67,13 @@ export interface CircuitClock { season: number; month: number }
 /** Ordem dos instantes (o fim de uma temporada vem antes do mês 0 da seguinte). */
 export const clockValue = (clock: CircuitClock): number => clock.season * 13 + clock.month;
 
-/** Tamanho da chave por formato e quantas vagas são de qualificatória (o resto é convite pelo ranking). */
+/** Tamanho da chave por formato e quantas vagas são de qualificatória (o resto é convite pelo ranking). O Major não tem
+ *  qualificatória: os 32 saem do ranking. */
 const FIELD_SIZE: Record<EventFormat, number> = { bracket8: 8, swiss16: 16, major: 32 };
-export const QUALIFIER_SLOTS: Record<EventFormat, number> = { bracket8: 2, swiss16: 4, major: 8 };
+export const QUALIFIER_SLOTS: Record<EventFormat, number> = { bracket8: 2, swiss16: 4, major: 0 };
+/** Os convites do Major até a regra nova: 24 pelo ranking geral e 8 de qualificatória. Só para o Major que já estava em
+ *  andamento no save quando a regra mudou (a chave dele não pode mudar no meio). */
+export const OLD_MAJOR_INVITES = 24;
 
 /** O id do time como a cena guarda (saves antigos podem ter o id de um time duplicado que foi unificado). */
 export const canonicalOrgId = (orgId: string): string => sceneOrgById.get(orgId)?.id ?? orgId;
@@ -290,33 +295,54 @@ export function fieldClock(state: PlayerCareerState, event: WorldEvent): Circuit
  *  Tier A o top 8 escolhe onde jogar. */
 const skipChance = (event: WorldEvent, rank: number): number => (event.format === 'major' ? 0 : event.tier === 'S' ? 0.15 : rank < 8 ? 0.45 : 0.1);
 
-/** O time pula este campeonato? Sorteio fixo por campeonato e time (`rank`: posição no ranking, 0 = primeiro). */
-export const skipsEvent = (state: PlayerCareerState, event: WorldEvent, orgId: string, rank: number): boolean =>
-  createSeededRng(`${state.seed}:world:${event.key}:skip:${orgId}`)() < skipChance(event, rank);
+/** O time pula este campeonato? Sorteio fixo por campeonato e time (`rank`: posição no ranking, 0 = primeiro). Quem corre
+ *  atrás da vaga no Major (`chasers`, logo abaixo do corte da região) não pula nenhum. */
+export const skipsEvent = (state: PlayerCareerState, event: WorldEvent, orgId: string, rank: number, chasers?: ReadonlySet<string>): boolean =>
+  !chasers?.has(orgId) && createSeededRng(`${state.seed}:world:${event.key}:skip:${orgId}`)() < skipChance(event, rank);
 
 /** Os convites do campeonato: o ranking do mês anterior (`order`, sem o seu time quando ele não joga), quem foi
  *  convidado e o seu time naquele mês. O seu time, quando joga, nunca pula. */
-export interface WorldInvites { order: string[]; invited: string[]; userOrg: string }
+export interface WorldInvites { order: string[]; invited: string[]; userOrg: string; chasers: ReadonlySet<string> }
+
+/** O seu Major que já estava em andamento quando a regra das vagas mudou: segue com a chave com que começou. */
+function startedOnOldRule(state: PlayerCareerState, event: WorldEvent): boolean {
+  const live = state.liveEvent;
+  if (event.format !== 'major' || event.season !== state.seasonNumber || !live || live.vrs) return false;
+  return state.calendar?.[live.eventIndex]?.name === `${event.name} ${yearOfSeason(event.season)}`;
+}
+
 export function worldInvites(state: PlayerCareerState, event: WorldEvent, withUser: boolean): WorldInvites {
   const userOrg = userOrgAt(state, event.season, event.month);
   const order = rankOrderAt(state, fieldClock(state, event)).filter((orgId) => orgId !== userOrg || withUser);
+  if (event.format === 'major') {
+    const invited = startedOnOldRule(state, event) ? order.slice(0, OLD_MAJOR_INVITES) : majorInvited(order, majorSlotsOf(state, event));
+    return { order, invited, userOrg, chasers: new Set() };
+  }
+  const chasers = majorChasers(state, event, order);
   const invited: string[] = [];
   for (const [rank, orgId] of order.entries()) {
     if (invited.length >= event.invites) break;
-    if (orgId === userOrg || !skipsEvent(state, event, orgId, rank)) invited.push(orgId);
+    if (orgId === userOrg || !skipsEvent(state, event, orgId, rank, chasers)) invited.push(orgId);
   }
-  return { order, invited, userOrg };
+  return { order, invited, userOrg, chasers };
 }
 
 /** A chave do campeonato, na ordem do ranking: os convidados e quem passou nas qualificatórias regionais
  *  (qualifiers.ts). O seu time entra se o campeonato está no seu calendário: convidado, pela qualificatória ou, no
- *  campeonato que o seu nível joga direto, pela vaga do calendário ('user'). No Major, só por convite ou qualificatória. */
+ *  campeonato que o seu nível joga direto, pela vaga do calendário ('user'). No Major, só pelo ranking; a chave dele
+ *  vem na ordem dos stages (8 do Stage 3, 8 do Stage 2, 16 do Stage 1). */
 export function worldFieldOf(state: PlayerCareerState, event: WorldEvent): WorldEventSlot[] {
   return buildField(state, event, Boolean(userEntryOf(state, event)));
 }
 
 function buildField(state: PlayerCareerState, event: WorldEvent, withUser: boolean): WorldEventSlot[] {
   const invites = worldInvites(state, event, withUser);
+  if (event.format === 'major' && !startedOnOldRule(state, event)) {
+    const field = invites.invited.map((orgId): WorldEventSlot => ({ orgId, via: 'invite' }));
+    // Save antigo: a vaga que você já ganhou na qualificatória é sua, no lugar do último do Stage 1.
+    if (withUser && wonOldQualifier(state, event) && !invites.invited.includes(invites.userOrg)) field.splice(-1, 1, { orgId: invites.userOrg, via: 'qualifier' });
+    return field;
+  }
   const slots: WorldEventSlot[] = [
     ...invites.invited.map((orgId) => ({ orgId, via: 'invite' as const })),
     ...qualifierWinners(state, event, invites).map((orgId) => ({ orgId, via: 'qualifier' as const }))
@@ -369,7 +395,7 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   }
   const mapContext: MapSimulationContext = { mode: 'premier', seed: `${seed}:offline-maps`, strategies, rosters: new Map(organizations.map((org) => [org.id, { players: rosters.get(org.id) ?? [] }])) };
   const common = { seed: `${seed}:engine`, mapContext, swissBestOf: 3 as const, swissBestOfFor: dynastySwissBestOf };
-  // Major: os 3 stages pelo ranking (1º ao 8º no Stage 3, 9º ao 16º no Stage 2, o resto abre no Stage 1).
+  // Major: a chave já vem na ordem dos stages (8 no Stage 3, 8 no Stage 2, o resto abre no Stage 1).
   const engine = event.format === 'major'
     ? createTournamentEngine({ ...common, organizations: [], botPool: [], entryStage: 'stage1', stageFields: { stage3: organizations.slice(0, 8), stage2: organizations.slice(8, 16), stage1: organizations.slice(16, 32) } })
     : createTournamentEngine({

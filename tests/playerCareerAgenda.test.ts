@@ -2,7 +2,7 @@
 // A semana entre campeonatos: catálogo grande, cartas sorteadas por janela, 3 blocos por semana (1 a 3 ações) e efeitos reais.
 import { describe, expect, it } from 'vitest';
 import { chooseStartingOrg, createPlayerCareer, recordEventResult, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
-import { AGENDA, AGENDA_BY_ID, agendaAvailable, agendaChips, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, customTrainingSplit, drawAgenda, ROLE_SKILLS, TRAINING_BY_FOCUS, WEEK_CARDS } from '../src/lib/game/playerCareer/agenda';
+import { AGENDA, AGENDA_BY_ID, ALL_ACTIONS, bigPoints, isBig, isMentoring, overallPromise, agendaAvailable, agendaChips, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, customTrainingSplit, drawAgenda, ROLE_SKILLS, TRAINING_BY_FOCUS, WEEK_CARDS } from '../src/lib/game/playerCareer/agenda';
 import { matesOf, myPlayerOf, relationshipOf, TRAIN_CAP } from '../src/lib/game/playerCareer/squad';
 
 function seasonAt(seed: string, real = true): PlayerCareerState {
@@ -160,5 +160,55 @@ describe('conversa com o coach', () => {
     const nextSeason = { ...nextWindow, seasonNumber: nextWindow.seasonNumber + 1 };
     expect(coachTalksLeft(nextSeason)).toBe(3);
     expect(coachTipsOf(nextSeason)).toEqual([]);
+  });
+});
+
+describe('atividade que rende mais de 1 de overall', () => {
+  const lan = AGENDA_BY_ID.get('bootcamp-lan')!;
+  const ready = (patch: Partial<PlayerCareerState> = {}): PlayerCareerState => {
+    const career = seasonAt('agenda-grande');
+    return { ...career, overall: 70, truePotential: 95, ceilingBonus: 0, fatigue: 0, ...patch };
+  };
+  const bond = (state: PlayerCareerState, value: number) => ({ ...state, relationships: Object.fromEntries(matesOf(state).map((mate) => [mate.player.id, value])) });
+
+  it('o bootcamp rende de 2 a 4: descansado e elenco unido valem 1 cada, e a carta promete o que entrega', () => {
+    const cases: Array<[PlayerCareerState, number]> = [[bond(ready({ fatigue: 50 }), 20), 2], [bond(ready(), 20), 3], [bond(ready(), 80), 4]];
+    for (const [state, points] of cases) {
+      expect(bigPoints(state, lan).points).toBe(points);
+      expect(overallPromise(state, lan)).toEqual([points, points]);
+      const result = applyAgenda(state, lan.id);
+      expect(result.state.overall).toBe(70 + points);
+      expect(result.line).toContain(`overall +${points}`);
+    }
+  });
+
+  it('o máximo da temporada, o teto e o cansaço continuam valendo', () => {
+    const base = bond(ready(), 80);
+    const full = { ...base, seasonTrain: { season: base.seasonNumber, sessions: 6, gained: 4 } };
+    expect(overallPromise(full, lan)).toEqual([1, 1]);
+    expect(applyAgenda(full, lan.id).state.overall).toBe(71);
+    expect(applyAgenda({ ...base, seasonTrain: { season: base.seasonNumber, sessions: 6, gained: 5 } }, lan.id).state.overall).toBe(70);
+    expect(applyAgenda({ ...base, truePotential: 70 }, lan.id).state.overall).toBe(71);
+    expect(applyAgenda({ ...base, fatigue: 80 }, lan.id).state.overall).toBe(70);
+  });
+
+  it('aprender com jogador de outro time pode não dar nada, dar o normal ou ajudar muito', () => {
+    const cards = ALL_ACTIONS.filter(isMentoring);
+    expect(cards.length).toBeGreaterThan(5);
+    expect(cards.some((card) => isBig(card) || card.category === 'coach')).toBe(false);
+    const seen = new Set<string>();
+    for (let index = 0; index < 60; index += 1) {
+      const state = { ...ready(), seed: `mentoria-${index}` };
+      const card = cards.find((item) => agendaAvailable(state, item));
+      if (!card) continue;
+      const result = applyAgenda(state, card.id);
+      const skill = result.chips.some((chip) => chip.kind === 'attr' && chip.value > 0);
+      const kind = /não ajudou em nada/.test(result.line) ? 'nada' : /ajudou muito/.test(result.line) ? 'muito' : 'normal';
+      if (kind === 'nada') { expect(skill).toBe(false); expect(result.state.overall).toBe(70); expect(result.state.week!.trainStepped).toBe(false); }
+      if (kind === 'muito') expect(result.state.overall).toBe(72);
+      if (kind === 'normal') expect(result.state.overall).toBeLessThanOrEqual(71);
+      seen.add(kind);
+    }
+    expect([...seen].sort()).toEqual(['muito', 'nada', 'normal']);
   });
 });

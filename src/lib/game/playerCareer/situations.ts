@@ -25,7 +25,7 @@ function parse(lines: string[]): SituationRow[] {
 
 export const SHARED_ROWS: SituationRow[] = parse([
   'Último vivo em 1v2 com a bomba plantada|Fingir o defuse e jogar o som:r|Correr atrás do primeiro:g|Segurar o ângulo e esperar o tempo:s',
-  'Eco round contra full buy|Empilhar num bombsite só:t|Guardar dinheiro e salvar a arma:s|Arriscar um rush de pistola:g',
+  'Eco round contra full buy|Empilhar num bombsite só:t|Guardar dinheiro e salvar a arma:s|Avançar de pistola e surpreender:g',
   'O adversário está rushando o seu lado|Recuar e pedir rotação:t|Segurar o choke com utilitária:s|Pegar o duelo de frente:g',
   'Compra no round depois do pistol|Comprar SMG e jogar perto:s|Fazer força total com rifles:g|Ir de pistola boa e granadas:r',
   'Bomba no chão e ninguém perto|Ir buscar com cobertura:t|Deixar a bomba e jogar no meio:r|Correr sozinho para pegar:g',
@@ -51,7 +51,7 @@ export const SHARED_ROWS: SituationRow[] = parse([
   'Bomba plantada num lugar ruim de defender|Esperar o time e entrar junto:t|Jogar molotov e forçar a saída:s|Ir no defuse sozinho:g',
   'Seu time está um round na frente|Jogar seguro e fechar:s|Pressionar enquanto eles estão quebrados:g|Mudar o setup para confundir:r',
   'O adversário trocou de lado no meio do round|Rotacionar rápido com o time:t|Segurar e esperar a volta deles:r|Atacar o lado que ficou vazio:g',
-  'Você tem a única smoke do time|Smokar a linha da AWP:s|Guardar para o retake:r|Dar para o parceiro que vai entrar:t',
+  'Você tem a única smoke do time|Smokar a linha da AWP:s|Guardar para o retake:r|Dar para o parceiro que segura o bombsite:t',
   'O kit de defuse ficou do outro lado|Ir buscar com a cobertura do time:t|Defusar sem kit e confiar no tempo:g|Jogar o pós-plant sem defusar:s',
   'O adversário fez fake no outro bombsite|Ficar no seu lado e confiar:r|Rotacionar metade do time:t|Correr para o fake:g',
   'O IGL perdeu a call no meio do round|Assumir a call e organizar:t|Seguir o plano original:s|Improvisar uma jogada:g',
@@ -274,7 +274,7 @@ export const EXTRA_ROWS: Record<PlayerRole, SituationRow[]> = {
   ]),
   support: parse([
     'O entry pediu flash para entrar|Jogar a flash na hora:t|Esperar a melhor hora:r|Entrar junto com ele:g',
-    'Você tem todas as granadas do time|Usar tudo na execução:t|Guardar uma para o retake:s|Usar para atrasar o rush:r',
+    'Você tem todas as granadas do time|Usar tudo para segurar a entrada:t|Guardar uma para o retake:s|Usar para atrasar o rush:r',
     'Retake e você tem uma smoke|Smokar o ângulo do defuse:t|Smokar a linha da AWP:s|Guardar para o final:r',
     'Seu parceiro morreu na entrada|Trocar a kill na hora:t|Recuar e segurar:s|Pegar outro ângulo:r',
     'Pós-plant do adversário e você tem molotov|Jogar molotov no ponto do defuse:s|Guardar para o final:r|Jogar e entrar:g',

@@ -246,7 +246,8 @@ describe('semana de treino no celular', () => {
   it('diz quanto falta para +1 de overall e quais cartas contam', () => {
     const week = hub('HubWeek.svelte');
     expect(week).toContain('para +1 de overall');
-    expect(week).toContain('{#if climbing && countsForOverall(card)}');
+    expect(week).toContain('climbing && !done ? overallPromise(career, card) : null');
+    expect(week).toContain('countsForOverall(card)');
   });
 
   it('os quadradinhos do próximo +1 não somem quando o teto do ano chega, nem com recado ou cansaço', () => {

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, finishSeason, recordEventResult, startSeason, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { worldEventByKey } from '../src/lib/game/playerCareer/circuit';
-import { EXTRA_QUALIFIERS, applyQualifierResult, entryKind, qualifierField, userQualifierRegion } from '../src/lib/game/playerCareer/qualifiers';
+import { EXTRA_MAJORS, EXTRA_QUALIFIERS, applyQualifierResult, entryKind, qualifierField, userQualifierRegion } from '../src/lib/game/playerCareer/qualifiers';
 import { EVENT_RANGE, majorsOf, seasonEvents } from '../src/lib/game/playerCareer/calendar';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { PLACEMENT_ORDER, majorEntryStage, notQualified, simulateSceneEvent } from '../src/lib/game/playerCareer/live';
@@ -36,7 +36,7 @@ describe('calendário real por nível', () => {
         const calendar = seasonAtOrg(orgAt(level).id, `cal-${level}-${seed}`).calendar!;
         expect(calendar.length).toBeGreaterThanOrEqual(min);
         // As qualificatórias a mais do nível (plano 04) não contam na faixa.
-        expect(calendar.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[level]);
+        expect(calendar.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[level] + EXTRA_MAJORS);
         const months = calendar.map((entry) => entry.month!);
         expect(months).toEqual([...months].sort((a, b) => a - b));
         expect(calendar.map((entry) => entry.index)).toEqual(calendar.map((_, index) => index));

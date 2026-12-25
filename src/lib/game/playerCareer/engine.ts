@@ -17,6 +17,9 @@ import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, 
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
 import { nextOrgTiers } from './orgLife';
 import { teamNameOf, type SceneLevels } from './startScene';
+import { circuitClock } from './circuit';
+import { CHASE_DEPTH, CHASE_MONTHS, regionStanding, upcomingMajor } from './majorSlots';
+import { rankOrderAt } from './ranking';
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
@@ -271,6 +274,8 @@ export interface LiveEventSave {
   carry?: { wins: number; losses: number };
   /** O ranking (ids em ordem) congelado no começo do campeonato: a chave não muda até o resultado ser gravado. */
   ranking?: string[];
+  /** Começou com as vagas do Major só pelo ranking (majorSlots.ts). Save antigo no meio de um Major: sem, a chave fica como era. */
+  vrs?: boolean;
   /** Fase do time e estudo dos rivais congelados quando o campeonato começou (form.ts). Save antigo: calcula do estado. */
   arc?: EventArc;
 }
@@ -560,6 +565,8 @@ export interface PlayerCareerState {
   worldLog?: import('./worldLog').WorldYear[];
   /** Temporada em que você trocou de time no meio do ano: o time novo não te corta nem te vende até o fim dela. */
   movedSeason?: number;
+  /** Campeonatos a mais que o clube já marcou atrás da vaga no Major (`major`: a chave dele no circuito). Save antigo: sem. */
+  majorChase?: { major: string; added: number };
   /** Aviso do clube: a média caiu e ele deu um prazo. 'salvo' é quem cumpriu (não avisa de novo na temporada). */
   clubWarning?: ClubWarning | null;
   /** Temporada em que você já pediu para sair (uma vez por temporada). */
@@ -592,6 +599,8 @@ export interface PlayerCareerState {
   /** Temporada a partir da qual o mundo vivo vale (living.ts): carreira nova desde a 1; save de antes, da seguinte à em que
    *  abriu esta versão. */
   livingWorldFrom?: number;
+  /** A primeira temporada segue 2026 como foi: elencos e notícias mês a mês (real2026.ts). Só carreira nova. */
+  realYear?: boolean;
   /** O que aconteceu no mundo mês a mês (diary.ts). Só cresce. */
   diary?: WorldDiary;
   /** O seu time em cada virada (pela temporada que começa) e as posições que a janela não mexe nele: a sua e as de quem
@@ -776,6 +785,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     mapsFrom: 1,
     realSceneFrom: 1,
     livingWorldFrom: 1,
+    realYear: true,
     guaranteedFrom: 1,
     orgLifeFrom: 2,
     year: 2026,
@@ -1201,7 +1211,7 @@ export const LOAN_CHANCE = 0.5;
 
 /** O titular da sua função no time principal: é ele que você precisa igualar para subir. */
 function seatOverallIn(state: PlayerCareerState, orgId: string): number | null {
-  const org = orgIn(state.seed, state.seasonNumber, orgId);
+  const org = orgIn(state.seed, state.seasonNumber, orgId, 12);
   if (!org) return null;
   const seat = seatToTake(org, state.role);
   const member = org.roster.find((candidate) => memberNick(candidate).toLowerCase() === seat.nick.toLowerCase());
@@ -1343,8 +1353,8 @@ function joinedLevels(state: PlayerCareerState, offer: CareerOffer): PlayerCaree
 export function acceptOffer(state: PlayerCareerState, orgId: string): PlayerCareerState {
   const offer = state.pendingOffers?.find((candidate) => candidate.orgId === orgId);
   if (!offer) return state;
-  // A vaga é de quem está no time NESTA temporada (o mundo também troca jogadores).
-  const org = orgIn(state.seed, state.seasonNumber, orgId);
+  // A vaga é de quem está no time NESTA temporada (o mundo também troca jogadores), no elenco de fim de ano.
+  const org = orgIn(state.seed, state.seasonNumber, orgId, 12);
   const seat = org ? { ...seatToTake(org, state.role), season: state.seasonNumber, ...(offer.project ? { project: offer.project.mentor } : {}) } : null;
   const orgLevels = joinedLevels(state, offer);
   const moved = { ...withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, pendingOffers: null, released: false, sold: false, ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
@@ -1551,7 +1561,7 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
     .filter((entry, index, list) => entry.format !== 'major' || playedMajors + list.slice(0, index + 1).filter((other) => other.format === 'major').length <= 2);
   // As qualificatórias do time novo, só nos meses que faltam.
   const next = withQualifiers({ ...state, orgId }, drawn, played.length, lastMonth);
-  const target = orgIn(state.seed, state.seasonNumber, orgId);
+  const target = orgIn(state.seed, state.seasonNumber, orgId, 12);
   const late = state.diary !== undefined && state.diary.upTo >= diaryAt(state.seasonNumber, MID_YEAR_MONTH);
   // Contrato novo com o time de lá a partir desta temporada (a multa do antigo, se havia, foi paga por ele).
   const offer = state.pendingMove?.offers.find((candidate) => candidate.orgId === orgId);
@@ -1719,6 +1729,39 @@ export function addExtraEvent(state: PlayerCareerState): { state: PlayerCareerSt
   const lastMonth = Math.max(0, ...calendar.map((entry) => entry.month ?? 0));
   const entry: CalendarEntry = { ...extra, index: calendar.length, month: Math.min(12, Math.max(lastMonth, extra.month ?? lastMonth)) };
   return { state: { ...state, calendar: [...calendar, entry] }, name: entry.name };
+}
+
+/**
+ * Fora do corte do próximo Major, o clube marca mais um campeonato antes dele, atrás dos pontos que faltam. Só com a vaga ao
+ * alcance (logo abaixo do corte da região) ou com o Major como a sua meta do ano, e então são 2. O campeonato entra depois
+ * do próximo do calendário e antes do Major, no mês mais vazio. Sem o que fazer, devolve o mesmo estado e `name` null.
+ */
+export function chaseMajor(state: PlayerCareerState): { state: PlayerCareerState; name: string | null; major: string | null } {
+  const none = { state, name: null, major: null };
+  const calendar = state.calendar ?? [];
+  const next = calendar.find((entry) => entry.status === 'UPCOMING');
+  if (state.status !== 'ACTIVE' || state.liveEvent || !next || next.format === 'major') return none;
+  const major = upcomingMajor(state);
+  const clock = circuitClock(state);
+  if (!major || major.season !== state.seasonNumber || major.month - clock.month > CHASE_MONTHS) return none;
+  if (!calendar.some((entry) => entry.format === 'major' && entry.status === 'UPCOMING' && entry.name === `${major.name} ${state.year}`)) return none;
+  const goal = state.personalGoal?.season === state.seasonNumber && state.personalGoal.status === 'aberta' && ['major', 'semi-major'].includes(state.personalGoal.kind);
+  const added = state.majorChase?.major === major.key ? state.majorChase.added : 0;
+  if (added >= (goal ? 2 : 1)) return none;
+  const standing = regionStanding(state, major, rankOrderAt(state, clock), sceneOrgById.get(state.orgId)?.id ?? state.orgId);
+  if (!standing || standing.in || (!goal && standing.place > standing.slots + CHASE_DEPTH[standing.region])) return none;
+  const from = next.month ?? clock.month + 1;
+  const busy = (month: number | undefined) => calendar.filter((entry) => entry.month === month).length;
+  const extra = calendarFor(state, state.orgId, `${state.seed}:chase:${major.key}:${added}`, 12)
+    .filter((entry) => entry.format !== 'major' && (entry.month ?? 0) >= from && (entry.month ?? 13) < major.month && busy(entry.month) < 3
+      && !calendar.some((other) => other.name === entry.name) && !needsQualifierFor(state, entry))
+    .sort((a, b) => busy(a.month) - busy(b.month) || (a.month ?? 0) - (b.month ?? 0))[0];
+  if (!extra) return none;
+  // Depois de tudo o que já está marcado até o mês dele: o próximo do calendário nunca muda de lugar.
+  const at = calendar.findIndex((entry) => entry.status === 'UPCOMING' && (entry.month ?? 0) > (extra.month ?? 0));
+  const place = at < 0 ? calendar.length : at;
+  const moved = [...calendar.slice(0, place), extra, ...calendar.slice(place)].map((entry, index) => ({ ...entry, index }));
+  return { state: { ...state, calendar: moved, majorChase: { major: major.key, added: added + 1 } }, name: extra.name, major: major.name };
 }
 
 /** Existe um time que chamaria você agora? A história que promete proposta só aparece quando ela pode virar oferta. */

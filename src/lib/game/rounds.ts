@@ -184,6 +184,15 @@ const WINNER_KILL_WEIGHTS: Record<Exclude<RoundEnding, 'elimination'>, number[]>
   defuse: [3, 8, 27, 36, 26],
   time: [6, 16, 38, 40, 0]
 };
+/** Carreira: kills do TR no round que a C4 leva (o resto dos CTs guardou). */
+const SAVE_KILL_WEIGHTS = [0, 14, 38, 36, 12];
+/** Carreira: um TR foge vivo com a C4 plantada, e o round que acaba no relógio com o TR em vantagem. */
+const TS_RUN_CHANCE = 0.08;
+const LATE_CLOCK_CHANCE = 0.2;
+/** Carreira: com os TRs levando, quanto o CT troca a eliminação por guardar a arma. */
+const CT_SAVE_SHARE = 0.25;
+/** Carreira: sem round seguinte, o último CT no retake que não chega a tempo na C4. */
+const LATE_RETAKE_CHANCE = 0.12;
 /**
  * Multiplier on a player's chance of the next kill by the kills it already has in the round: after an opening kill the
  * teammates take the trades, so 3Ks stay uncommon, 4Ks rare and aces an event (about one every four hundred rounds).
@@ -656,7 +665,7 @@ export interface RoundScript {
   kills: number;
 }
 
-function buildKills(state: MapState, winner: TeamSide, ending: RoundEnding, economy: { a: TeamEconomy; b: TeamEconomy }, sides: Record<TeamSide, MapSide>, script: RoundScript | null = null) {
+function buildKills(state: MapState, winner: TeamSide, ending: RoundEnding, economy: { a: TeamEconomy; b: TeamEconomy }, sides: Record<TeamSide, MapSide>, script: RoundScript | null = null, allIn = false) {
   const rng = state.rng;
   const loser = other(winner);
   const gap = BUY_RANK[economy[winner].buy] - BUY_RANK[economy[loser].buy];
@@ -681,8 +690,23 @@ function buildKills(state: MapState, winner: TeamSide, ending: RoundEnding, econ
   const scriptedKills = script?.intent === 'kill' ? script.kills : 0;
   let winnerKills = ending === 'elimination' ? 5 : weighted(WINNER_KILL_WEIGHTS[ending], 1);
   let loserKills = weighted(LOSER_KILL_WEIGHTS[clamp(gap, -2, 2) + 2], 0);
+  if (rules && script?.intent !== 'save') {
+    // Na Carreira o fim do round é o de um jogo de verdade (os outros modos ficam como estão).
+    if (ending === 'defuse') {
+      // Com a C4 plantada o TR fica: o CT limpa os cinco e desarma. Às vezes sobra um que fugiu, com o CT em vantagem.
+      winnerKills = !allIn && rng() < TS_RUN_CHANCE ? 4 : 5;
+      if (winnerKills === 4) loserKills = Math.min(loserKills, 3);
+    } else if (ending === 'bomb') {
+      // CT em desvantagem guarda a arma, e quem guarda é quem está com menos gente.
+      winnerKills = allIn ? 4 : weighted(SAVE_KILL_WEIGHTS, 1);
+      loserKills = Math.min(loserKills, winnerKills - 1);
+    } else if (ending === 'time' && rng() >= LATE_CLOCK_CHANCE) {
+      // Sem plant e com mais gente viva, o TR só perde no relógio quando a vantagem chega tarde.
+      loserKills = Math.min(loserKills, winnerKills);
+    }
+  }
   if (script && scriptedKills) {
-    if (script.side === winner && ending !== 'elimination') winnerKills = clamp(Math.max(winnerKills, scriptedKills), 1, 4);
+    if (script.side === winner && ending !== 'elimination') winnerKills = clamp(Math.max(winnerKills, scriptedKills), 1, rules && ending === 'defuse' ? 5 : 4);
     if (script.side === loser) loserKills = clamp(Math.max(loserKills, scriptedKills), 0, 4);
   }
   // Quem salvou a arma está vivo no fim: o vencedor não pode ter derrubado os 5 do seu lado.
@@ -894,6 +918,8 @@ export function pickHighlight(kills: RoundKill[], winner: TeamSide, clutch: { pl
 export interface RoundRules {
   /** First round of a half (or of an overtime half): everyone's money starts over. */
   startHalf(state: MapState, overtime: boolean): void;
+  /** Perder este round acaba o mapa, ou é o último do half: o que se guarda não serve para nada. */
+  noTomorrow(state: MapState, side: TeamSide): boolean;
   buy(state: MapState, side: TeamSide, mapSide: MapSide, pistolRound: boolean): TeamEconomy;
   /** Round-win edge of what the team is carrying, in place of the average one of its buy. */
   edge(side: TeamSide): number;
@@ -997,13 +1023,17 @@ export function openRound(state: MapState): RoundDraft {
   if (rng() < eliminationChance) ending = 'elimination';
   else if (sides[winner] === 't') ending = 'bomb';
   else ending = rng() < 0.7 ? 'defuse' : 'time';
+  if (rules && ending === 'elimination' && sides[winner] === 't' && rng() < CT_SAVE_SHARE) ending = 'bomb';
+  // Sem round seguinte (acaba o mapa ou o half), quem está perdendo não guarda: vai no retake, ou entra no bomb, até o fim.
+  const allIn = Boolean(rules?.noTomorrow(state, loser));
+  if (allIn && (ending === 'time' || (ending === 'bomb' && rng() >= LATE_RETAKE_CHANCE))) ending = 'elimination';
   // O roteiro da call decide COMO o round acaba (o vencedor já saiu da probabilidade): plantar e defusar passam pela
   // bomba, e quem salvou está vivo, então o seu time não pode ter sido eliminado.
   const script = roundScriptOf(state.pendingClutchCall, sides);
   if (script?.intent === 'plant') ending = winner === script.side ? (rng() < 0.65 ? 'bomb' : 'elimination') : 'defuse';
   else if (script?.intent === 'defuse') ending = winner === script.side ? 'defuse' : rng() < 0.65 ? 'bomb' : 'elimination';
   else if (script?.intent === 'save' && winner !== script.side) ending = sides[script.side] === 't' ? 'time' : 'bomb';
-  const built = buildKills(state, winner, ending, economy, sides, script);
+  const built = buildKills(state, winner, ending, economy, sides, script, allIn);
   const draft: RoundDraft = { index, overtime, pistolRound, sideA, sides, economy, momentumBefore, timeout, timeoutTimingUsed, deficitBefore, probability, winner, ending, script, ...built };
   rules?.opened(state, draft);
   return draft;

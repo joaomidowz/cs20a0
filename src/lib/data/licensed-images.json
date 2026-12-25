@@ -21788,6 +21788,149 @@
         "evidence": "player-photos-fair-use-basis.md"
       },
       "attribution": "Foto do jogador em contexto competitivo, uso editorial sem consentimento · pacote do dono, ranking mundial 2026-11 · no elenco de The KnockoutX"
+    },
+    {
+      "kind": "org",
+      "key": "00-nation",
+      "file": "licensed/orgs/00nation.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação"
+    },
+    {
+      "kind": "org",
+      "key": "itb",
+      "file": "licensed/orgs/into-the-breach.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação"
+    },
+    {
+      "kind": "org",
+      "key": "pain-gaming-academy",
+      "file": "licensed/orgs/pain.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "mibr-academy",
+      "file": "licensed/orgs/mibr.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "furia-female",
+      "file": "licensed/orgs/furia.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "9z-academy",
+      "file": "licensed/orgs/9z.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "astralis-talent",
+      "file": "licensed/orgs/astralis.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "young-ninjas",
+      "file": "licensed/orgs/ninjas-in-pyjamas.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "vp-prodigy",
+      "file": "licensed/orgs/virtus-pro.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "vitality-academy",
+      "file": "licensed/orgs/vitality.png",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-09-17",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · logo da organização principal"
+    },
+    {
+      "kind": "org",
+      "key": "spirit-academy-green",
+      "file": "licensed/orgs/spirit-academy-2026.webp",
+      "license": {
+        "holder": "N/A — sem permissão concedida pela organização",
+        "type": "fair use / uso nominativo, sem afiliação",
+        "scope": "Identificação visual da organização no cs13a0; não implica endosso, patrocínio ou afiliação",
+        "grantedAt": "2026-11-09",
+        "evidence": "fair-use-basis.md"
+      },
+      "attribution": "Logo da organização, uso nominativo sem afiliação · pacote do dono, ranking mundial 2026-11 · logo da organização principal"
     }
   ]
 }

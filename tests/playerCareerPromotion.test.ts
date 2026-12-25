@@ -5,7 +5,7 @@ import { createPlayerCareer, finishSeason, orgLevelChange, orgOf, recordEventRes
 import { EVENT_RANGE } from '../src/lib/game/playerCareer/calendar';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { worldEventByKey } from '../src/lib/game/playerCareer/circuit';
-import { EXTRA_QUALIFIERS, entryKind } from '../src/lib/game/playerCareer/qualifiers';
+import { EXTRA_MAJORS, EXTRA_QUALIFIERS, entryKind } from '../src/lib/game/playerCareer/qualifiers';
 
 const result = (placement: string, tier: TournamentResult['tier'] = 'C'): TournamentResult => ({ name: 'x', placement, rating: 1.1, seriesWins: 2, seriesLosses: 1, tier });
 const many = (placements: string[], tier?: TournamentResult['tier']) => placements.map((placement) => result(placement, tier));
@@ -50,10 +50,10 @@ describe('o time promovido joga o circuito novo', () => {
     const next = startSeason({ ...done, pendingOffers: null });
     const [min, max] = EVENT_RANGE[2];
     expect(next.calendar!.length).toBeGreaterThanOrEqual(min);
-    expect(next.calendar!.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[2]);
-    // O nível 2 (Tier A) joga o topo regional do guia (CBCS Masters e cia são campeonato Tier B); o Major e os campeonatos
-    // do mundo vêm pela qualificatória da região (plano 04).
-    expect(next.calendar!.filter((entry) => entryKind(entry) === 'event').every((entry) => entry.tier === 'B')).toBe(true);
-    expect(next.calendar!.some((entry) => entryKind(entry) === 'qualifier' && worldEventByKey(next, entry.qualifiesFor!)?.tier === 'Major')).toBe(true);
+    expect(next.calendar!.length).toBeLessThanOrEqual(max + EXTRA_QUALIFIERS[2] + EXTRA_MAJORS);
+    // O nível 2 (Tier A) joga o topo regional do guia (CBCS Masters e cia são campeonato Tier B); os campeonatos do
+    // mundo vêm pela qualificatória da região (plano 04) e os 2 Majors, só pelo ranking.
+    expect(next.calendar!.filter((entry) => entryKind(entry) === 'event' && entry.format !== 'major').every((entry) => entry.tier === 'B')).toBe(true);
+    expect(next.calendar!.filter((entry) => entry.format === 'major')).toHaveLength(2);
   });
 });

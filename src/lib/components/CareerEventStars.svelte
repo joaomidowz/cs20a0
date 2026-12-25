@@ -2,6 +2,7 @@
   // Os destaques de um campeonato da Carreira: o MVP grande, com foto (quando registrada) e escudo do time, e os 4 EVPs
   // em cartas menores embaixo. Serve ao resumo do seu campeonato e ao pódio dos campeonatos do mundo.
   import TeamBadge from './TeamBadge.svelte';
+  import { myPhoto } from './career/myPhoto';
   import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
   import type { EventStarRef } from '$lib/game/playerCareer/worldView';
 
@@ -9,8 +10,9 @@
   export let evps: EventStarRef[] = [];
   export let compact = false;
 
-  // A sua foto só existe quando o nick tem uma registrada com consentimento (player:me:<nick>), como na sua carta.
-  const photoOf = (star: EventStarRef) => {
+  // A sua é a que você colocou, ou a registrada com consentimento (player:me:<nick>), como na sua carta.
+  $: photoOf = (star: EventStarRef) => {
+    if (star.you && $myPhoto) return $myPhoto;
     const found = star.you ? ownPhotoFor(star.nick) : careerPhotoFor({ nickname: star.nick });
     return found ? licensedImageSrc(found) : null;
   };

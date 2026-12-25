@@ -45,7 +45,7 @@ export interface DiaryEntry {
   a?: number;
   /** Nas organizações: 'base' (acabou junto com o time principal), 'elenco' (um time que já existia comprou os cinco), 'vendeu'
    *  (a vaga que esse time deixou) e 'volta' (uma que tinha acabado nesta carreira). */
-  f?: 'ex' | 'livre' | 'novo' | 'saiu' | 'base' | 'elenco' | 'vendeu' | 'volta';
+  f?: 'ex' | 'livre' | 'novo' | 'saiu' | 'base' | 'elenco' | 'vendeu' | 'volta' | 'real';
 }
 export interface WorldDiary {
   /** Até que mês o mundo já foi anotado (diaryAt). */
@@ -83,7 +83,7 @@ export function registerDiary(seed: string, log: DiaryEntry[] = NONE): void {
   else diaries.delete(seed);
   registerMidYear(seed,
     log.filter((entry) => entry.k === 'troca' || entry.k === 'retorno').map(midMoveOf),
-    log.filter(isWish).map((entry) => ({ ...midMoveOf(entry), season: entry.s + 1 })));
+    log.filter(isWish).map((entry) => ({ ...midMoveOf(entry), season: entry.s + 1, ...(entry.f === 'real' ? { real: true } : {}) })));
   registerShirts(seed,
     log.filter((entry) => entry.k === 'acaba' || entry.k === 'compra' || entry.k === 'desfaz').map((entry) => ({ orgId: entry.o!, at: entryAt(entry), name: entry.w!, ...(entry.t ? { logo: entry.t } : {}) })),
     log.filter((entry) => entry.k === 'desfaz').map((entry) => ({ season: entry.s + 1, orgId: entry.o! })));

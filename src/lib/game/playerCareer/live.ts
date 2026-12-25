@@ -179,7 +179,7 @@ export function eventSetup(state: PlayerCareerState, eventIndex: number, stage: 
 
 /** O adversário como ele chega no campeonato: o elenco do mês, com quem está fora e a fase de cada um (diary.ts). */
 export const rivalOrgOf = (state: PlayerCareerState, org: SceneOrg, eventIndex: number): SceneOrg =>
-  fieldOrg(state.seed, state.seasonNumber, state.calendar?.[eventIndex]?.month ?? careerMonth(state), orgIn(state.seed, state.seasonNumber, org.id) ?? org);
+  fieldOrg(state.seed, state.seasonNumber, state.calendar?.[eventIndex]?.month ?? careerMonth(state), orgIn(state.seed, state.seasonNumber, org.id, state.realYear && state.seasonNumber === 1 ? state.calendar?.[eventIndex]?.month : undefined) ?? org);
 
 export function sceneEventOpponents(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null = null) {
   const setup = eventSetup(state, eventIndex, stage);
@@ -299,9 +299,8 @@ function majorWorldPosition(state: PlayerCareerState, eventIndex?: number): numb
 }
 
 /**
- * Os 15 rivais de cada stage do Major, como na Valve: Stage 3 tem o top 8 do ranking convidado direto e 7 que
- * vieram do Stage 2 (9º ao 24º); Stage 2 tem o 9º ao 16º e 7 que vieram do Stage 1; Stage 1 tem o 17º ao 26º e 5
- * das qualificatórias regionais.
+ * Os 15 rivais de cada stage do Major pela ordem da chave (8 do Stage 3, 8 do Stage 2 e 16 do Stage 1, majorSlots.ts):
+ * quem entra direto naquele stage e quem pode subir do stage de baixo.
  */
 const MAJOR_FIELD: Record<MajorStageKey, { direct: [number, number]; rest: [number, number] }> = {
   stage3: { direct: [0, 8], rest: [8, 24] },
@@ -337,12 +336,12 @@ export function eventTeams(state: PlayerCareerState, eventIndex: number): Array<
     const take = size - (entryStage === stage ? 1 : 0);
     const teams = ranking.slice(cursor, cursor + take).map((org) => ({ orgId: org.id, name: org.name, level: levelIn(state, org), overall: average(org), isUser: false }));
     cursor += take;
-    const label = stage === 'stage3' ? 'Stage 3 · convidados direto (top 8 do ranking)' : stage === 'stage2' ? 'Stage 2 · do 9º ao 16º' : 'Stage 1 · quem abre o Major';
+    const label = stage === 'stage3' ? 'Stage 3 · quem entra direto' : stage === 'stage2' ? 'Stage 2 · quem entra no meio' : 'Stage 1 · quem abre o Major';
     return { label, teams: (entryStage === stage ? [...teams, me] : teams).sort((a, b) => b.overall - a.overall || a.name.localeCompare(b.name)) };
   });
 }
 
-/** Quem espera direto no Stage 3 (o top 8 do ranking). */
+/** Quem espera direto no Stage 3. */
 export const majorInvites = (state: PlayerCareerState, eventIndex?: number): SceneOrg[] => majorRanking(state, eventIndex).slice(0, 8);
 
 /** A região do seu time (lan house: a do seu país). */
@@ -374,7 +373,7 @@ function majorFullField(state: PlayerCareerState, eventIndex: number, seed: stri
   const spare = orgsOf(rankOrderAt(state, circuitClock(state)).filter((orgId) => !inField.has(orgId)), me).slice(0, 5);
   const picked = [...field, ...spare];
   const rosters = new Map(picked.map((org) => [org.id, sceneOrgEnginePlayers(rivalOrgOf(state, org, eventIndex), seed)]));
-  // O stage de cada um sai da posição na chave do Major mundial: 1º ao 8º no Stage 3, 9º ao 16º no Stage 2, o resto
+  // O stage de cada um sai da posição na chave do Major mundial: 8 no Stage 3, 8 no Stage 2, o resto
   // abre no Stage 1 (a sua vaga ocupa uma posição).
   const userPosition = majorWorldPosition(state, eventIndex);
   const tierAt = (rank: number) => {
@@ -1151,8 +1150,8 @@ export function finishSceneStage(campaign: CampaignMajorState, setup: EventSetup
 }
 
 /**
- * Entrada no Major pela chave do Major mundial (o ranking do mês anterior): 1º ao 8º entra no Stage 3, 9º ao 16º no
- * Stage 2, o resto da chave no Stage 1; fora da chave, sem vaga. `eventIndex`: o Major do calendário (padrão: o que está
+ * Entrada no Major pela chave do Major mundial (o ranking do mês anterior, com o corte por região): os 8 primeiros da
+ * chave entram no Stage 3, os 8 seguintes no Stage 2, o resto no Stage 1; fora da chave, sem vaga. `eventIndex`: o Major do calendário (padrão: o que está
  * em andamento ou o próximo).
  */
 export function majorEntryStage(state: PlayerCareerState, eventIndex?: number): MajorStageKey | null {

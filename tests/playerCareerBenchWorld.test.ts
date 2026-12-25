@@ -13,7 +13,8 @@ import { worldMovesView } from '../src/lib/game/playerCareer/worldView';
 const FAZE = 'faze-clan-2026';
 const nicks = (seed: string, season: number) => [...worldRosters(seed, season)].map(([id, roster]) => `${id}=${roster.map((member) => member.nick).join(',')}`).sort();
 const atFaze = (seed: string, extra: Partial<PlayerCareerState> = {}): PlayerCareerState => {
-  const base = createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed });
+  // Aqui vale a cena de dezembro o ano todo (2026 mês a mês está em playerCareerReal2026).
+  const base = { ...createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed }), realYear: undefined };
   return startSeason({ ...base, orgId: FAZE, pendingDraw: null, drawDone: true, seatsTaken: [], ...extra });
 };
 

@@ -17,7 +17,7 @@ import { worldMovesView } from '../src/lib/game/playerCareer/worldView';
 
 const SEED = 'mundo-vivo';
 const born = (seed: string, extra: Partial<PlayerCareerState> = {}): PlayerCareerState => ({
-  ...createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed }), overall: 86, truePotential: 92, orgId: sceneOrgs.find((org) => org.level === 1)!.id,
+  ...createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'rifler', seed }), realYear: undefined, overall: 86, truePotential: 92, orgId: sceneOrgs.find((org) => org.level === 1)!.id,
   pendingDraw: null, drawDone: true, seatsTaken: [], ...extra
 });
 const champions = (results: WorldEventResult[]) => [...results].sort((a, b) => a.key.localeCompare(b.key)).map((result) => `${result.key}=${result.champion}`).join('|');

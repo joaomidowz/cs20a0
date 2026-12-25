@@ -17,6 +17,8 @@ export interface Move {
   when: (context: MoveContext) => boolean;
   say: Say[];
   order?: Say[];
+  /** Como se fala de CT, quando a frase comum é de quem ataca: CT defende, não faz exec nem rush. */
+  ct?: { say: Say[]; order?: Say[] };
   /** As granadas que servem, na ordem de preferência: a primeira que existe entra no texto. */
   nades?: Nade[];
   /** A granada pode ser de um parceiro. */
@@ -95,7 +97,8 @@ export const MOVES = {
   },
   sincro: {
     type: 'team', intent: 'support', when: (c) => c.f.us >= 2 && c.f.left >= 15,
-    say: [['Avisar e atacar junto com o time', 'Call it and strike with the team', 'Avisar y atacar junto con el equipo'], ['Passar a info e esperar o time chegar', 'Give the info and wait for the team', 'Pasar la info y esperar al equipo']]
+    say: [['Avisar e atacar junto com o time', 'Call it and strike with the team', 'Avisar y atacar junto con el equipo'], ['Passar a info e esperar o time chegar', 'Give the info and wait for the team', 'Pasar la info y esperar al equipo']],
+    ct: { say: [['Passar a info e esperar o time chegar', 'Give the info and wait for the team', 'Pasar la info y esperar al equipo'], ['Avisar e pegar junto com o parceiro', 'Call it and take the fight together', 'Avisar y pelear junto con tu compañero']] }
   },
   pegaC4: {
     type: 'team', intent: 'support', when: (c) => attack(c) && c.s.bomb === 'down' && c.f.us >= 2 && c.f.left >= 15,
@@ -117,7 +120,7 @@ export const MOVES = {
     say: [['Fake defuse: clicar, soltar e esperar', 'Fake defuse: tap it, let go and wait', 'Fake defuse: tocar, soltar y esperar'], ['Clicar na C4 só para eles aparecerem', 'Tap the bomb just to draw them out', 'Tocar la C4 solo para que aparezcan']]
   },
   ninja: {
-    type: 'read', intent: 'defuse', when: (c) => retaking(c) && c.s.quiet >= 6 && c.f.left >= (c.f.defuser ? 10 : 15),
+    type: 'read', intent: 'defuse', when: (c) => retaking(c) && c.f.them === 1 && c.s.quiet >= 6 && c.f.left >= (c.f.defuser ? 10 : 15),
     say: [['Tentar o ninja defuse', 'Go for the ninja defuse', 'Intentar el ninja defuse']]
   },
   flanco: {
@@ -159,7 +162,11 @@ export const MOVES = {
   avanca: {
     type: 'duel', intent: 'kill', when: (c) => c.f.left >= 12,
     say: [['Avançar para cima deles', 'Push into them', 'Avanzar encima de ellos'], ['Rushar antes de eles se arrumarem', 'Rush before they set up', 'Rushear antes de que se acomoden'], ['Avançar {e:por} sem esperar ninguém', 'Push through {e} without waiting', 'Avanzar {e:por} sin esperar a nadie'], ['Fechar a distância e pegar de perto', 'Close the gap and fight up close', 'Acortar distancia y pelear de cerca']],
-    order: [['Mandar rushar agora', 'Call the rush now', 'Pedir el rush ahora']]
+    order: [['Mandar rushar agora', 'Call the rush now', 'Pedir el rush ahora']],
+    ct: {
+      say: [['Avançar {e:por} e surpreender', 'Push {e} and surprise them', 'Avanzar {e:por} y sorprenderlos'], ['Avançar {e:por} sem esperar ninguém', 'Push through {e} without waiting', 'Avanzar {e:por} sin esperar a nadie'], ['Avançar para buscar info', 'Push up for info', 'Avanzar para buscar info']],
+      order: [['Mandar um avançar e buscar info', 'Send one up for info', 'Mandar a uno a avanzar por info']]
+    }
   },
   caca: {
     type: 'duel', intent: 'kill', when: (c) => c.f.us > c.f.them,

@@ -13,6 +13,7 @@ import { moveStory } from './moveStory';
 import type { Draft } from './news';
 import { isGiant, TIER_A_LAST } from './orgLife';
 import { rankOrderAt } from './ranking';
+import { REAL_NEWS, type RealNews } from './real2026';
 import { sceneFor, teamNameOf } from './startScene';
 import { teamTierLabel } from './tiers';
 import { createSeededRng } from '../simulation';
@@ -128,6 +129,8 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameToda
       case 'troca': return add(`${entry.n} troca ${org} por ${nameOf(entry.t!)}`, story(entry, MID_YEAR_MONTH).text, 48, { ...market, orgId: entry.t!, teams: [orgId, entry.t!], numbers: story(entry, MID_YEAR_MONTH).numbers, ...(rumour?.b === 'troca' && rumour.y === 1 ? { tag: CERTO } : {}) });
       case 'retorno': return add(`${entry.n} volta a jogar`, `Tinha parado na virada do ano e fecha com a ${org} no lugar de ${entry.w}.`, 65, { ...market, numbers: [['Time', org], ['Sai', entry.w!]] });
       case 'boato': {
+        // O destino já foi anunciado de verdade: a notícia é a de 2026 (real2026.ts).
+        if (entry.f === 'real') return;
         const rumoured: Partial<Draft> = { ...market, tag: BOATO };
         if (entry.b === 'troca') return add(`${entry.n} na mira da ${nameOf(entry.t!)}`, `${reasonOf(state, log, entry, nameOf)} A troca envolveria ${entry.w} e sairia ${entry.m < 7 ? 'em julho' : 'na virada do ano'}.`, 44, { ...rumoured, teams: [orgId, entry.t!], numbers: [['Hoje', org], ['Destino', nameOf(entry.t!)], ['Na troca', entry.w!]] });
         if (entry.b === 'coach') return add(`${org} pode trocar de coach`, `O cargo de ${entry.n} balança depois dos últimos resultados.`, 40, { ...rumoured, nick: undefined });
@@ -168,6 +171,21 @@ const coachName = (state: PlayerCareerState, entry: DiaryEntry) => {
   const name = later?.n ?? coachWorld(state.seed, entry.s).coaches.get(entry.o!)?.name;
   return name ? `O coach ${name}` : 'O coach';
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// 2026 como foi.
+
+/** As notícias de 2026 até o mês do relógio, menos as que não batem com os elencos desta carreira (a sua vaga mexe neles). */
+export const realNews = (state: PlayerCareerState, seasons: number[], clock: CircuitClock): LivingDraft[] => (seasons.includes(1) ? realNewsUntil(state, clock) : [])
+  .map(({ id, month, orgId, nick, title, text, weight }) => ({ at: { season: 1, month }, key: `2026:${id}`, kind: 'mundo', title, text, filters: ['mercado'], weight, orgId, ...(nick ? { nick } : {}), numbers: [['Time', teamNameOf(orgId, { seed: state.seed, season: 1, month }) ?? orgOf(orgId, state).name]] }));
+
+export function realNewsUntil(state: PlayerCareerState, clock: CircuitClock): RealNews[] {
+  if (!state.realYear) return [];
+  const last = clock.season > 1 ? 12 : clock.month;
+  const plays = (nick: string, orgId: string, month: number) => rosterIn(state.seed, 1, orgId, month).some((member) => memberNick(member).toLowerCase() === nick.toLowerCase());
+  return REAL_NEWS.filter(({ month, in: arrived = [], out: left = [] }) => month <= last
+    && arrived.every(([nick, orgId]) => plays(nick, orgId, month) && !plays(nick, orgId, month - 1)) && left.every(([nick, orgId]) => !plays(nick, orgId, month) && plays(nick, orgId, month - 1)));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Quem mudou de tier na virada (orgLife.ts, nextOrgTiers).

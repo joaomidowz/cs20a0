@@ -16,7 +16,7 @@ import type { MomentFacts } from '../src/lib/game/playerCareer/midround/facts';
 import { decisiveFor, replyChance, runAfter, runEdge } from '../src/lib/game/playerCareer/midround/momentum';
 import { judgeCall, levelImpact, plainProfile, roleImpact, weighOptions, type CallProfile, type OptionView, type PlayType } from '../src/lib/game/playerCareer/midround/odds';
 import { pauseAfterFor, pauseHabitOf, pauseThisHalf } from '../src/lib/game/playerCareer/midround/pause';
-import { effectOf, forRole, playFits, playRuleIds, playsFor, playWhen } from '../src/lib/game/playerCareer/midround/plays';
+import { effectOf, forRole, playFits, playRule, playRuleIds, playsFor, playWhen } from '../src/lib/game/playerCareer/midround/plays';
 import { coachReads, coachReadsLabel, coachTipFor } from '../src/lib/game/playerCareer/midround/coachTalk';
 import { knownFacts } from '../src/lib/game/playerCareer/midround/known';
 import { verdictLine } from '../src/lib/game/playerCareer/midround/story';
@@ -82,6 +82,60 @@ describe('o round para, você escolhe e ele continua', () => {
     expect([...wrong]).toEqual([]);
     expect(stops).toBeGreaterThan(1000);
   }, 30_000);
+
+  it('fim de round de jogo de verdade: sem ninja com TR em vantagem, e ninguém guarda no round que decide', () => {
+    const seen = { defuse: 0, ninja: 0, ninjaBehind: 0, bomb: 0, gaveUp: 0, time: 0, early: 0, last: 0, lastSaved: 0, saved: 0 };
+    for (let index = 0; index < 700; index += 1) {
+      const game = table(`fim-${index}`, 'rifler');
+      let before = { a: 0, b: 0 };
+      playMap(game, 'rifler', dice, {
+        round: (detail, moment) => {
+          const t: TeamSide = detail.sideA === 't' ? 'a' : 'b';
+          const ct: TeamSide = t === 'a' ? 'b' : 'a';
+          const loser: TeamSide = detail.winner === 'a' ? 'b' : 'a';
+          const end = aliveSteps(detail.kills).at(-1)!;
+          const chose = moment?.situation.alternatives.some((option) => option.intent === 'save');
+          if (detail.ending === 'defuse') { seen.defuse += 1; if (end[t] > 0 && !chose) { seen.ninja += 1; if (end[t] >= end[ct] && end[t] > 1) seen.ninjaBehind += 1; } }
+          if (detail.ending === 'bomb') { seen.bomb += 1; seen.saved += end[ct]; if (end[ct] >= end[t] && !chose) seen.gaveUp += 1; }
+          if (detail.ending === 'time' && !chose) { seen.time += 1; if (end[t] > end[ct] && (detail.kills.at(-1)?.second ?? 0) < 95) seen.early += 1; }
+          const number = detail.number;
+          const point = before[detail.winner] === 12 && before[loser] < 12;
+          if (point || number === 12) { seen.last += 1; if (end[loser] > 1) seen.lastSaved += 1; }
+          before = { ...before, [detail.winner]: before[detail.winner] + 1 };
+        }
+      });
+    }
+    expect(seen.ninjaBehind).toBe(0);
+    expect(seen.ninja / seen.defuse).toBeLessThan(0.12);
+    // A C4 nunca explode com os CTs vivos em número igual ou maior: eles vão no retake.
+    expect(seen.gaveUp).toBe(0);
+    // CT em desvantagem guarda de verdade: em média mais de um sai vivo quando a C4 explode.
+    expect(seen.saved / seen.bomb).toBeGreaterThan(1.5);
+    expect(seen.early).toBe(0);
+    expect(seen.last).toBeGreaterThan(1000);
+    expect(seen.lastSaved).toBe(0);
+  }, 60_000);
+
+  it('de CT ninguém faz exec nem rush: o lado CT defende, avança ou faz o retake', () => {
+    // O que eles fazem pode ser citado ("para o rush", "a exec deles"); o que VOCÊ escolhe de CT, não.
+    const attack = /\bexec|\bexecut|\brush(ar|ear)?\b|call the rush|hit [AB]\b|\bplantar\b/i;
+    const theirs = /(segurar|parar|frenar|atrasar|cuidar d|stop|against|contra|slow|hold|delay|watch).{0,30}(o |a |the |el |la )?(rush|exec)/i;
+    const wrong = new Set<string>();
+    for (const situation of [...Object.values(DECISION_MATRIX).flat(), ...SHARED_SITUATIONS]) {
+      if (playRule(situation.id).side === 't') continue;
+      for (const { text } of situation.alternatives) if (attack.test(text) && !theirs.test(text) && !/plante|no plant/i.test(text)) wrong.add(`${situation.id}: ${text}`);
+    }
+    let seen = 0;
+    for (const role of ['rifler', 'igl', 'awper', 'entry'] as PlayerRole[]) for (let index = 0; index < 250; index += 1) {
+      playMap(table(`ct-${role}-${index}`, role), role, dice, { moment: ({ facts, situation }) => {
+        if (facts.side !== 'ct') return;
+        seen += 1;
+        for (const { text } of situation.alternatives) if (attack.test(text) && !theirs.test(text)) wrong.add(`${situation.id}: ${text}`);
+      } });
+    }
+    expect([...wrong]).toEqual([]);
+    expect(seen).toBeGreaterThan(800);
+  }, 60_000);
 
   it('pular a escolha deixa o round terminar como já ia terminar', () => {
     for (let index = 0; index < 60; index += 1) {

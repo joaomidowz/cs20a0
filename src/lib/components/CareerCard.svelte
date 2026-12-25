@@ -5,6 +5,7 @@
   import type { Player } from '$lib/game/types';
   import type { CardInfo } from '$lib/game/playerCareer/scout';
   import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
+  import { myPhoto } from './career/myPhoto';
   import CareerHonors from './CareerHonors.svelte';
   import type { PlayerHonors } from '$lib/game/playerCareer/honors';
 
@@ -47,10 +48,9 @@
   // Bandeira que não está no pacote do jogo: some sem quebrar a linha.
   let flagMissing = false;
   $: profile?.flag, (flagMissing = false);
-  // A sua carta só tem foto quando o nick tem uma registrada com consentimento (player:me:<nick>, ex.: midowz).
-  $: photo = me
-    ? ownPhotoFor(player.nickname)
-    : careerPhotoFor(player);
+  // A sua carta: a foto que você colocou neste aparelho, ou a registrada com consentimento (player:me:<nick>, ex.: midowz).
+  $: licensed = me ? ownPhotoFor(player.nickname) : careerPhotoFor(player);
+  $: photo = (me ? $myPhoto : null) ?? (licensed ? licensedImageSrc(licensed) : null);
 </script>
 
 <article class="ccard r-{info.rarity} size-{size}" class:me>
@@ -63,7 +63,7 @@
     role={onOpen ? undefined : 'group'}
   >
     {#if photo}
-      <img class="photo" src={licensedImageSrc(photo)} alt="" decoding="async" loading="lazy" />
+      <img class="photo" src={photo} alt="" decoding="async" loading="lazy" />
     {:else}
       <span class="mono" aria-hidden="true">{initials}</span>
     {/if}

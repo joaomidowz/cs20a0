@@ -178,7 +178,7 @@ export const TACTICS: readonly Tactic[] = [
     'Flash para dentro e dois avançam | Flash inside and two push | Flash hacia adentro y avanzan dos',
     'Pegou a info ou a kill, volta para o A | Got the info or the kill, back to A | Con la info o la kill, vuelta a A'
   ], {
-    entry: 'Entrar no palácio na flash e brigar primeiro | Enter palace off the flash and take the first fight | Entrar a palace con la flash y pelear primero',
+    entry: 'Avançar no palácio na flash e brigar primeiro | Push palace off the flash and take the first fight | Avanzar en palace con la flash y pelear primero',
     support: 'Smokar a caverna e bangar o palácio | Smoke A ramp and flash palace | Smokear rampa de A y flashear palace',
     rifler: 'Avançar atrás do entry e tradar | Push behind the entry and trade | Avanzar detrás del entry y tradear',
     awper: 'Cravar o meio e não largar enquanto eles avançam | Hold mid and stay there while they push | Holdear medio y no soltarlo mientras avanzan',
@@ -268,7 +268,7 @@ export const TACTICS: readonly Tactic[] = [
   ], {
     entry: 'Avançar na flash e brigar o tapete | Push off the flash and fight apartments | Avanzar con la flash y pelear apartments',
     support: 'Bangar o tapete e molotovar o meio falso | Flash apartments and molly alt mid | Flashear apartments y molotovear alt mid',
-    rifler: 'Entrar atrás do entry e tradar | Go in behind the entry and trade | Entrar detrás del entry y tradear',
+    rifler: 'Avançar atrás do entry e tradar | Push behind the entry and trade | Avanzar detrás del entry y tradear',
     awper: 'Cravar o meio pelo arco durante o avanço | Hold mid from arch during the push | Holdear medio desde arch durante el avance',
     lurker: 'Segurar a banana sem dar a cara | Hold banana without showing yourself | Holdear banana sin mostrarse',
     igl: 'Usar a info do tapete para mexer no B | Use the apartments info to adjust B | Usar la info de apartments para ajustar B'
@@ -344,7 +344,7 @@ export const TACTICS: readonly Tactic[] = [
     'Flash para dentro e briga junto | Flash inside and fight together | Flash hacia adentro y pelear juntos',
     'Uma troca feita, recuar para o bomb | After one trade, fall back to site | Con una troca hecha, volver al site'
   ], {
-    entry: 'Entrar no escuro na flash do parceiro | Go into tunnels off your teammate\'s flash | Entrar a tunnels con la flash del compañero',
+    entry: 'Avançar no escuro na flash do parceiro | Push tunnels off your teammate\'s flash | Avanzar en tunnels con la flash del compañero',
     support: 'Bangar o escuro e tradar | Flash tunnels and trade | Flashear tunnels y tradear',
     rifler: 'Segurar a rampa do A enquanto o B briga | Hold A ramp while B is fighting | Holdear rampa de A mientras pelean en B',
     awper: 'Cravar a porta do meio e avisar quem passou | Hold mid doors and call anyone who crossed | Holdear mid doors y avisar quién pasó',
@@ -535,7 +535,7 @@ export const TACTICS: readonly Tactic[] = [
   ], {
     entry: 'Avançar no miolo na flash | Push B main off the flash | Avanzar en B main con la flash',
     support: 'Bangar o miolo e guardar a smoke da volta | Flash B main and keep the smoke to fall back | Flashear B main y guardar la smoke para volver',
-    rifler: 'Entrar atrás do entry e tradar | Go in behind the entry and trade | Entrar detrás del entry y tradear',
+    rifler: 'Avançar atrás do entry e tradar | Push behind the entry and trade | Avanzar detrás del entry y tradear',
     awper: 'Cravar o meio pela ligação | Hold mid from connector | Holdear medio desde connector',
     lurker: 'Segurar o A quieto no fundo do A | Hold A quietly from quad | Holdear A en silencio desde quad',
     igl: 'Rodar para o A se o miolo estiver vazio | Rotate to A if B main is empty | Rotar a A si B main está vacío'

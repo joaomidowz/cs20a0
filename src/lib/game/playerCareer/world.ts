@@ -10,6 +10,7 @@ import { createSeededRng } from '../simulation';
 import { regionOf } from './calendar';
 import { announcedRetirementYear, guaranteedUntil, calibration, coreCountryOf, isAgeEstimated, keepsIdentity, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, REAL_ONLY_LEVEL, sceneOrgById, withEstimates, type SceneOrg, type SceneRosterMember } from './data';
 import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRealSceneStart, usesRealScene, type StartScene, sceneStamp, setSceneLevels, setSceneShirts, teamNameOf, type SceneLevels } from './startScene';
+import { rosters2026 } from './real2026';
 import type { Shirt } from './shirts';
 import type { CareerMember } from './engine';
 
@@ -329,7 +330,7 @@ function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
 
 /** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
 const gateStamp = (seed: string): string =>
-  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}:${orgLifeStart.get(seed) ?? '-'}`;
+  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}:${orgLifeStart.get(seed) ?? '-'}:${realYear.has(seed) ? '2026' : '-'}`;
 
 /** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
 export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${sceneStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
@@ -341,6 +342,8 @@ export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${sceneS
  */
 export const MID_YEAR_MONTH = 7;
 export interface MidMove {
+  /** Troca já anunciada de verdade (real2026.ts). */
+  real?: boolean;
   season: number;
   nick: string;
   /** De onde ele sai; null: estava aposentado e voltou. */
@@ -368,6 +371,22 @@ export function registerMidYear(seed: string, moves: ReadonlyArray<MidMove>, wis
   else midYear.delete(seed);
   forgetWorld(seed, Math.min(...touched));
 }
+
+/** Carreiras que jogam 2026 como foi (real2026.ts): em que mês da primeira temporada elas estão (12 depois dela), e os
+ *  times por onde você passou, que ficam no elenco de dezembro. */
+const realYear = new Map<string, number>();
+const realFixed = new Map<string, ReadonlySet<string>>();
+export function registerRealYear(seed: string, month: number | undefined, yours: string[] = []) {
+  const known = realFixed.get(seed);
+  if (realYear.get(seed) === month && known?.size === new Set(yours).size && yours.every((orgId) => known.has(orgId))) return;
+  if (month === undefined) realYear.delete(seed);
+  else realYear.set(seed, month);
+  realFixed.set(seed, new Set(yours));
+  overlaid.delete(seed);
+  placed.delete(seed);
+}
+/** Este elenco muda mês a mês com a história de 2026? */
+const inRealYear = (seed: string, season: number) => season === 1 && realYear.has(seed);
 
 /** Trocar a trava descarta os mundos e elencos guardados dessa seed, a partir da temporada que mudou. */
 function forgetWorld(seed: string, since = 1) {
@@ -1099,6 +1118,17 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   const moved = new Set<string>();
   // Quem acabou de vender alguém da lista não perde também a estrela para o olheiro na mesma virada (m0NESY na Falcons).
   const traded = new Set<string>();
+  // A troca que já foi anunciada de verdade (real2026.ts) sai antes de tudo, menos se mexe no seu time.
+  const wishes = (midYear.get(seed)?.wishes ?? []).filter((wish) => wish.season === season);
+  const mine = squadHolds.get(seed)?.bySeason[season] ?? null;
+  for (const wish of wishes) {
+    const [from, to] = [scene.get(wish.fromId ?? ''), scene.get(wish.toId)];
+    if (!wish.real || !from || !to || [from, to].some((org) => mine && org.id === scene.get(mine.orgId)?.id)) continue;
+    const pair = swapPair(turn, rosters, new Set(), from, wish.nick, to, wish.with, true);
+    if (!pair) continue;
+    moved.add(pair.player.nick).add(pair.partner.nick);
+    transfers.push({ season, nick: memberNick(pair.player), fromId: from.id, fromName: from.name, toId: to.id, toName: to.name, swappedNick: memberNick(pair.partner) });
+  }
   if (real) moveListed(turn, rng, rosters, transfers, moved, traded);
   promoteRisers(turn, rng, rosters, transfers, moved, traded);
   // Com a regra "só gente real", quem o olheiro subiu não gasta o limite das trocas entre times.
@@ -1138,7 +1168,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     freeAgents = benchMarket(turn, seed, rosters, benches, freeAgents, benchMoves, v2);
   }
   // 5) A janela de transferências: as trocas que faltam para cada time mudar perto de 2 titulares no ano.
-  if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, squadHolds.get(seed)?.bySeason[season] ?? null, (midYear.get(seed)?.wishes ?? []).filter((wish) => wish.season === season));
+  if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, mine, wishes.filter((wish) => !wish.real));
   const previousOverall = new Map([...previous.dev].map(([memberId, entry]) => [memberId, entry.overall]));
   // 6) Contratos: quem segue no mesmo time mantém o dele; quem chegou (ou renovou) assina um novo nesta temporada.
   const contracts = signContracts(seed, season, rosters, previous.contracts, false);
@@ -1687,17 +1717,20 @@ function swapFinder({ turn, rosters, rng, market, settled, cameFrom, levelIn, op
   };
 }
 
-/** Troca dois titulares pelo nick, se os dois ainda estão nesses times e a troca respeita as regras. */
-function swapPair(turn: Turn, rosters: Map<string, SceneRosterMember[]>, settled: Set<SceneRosterMember>, from: SceneOrg, nick: string, to: SceneOrg, other: string): { player: SceneRosterMember; partner: SceneRosterMember } | null {
+/** Troca dois titulares pelo nick, se os dois ainda estão nesses times e a troca respeita as regras (a que já foi anunciada
+ *  de verdade só precisa dos dois livres). */
+function swapPair(turn: Turn, rosters: Map<string, SceneRosterMember[]>, settled: Set<SceneRosterMember>, from: SceneOrg, nick: string, to: SceneOrg, other: string, real = false): { player: SceneRosterMember; partner: SceneRosterMember } | null {
   const fromRoster = rosters.get(from.id) ?? [];
   const toRoster = rosters.get(to.id) ?? [];
   const player = fromRoster.find((member) => sameNick(member, nick));
   const partner = toRoster.find((member) => sameNick(member, other));
-  if (!player || !partner || settled.has(player) || settled.has(partner) || !turn.allows(player, to) || !turn.allows(partner, from)) return null;
+  if (!player || !partner || player.careerMade || partner.careerMade) return null;
+  if (!real && (settled.has(player) || settled.has(partner))) return null;
+  if (!turn.allows(player, to) || !turn.allows(partner, from)) return null;
   if (toRoster.some((member) => sameNick(member, nick)) || fromRoster.some((member) => sameNick(member, other))) return null;
   const fromAfter = swapIn(fromRoster, player, partner);
   const toAfter = swapIn(toRoster, partner, player);
-  if (!turn.keeps(from.id, fromRoster, fromAfter) || !turn.keeps(to.id, toRoster, toAfter)) return null;
+  if (!real && (!turn.keeps(from.id, fromRoster, fromAfter) || !turn.keeps(to.id, toRoster, toAfter))) return null;
   rosters.set(from.id, fromAfter);
   rosters.set(to.id, toAfter);
   return { player, partner };
@@ -1953,6 +1986,8 @@ export const seatMovesOf = (seed: string): SeatMove[] => seatRegistry.get(seed)?
 const agedSeatRostersOf = (seed: string, season: number, month?: number) => withVeteranGap(season, seatRostersOf(seed, season, month));
 /** A fase do ano na chave dos elencos guardados: antes ou depois de julho. */
 const phaseKey = (season: number, month?: number) => season * 2 + (month !== undefined && month <= MID_YEAR_MONTH ? 0 : 1);
+/** Em 2026 como foi, cada mês tem o seu elenco. */
+const rosterPhase = (seed: string, season: number, month?: number) => (inRealYear(seed, season) ? -100 - (month ?? realYear.get(seed)!) : phaseKey(season, month));
 
 /** Os elencos que o mundo mostra: as trocas das suas vagas e os membros criados na sua carreira nas posições deles. */
 function rostersOf(seed: string, season: number, month?: number): Map<string, SceneRosterMember[]> {
@@ -1961,10 +1996,10 @@ function rostersOf(seed: string, season: number, month?: number): Map<string, Sc
   if (!members.length) return aged;
   const bySeason = placed.get(seed) ?? new Map<number, Map<string, SceneRosterMember[]>>();
   placed.set(seed, bySeason);
-  const cached = bySeason.get(phaseKey(season, month));
+  const cached = bySeason.get(rosterPhase(seed, season, month));
   if (cached) return cached;
   const rosters = placeCareerMembers(aged, members, season);
-  bySeason.set(phaseKey(season, month), rosters);
+  bySeason.set(rosterPhase(seed, season, month), rosters);
   return rosters;
 }
 
@@ -2021,13 +2056,15 @@ export function worldOrgOfNick(seed: string, season: number, nick: string, month
 
 /** Os elencos da temporada com as trocas das suas vagas (sem o desgaste de leitura). */
 function seatRostersOf(seed: string, season: number, month?: number): Map<string, SceneRosterMember[]> {
-  const base = worldWhen(seed, season, month).rosters;
+  const real = inRealYear(seed, season);
+  const world = worldWhen(seed, season, month).rosters;
+  const base = real ? rosters2026(world, month ?? realYear.get(seed)!, realFixed.get(seed)) : world;
   const early = month !== undefined && month <= MID_YEAR_MONTH;
   const moves = seatMovesOf(seed).filter((move) => move.season < season || (move.season === season && !(early && move.late)));
   if (!moves.length) return base;
   const bySeason = overlaid.get(seed) ?? new Map<number, Map<string, SceneRosterMember[]>>();
   overlaid.set(seed, bySeason);
-  const cached = bySeason.get(phaseKey(season, month));
+  const cached = bySeason.get(rosterPhase(seed, season, month));
   if (cached) return cached;
   const rosters = new Map(base);
   const scene = sceneFor(seed, season);
@@ -2054,7 +2091,7 @@ function seatRostersOf(seed: string, season: number, month?: number): Map<string
     rosters.set(fromId, fromAfter);
     rosters.set(toId, toAfter);
   }
-  bySeason.set(phaseKey(season, month), rosters);
+  bySeason.set(rosterPhase(seed, season, month), rosters);
   return rosters;
 }
 
@@ -2071,13 +2108,19 @@ export const worldHistory = (seed: string, season: number) => {
 };
 
 /** O banco do time na temporada (fora dos 5 titulares), com o overall da temporada. */
-export const benchIn = (seed: string, season: number, orgId: string): BenchEntry[] => sceneWorld(seed, season).benches.get(rosterKey(seed, season, orgId)) ?? [];
+export const benchIn = (seed: string, season: number, orgId: string): BenchEntry[] => outsideIn(seed, season, sceneWorld(seed, season).benches.get(rosterKey(seed, season, orgId)) ?? []);
+/** Em 2026 como foi, quem ainda era titular em algum time naquele mês não está no banco nem sem time. */
+function outsideIn(seed: string, season: number, entries: BenchEntry[]): BenchEntry[] {
+  if (!entries.length || !inRealYear(seed, season)) return entries;
+  const playing = nicksOf(seatRostersOf(seed, season));
+  return entries.filter((entry) => !playing.has(entry.member.nick.toLowerCase()));
+}
 
 /** O contrato do jogador do mundo na temporada (até quando e com que time), ou null se ele não é titular. */
 export const npcContractIn = (seed: string, season: number, member: SceneRosterMember): NpcContract | null => lateWorld(seed, season).contracts.get(memberKey(member)) ?? null;
 
 /** Quem está sem time na temporada (dispensados à espera de proposta). */
-export const freeAgentsIn = (seed: string, season: number): BenchEntry[] => lateWorld(seed, season).freeAgents;
+export const freeAgentsIn = (seed: string, season: number): BenchEntry[] => outsideIn(seed, season, lateWorld(seed, season).freeAgents);
 
 /** Média dos 5 melhores do elenco (a força que entra em quadra). */
 export function topFive(roster: SceneRosterMember[], org: SceneOrg): number | null {
@@ -2115,7 +2158,8 @@ export function orgIn(seed: string, season: number, orgId: string, month?: numbe
 export function worldOrgIn(seed: string, season: number, orgId: string, month?: number): SceneOrg | undefined {
   const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
-  const roster = withVeteranGap(season, worldWhen(seed, season, month).rosters).get(org.id) ?? org.roster;
+  const world = worldWhen(seed, season, month).rosters;
+  const roster = withVeteranGap(season, inRealYear(seed, season) ? rosters2026(world, month ?? realYear.get(seed)!) : world).get(org.id) ?? org.roster;
   const start = topFive(org.roster, org);
   const now = topFive(roster, org);
   const power = org.power === undefined || season <= 1 || start === null || now === null ? org.power : Math.round((org.power + (now - start)) * 10) / 10;

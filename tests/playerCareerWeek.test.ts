@@ -32,7 +32,9 @@ describe('semana nova', () => {
   });
 
   it('treinar toda semana cai só até 70% (100%, 85%, 70%) e volta ao normal depois', () => {
-    let state = at('MIBR', 'week-diminish');
+    const opened = at('MIBR', 'week-diminish');
+    // Só campeonatos: a qualificatória divide a semana de treino com o campeonato seguinte.
+    let state: PlayerCareerState = { ...opened, calendar: opened.calendar!.filter((entry) => entryKind(entry) === 'event' && entry.format !== 'major').map((entry, index) => ({ ...entry, index })) };
     expect(diminishOf(state, 'treino')).toBe(1);
     state = applyCustomTraining(state, ['firepower']).state;
     state = nextWindow(state, 0);

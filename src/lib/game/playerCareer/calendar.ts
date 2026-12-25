@@ -124,22 +124,22 @@ const REGIONAL: Record<GuideRegion, Record<'A' | 'B' | 'C', string[]>> = {
   sa: {
     A: ['CBCS Masters', 'FiReLEAGUE Global Finals · qualificatória SA', 'ESL Challenger · qualificatória SA', 'Thunderpick SA Series', 'CCT South America Series · playoffs', 'BetBoom Dacha · qualificatória SA', 'EPL World Series SA', 'TG Talent Cup Masters', 'KaBuM! Legends Open', 'CBCS Invitational'],
     B: ['CBCS Season 4', 'Circuito Gamers Club Masters', 'CCT South America · fase suíça', 'Liga Gamers Club Série S', 'Desafio dos Gigantes SA', 'BGS Esports · qualificatória SA', 'EPL SA Season · fase de grupos', 'RedZone PRO League', 'CBCS Retake Series', 'Gamergy Argentina Cup', 'CBCS Season 5'],
-    C: ['Liga Gamers Club Série B', 'Seletiva aberta do CBCS', 'Seletiva aberta CCT SA', 'Liga Gamers Club Série A', 'Liga TyC Sports SA', 'RedZone Academy Cup', 'Gamers Club Academy League', 'Qualificatória aberta do Major · SA', 'Copa Sul-Americana de CS', 'Qualificatória aberta ESL Challenger SA', 'Liga Gamers Club Série A · Copa', 'Seletiva aberta CCT SA · 2']
+    C: ['Liga Gamers Club Série B', 'Seletiva aberta do CBCS', 'Seletiva aberta CCT SA', 'Liga Gamers Club Série A', 'Liga TyC Sports SA', 'RedZone Academy Cup', 'Gamers Club Academy League', 'Aorus League', 'Copa Sul-Americana de CS', 'Qualificatória aberta ESL Challenger SA', 'Liga Gamers Club Série A · Copa', 'Seletiva aberta CCT SA · 2']
   },
   eu: {
     A: ['ESL Challenger Europe', 'BLAST Bounty · qualificatória', '1win Private Club Cup', 'BetBoom Dacha Europe', 'Roobet Cup Europe', 'Thunderpick World Championship · qualificatória Europa', 'FISSURE Playground · qualificatória', 'StarLadder StarSeries Fall · qualificatória', 'CCT European Finals', 'Stake Ranked · qualificatória'],
     B: ['CCT Europe Series', 'European Pro League (EPL)', 'RES Regional Series Europe', 'YaLLa Compass', 'BLAST Risings Europe', 'Exemplar European League', 'United21 League Europe', 'ESEA Advanced Europe', 'Thunderpick · seletiva Europa', 'Gamegune European Open', 'CCT Europe Series · finais'],
-    C: ['WePlay Academy League', 'ESL Meisterschaft', 'ESEA Main Europe', 'Mistgames Heroes League', 'Seletiva aberta CCT Europe', 'Svenska Elitserien', 'Mistrzostwa Polski', 'Liga Portuguesa de CS (LPCS)', 'UKIC Beyond League', 'Qualificatória aberta do Major · Europa', 'ESEA Intermediate Europe', 'Seletiva aberta CCT Europe · 2']
+    C: ['WePlay Academy League', 'ESL Meisterschaft', 'ESEA Main Europe', 'Mistgames Heroes League', 'Seletiva aberta CCT Europe', 'Svenska Elitserien', 'Mistrzostwa Polski', 'Liga Portuguesa de CS (LPCS)', 'UKIC Beyond League', 'Elisa Open Suomi', 'ESEA Intermediate Europe', 'Seletiva aberta CCT Europe · 2']
   },
   na: {
     A: ['ESL Challenger NA', 'ACE North American Masters', 'CCT North America Finals', 'FiReLEAGUE · qualificatória NA', 'Thunderpick NA Series', 'BetBoom Dacha · qualificatória NA', 'EPL World Series NA', 'ECL NA Finals', 'fragster League NA', 'NACS Cup Series'],
     B: ['ESL Challenger League NA', 'CCT North America Series', 'EPL NA · fase de grupos', 'Fragadelphia Main Event', 'BLAST Risings NA', 'NCT Season NA', 'EAGLE NA Cup', 'Mythic Cup', 'Cash Cup NA', 'EAGLE Masters NA', 'CCT North America Series · finais'],
-    C: ['ESEA Advanced NA', 'Fragadelphia · qualificatórias LAN', 'NACE Starleague', 'Qualificatória aberta do Major · NA', 'Seletiva aberta CCT NA', 'ESEA Main NA', 'College CS Open', 'LANXperience Open', 'GamerzArena NA Cup', "Bally's Esports Open", 'ESEA Intermediate NA', 'Seletiva aberta CCT NA · 2']
+    C: ['ESEA Advanced NA', 'Fragadelphia · qualificatórias LAN', 'NACE Starleague', 'ESEA Open NA', 'Seletiva aberta CCT NA', 'ESEA Main NA', 'College CS Open', 'LANXperience Open', 'GamerzArena NA Cup', "Bally's Esports Open", 'ESEA Intermediate NA', 'Seletiva aberta CCT NA · 2']
   },
   apac: {
-    A: ['Asian Champions League', 'eXTREMESLAND Asia', 'ESL Challenger Asia-Pacific', 'PGL Major · qualificatória Ásia', 'CS Asia Championships · qualificatória', 'BetBoom Dacha · qualificatória Ásia', 'FiReLEAGUE Asia Series', 'XSE Pro League · etapa asiática', 'Perfect World Asia League', 'Skyesports Masters Asia'],
+    A: ['Asian Champions League', 'eXTREMESLAND Asia', 'ESL Challenger Asia-Pacific', 'ESL Challenger League Asia · playoffs', 'CS Asia Championships · qualificatória', 'BetBoom Dacha · qualificatória Ásia', 'FiReLEAGUE Asia Series', 'XSE Pro League · etapa asiática', 'Perfect World Asia League', 'Skyesports Masters Asia'],
     B: ['ESL Challenger League Asia', 'LPL Pro Oceania', 'Perfect World Arena Premier', 'MESA Pro Series', 'BLAST Risings Asia', 'Skyesports Souvenir Asia', 'EPL Asia Series', '5E Arena Asia Cup', 'OCE Cash Cup Series', 'LPL Challenger Oceania', 'ESL Challenger League Asia · finais'],
-    C: ['Qualificatória aberta do Major · Ásia', '5E Play · qualificatórias abertas', 'MESA National Championship', 'LPL Open League Oceania', 'Skyesports Open India', 'Oriente Médio · qualificatórias abertas', 'Sudeste Asiático · qualificatórias abertas', '5E Arena Beginner Series', 'eXTREMESLAND · seletivas abertas', 'ESEA Open Asia-Pacific', 'MESA National Championship · finais', '5E Play · qualificatórias abertas 2']
+    C: ['ESEA Main Asia-Pacific', '5E Play · qualificatórias abertas', 'MESA National Championship', 'LPL Open League Oceania', 'Skyesports Open India', 'Oriente Médio · qualificatórias abertas', 'Sudeste Asiático · qualificatórias abertas', '5E Arena Beginner Series', 'eXTREMESLAND · seletivas abertas', 'ESEA Open Asia-Pacific', 'MESA National Championship · finais', '5E Play · qualificatórias abertas 2']
   }
 };
 
@@ -230,7 +230,7 @@ export function eventCount(level: number, seed: string): number {
 /**
  * Sorteia `count` campeonatos do circuito do nível (sem repetir), em ordem de mês. Tier S e 1 jogam a elite
  * mundial e os 2 Majors; Tier 2 joga o topo regional do guia (tier B); Challenger e CCT/GC as ligas regionais
- * (tier C). Tier 2 e Challenger ainda podem pegar o Major do meio do ano pelo ranking (VRS).
+ * (tier C). Os Majors que faltarem entram depois (qualifiers.ts), e a vaga neles sai só do ranking (VRS).
  */
 export function seasonEvents(level: number, region: Region, count: number, seed: string, year = 2026): EventTemplate[] {
   const rng = createSeededRng(`${seed}:events`);

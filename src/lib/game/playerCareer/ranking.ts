@@ -198,5 +198,5 @@ export function freezeRanking(state: PlayerCareerState, eventIndex: number): Pla
   if (state.liveEvent?.eventIndex === eventIndex && state.liveEvent.ranking?.length) return state;
   const ranking = [...computed(state, circuitClock(state)).order];
   const base = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent : { eventIndex, played: {} };
-  return { ...state, liveEvent: { ...base, ranking } };
+  return { ...state, liveEvent: { ...base, ranking, vrs: true } };
 }

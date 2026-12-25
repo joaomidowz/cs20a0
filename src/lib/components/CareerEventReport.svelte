@@ -2,6 +2,7 @@
   // Os números do campeonato na Carreira: você em destaque, com tudo do kill feed separado por assunto (duelo, time,
   // momentos), e os parceiros em cartas menores com foto e só o essencial (rating, K-D, ADR, KAST).
   import type { Player, PlayerRunStats } from '$lib/game/types';
+  import { myPhoto } from './career/myPhoto';
   import { careerPhotoFor, licensedImageSrc } from '$lib/game/visuals/licensed';
 
   export let stats: PlayerRunStats[] = [];
@@ -17,9 +18,10 @@
   $: worstId = ranked.length > 1 ? ranked[ranked.length - 1].playerId : null;
   $: myRank = mine ? ranked.findIndex((stat) => stat.playerId === meId) + 1 : 0;
   const nickOf = (id: string) => byId.get(id)?.nickname ?? '?';
-  const photoOf = (id: string) => {
+  $: photoOf = (id: string) => {
     const player = byId.get(id);
-    if (!player || id === meId) return null;
+    if (id === meId) return $myPhoto;
+    if (!player) return null;
     const found = careerPhotoFor(player);
     return found ? licensedImageSrc(found) : null;
   };

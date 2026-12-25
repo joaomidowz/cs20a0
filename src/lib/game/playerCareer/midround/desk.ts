@@ -297,7 +297,7 @@ export class CareerDesk implements RoundRules {
   }
 
   /** Não existe round seguinte para guardar nada: fim de half ou match point contra. */
-  private noTomorrow(state: MapState, side: TeamSide): boolean {
+  noTomorrow(state: MapState, side: TeamSide): boolean {
     return endsHalf(state.rounds.length) || pointsToWin(state.rounds)[other(side)] === 1;
   }
 
@@ -716,7 +716,7 @@ export class CareerDesk implements RoundRules {
       if (after > before && !won && luck < (after - before) / (1 - before)) { winner = mine; flipped = 'won'; }
       if (after < before && won && luck < (before - after) / before) { winner = other(mine); flipped = 'lost'; }
       this.plant = resumeRound({
-        draft, cut, plant: this.plant, winner, rosters: this.rosters, safe,
+        allIn: this.noTomorrow(state, other(winner)), draft, cut, plant: this.plant, winner, rosters: this.rosters, safe,
         me: this.meId ? { id: this.meId, side: mine, act: facts.alive ? ACT[intent] : 'none' } : null, duel: 0.5 + 0.5 * duelEdge(me, facts, this.theirs()),
         weapon: (side, killer, soFar, rng) => this.weapon(side, killer, soFar, rng), killFactor: (side, player, soFar) => this.killFactor(side, player, soFar),
         awpHolder: (side, soFar) => this.awpHolder(side, soFar), rng: createSeededRng(`${moment.seed}:${situation.id}:${choice}:resume`)

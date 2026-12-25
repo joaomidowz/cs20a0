@@ -1,6 +1,7 @@
 // src/lib/game/playerCareer/qualifiers.ts
 // Qualificatórias jogáveis (D8). Os campeonatos grandes do mundo reservam vagas de qualificatória por região
-// (circuit.ts QUALIFIER_SLOTS); o resto é convite pelo ranking. Com o seu time abaixo do nível do campeonato, a
+// (circuit.ts QUALIFIER_SLOTS); o resto é convite pelo ranking. O Major não tem qualificatória: a vaga sai só do ranking,
+// com o corte por região (majorSlots.ts). Com o seu time abaixo do nível do campeonato, a
 // qualificatória da sua região entra no seu calendário antes dele; passou, o campeonato entra na sua temporada. As
 // qualificatórias de quem não é você são simuladas série a série pela força dos times (o motor completo fica para os
 // campeonatos do circuito, D6). Qualificatória não é título, nem MVP, nem entra na média ou no histórico.
@@ -9,7 +10,9 @@ import { regionOf, type EventTier, type Region } from './calendar';
 import { worldCircuitIn } from './circuitLife';
 import { sceneOrgById } from './data';
 import type { CalendarEntry, PlayerCareerState, TournamentResult } from './engine';
-import { canonicalOrgId, skipsEvent, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, type WorldEvent, type WorldInvites } from './circuit';
+import { canonicalOrgId, circuitClock, OLD_MAJOR_INVITES, skipsEvent, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, type WorldEvent, type WorldInvites } from './circuit';
+import { regionStanding } from './majorSlots';
+import { rankOrderAt } from './ranking';
 import { homeLevelOf } from './tiers';
 import { worldOrgIn, yearOfSeason } from './world';
 
@@ -22,11 +25,12 @@ export const qualifierRegionOf = (region: Region | undefined): QualifierRegion =
 export const QUALIFIER_FORMAT = { quarterfinal: 1, semifinal: 3, final: 3 } as const;
 
 /** Qualificatórias a mais por temporada pelo nível do seu time (não contam na faixa de campeonatos, EVENT_RANGE):
- *  Tier A (nível 2) 3, Tier B (nível 3) 2; Tier S, Tier C e lan house nenhuma. */
-export const EXTRA_QUALIFIERS: Record<number, number> = { 0: 0, 1: 0, 2: 3, 3: 2, 4: 0, 5: 0 };
+ *  Tier A (nível 2) 2, Tier B (nível 3) 1; Tier S, Tier C e lan house nenhuma. */
+export const EXTRA_QUALIFIERS: Record<number, number> = { 0: 0, 1: 0, 2: 2, 3: 1, 4: 0, 5: 0 };
+/** Os 2 Majors do ano também não contam na faixa quando o calendário do nível não os sorteou. */
+export const EXTRA_MAJORS = 2;
 
-/** Nível que entra direto pelo calendário: Major e campeonato Tier S pedem o nível 0 (Tier S com o selo Elite);
- *  campeonato Tier A pede o nível 1 (o resto do Tier S). */
+/** Nível que entra direto pelo calendário: campeonato Tier S pede o nível 1; Tier A, o nível 2. O Major não olha nível, só o ranking. */
 const REQUIRED_LEVEL: Record<EventTier, number> = { Major: 1, S: 1, A: 2, B: 3, C: 4 };
 /** O tier da entrada da qualificatória (prêmio e rótulo): a de Major e de Tier S vale como Tier B; a de Tier A, Tier C. */
 const QUALIFIER_TIER: Record<EventTier, EventTier> = { Major: 'B', S: 'B', A: 'C', B: 'C', C: 'C' };
@@ -34,7 +38,8 @@ const QUALIFIER_TIER: Record<EventTier, EventTier> = { Major: 'B', S: 'B', A: 'C
 /** O tipo da entrada do calendário: save antigo, sem `kind`, é campeonato. */
 export const entryKind = (entry: Pick<CalendarEntry, 'kind'>): 'event' | 'qualifier' => entry.kind ?? 'event';
 
-/** As vagas de qualificatória por região: Major 2 por região; suíça de 16, 1 por região; mata-mata de 8, 1 da Europa e
+/** As vagas de qualificatória por região (Major: 2 por região, só para a qualificatória que um save antigo já tinha
+ *  começado ou jogado); suíça de 16, 1 por região; mata-mata de 8, 1 da Europa e
  *  1 que reveza entre América do Sul, América do Norte e Ásia/Oceania. Soma sempre o `qualifierSlots` do campeonato. */
 export function qualifierRegions(event: WorldEvent): Partial<Record<QualifierRegion, number>> {
   if (event.format === 'major') return { eu: 2, sa: 2, na: 2, apac: 2 };
@@ -53,11 +58,12 @@ export function userQualifierRegion(state: PlayerCareerState): QualifierRegion {
 /** A chave da qualificatória da região: os 8 melhores do ranking do mês anterior daquela região que não foram
  *  convidados nem pularam o campeonato; com você, você e os 7 melhores. Na ordem do ranking. */
 export function qualifierField(state: PlayerCareerState, event: WorldEvent, region: QualifierRegion, withUser: boolean, invites: WorldInvites = worldInvites(state, event, withUser)): string[] {
-  const taken = new Set(invites.invited);
+  // Major: só a qualificatória que um save antigo já tinha começado chega aqui, com os convites da regra de antes.
+  const taken = new Set(event.format === 'major' ? invites.order.slice(0, OLD_MAJOR_INVITES) : invites.invited);
   const field: string[] = [];
   for (const [rank, orgId] of invites.order.entries()) {
     if (field.length >= (withUser ? 7 : 8)) break;
-    if (orgId === invites.userOrg || taken.has(orgId) || orgRegion(orgId) !== region || skipsEvent(state, event, orgId, rank)) continue;
+    if (orgId === invites.userOrg || taken.has(orgId) || orgRegion(orgId) !== region || skipsEvent(state, event, orgId, rank, invites.chasers)) continue;
     field.push(orgId);
   }
   if (!withUser) return field;
@@ -85,6 +91,11 @@ function playedQualifier(state: PlayerCareerState, event: WorldEvent): CalendarE
   return (state.calendar ?? []).find((entry) => entryKind(entry) === 'qualifier' && entry.qualifiesFor === event.key && entry.status === 'PLAYED' && Boolean(entry.result?.placements?.length)) ?? null;
 }
 
+/** Save antigo: você já tinha ganho (ou recebido) a vaga deste Major quando ele ainda tinha qualificatória. */
+export const wonOldQualifier = (state: PlayerCareerState, event: WorldEvent): boolean => event.season === state.seasonNumber
+  && (state.calendar ?? []).some((entry) => entryKind(entry) === 'qualifier' && entry.qualifiesFor === event.key && ['Classificado', 'Convidado'].includes(entry.result?.placement ?? '')
+    && canonicalOrgId(entry.result?.orgId ?? state.orgId) === canonicalOrgId(state.orgId));
+
 /** Quem passou em cada qualificatória regional do campeonato: a da sua região sai do que você jogou; as outras (e a
  *  sua, quando você não jogou), simuladas. Nunca repete um convidado. */
 export function qualifierWinners(state: PlayerCareerState, event: WorldEvent, invites: WorldInvites): string[] {
@@ -104,7 +115,7 @@ export function qualifierWinners(state: PlayerCareerState, event: WorldEvent, in
 /** Este campeonato pede qualificatória do seu time? Abaixo do nível dele (REQUIRED_LEVEL) e com vaga para a sua região.
  *  Régua da D5 revisada: Tier S (níveis 0 e 1) entra direto nos Tier S e no Major; Tier A (2) nos A; e assim por diante. */
 function needsQualifier(state: PlayerCareerState, event: WorldEvent, region: QualifierRegion): boolean {
-  return homeLevelOf(state, state.orgId) > REQUIRED_LEVEL[event.tier] && (qualifierRegions(event)[region] ?? 0) > 0;
+  return event.format !== 'major' && homeLevelOf(state, state.orgId) > REQUIRED_LEVEL[event.tier] && (qualifierRegions(event)[region] ?? 0) > 0;
 }
 
 /** Uma entrada do calendário que é campeonato do mundo acima do seu nível (a extra da temporada nunca é uma dessas). */
@@ -140,9 +151,8 @@ export function mainEntryOf(state: Pick<PlayerCareerState, 'seed'>, event: World
 /**
  * As qualificatórias da temporada do seu time. `state.calendar` é o calendário sorteado (sem qualificatória):
  * - os campeonatos do mundo dele acima do seu nível e com vaga para a sua região viram qualificatória (no lugar deles);
- * - a mais (EXTRA_QUALIFIERS): Tier A (nível 2), os Majors fora do calendário, 1 Tier S e 1 Tier A; Tier B (nível 3), os
- *   Majors e 1 Tier A. Tier C (nível 4, CCT/GC) já joga a "Qualificatória aberta do Major" como campeonato da tabela
- *   dele; Tier S e lan house: nenhuma a mais.
+ * - a mais (EXTRA_QUALIFIERS): Tier A (nível 2), 1 Tier S e 1 Tier A; Tier B (nível 3), 1 Tier A; Tier S, Tier C e lan
+ *   house, nenhuma a mais.
  */
 export function qualifierEntriesFor(state: PlayerCareerState, season: number): CalendarEntry[] {
   const level = homeLevelOf(state, state.orgId);
@@ -159,15 +169,47 @@ export function qualifierEntriesFor(state: PlayerCareerState, season: number): C
     while (chosen.length < count && pool.length) chosen.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return chosen;
   };
-  const extras = level === 2 ? [...pick('Major', 2), ...pick('S', 1), ...pick('A', 1)]
-    : level === 3 ? [...pick('Major', 2), ...pick('A', 1)]
+  const extras = level === 2 ? [...pick('S', 1), ...pick('A', 1)]
+    : level === 3 ? pick('A', 1)
     : [];
   return [...gated, ...extras.slice(0, EXTRA_QUALIFIERS[level] ?? 0)]
     .sort((a, b) => a.month - b.month || a.index - b.index)
     .map((event) => qualifierEntry(event, region));
 }
 
-/** O calendário com as qualificatórias: o campeonato acima do seu nível sai e a qualificatória dele entra no lugar; as a
+/** Quantas vagas da região além do corte ainda põem o Major no calendário de um time de Tier C. */
+const MAJOR_REACH = 2;
+/** Os Majors do ano que o sorteio do nível não trouxe. A vaga sai do ranking quando ele chega: dentro do corte da região,
+ *  você joga; fora, fica como "Não classificado". Time de Tier C só com o Major ao alcance, para não ter um campeonato
+ *  impossível no calendário. */
+function missingMajors(state: PlayerCareerState, drawn: CalendarEntry[], afterMonth: number): CalendarEntry[] {
+  const level = homeLevelOf(state, state.orgId);
+  if (!sceneOrgById.get(state.orgId) || level >= 5) return [];
+  const known = new Set([...drawn, ...(state.calendar ?? []).filter((entry) => entry.status === 'PLAYED')].map((entry) => entry.name));
+  return worldEventsOf(state, state.seasonNumber).filter((event) => {
+    if (event.format !== 'major' || event.month <= afterMonth || known.has(mainName(event))) return false;
+    if (level < 4) return true;
+    const standing = regionStanding(state, event, rankOrderAt(state, circuitClock(state)), canonicalOrgId(state.orgId));
+    return Boolean(standing && standing.place <= standing.slots * MAJOR_REACH);
+  }).map((event) => mainEntryOf(state, event));
+}
+
+/** Save antigo: a qualificatória de Major que ainda não começou vira o próprio Major, no mesmo lugar do calendário (a vaga
+ *  agora sai do ranking). A que está em andamento segue até o fim, e a vaga ganha nela continua valendo. */
+export function dropMajorQualifiers(state: PlayerCareerState): PlayerCareerState {
+  const calendar = state.calendar ?? [];
+  let changed = false;
+  const next = calendar.map((entry) => {
+    if (entryKind(entry) !== 'qualifier' || entry.status !== 'UPCOMING' || !entry.qualifiesFor || state.liveEvent?.eventIndex === entry.index) return entry;
+    const event = worldEventByKey(state, entry.qualifiesFor);
+    if (event?.format !== 'major' || calendar.some((other) => other.name === mainName(event))) return entry;
+    changed = true;
+    return { ...mainEntryOf(state, event), index: entry.index };
+  });
+  return changed ? { ...state, calendar: next } : state;
+}
+
+/** O calendário com as qualificatórias e os Majors: o campeonato acima do seu nível sai e a qualificatória dele entra no lugar; as a
  *  mais entram no mês do campeonato. Em ordem de mês (a qualificatória antes dos outros do mesmo mês), com índices a
  *  partir de `fromIndex`. `afterMonth`: troca no meio da temporada, só os meses que faltam. */
 export function withQualifiers(state: PlayerCareerState, drawn: CalendarEntry[], fromIndex = 0, afterMonth = 0): CalendarEntry[] {
@@ -176,7 +218,7 @@ export function withQualifiers(state: PlayerCareerState, drawn: CalendarEntry[],
     const event = entry.qualifiesFor ? worldEventByKey(state, entry.qualifiesFor) : null;
     return event ? [mainName(event)] : [];
   }));
-  return [...qualifiers, ...drawn.filter((entry) => !gated.has(entry.name))]
+  return [...qualifiers, ...drawn.filter((entry) => !gated.has(entry.name)), ...missingMajors(state, drawn, afterMonth)]
     .map((entry, order) => ({ entry, order }))
     .sort((a, b) => (a.entry.month ?? 0) - (b.entry.month ?? 0) || Number(entryKind(a.entry) === 'event') - Number(entryKind(b.entry) === 'event') || a.order - b.order)
     .map(({ entry }, offset) => ({ ...entry, index: fromIndex + offset }));
@@ -204,7 +246,7 @@ export function applyQualifierResult(state: PlayerCareerState, entryIndex: numbe
  *  ("Convidado") e o campeonato entra no calendário. Sem mudança, devolve o mesmo estado. */
 export function resolveInvitedQualifier(state: PlayerCareerState): PlayerCareerState {
   const next = (state.calendar ?? []).find((entry) => entry.status === 'UPCOMING');
-  if (!next || entryKind(next) !== 'qualifier' || !next.qualifiesFor) return state;
+  if (!next || entryKind(next) !== 'qualifier' || !next.qualifiesFor || state.liveEvent?.eventIndex === next.index) return state;
   const event = worldEventByKey(state, next.qualifiesFor);
   if (!event || !worldInvites(state, event, true).invited.includes(canonicalOrgId(state.orgId))) return state;
   const result: TournamentResult = { name: next.name, placement: 'Convidado', rating: 0, seriesWins: 0, seriesLosses: 0, skipped: true, ...(next.tier ? { tier: next.tier } : {}), orgId: state.orgId, ...(next.month ? { month: next.month } : {}) };

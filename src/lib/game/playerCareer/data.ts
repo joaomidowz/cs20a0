@@ -408,6 +408,13 @@ export function applyRealRanking(orgs: SceneOrg[], file: RealRankingFile): Scene
   return [...updated, ...added];
 }
 
+/** Times que a coleta trouxe sem país (e alguns, por isso, na região errada). BORRACHEIROS foi o dono do jogo que apontou;
+ *  os outros, pelos jogadores de país conhecido ou que vieram de times brasileiros. */
+const ORG_COUNTRY: Record<string, string> = Object.fromEntries([
+  'borracheiros-2026', 'guara-esports-2026', 'joga-de-terno-2026', 'alzon-2026', 'red-feet-2026', 'herewegoagain-2026', 'magicos-2026',
+  'internet-kings-2026', 'lospegadinhas-2026', 'sukeban-2026', 'your-end-2026-11', 'sementes-do-mal-2026-11', 'underworld-2026'
+].map((id) => [id, 'Brazil']));
+
 const normalized = (() => {
   const byKey = new Map<string, SceneOrg>();
   const alias = new Map<string, string>();
@@ -462,7 +469,8 @@ const normalized = (() => {
     const elite = rank !== null && rank <= ELITE_RANK;
     const level = elite ? (rank! <= TIER_S_RANK ? 0 : 1) : org.level === 1 ? 2 : org.level;
     const power = elite ? 92.5 - rank! * 0.5 : level === 2 && rank !== null ? tierAPower(rank) : ORG_BASE_POWER[level];
-    return { ...org, roster: org.roster.map(withKnownCountry), level, worldRank: rank, worldPoints: real?.points ?? null, power: Math.round(power * 10) / 10, region: org.region ?? regionOfOrg(org) };
+    const country = org.country ?? ORG_COUNTRY[org.id] ?? null;
+    return { ...org, country, roster: org.roster.map(withKnownCountry), level, worldRank: rank, worldPoints: real?.points ?? null, power: Math.round(power * 10) / 10, region: ORG_COUNTRY[org.id] && !org.country ? regionOf(country) : org.region ?? regionOfOrg(org) };
   });
   // Time sem base de jogadores reais desce para o Tier C antes da pirâmide por região (que só sobe quem tem a base). O
   // piso do ranking real vem por último.
@@ -492,6 +500,20 @@ function collectedMember(nick: string, orgId: string, starters: Set<string>): Sc
   const overall = memberCatalogOverall(found);
   return { ...found, ...(overall !== null ? { overall } : {}) };
 }
+
+/** Um jogador que não é titular em dezembro de 2026 (banco, sem time ou parado), para os elencos do começo do ano. */
+export const pastMember = (nick: string): SceneRosterMember | null => {
+  if (!pastMembers.has(nick)) {
+    const member = collectedMember(nick, '', new Set()) ?? UNCOLLECTED[nick];
+    pastMembers.set(nick, member ? withEstimates(member) : null);
+  }
+  return pastMembers.get(nick)!;
+};
+const pastMembers = new Map<string, SceneRosterMember | null>();
+/** Titular de 2026 que a coleta não trouxe (idade não publicada). */
+const UNCOLLECTED: Record<string, SceneRosterMember | undefined> = {
+  Alkaren: { nick: 'Alkaren', country: 'Kazakhstan', birthDate: null, roles: ['awp'], catalogBaseId: null, prospect: null }
+};
 
 const startersOfScene = () => new Set(sceneOrgs.flatMap((org) => org.roster.map((member) => member.nick.toLowerCase())));
 

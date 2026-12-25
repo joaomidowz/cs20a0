@@ -91,8 +91,9 @@ const nadeFor = (id: MoveId, { s }: MoveContext): Nade | null => {
 /** O IGL dá ordem; os outros (e o IGL nas jogadas que são só dele) fazem. Morto, só ordem. */
 const saysOf = (id: MoveId, context: MoveContext): Say[] => {
   const move = moveOf(id);
-  if (!context.f.alive) return move.order ?? [];
-  return context.igl && move.order && move.type === 'team' ? move.order : move.say;
+  const { say, order } = context.f.side === 'ct' && move.ct ? { ...move, ...move.ct } : move;
+  if (!context.f.alive) return order ?? [];
+  return context.igl && order && move.type === 'team' ? order : say;
 };
 
 const possible = (id: MoveId, context: MoveContext): boolean => moveOf(id).when(context) && (!moveOf(id).nades || nadeFor(id, context) !== null) && saysOf(id, context).some((say) => fill(say[0], context, 'pt-BR', '', nadeFor(id, context)) !== null);
@@ -168,9 +169,9 @@ function factorsOf(adversity: AdversityId, id: MoveId, context: MoveContext, lan
   if (adversity === 'rival_repetiu') { if (type === 'read' || id === 'rota') add(BIG, 'read'); if (id === 'segura') add(-SMALL, 'same'); }
   if (id === 'vira' && f.left < 42) add(-BIG, 'late');
   if (adversity === 'retake_vant') { if (id === 'retake' || id === 'divide') add(BIG, 'many'); if (type === 'duel') add(-BIG, 'throwaway'); }
-  if (adversity === 'retake_desv' && (id === 'fakeC4' || id === 'ninja')) add(BIG, 'trick');
+  if (adversity === 'retake_desv' && id === 'fakeC4') add(BIG, 'trick');
   if (id === 'defusa' && f.them >= 2) add(-BIG, 'bare');
-  if (adversity === 'ultimo' && f.them >= 2 && (id === 'fakeC4' || id === 'ninja')) add(SMALL, 'trick');
+  if (adversity === 'ultimo' && f.them >= 2 && id === 'fakeC4') add(SMALL, 'trick');
   if (adversity === 'defuse_som') { if (type === 'duel' || id === 'molo' || id === 'flashparc') add(BIG, 'ticking'); if (type === 'read' || id === 'segura') add(-BIG, 'ticking'); }
   if ((adversity === 'ouviu_rotacao' || adversity === 'util_cedo') && ['avanca', 'junto', 'vira', 'corta'].includes(id)) add(SMALL, 'empty');
   if (id === 'arrisca' && farFromSite(context)) add(SMALL, 'sneak');

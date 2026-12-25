@@ -15,7 +15,7 @@ import { MONTH_WORDS } from './diary';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
-import { dynastyNews, livingNews, tierNews, whereNews } from './livingNews';
+import { dynastyNews, livingNews, realNews, tierNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
@@ -207,7 +207,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
 
   when = clock;
   for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
-  for (const item of [...livingNews(state, seasons, nameOf), ...tierNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
+  for (const item of [...realNews(state, seasons, clock), ...livingNews(state, seasons, nameOf), ...tierNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state, every, keep, nameOf)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
@@ -378,7 +378,9 @@ function previewNews(state: PlayerCareerState, clock: CircuitClock, events: News
     return {
       key: `previa:${event.key}`, kind: 'previa', title: `Vem aí: ${event.name}`, text: `${first}, ${second} e ${third} chegam como favoritos.${hot ? ` ${nameOf(hot.orgId)} vem de ${hot.titles === 1 ? 'título' : `${hot.titles} títulos`} nos últimos 3 meses.` : ''}`,
       filters: ['resultados'], weight: event.tier === 'Major' ? 60 : 20, orgId: invited[0], ...(entry ? { you: true } : {}),
-      numbers: [['Quando', MONTH_LABEL[event.month - 1]], ['Convidados', String(event.invites)], ['Vagas de qualificatória', String(event.qualifierSlots)]]
+      numbers: event.format === 'major'
+        ? [['Quando', MONTH_LABEL[event.month - 1]], ['Vagas pelo ranking', String(event.invites)]]
+        : [['Quando', MONTH_LABEL[event.month - 1]], ['Convidados', String(event.invites)], ['Vagas de qualificatória', String(event.qualifierSlots)]]
     };
   });
 }

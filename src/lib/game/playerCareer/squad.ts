@@ -8,7 +8,7 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerRealYear, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { registerCircuitLife } from './circuitLife';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
@@ -209,6 +209,13 @@ export function teamOrgOf(state: PlayerCareerState, month?: number): SceneOrg | 
   return { ...org, roster: placeCareerMembers(world, state.careerMembers ?? [], state.seasonNumber).get(org.id) ?? org.roster };
 }
 
+/** Em que mês de 2026 a carreira está, para os elencos daquele ano (real2026.ts): o do último campeonato fechado. */
+function realMonthOf(state: PlayerCareerState): number {
+  if (state.seasonNumber > 1) return 12;
+  const upcoming = (state.calendar ?? []).filter((entry) => entry.status === 'UPCOMING').map((entry) => entry.month ?? 12);
+  return upcoming.length ? Math.max(1, Math.min(...upcoming) - 1) : state.calendar?.length ? 12 : 1;
+}
+
 /** Registra as travas do save que decidem o mundo (cena, banco, contratos, regras, times que você subiu, quem você tirou
  *  do mercado). A página, o Worker do circuito e o ensureSquad chamam: o mundo é o mesmo nos três. */
 export const registerWorldGates = (state: PlayerCareerState) => {
@@ -222,6 +229,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerOrgLife(state.seed, state.orgLifeFrom);
   registerCircuitLife(state.seed, state.orgLifeFrom === undefined ? undefined : yearOfSeason(state.orgLifeFrom));
   registerSceneLevels(state.seed, state.orgTiers);
+  registerRealYear(state.seed, state.realYear ? realMonthOf(state) : undefined, [state.orgId, ...(state.seatsTaken ?? []).filter((seat) => (seat.season ?? 1) === 1).map((seat) => seat.orgId)]);
   registerDiary(state.seed, state.diary?.log);
   // Quem você trouxe sem time (no banco ou já no time) sai do mercado do mundo.
   const reserve = state.squadPlan?.reserve;

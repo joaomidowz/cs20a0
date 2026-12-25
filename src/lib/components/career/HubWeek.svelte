@@ -3,7 +3,7 @@
   // aqui ficam só as escolhas em andamento (habilidades marcadas, mapa marcado, blocos em prévia).
   import './hub.css';
   import type { Snippet } from 'svelte';
-  import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, BIG_RESTED, BIG_UNITED, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, bigPoints, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, isBig, overallPromise, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
   import { STREAK_EVENTS, seasonTrainOf, trainingCapOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
@@ -152,12 +152,14 @@
       {@const done = pickedThisWeek(career, card.id)}
       {@const contact = contactOf(career, card)}
       {@const factor = diminishOf(career, card.category)}
+      {@const promise = climbing && !done ? overallPromise(career, card) : null}
       <button type="button" class="wcard" class:done class:nofit={!done && cost > left} disabled={!open || done || cost > left} on:click={() => { onCard(card.id); preview = 0; }} on:mouseenter={() => (preview = done ? 0 : cost)} on:mouseleave={() => (preview = 0)} on:focus={() => (preview = done ? 0 : cost)} on:blur={() => (preview = 0)} title={`${sentence(card.text)}${contact ? ` Com ${contact.nick} (${contact.org}).` : ''}${factor < 1 ? ` Você repetiu esse tipo: rende ${Math.round(factor * 100)}%.` : ''}`} aria-label={`${card.title}: ${sentence(card.text)} Ocupa ${cost} bloco${cost > 1 ? 's' : ''}.`}>
         <span class="wtop"><span>{CATEGORY_LABEL[card.category]}{#if card.risk}<em>risco</em>{/if}</span><span class="cost" title={`Ocupa ${cost} bloco${cost > 1 ? 's' : ''}`}>{#each Array(cost) as _}<i></i>{/each}</span></span>
         <b>{card.title}</b>
         {#if contact}<span class="contact">com {contact.nick} · {contact.org}</span>{/if}
+        {#if promise && isBig(card)}{@const big = bigPoints(career, card)}<span class="contact">{big.rested ? 'Descansado' : `Cansaço até ${BIG_RESTED} vale +1`}{big.united ? ', elenco unido' : `, elenco em ${BIG_UNITED} vale +1`}</span>{/if}
         {#if done}<span class="wstate ok">Feito</span>{:else if cost > left && open}<span class="wstate">não cabe</span>{:else if factor < 1}<span class="wstate">rende {Math.round(factor * 100)}%</span>{/if}
-        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}{#if climbing && countsForOverall(card)}<i class="counts" title="Dá habilidade, então conta como a semana que sobe o overall (uma por semana)">Conta p/ overall</i>{/if}</span>
+        <span class="chips">{#each actionChips(card).slice(0, contact ? 2 : 3) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}{#if promise}<i class="counts" title={isBig(card) ? `Leva a semana inteira e sobe o overall de uma vez. Vale 1 a mais com cansaço até ${BIG_RESTED} e 1 a mais com a relação do elenco em ${BIG_UNITED} ou mais.` : 'Pode não ajudar em nada, render o normal ou ajudar muito.'}>{promise[0] === promise[1] ? `+${promise[1]} overall` : `${promise[0]} a ${promise[1]} de overall`}</i>{:else if climbing && countsForOverall(card)}<i class="counts" title="Dá habilidade, então conta como a semana que sobe o overall (uma por semana)">Conta p/ overall</i>{/if}</span>
       </button>
     {/each}
   </div>
@@ -186,7 +188,7 @@
   {#if !phone || part === 'mapa'}
   {#if notice && !desk}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
   <div class="maps">
-    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana<i>, de graça</i></span></div>{/if}
+    {#if desk}<div class="lab"><b>Mapa</b>{#if assigned}<span>O IGL passa a jogada</span>{:else}<span>1 por semana<i>, de graça</i></span>{/if}</div>{/if}
     <div class="map-grid" style={`--maps: ${maps.length}`} role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
       {#each maps as map, index (map.mapId)}
         <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map" class:on={mapPick === map.mapId} class:top={index < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!mapOpen} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${index < 3 ? ', um dos seus 3 picks' : ''}`}>
@@ -196,7 +198,7 @@
       {/each}
     </div>
     <div class="map-go">
-    {#if assigned}<p class="passed" title={`O IGL passou esta jogada: ${assigned.name['pt-BR']}. O treino do mapa já ensina a sua parte.`}><span>O IGL passou</span><b>{assigned.side.toUpperCase()}: {assigned.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, assigned.id))})</b></p>
+    {#if assigned}<p class="passed" title={`O IGL passou esta jogada: ${assigned.name['pt-BR']}. O treino do mapa já ensina a sua parte.`}><span>O IGL passou</span><b>{#if desk}{assigned.name['pt-BR']}{:else}{assigned.side.toUpperCase()}: {assigned.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, assigned.id))}){/if}</b></p>
     {:else if tactics.length}<label><span>Jogada</span><select bind:value={tacticPick} disabled={!mapOpen} title="A jogada do caderno que o treino também passa">
       {#each tactics as tactic (tactic.id)}<option value={tactic.id}>{tactic.side.toUpperCase()}: {tactic.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, tactic.id))})</option>{/each}
     </select></label>{/if}
