@@ -1,8 +1,50 @@
 {
-  "version": "4.3",
-  "total": 439,
+  "version": "4.4",
+  "total": 445,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "dbfc7e7",
+      "title": "Carreira: veto do IGL e táticas da Overpass",
+      "summary": "IGL com confiança alta do coach faz o veto dos mapas. Nos outros casos, o coach decide. E a Overpass ganhou as 7 jogadas dela."
+    },
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "648bfc4",
+      "title": "Carreira: a tática do time entra no round",
+      "summary": "Chamaram a jogada: qual é a sua parte? Estudar ajuda a lembrar, e sair da call pode dar certo ou irritar o coach. O IGL escolhe a jogada e conversa com o time no intervalo."
+    },
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "8f5b39c",
+      "title": "Carreira: caderno de táticas",
+      "summary": "A aba Táticas da ficha mostra as jogadas de TR e CT de cada mapa, com desenho, passo a passo e a parte de cada função. Dá para treinar, estudar e trocar. Jogada muito usada fica manjada."
+    },
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "6118ff5",
+      "title": "Carreira: o seu round vira assunto",
+      "summary": "Clutch ganho, risco que deu certo ou erro que custou o mapa volta na entrevista, na conversa com o time e na live."
+    },
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "19160eb",
+      "title": "Carreira: onde pickar, pick de AWP e gap",
+      "summary": "Escolha onde pickar no começo do round, abra na flash do parceiro, repique ou não, e decida se arrisca passar no gap."
+    },
+    {
+      "version": "4.4",
+      "date": "2026-12-25",
+      "hash": "808ce9f",
+      "title": "Carreira: muito mais situações de round",
+      "summary": "Exec, defesa, retake, pós-plant, vantagem e desvantagem, montados com o que está acontecendo no round e o lugar em que você está. Você também escolhe se decide todas, só a decisiva ou nenhuma."
+    },
     {
       "version": "4.3",
       "date": "2026-12-25",
@@ -800,48 +842,6 @@
       "hash": "923a64c",
       "title": "Changelog da versao",
       "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "d84c275",
-      "title": "Caixa do Major: prêmio pela colocação nas patentes do CS",
-      "summary": "Todo Major ranqueado com o time da coleção (2+ jogadores) lacra uma caixa pela colocação final — 5º–8º Prata, 3º–4º Ouro, vice Supremo e campeão Global — e todas abrem no pé da Loja, com um aviso explicando o prêmio."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "f87176d",
-      "title": "Nota interna fora do changelog",
-      "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "c8f63d9",
-      "title": "Changelog da versao",
-      "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "808b51b",
-      "title": "Menu estilizado no Time e entrada mais leve no online",
-      "summary": "Função, coach e filtros do Time agora abrem em menu no estilo do jogo; quem está com conta entra no online já com seu nick e organização (sem digitar), o toggle do time da coleção virou chave on/off ao lado do Criar sala, e o card de buscar partida ficou compacto com o detalhe no botão de interrogação."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "4190fe2",
-      "title": "Changelog da versao",
-      "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "eb4b6dd",
-      "title": "Email de acesso troca o link cru pela faixa do codigo",
-      "summary": "O layout fica o mesmo do e-mail de link; o bloco com a URL crua sai e a faixa com o codigo de 6 digitos entra no lugar, facil de selecionar no celular."
     }
   ]
 }

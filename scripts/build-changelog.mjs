@@ -46,6 +46,30 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'dbfc7e7': {
+      title: 'Carreira: veto do IGL e táticas da Overpass',
+      summary: 'IGL com confiança alta do coach faz o veto dos mapas. Nos outros casos, o coach decide. E a Overpass ganhou as 7 jogadas dela.'
+    },
+    '648bfc4': {
+      title: 'Carreira: a tática do time entra no round',
+      summary: 'Chamaram a jogada: qual é a sua parte? Estudar ajuda a lembrar, e sair da call pode dar certo ou irritar o coach. O IGL escolhe a jogada e conversa com o time no intervalo.'
+    },
+    '8f5b39c': {
+      title: 'Carreira: caderno de táticas',
+      summary: 'A aba Táticas da ficha mostra as jogadas de TR e CT de cada mapa, com desenho, passo a passo e a parte de cada função. Dá para treinar, estudar e trocar. Jogada muito usada fica manjada.'
+    },
+    '6118ff5': {
+      title: 'Carreira: o seu round vira assunto',
+      summary: 'Clutch ganho, risco que deu certo ou erro que custou o mapa volta na entrevista, na conversa com o time e na live.'
+    },
+    '19160eb': {
+      title: 'Carreira: onde pickar, pick de AWP e gap',
+      summary: 'Escolha onde pickar no começo do round, abra na flash do parceiro, repique ou não, e decida se arrisca passar no gap.'
+    },
+    '808ce9f': {
+      title: 'Carreira: muito mais situações de round',
+      summary: 'Exec, defesa, retake, pós-plant, vantagem e desvantagem, montados com o que está acontecendo no round e o lugar em que você está. Você também escolhe se decide todas, só a decisiva ou nenhuma.'
+    },
     'aa6b96f': {
       title: 'Carreira: FURIA com os cinco até o fim de 2027',
       summary: 'FalleN, yuurih, KSCERATO, YEKINDAR e molodoy têm contrato garantido até o fim de 2027: ninguém para e ninguém é trocado. Vale em carreira nova ou que ainda está em 2026.'
