@@ -46,6 +46,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'aa6b96f': {
+      title: 'Carreira: FURIA com os cinco até o fim de 2027',
+      summary: 'FalleN, yuurih, KSCERATO, YEKINDAR e molodoy têm contrato garantido até o fim de 2027: ninguém para e ninguém é trocado. Vale em carreira nova ou que ainda está em 2026.'
+    },
     '50b8e79': {
       title: 'Carreira: boatos com selo e notícias do mundo',
       summary: 'Boato sai com selo e depois é confirmado ou desmentido. Toda troca de time tem a sua notícia, com o motivo: boato, contrato, fase, ranking ou reforço. E tem dinastias, quem voltou a jogar e onde estão os jogadores que saíram do topo.'

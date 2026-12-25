@@ -8,7 +8,7 @@ import rawProspects from '$lib/data/cs/career-prospects.game.json';
 import { applyAging } from '../career/aging';
 import { createSeededRng } from '../simulation';
 import { regionOf } from './calendar';
-import { announcedRetirementYear, calibration, coreCountryOf, isAgeEstimated, keepsIdentity, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, REAL_ONLY_LEVEL, sceneOrgById, withEstimates, type SceneOrg, type SceneRosterMember } from './data';
+import { announcedRetirementYear, guaranteedUntil, calibration, coreCountryOf, isAgeEstimated, keepsIdentity, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, REAL_ONLY_LEVEL, sceneOrgById, withEstimates, type SceneOrg, type SceneRosterMember } from './data';
 import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRealSceneStart, usesRealScene, type StartScene } from './startScene';
 import type { CareerMember } from './engine';
 
@@ -169,6 +169,7 @@ function withVeteranGap(season: number, rosters: Map<string, SceneRosterMember[]
 
 /** Ano real da temporada N da carreira (a 1 é 2026). */
 export const yearOfSeason = (season: number) => 2025 + season;
+const seasonOfYear = (year: number) => year - 2025;
 
 /** Quem anunciou a aposentadoria e ainda não parou: chance mínima de parar a cada virada. */
 export const ANNOUNCED_RETIRE_CHANCE = 0.7;
@@ -261,6 +262,8 @@ const rulesV2 = (seed: string, season: number) => season >= (rulesStart.get(seed
  * save (carreira nova: 2; save de antes: a seguinte), para não reescrever temporada já jogada.
  */
 const windowStart = new Map<string, number>();
+/** Temporada em que o contrato garantido (career-birth-years.game.json) passa a valer nesta carreira. */
+const guaranteedStart = new Map<string, number>();
 export const windowActive = (seed: string, season: number) => season >= (windowStart.get(seed) ?? Infinity);
 
 /** O seu time em cada virada e as posições que a janela não mexe nele: a sua e as de quem você trouxe. O save guarda no
@@ -322,7 +325,7 @@ function realOnlyIn(seed: string, season: number): (org: SceneOrg) => boolean {
 
 /** Tudo o que decide o mundo desta seed: os mundos guardados (aqui e em quem lê daqui) valem enquanto isto não muda. */
 const gateStamp = (seed: string): string =>
-  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}`;
+  `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}:${guaranteedStart.get(seed) ?? '-'}`;
 
 /** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
 export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
@@ -394,6 +397,33 @@ export function registerTransferWindow(seed: string, from: number | undefined, h
   else squadHolds.delete(seed);
   forgetWorld(seed, since);
 }
+
+/** A página registra a temporada do save em que o contrato garantido passa a valer (undefined: nunca). */
+export function registerGuaranteed(seed: string, from: number | undefined) {
+  if (guaranteedStart.get(seed) === from) return;
+  if (from === undefined) guaranteedStart.delete(seed);
+  else guaranteedStart.set(seed, from);
+  forgetWorld(seed);
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+/** Quem não sai do time nesta temporada: o elenco de 2026 de quem o garantiu, menos quem já não está mais lá. */
+function boundIn(seed: string, season: number, rosters: ReadonlyMap<string, SceneRosterMember[]>): ReadonlySet<string> {
+  const from = guaranteedStart.get(seed);
+  if (from === undefined || season < from) return NOBODY;
+  const bound = new Set<string>();
+  for (const org of sceneFor(seed, 1).orgs) {
+    const until = guaranteedUntil(org.id);
+    if (until === null || yearOfSeason(season) > until) continue;
+    const start = new Set(org.roster.map((member) => memberKey(member)));
+    for (const member of rosters.get(org.id) ?? []) if (start.has(memberKey(member))) bound.add(memberKey(member));
+  }
+  return bound;
+}
+
+/** A troca tira do time alguém com contrato garantido? */
+const losesBound = (bound: ReadonlySet<string>, was: SceneRosterMember[], now: SceneRosterMember[]): boolean =>
+  bound.size > 0 && was.some((member) => bound.has(memberKey(member)) && !now.includes(member));
 
 /** A página registra quem a carreira tirou do mercado do mundo (nick e temporada da contratação). */
 export function registerCareerTaken(seed: string, taken: ReadonlyArray<{ nick: string; since: number }>) {
@@ -509,7 +539,9 @@ interface Turn {
   realOnly(org: SceneOrg): boolean;
   /** Esse jogador pode jogar nesse time? (inventado, só no Tier C; depois de INVENTED_RISE_SEASON sobe quem já jogou um ano lá) */
   allows(member: SceneRosterMember, org: SceneOrg): boolean;
-  /** O time mantém a cara dele (identidade da cena da temporada)? */
+  /** Quem tem contrato garantido (boundIn): não para, não é trocado e nenhum time tira. */
+  bound: ReadonlySet<string>;
+  /** O time mantém a cara dele (identidade da cena da temporada) e quem tem contrato garantido? */
   keeps(orgId: string, before: SceneRosterMember[], after: SceneRosterMember[]): boolean;
   /** Quantos reais ainda podem parar nesta virada sem faltar gente para as vagas do Tier B para cima. */
   retireLeft: number;
@@ -602,7 +634,7 @@ function fillSeat(turn: Turn, market: Market, org: SceneOrg, leaving: SceneRoste
     return put(prospect(rng, coreCountryOf(org.id, roster, leaving.country, turn.scene.identity(org.id)), role, turn.year, org.level, market.dev, market.taken, true));
   }
   const can = (other: SceneRosterMember, sameRole: boolean) =>
-    turn.allows(other, org) && (!sameRole || !role || mainRole(other) === role) && !market.leaving.has(other) && !roster.includes(other);
+    turn.allows(other, org) && (!sameRole || !role || mainRole(other) === role) && !market.leaving.has(other) && !turn.bound.has(memberKey(other)) && !roster.includes(other);
   // A identidade só olha o país de quem entra: uma conta por país basta para o mundo inteiro.
   const byCountry = new Map<string | null, boolean>();
   const keepsCore = (other: SceneRosterMember) => {
@@ -676,7 +708,7 @@ function realTurn(turn: Turn, market: Market, retirements: SceneRetirement[]): B
     const announcedYear = announcedRetirementYear(member);
     const announced = announcedYear !== null && year >= announcedYear;
     const chance = isInvented(member) ? npcRetireChance(age) : realRetireChance(age, org.level);
-    if (rng() < (announced ? Math.max(ANNOUNCED_RETIRE_CHANCE, chance) : chance)) wants.push({ org, member, age, announced });
+    if (rng() < (announced ? Math.max(ANNOUNCED_RETIRE_CHANCE, chance) : chance) && !turn.bound.has(memberKey(member))) wants.push({ org, member, age, announced });
   }
   const stopping = wants.sort((a, b) => Number(b.announced) - Number(a.announced) || b.age - a.age).filter(({ member, age }) => (inventedRises(season) && age >= HANDOVER_LAST_AGE) || mayRetire(turn, member));
   for (const { member } of stopping) market.leaving.add(member);
@@ -884,9 +916,11 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   freeAgents = freeAgents.map(refresh);
   const realOnly = realOnlyIn(seed, season);
   const bornBelow = bornBelowIn(seed, season);
+  const bound = boundIn(seed, season, rosters);
   const turn: Turn = {
     season, year, scene, real, realOnly, bornBelow,
-    keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
+    bound,
+    keeps: (orgId, was, now) => !losesBound(bound, was, now) && keepsIdentity(orgId, was, now, scene.identity(orgId)),
     allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
     retireLeft: Infinity,
     donors: new Map()
@@ -915,7 +949,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
       // Quem anunciou que para tem 70% ou mais de pendurar a cada virada (FalleN ainda pode jogar mais um ano).
       const announced = announcedRetirementYear(member);
       const chance = announced !== null && year >= announced ? Math.max(ANNOUNCED_RETIRE_CHANCE, npcRetireChance(age)) : npcRetireChance(age);
-      if (rng() >= chance) continue;
+      if (rng() >= chance || turn.bound.has(memberKey(member))) continue;
       // O elenco de agora (pode já ter quem entrou no lugar de outro veterano nesta virada).
       const roster = rosters.get(org.id) ?? [];
       const role = memberRoles(member)[0] ?? null;
@@ -1015,6 +1049,7 @@ function npcContractYears(seed: string, key: string, season: number, age: number
 function signContracts(seed: string, season: number, rosters: Map<string, SceneRosterMember[]>, previous: Map<string, NpcContract>, start: boolean): Map<string, NpcContract> {
   const year = yearOfSeason(season);
   const contracts = new Map<string, NpcContract>();
+  const bound = boundIn(seed, season, rosters);
   for (const [orgId, roster] of rosters) {
     for (const member of roster) {
       const key = memberKey(member);
@@ -1027,7 +1062,8 @@ function signContracts(seed: string, season: number, rosters: Map<string, SceneR
       const years = npcContractYears(seed, key, season, born === null ? null : year - born);
       // Na cena de 2026 o contrato já está correndo: falta de 1 até a duração toda.
       const left = start ? 1 + Math.floor(createSeededRng(`${seed}:npc-contract-left:${key}`)() * years) : years;
-      contracts.set(key, { orgId, until: season + left - 1 });
+      const until = season + left - 1;
+      contracts.set(key, { orgId, until: bound.has(key) ? Math.max(until, seasonOfYear(guaranteedUntil(orgId) ?? 0)) : until });
     }
   }
   return contracts;
@@ -1420,7 +1456,7 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
     roster.forEach((member, slot) => {
       const arrived = !was.has(memberKey(member));
       if (arrived && !held(org.id, slot)) changed += 1;
-      if (arrived || member.careerMade || held(org.id, slot) || stays.has(member.nick.toLowerCase())) { settled.add(member); return; }
+      if (arrived || member.careerMade || turn.bound.has(memberKey(member)) || held(org.id, slot) || stays.has(member.nick.toLowerCase())) { settled.add(member); return; }
       const key = seatKey(levelIn(org), mainRole(member));
       const seat = { org, member, power: strength(member, org) };
       const list = market.get(key);
@@ -1548,7 +1584,7 @@ function swapPair(turn: Turn, rosters: Map<string, SceneRosterMember[]>, settled
 // O meio do ano: a janela de julho e o elenco depois dela.
 
 /** As regras de uma temporada que já começou (a mesma régua da virada). */
-function turnOf(seed: string, season: number): Turn {
+function turnOf(seed: string, season: number, bound: ReadonlySet<string>): Turn {
   const real = usesRealScene(seed, season);
   const scene = sceneFor(seed, season);
   const realOnly = realOnlyIn(seed, season);
@@ -1556,7 +1592,8 @@ function turnOf(seed: string, season: number): Turn {
   const year = yearOfSeason(season);
   return {
     season, year, scene, real, realOnly, bornBelow,
-    keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
+    bound,
+    keeps: (orgId, was, now) => !losesBound(bound, was, now) && keepsIdentity(orgId, was, now, scene.identity(orgId)),
     allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
     retireLeft: 0,
     donors: new Map()
@@ -1578,8 +1615,8 @@ export interface MidYearPlan {
 
 /** O mercado aberto numa temporada em andamento: quem chegou na virada, as suas vagas e quem você trouxe não mudam. */
 function openMarket(seed: string, season: number, month: number, mine: SquadHold | null, rng: () => number, open: (orgId: string) => boolean) {
-  const turn = turnOf(seed, season);
   const world = worldWhen(seed, season, month);
+  const turn = turnOf(seed, season, boundIn(seed, season, world.rosters));
   const rosters = new Map(world.rosters);
   const mineId = mine ? turn.scene.get(mine.orgId)?.id ?? null : null;
   const stays = new Set(mine?.stays ?? []);
@@ -1589,7 +1626,7 @@ function openMarket(seed: string, season: number, month: number, mine: SquadHold
   const market = new Map<string, Seat[]>();
   for (const org of turn.scene.orgs) (rosters.get(org.id) ?? []).forEach((member, slot) => {
     const nick = member.nick.toLowerCase();
-    if (cameFrom.has(nick) || member.careerMade || stays.has(nick) || (org.id === mineId && mine!.slots.includes(slot))) { settled.add(member); return; }
+    if (cameFrom.has(nick) || member.careerMade || turn.bound.has(memberKey(member)) || stays.has(nick) || (org.id === mineId && mine!.slots.includes(slot))) { settled.add(member); return; }
     const key = seatKey(levelIn(org), mainRole(member));
     market.set(key, [...(market.get(key) ?? []), { org, member, power: strength(member, org) }]);
   });
@@ -1742,6 +1779,7 @@ function seatMove(seed: string, seat: { orgId: string; nick: string; season?: nu
   if (!from || !leaving) return null;
   const role = memberRoles(leaving)[0] ?? null;
   const power = strength(leaving, from);
+  const bound = boundIn(seed, season, world.rosters);
   const fromRoster = world.rosters.get(from.id) ?? [];
   const rng = createSeededRng(`${seed}:seat-move:${from.id}:${seat.nick.toLowerCase()}:${season}`);
   for (const level of [from.level, from.level + 1, from.level - 1]) {
@@ -1749,7 +1787,7 @@ function seatMove(seed: string, seat: { orgId: string; nick: string; season?: nu
       if (org.id === from.id || org.level !== level) return [];
       const roster = world.rosters.get(org.id) ?? [];
       const weakest = roster.filter((member) => (role ? memberRoles(member)[0] === role : true)).sort((a, b) => strength(a, org) - strength(b, org))[0];
-      if (!weakest || strength(weakest, org) >= power || roster.some((member) => sameNick(member, seat.nick))) return [];
+      if (!weakest || bound.has(memberKey(weakest)) || strength(weakest, org) >= power || roster.some((member) => sameNick(member, seat.nick))) return [];
       // Quem vem para o seu time no lugar dele também passa pela regra de identidade (dos dois lados).
       const fits = keepsIdentity(org.id, roster, swapIn(roster, weakest, leaving), scene.identity(org.id)) && keepsIdentity(from.id, fromRoster, swapIn(fromRoster, leaving, weakest), scene.identity(from.id));
       // Do Tier B para cima só gente real, também nesta troca.
