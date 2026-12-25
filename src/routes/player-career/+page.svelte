@@ -41,6 +41,7 @@
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
+  import { applyStance, profileOf, traitsOf } from '$lib/game/playerCareer/stance';
   import HubCoach from '$lib/components/career/HubCoach.svelte';
   import HubDock, { type PhoneView } from '$lib/components/career/HubDock.svelte';
   import HubNextPhone from '$lib/components/career/HubNextPhone.svelte';
@@ -824,6 +825,14 @@
     weekChips = result.chips;
   }
 
+  function chooseStance(id: string) {
+    if (!career) return;
+    const result = applyStance(career, id);
+    career = result.state;
+    weekLine = result.line;
+    weekChips = result.chips;
+  }
+
   function talkCoach() {
     if (!career || !myPlayer) return;
     const result = coachTalk(career, myPlayer);
@@ -1336,6 +1345,8 @@
   $: deciding = Boolean(career?.pendingOffers);
   let deskTurn: 'mercado' | 'ano' = 'mercado';
   $: deskTabs = viewHeight < (viewWidth < 1860 ? 1000 : 900);
+  /** Sem altura para as duas fileiras de cartas da semana: uma de cada vez. */
+  $: weekShared = desk && viewHeight < (deskTabs ? 700 : 1110);
   let deskMid: 'treino' | 'time' = 'treino';
   let deskSide: 'rivais' | 'ranking' | 'mundo' | null = null;
   /** Sem rival ainda, a coluna abre no ranking. */
@@ -2285,12 +2296,12 @@
       {/snippet}
       {#snippet file()}
         {#if career}
-          <HubTabs career={careerRows} team={teamRows} image={imageRows} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} />
+          <HubTabs career={careerRows} team={teamRows} image={imageRows} shape={career ? { values: traitsOf(career), ...profileOf(career) } : null} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} />
         {/if}
       {/snippet}
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
-      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}

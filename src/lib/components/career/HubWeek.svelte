@@ -9,6 +9,8 @@
   import { STREAK_EVENTS, seasonTrainOf, trainingCapOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
+  import { TRAIT_LABEL, drawStance, profileOf, stanceChips, stancePicked, traitsOf } from '$lib/game/playerCareer/stance';
+  import HubShape from './HubShape.svelte';
   import type { MapId } from '$lib/game/types';
 
   export let career: PlayerCareerState;
@@ -23,16 +25,23 @@
   export let coachLine: string | null = null;
   export let onTrain: (skills: TrainedAttribute[]) => void;
   export let onCard: (id: string) => void;
+  /** A escolha fora do treino (stance.ts): uma por semana, sem gastar bloco. */
+  export let onStance: (id: string) => void;
   export let onMap: (map: MapId) => void;
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
   export let desk = false;
-  /** Celular: uma parte por vez (habilidades, atividades ou mapa), sem rolar três telas. */
+  /** Celular: uma parte por vez (habilidades, atividades, escolhas ou mapa), sem rolar três telas. */
   export let phone = false;
+  /** Janela baixa: atividades e escolhas dividem a mesma linha, uma de cada vez. */
+  export let low = false;
   /** A dica do pé; null quando as dicas estão desligadas. */
   export let tip: string | null = null;
   /** O que a Central põe no pé do painel (a linha do coach no notebook). */
   export let foot: Snippet | undefined = undefined;
-  let part: 'habilidades' | 'atividades' | 'mapa' = 'habilidades';
+  let part: 'habilidades' | 'atividades' | 'escolhas' | 'mapa' = 'habilidades';
+
+  let outside = false;
+  $: shared = desk && low && choices.length > 0;
 
   let picked: TrainedAttribute[] = [];
   let mapPick: MapId | '' = '';
@@ -45,6 +54,9 @@
   $: open = Boolean(trainingWindow && left > 0);
   $: cards = drawAgenda(career);
   $: tips = coachTipsOf(career);
+  $: choices = drawStance(career);
+  $: chosen = stancePicked(career);
+  $: profile = profileOf(career);
   $: freeDone = pickedThisWeek(career, 'treino-livre');
   $: split = customTrainingSplit(picked);
   /** Uma sessão por semana conta para o overall, e só sem estar cansado (agenda.ts). */
@@ -100,6 +112,7 @@
     <div class="parts" role="group" aria-label="O que treinar">
       <button type="button" aria-pressed={part === 'habilidades'} on:click={() => (part = 'habilidades')}>Habilidades</button>
       <button type="button" aria-pressed={part === 'atividades'} on:click={() => (part = 'atividades')}>Atividades</button>
+      {#if choices.length}<button type="button" aria-pressed={part === 'escolhas'} on:click={() => (part = 'escolhas')}>Escolhas</button>{/if}
       <button type="button" aria-pressed={part === 'mapa'} on:click={() => (part = 'mapa')}>Mapa</button>
     </div>
   {/if}
@@ -120,9 +133,9 @@
   </div>
 
   {/if}
-  {#if !phone || part === 'atividades'}
+  {#if (!phone || part === 'atividades') && !(shared && outside)}
   <div class="acts">
-  {#if desk}<div class="lab"><b>Atividades</b><span>Cada quadrado é 1 bloco</span></div>{/if}
+  {#if shared}{@render swap()}{:else if desk}<div class="lab"><b>Atividades</b><span>Cada quadrado é 1 bloco</span></div>{/if}
   <div class="cards">
     {#each cards as card (card.id)}
       {@const cost = costOf(card)}
@@ -140,12 +153,30 @@
   </div>
 
   </div>
-
+  {/if}
+  {#if choices.length && (!phone || part === 'escolhas') && (!shared || outside)}
+  <div class="acts extra" class:alone={shared}>
+    {#if shared}{@render swap()}{:else}<div class="lab"><b>Fora do treino</b><span>{desk ? '1 por semana, de graça' : '1 por semana, não gasta bloco nem cansa'}</span></div>{/if}
+    <div class="cards three">
+      {#each choices as card (card.id)}
+        {@const done = chosen === card.id}
+        <button type="button" class="wcard" class:done disabled={Boolean(chosen)} title={card.title} on:click={() => onStance(card.id)}>
+          <span class="wtop"><span>Mais {TRAIT_LABEL[card.trait].toLowerCase()}</span>{#if done}<span class="wstate ok">Feito</span>{/if}</span>
+          <b>{card.title}</b>
+          <span class="chips">{#each stanceChips(card) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>
+        </button>
+      {/each}
+    </div>
+    <div class="self" title={profile.text}>
+      <div class="shape"><HubShape values={traitsOf(career)} mine={profile.traits} /></div>
+      <p class="profile"><span>Seu perfil</span><b>{profile.label}</b><em>{profile.text}</em></p>
+    </div>
+  </div>
   {/if}
   {#if !phone || part === 'mapa'}
   {#if notice && !desk}<p class="map-news" class:soon={notice.kind === 'vem'}><b>{notice.title}</b> {notice.detail}</p>{/if}
   <div class="maps">
-    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana<i>, não gasta bloco</i></span></div>{/if}
+    {#if desk}<div class="lab"><b>Mapa</b><span>1 por semana<i>, de graça</i></span></div>{/if}
     <div class="map-grid" style={`--maps: ${maps.length}`} role="radiogroup" aria-label="Mapa para treinar (mapa bem treinado vira seu pick no veto e dá força quando é jogado)">
       {#each maps as map, index (map.mapId)}
         <button type="button" role="radio" aria-checked={mapPick === map.mapId} class="map" class:on={mapPick === map.mapId} class:top={index < 3} style={`--map: url(/maps/${map.mapId}.webp)`} disabled={!mapOpen} on:click={() => (mapPick = map.mapId)} title={`${map.name}: ${map.score}${map.affinity !== 'EVEN' ? ` (${map.affinity})` : ''}${index < 3 ? ', um dos seus 3 picks' : ''}`}>
@@ -166,6 +197,12 @@
 
 {#snippet said()}
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
+{/snippet}
+{#snippet swap()}
+  <div class="swap" role="group" aria-label="Cartas da semana">
+    <button type="button" aria-pressed={!outside} on:click={() => (outside = false)}>Atividades</button>
+    <button type="button" aria-pressed={outside} on:click={() => (outside = true)}>Fora do treino</button>
+  </div>
 {/snippet}
 {#snippet squares()}
   {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semana${steps.need > 1 ? 's' : ''} de treino para +1 de overall${steps.saved ? `. Boa sequência: normal são ${outlook?.usual}` : ''}`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}{#each Array(steps.saved) as _}<i class="off"></i>{/each}</span>{/if}
@@ -239,6 +276,7 @@
   .wcard:active:not(:disabled) { transform: scale(.98); }
   .wcard:disabled { cursor: default; }
   .wcard.nofit, .wcard:disabled:not(.done) { opacity: .5; }
+  .wcard.done:disabled { opacity: 1; }
   .wcard.done { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
   .wtop { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 600 12px/1.3 var(--body); }
   .wtop em { margin-left: 6px; color: var(--accent-2); font-style: normal; }
@@ -267,8 +305,19 @@
 
   .acts { display: contents; }
 
+  /* Fora do treino: três escolhas e o hexágono do seu jeito de ser. */
+  .extra { display: grid; gap: 8px; padding: 12px 0; }
+  .extra .lab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 12px; }
+  .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .self { display: grid; justify-items: center; gap: 4px; padding: 0 12px; }
+  .shape { width: min(100%, 300px); }
+  .profile { display: grid; gap: 3px; margin: 0; text-align: center; }
+  .profile span { color: var(--muted); font: 500 12px/1.2 var(--body); }
+  .profile b { font: 800 17px/1.05 var(--display); text-transform: uppercase; }
+  .profile em { color: var(--muted); font: 500 14px/1.4 var(--body); font-style: normal; }
+
   /* Celular: a parte escolhida ocupa a tela; alvo grande, uma decisão por vez. */
-  .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .parts { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-bottom: 1px solid var(--line); }
   .phone .message { padding-block: 10px; border-bottom: 1px solid var(--line); }
   .parts button { min-height: 46px; padding: 0 4px; border: 0; background: none; color: var(--muted); font: 800 18px/1 var(--display); text-transform: uppercase; cursor: pointer; }
   .parts button[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--accent); color: var(--text); }
@@ -282,6 +331,13 @@
   .phone .go { min-height: 50px; border-color: var(--accent); font-size: 16px; }
   .phone .go:disabled { border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
   .phone .cards { padding: 10px; }
+  .phone .extra { gap: 0; padding: 12px 0; }
+  .phone .self { grid-template-columns: 192px minmax(0, 1fr); align-items: center; gap: 8px; padding: 0 12px 0 8px; }
+  .phone .extra .lab b { display: none; }
+  .phone .profile { text-align: left; }
+  .phone .profile b { font-size: 22px; }
+  .phone .profile em { font-size: 13px; }
+  .phone .cards.three { grid-template-columns: minmax(0, 1fr); }
   .phone .wcard { gap: 5px; padding: 10px 12px; }
   .phone .map-news { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
   .phone .maps { grid-template-columns: minmax(0, 1fr); padding: 10px; }
@@ -290,7 +346,8 @@
   .phone .map b { font-size: 18px; }
 
   /* Central em uma tela. */
-  .week.desk { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  /* Só as duas fileiras de cartas dividem a sobra da tela. */
+  .week.desk { grid-template-rows: min-content min-content auto auto; grid-auto-rows: min-content; }
   .desk .cx-head { flex-wrap: nowrap; }
   .desk .cx-title, .desk .meter { flex: none; }
   .lead { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
@@ -301,6 +358,12 @@
   .desk .free, .desk .acts, .desk .maps { display: grid; grid-template-columns: 122px minmax(0, 1fr) 150px; align-items: stretch; gap: 0 10px; padding: 0 12px; }
   .desk .free { padding-top: 10px; }
   .desk .acts { grid-template-columns: 122px minmax(0, 1fr); padding-block: 10px; }
+  .desk .acts.extra { grid-template-columns: 122px minmax(0, 1fr) 190px; padding-top: 0; }
+  .desk .acts.extra.alone { padding-top: 5px; }
+  .desk .extra .lab { display: grid; padding: 0; }
+  .desk .self { align-content: center; gap: 2px; padding: 0; }
+  .desk .profile span, .desk .profile em { display: none; }
+  .desk .profile b { font-size: 16px; }
   .desk .maps { padding-bottom: 10px; }
   .desk .free-head { display: grid; align-content: start; gap: 4px; }
   .lab { display: grid; align-content: start; gap: 4px; }
@@ -324,21 +387,24 @@
     .desk .map b { font-size: 16px; }
   }
   /* Janela baixa com os dois painéis empilhados. */
-  @media (max-height: 1079px) {
+  @media (max-height: 1199px) {
     .desk .cx-head { min-height: 38px; padding-block: 4px; }
     .desk .free, .desk .maps { row-gap: 0; }
-    .desk .skills button { min-height: 38px; }
-    .desk .acts { padding-block: 8px; }
-    .desk .wcard { min-height: 100px; gap: 5px; padding: 9px 10px; }
+    .desk .skills button { min-height: 36px; }
+    .desk .acts { padding-block: 5px; }
+    .desk .acts.extra { padding-top: 0; }
+    .desk .maps { padding-bottom: 5px; }
+    .desk .wcard { min-height: 92px; gap: 5px; padding: 9px 10px; }
     .desk .wcard > b { font-size: 18px; }
     .desk .wcard .chips { gap: 2px 8px; }
     .desk .wcard .chips i { font-size: 13px; }
-    .desk .map { min-height: 54px; }
+    .desk .map { min-height: 48px; }
     .desk .map-news, .desk .coach { padding-block: 4px; }
   }
   @container (max-width: 900px) {
     .desk .free, .desk .maps { grid-template-columns: 84px minmax(0, 1fr) 116px; }
     .desk .acts { grid-template-columns: 84px minmax(0, 1fr); }
+    .desk .acts.extra { grid-template-columns: 84px minmax(0, 1fr) 180px; }
     .desk .skills button { font-size: 12px; }
     .desk .skills button, .desk .go { letter-spacing: -.01em; }
     .desk .lab b, .desk .free-head b { font-size: 16px; }
@@ -359,10 +425,20 @@
     .desk .cx-head { min-height: 34px; padding-block: 4px; border-bottom: 0; }
     .lead { justify-content: flex-start; }
     .desk .free { padding-top: 2px; }
-    .desk .acts { padding-block: 8px; }
+    .desk .acts { padding-block: 6px; }
+    .desk .acts.extra { padding-top: 0; }
     .desk .skills button { min-height: 36px; }
     .desk .map-news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
+
+  /* Janela de navegador em notebook: o nome do mapa já diz tudo. */
+  @media (max-height: 767px) {
+    .desk .maps .lab span { display: none; }
+    .desk .map { min-height: 46px; }
+  }
+  .swap { display: grid; align-content: start; gap: 6px; }
+  .swap button { min-height: 34px; padding: 0 6px; border: 1px solid var(--line); background: none; color: var(--muted); font: 800 15px/1.05 var(--display); text-align: left; text-transform: uppercase; cursor: pointer; }
+  .swap button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); }
 
   /* Janela bem baixa: a semana mais cheia (aviso de mapa, carta de quatro ganhos e a fala do coach) ainda cabe. */
   @media (max-height: 699px) {
@@ -371,8 +447,8 @@
     .desk .wcard { gap: 3px; padding: 6px 8px; }
     .desk .wcard .chips { gap: 0 8px; }
     .desk .acts { padding-block: 6px; }
+    .desk .acts.extra { padding-top: 0; }
     .desk .maps { padding-bottom: 6px; }
-    .desk .map-news { padding-block: 2px; }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -391,7 +467,7 @@
     .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .skills button { padding: 0 12px; font-size: 14px; }
     /* Uma atividade por linha: o nome respira e o ganho cabe inteiro. */
-    .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .cards, .cards.three { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .wcard { gap: 6px; padding: 12px; }
     .wcard > b { font-size: 19px; }
     .chips i { font-size: 13px; }

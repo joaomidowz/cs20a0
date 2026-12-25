@@ -515,6 +515,10 @@ export interface PlayerCareerState {
   happeningLog?: Record<string, number>;
   /** A semana em curso: blocos usados, o que você fez e se a sessão de treino já contou. */
   week?: { window: string; used: number; picks: string[]; trainStepped: boolean; /** As cartas da mesa desta semana. */ cards?: string[] };
+  /** O seu jeito de ser (stance.ts): seis lados de 0 a 100, sem valor é 0. A escolha fora do treino da semana, e as últimas 12. */
+  traits?: Partial<Record<import('./stance').Trait, number>>;
+  stanceWeek?: { window: string; pick: string; cards: string[] };
+  stanceLog?: string[];
   /** As últimas 24 atividades (campeonato em que foi feita e o tipo): retorno decrescente. */
   weekLog?: Array<{ at: number; group: string }>;
   /** Carta → campeonato em que foi usada (cooldown da carta; não zera no ano novo). */

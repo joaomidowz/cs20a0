@@ -52,6 +52,7 @@ export const GENERAL_TIPS = [
   'Quem te tira de uma semi ou final pode virar seu rival.',
   'Com pressa? Em Como jogar a temporada dá para escolher Só as finais.',
   'Repetir a mesma atividade em semanas seguidas rende menos. Varie.',
+  'Fora do treino você faz uma escolha por semana. Ela não gasta bloco nem cansa.',
   'Com 2 semis seguidas, ou melhor, o +1 do treino pede menos semanas.'
 ] as const;
 
