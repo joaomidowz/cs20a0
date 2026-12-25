@@ -9,6 +9,7 @@
   import { STREAK_EVENTS, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
+  import { levelOfPoints, playbookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
   import type { MapId } from '$lib/game/types';
 
   export let career: PlayerCareerState;
@@ -23,7 +24,7 @@
   export let coachLine: string | null = null;
   export let onTrain: (skills: TrainedAttribute[]) => void;
   export let onCard: (id: string) => void;
-  export let onMap: (map: MapId) => void;
+  export let onMap: (map: MapId, tactic?: string) => void;
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
   export let desk = false;
   /** Celular: uma parte por vez (habilidades, atividades ou mapa), sem rolar três telas. */
@@ -36,6 +37,8 @@
 
   let picked: TrainedAttribute[] = [];
   let mapPick: MapId | '' = '';
+  /** A jogada do caderno que o treino de mapa também passa. */
+  let tacticPick = '';
   /** Blocos que a ação sob o mouse (ou com foco) vai usar: o medidor mostra antes do clique. */
   let preview = 0;
 
@@ -59,6 +62,11 @@
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
   // Sem escolha, ou o mapa escolhido saiu: sugere o seu mais fraco, menos o que está de saída.
   $: if (maps.length && !maps.some((map) => map.mapId === mapPick)) mapPick = (maps.filter((map) => map.mapId !== notice?.leaving).at(-1) ?? maps[0]).mapId;
+  $: tactics = mapPick ? tacticsOf(mapPick) : [];
+  $: book = playbookOf(career);
+  const pointsOf = (tactics: typeof book.tactics, id: string) => tactics[id]?.p ?? 0;
+  // Sem escolha, ou o mapa mudou: sugere a que está mais perto de decorar.
+  $: if (!tactics.some((tactic) => tactic.id === tacticPick)) tacticPick = [...tactics].filter((tactic) => levelOfPoints(pointsOf(book.tactics, tactic.id)) !== 'decorada').sort((a, b) => pointsOf(book.tactics, b.id) - pointsOf(book.tactics, a.id))[0]?.id ?? tactics[0]?.id ?? '';
   // Virou a semana: o que estava marcado não vale mais.
   let seenWindow: string | null = null;
   $: if (trainingWindow !== seenWindow) { seenWindow = trainingWindow; picked = []; preview = 0; }
@@ -154,7 +162,12 @@
         </button>
       {/each}
     </div>
-    <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
+    <div class="map-go">
+    {#if tactics.length}<label><span>Jogada</span><select bind:value={tacticPick} disabled={!mapOpen} title="A jogada do caderno que o treino também passa">
+      {#each tactics as tactic (tactic.id)}<option value={tactic.id}>{tactic.side.toUpperCase()}: {tactic.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, tactic.id))})</option>{/each}
+    </select></label>{/if}
+    <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick, tacticPick || undefined)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
+    </div>
   </div>
   {/if}
 
@@ -258,6 +271,15 @@
   .map.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .map:disabled { opacity: .7; cursor: default; }
   .maps .go { min-width: 150px; }
+  .map-go { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 180px; }
+  .map-go label { display: grid; gap: 2px; min-width: 0; color: var(--muted); font: 600 12px/1.2 var(--body); }
+  .map-go select { width: 100%; min-width: 0; min-height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); }
+  .phone .map-go { gap: 8px; width: auto; }
+  .phone .map-go select { min-height: 48px; font-size: 16px; }
+  .desk .map-go { grid-template-rows: auto minmax(0, 1fr); gap: 3px; width: auto; }
+  .desk .map-go label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desk .map-go select { min-height: 24px; padding: 0 2px; font-size: 12px; }
+  .desk .map-go .go { min-height: 26px; padding: 0 4px; font-size: 12px; }
 
   .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }
   .coach b { color: var(--accent-2); }
@@ -396,6 +418,8 @@
     .wcard > b { font-size: 19px; }
     .chips i { font-size: 13px; }
     .maps { grid-template-columns: minmax(0, 1fr); }
+    .map-go { width: auto; }
+    .map-go select { min-height: 44px; }
     .map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) { .wcard { transition: none; } .wcard:active:not(:disabled) { transform: none; } }

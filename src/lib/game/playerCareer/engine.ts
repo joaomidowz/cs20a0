@@ -482,6 +482,8 @@ export interface PlayerCareerState {
   /** Treino de mapa do seu time (0-30 por mapa, soma no perfil de mapas da org) e a semana do último treino. */
   mapTraining?: Partial<Record<MapId, number>>;
   mapTrainedWindow?: string | null;
+  /** O caderno de táticas do seu time (playbook.ts). Save antigo: sem, nasce da seed na primeira vez que abrir. */
+  playbook?: import('./playbook').PlaybookState;
   /** Fluência nos idiomas que não são o seu (0-100); o inglês sem valor parte do nível típico do seu país. */
   languages?: Partial<Record<Language, number>>;
   /** Reputação 0-100 (imagem com times, imprensa e torcida; começa em 50). */
