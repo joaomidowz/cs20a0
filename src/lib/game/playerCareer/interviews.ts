@@ -14,6 +14,7 @@ import { lifeOf } from './life';
 import { sceneEventField } from './live';
 import { entryKind } from './qualifiers';
 import { teamRanking } from './ranking';
+import { pullTrait, type Trait } from './stance';
 import { FAME_UNIT, heatOf, heatRivalry, rivalOrg, rivalriesOf, RIVALRY_AT } from './rivals';
 import { seriesStreaks } from './talks';
 
@@ -398,6 +399,9 @@ const reaction = (interview: Interview, tone: InterviewTone, playedWell: boolean
   return playedWell ? 'O coach concordou. Parte do elenco fechou a cara.' : 'Com o seu rating, o elenco não engoliu a cobrança.';
 };
 
+/** Cada tom puxa um lado do seu jeito de ser (stance.ts). */
+const TONE_TRAIT: Record<InterviewTone, Trait> = { humilde: 'parceiro', time: 'parceiro', confiante: 'influencer', provocador: 'arrogante', cobra: 'arrogante' };
+
 /** A sua resposta: efeito, promessa anotada e a frase guardada para virar notícia. */
 export function answerInterview(state: PlayerCareerState, tone: InterviewTone, language: Language = 'pt-BR'): InterviewOutcome {
   const interview = state.pendingInterview;
@@ -421,6 +425,8 @@ export function answerInterview(state: PlayerCareerState, tone: InterviewTone, l
     if (reputation !== before) chips.push({ label: 'Reputação', value: reputation - before, kind: 'team' });
     next = { ...next, reputation };
   }
+  // O que você fala também forma o seu perfil, um passo pequeno por entrevista.
+  next = pullTrait(next, TONE_TRAIT[tone], 4, 0);
   if (effects.heat && interview.rival) next = heatRivalry(next, interview.rival, effects.heat);
   const target = interview.moment === 'pre' ? state.calendar?.[interview.eventIndex] : state.calendar?.find((entry) => entry.status === 'UPCOMING' && entryKind(entry) !== 'qualifier');
   const promise: PressPromise | null = answer.promise && target

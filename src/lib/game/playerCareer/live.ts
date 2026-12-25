@@ -37,7 +37,7 @@ import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
 import { calculateHistoricalTeamPower, createSeededRng } from '../simulation';
-import { sceneFor } from './startScene';
+import { sceneFor, teamNameOf } from './startScene';
 import { orgIn } from './world';
 import { canonicalOrgId, circuitClock, worldEventByKey, worldEventOfEntry, worldFieldOf } from './circuit';
 import { QUALIFIER_FORMAT, asQualifierResult, entryKind, qualifierField, userQualifierRegion } from './qualifiers';
@@ -773,7 +773,7 @@ export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventP
  */
 export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorState): EventAwards {
   const result = toResult(campaign.engine);
-  const myTeam = sceneOrgById.get(state.orgId)?.name ?? 'Lan House do Bairro';
+  const myTeam = teamNameOf(state.orgId) ?? 'Lan House do Bairro';
   const nameOf = (team: { id: string; name: string }) => (isUserTeam(campaign, team.id) ? myTeam : team.name);
   const series = result.rounds.flatMap((round) => round.series);
   const final = series.find((item) => item.phase === 'final');

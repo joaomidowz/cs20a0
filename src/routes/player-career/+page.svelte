@@ -44,6 +44,7 @@
   import VetoBoard from '$lib/components/live/VetoBoard.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
+  import { applyStance, profileOf, traitsOf } from '$lib/game/playerCareer/stance';
   import HubCoach from '$lib/components/career/HubCoach.svelte';
   import HubDock, { type PhoneView } from '$lib/components/career/HubDock.svelte';
   import HubNextPhone from '$lib/components/career/HubNextPhone.svelte';
@@ -77,9 +78,9 @@
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
-  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, STREAK_EVENTS, TEAM_CEILING, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
-    ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
+    ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
@@ -109,9 +110,10 @@
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
-  import { freezeRanking, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
+  import { freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking } from '$lib/game/playerCareer/playerRanking';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
+  import { circuitClock } from '$lib/game/playerCareer/circuit';
   import { advanceDiary, worldReady } from '$lib/game/playerCareer/living';
   import { teamStatusOf } from '$lib/game/playerCareer/livingNews';
   import { cardInfoFor, scoutPlayers, type ScoutHit } from '$lib/game/playerCareer/scout';
@@ -552,7 +554,7 @@
     seasonClosing = !worldReady(state);
     // O Top 20 HLTV do ano é o mesmo ranking de jogadores da tela Mundo, fechado: a posição não pula no prêmio.
     // O diário do mundo anota o ano antes de fechar: depois da virada o cache já pode não ter mais estes campeonatos.
-    if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state));
+    if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state), rankOrderAt(state, circuitClock(state)));
   }
   // O palpite do Major é conferido assim que o Major termina no mundo.
   $: if (career && !live && $circuitProgress.tick >= 0) { const settled = settlePicks(career); if (settled !== career) career = settled; }
@@ -834,6 +836,14 @@
     weekChips = result.chips;
   }
 
+  function chooseStance(id: string) {
+    if (!career) return;
+    const result = applyStance(career, id);
+    career = result.state;
+    weekLine = result.line;
+    weekChips = result.chips;
+  }
+
   function talkCoach() {
     if (!career || !myPlayer) return;
     const result = coachTalk(career, myPlayer);
@@ -882,6 +892,8 @@
     if (moved.calendar?.length && moved.calendar.every((entry) => entry.status === 'PLAYED')) closeSeason(moved);
     else career = moved;
   }
+  /** A reunião sobre o futuro do clube: ficar, ou sair sem multa. */
+  function meetClub(answer: 'fica' | 'sai') { if (career) career = answerMeeting(career, answer); }
   function refuseMove() { if (career) career = declineMove(career); }
   function hangTheMouse() { if (career) career = retire(career); }
   function reset() {
@@ -1373,6 +1385,8 @@
   $: deciding = Boolean(career?.pendingOffers);
   let deskTurn: 'mercado' | 'ano' = 'mercado';
   $: deskTabs = viewHeight < (viewWidth < 1860 ? 1000 : 900);
+  /** Sem altura para as duas fileiras de cartas da semana: uma de cada vez. */
+  $: weekShared = desk && viewHeight < (deskTabs ? 700 : 1110);
   let deskMid: 'treino' | 'time' = 'treino';
   let deskSide: 'rivais' | 'ranking' | 'mundo' | null = null;
   /** Sem rival ainda, a coluna abre no ranking. */
@@ -1811,8 +1825,10 @@
     if (log.retireHint) add('corpo', 'bad', 'O corpo pede para parar', 'Você pode seguir até os 40 ou pendurar o mouse agora.');
     const tooLow = state.pendingOffers ? state.blockedOffers?.find((entry) => entry.why === 'overall') : undefined;
     if (tooLow) add('overall', 'bad', `Faltou overall para o ${teamTierLabel(Math.max(0, log.orgLevel - 1))}`, `O seu rating chamou atenção, mas ${tooLow.orgName} pede ${tooLow.need} de overall e você tem ${state.overall}.`);
-    const noEnglish = state.blockedOffers?.filter((entry) => entry.why !== 'overall') ?? [];
+    const noEnglish = state.blockedOffers?.filter((entry) => !entry.why) ?? [];
     if (state.pendingOffers && noEnglish.length) add('ingles', 'bad', 'Recusaram por causa do inglês', `${noEnglish.map((entry) => `${entry.orgName} (pede ${entry.need})`).join(', ')}. O seu inglês: ${myFluency(state, 'en')}. Aulas na semana e jogar em time de call em inglês sobem o nível.`);
+    const wanted = state.blockedOffers?.find((entry) => entry.why === 'project');
+    if (wanted) add('projeto', '', `A ${wanted.orgName} procura um ${ROLE_META[state.role].label} para formar com o ${wanted.mentor}`, `Pede ${wanted.need} de overall (você tem ${state.overall}), rating médio de ${wanted.rating?.toFixed(2)} no ano (o seu foi ${log.seasonRating.toFixed(2)}) e um título.`);
     const moves = squadChanges(state);
     if (moves && (moves.arrived.length || moves.left.length)) add('elenco', '', `${orgOf(state.orgId, state).name} para ${state.year}`, squadMovesText(moves));
     if (log.moves?.length) add('trocas', '', 'Trocas na temporada', `${log.moves.join('. ')}.`);
@@ -1842,10 +1858,11 @@
       return {
         key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale',
         label: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'sale' ? 'Vendido' : offer.kind === 'promotion' ? 'Promoção da base' : offer.kind === 'loan' ? 'Empréstimo de 1 temporada' : offer.kind === 'return' ? 'Fim do empréstimo'
-          : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
+          : offer.project ? `Aprender com o ${offer.project.mentor}` : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
         title: offer.kind === 'renewal' ? `Ficar no ${offer.orgName}` : offer.kind === 'promotion' ? `Subir para o ${offer.orgName}` : offer.kind === 'return' ? `Voltar para a ${offer.orgName}` : offer.orgName,
         facts: [
           ...(offer.kind !== 'renewal' ? [{ label: 'Vaga de', value: seat?.nick ?? 'a definir' }] : []),
+          ...(offer.project ? [{ label: 'Projeto', value: `vaga segura até ${yearOfSeason(state, offer.project.until)}, treino rende até +${TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano` }] : []),
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
           ...(language ? [{ label: 'Call', value: `${LANGUAGE_LABEL[language]}, ${speaks(fluency).replace(/^(seu nível é|você é) /, '')}`, warn: languagePenalty(fluency) > 0 }] : []),
@@ -2308,9 +2325,9 @@
               {#if phone && coachView && !deciding}<HubCoach coach={coachView} kind="row" tip={tipNow} onTalk={talkCoachCard} />{/if}
             </HubPlayer>
             {#if desk || phone}
-              <HubGoals {phone} state={career} {goal} teamName={orgOf(career.orgId).name} tight={viewHeight < (canPickGoal(career) ? 990 : 925)} onPick={(aim) => career && (career = pickGoal(career, aim))} onOpen={() => (goalsOpen = true)} />
+              <HubGoals {phone} state={career} {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} tight={viewHeight < (canPickGoal(career) ? 990 : 925)} onPick={(aim) => career && (career = pickGoal(career, aim))} onOpen={() => (goalsOpen = true)} />
             {:else}
-            {#if goal && !live && !career.pendingOffers}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+            {#if goal && !live && !career.pendingOffers}<HubGoal {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} />{/if}
             {#if !live && !career.pendingOffers}<HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />{/if}
             {/if}
             {#if (live && !liveDesk) || (deciding && !desk && !phone)}{@render file()}{/if}
@@ -2319,13 +2336,13 @@
       {/snippet}
       {#snippet file()}
         {#if career}
-          <HubTabs career={careerRows} team={teamRows} image={imageRows} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} tactics={career.calendar ? playbook : undefined} />
+          <HubTabs career={careerRows} team={teamRows} image={imageRows} shape={career ? { values: traitsOf(career), ...profileOf(career) } : null} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} tactics={career.calendar ? playbook : undefined} />
         {/if}
       {/snippet}
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
-      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
@@ -2361,7 +2378,7 @@
                 <span class="eyebrow" id="goals-title">Suas metas em {career.year}</span>
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (goalsOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
-              {#if goal}<HubGoal {goal} teamName={orgOf(career.orgId).name} />{/if}
+              {#if goal}<HubGoal {goal} crisis={crisisLine(career)} teamName={orgOf(career.orgId).name} />{/if}
               <HubAim state={career} onPick={(aim) => career && (career = pickGoal(career, aim))} />
             </div>
           </div>
@@ -3540,13 +3557,27 @@
     </div>
   {/if}
 
+  {#if career && !live && crisisOf(career)?.stage === 'reuniao' && !career.pendingMove && !career.pendingHappening && !happeningResult && !career.pendingTalk && !talkResult && !career.pendingDilemma && !dilemmaResult && !career.pendingRival && !rivalResult && !career.pendingInterview && !interviewResult}
+    <div class="modal-backdrop" role="presentation">
+      <div class="modal wide happening" role="alertdialog" aria-modal="true" aria-labelledby="club-title" aria-describedby="club-text" use:focusInside>
+        <span class="eyebrow">Reunião com a diretoria</span>
+        <h2 class="display" id="club-title">O futuro do {orgOf(career.orgId).name} está em dúvida</h2>
+        <p class="happening-line" id="club-text">A organização estuda deixar o CS e quer saber o que você vai fazer. Se ela sair, o elenco pode seguir junto até alguém comprar os cinco.</p>
+        <div class="happening-choices">
+          <button class="happening-choice" data-autofocus on:click={() => meetClub('fica')}>Fico com o time<small>Elenco +{MEETING_BOND}, confiança do coach +{MEETING_TRUST}</small></button>
+          <button class="happening-choice" disabled={!canLeaveCrisis(career)} on:click={() => meetClub('sai')}>Quero sair<small>{canLeaveCrisis(career) ? 'O clube te libera sem multa e o agente procura time' : 'Você já trocou de time nesta temporada, ou ela já acabou'}</small></button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if career?.pendingMove && !live}
     {@const move = career.pendingMove}
     <div class="modal-backdrop" role="presentation">
-      <div class="modal wide move-sheet" class:cut={move.kind === 'cut'} role="alertdialog" aria-modal="true" aria-labelledby="move-title" aria-describedby="move-reason" use:focusInside>
-        <p class="eyebrow">{move.kind === 'cut' ? 'Mercado · corte' : move.kind === 'request' ? 'Mercado · você pediu para sair' : 'Mercado · proposta no meio da temporada'}</p>
-        <h2 class="display" id="move-title">{move.kind === 'cut' ? `O ${orgOf(career.orgId).name} te cortou` : move.kind === 'request' ? (move.offers.length ? 'Quem quer você' : 'Ninguém fez proposta') : `${move.offers[0]?.orgName ?? 'Um time de cima'} quer você agora`}</h2>
-        <p class="move-reason" id="move-reason">{move.reason}{move.kind === 'cut' ? ' Escolha para onde ir. A temporada continua no time novo.' : move.offers.length ? ' Se aceitar, você joga o resto da temporada lá.' : ''}</p>
+      <div class="modal wide move-sheet" class:cut={move.kind === 'cut' || move.kind === 'folded'} role="alertdialog" aria-modal="true" aria-labelledby="move-title" aria-describedby="move-reason" use:focusInside>
+        <p class="eyebrow">{move.kind === 'cut' ? 'Mercado · corte' : move.kind === 'folded' ? 'Mercado · o seu time acabou' : move.kind === 'request' ? 'Mercado · você pediu para sair' : 'Mercado · proposta no meio da temporada'}</p>
+        <h2 class="display" id="move-title">{move.kind === 'cut' ? `O ${orgOf(career.orgId).name} te cortou` : move.kind === 'folded' ? 'Seu time ficou sem organização' : move.kind === 'request' ? (move.offers.length ? 'Quem quer você' : 'Ninguém fez proposta') : `${move.offers[0]?.orgName ?? 'Um time de cima'} quer você agora`}</h2>
+        <p class="move-reason" id="move-reason">{move.reason}{move.kind === 'cut' ? ' Escolha para onde ir. A temporada continua no time novo.' : move.kind === 'folded' ? (move.offers.length ? ' Se assinar com outro time, você joga o resto da temporada lá.' : ' Nenhum outro time fez proposta agora.') : move.offers.length ? ' Se aceitar, você joga o resto da temporada lá.' : ''}</p>
         <div class="offers">
           {#each move.offers as offer}
             {@const target = orgIn(career.seed, career.seasonNumber, offer.orgId)}
@@ -3555,6 +3586,7 @@
               <span class="label" class:up={offer.orgLevel < currentLevel}>{offer.orgLevel < currentLevel ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === currentLevel ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`}</span>
               <b class="display">{offer.orgName}</b>
               <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
+              {#if offer.project}<span class="ln">Aprender com o <b>{offer.project.mentor}</b>: vaga segura até {yearOfSeason(career, offer.project.until)}, treino rende até +{TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano</span>{/if}
                   {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
               {#if TEAM_CEILING[offer.orgLevel]}<span class="ln">Leva você até <b class:warn-text={career.overall >= TEAM_CEILING[offer.orgLevel]}>{TEAM_CEILING[offer.orgLevel]}</b> de overall</span>{/if}
               {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
@@ -3565,6 +3597,18 @@
           {#if move.kind === 'cut'}
             <button class="offer stay" on:click={() => takeMove('lan-house')}>
               <span class="label">Recomeçar</span>
+              <b class="display">Voltar para a Lan House</b>
+              <span class="ln">Terminar a temporada no grind</span>
+            </button>
+          {:else if move.kind === 'folded'}
+            <button class="offer" on:click={refuseMove}>
+              <span class="label">Seguir junto</span>
+              <b class="display">Ficar com o elenco</b>
+              <span class="ln">Sem salário até alguém comprar os cinco</span>
+              <span class="ln">Elenco <b class="accent">+{TOGETHER_BOND}</b> · moral <b class="accent">+5</b></span>
+            </button>
+            <button class="offer stay" on:click={() => takeMove('lan-house')}>
+              <span class="label">Ficar livre</span>
               <b class="display">Voltar para a Lan House</b>
               <span class="ln">Terminar a temporada no grind</span>
             </button>
@@ -4514,6 +4558,7 @@
   .happening-choices { display: grid; gap: 8px; }
   .happening-choice { all: unset; box-sizing: border-box; cursor: pointer; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 16px/1.3 var(--body); }
   .happening-choice:hover, .happening-choice:focus-visible { border-color: var(--accent); }
+  .happening-choice:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; }
   .happening-odds { margin: 0; color: var(--muted); font-size: 13px; }
   .happening-odds b { color: var(--text); }
   .happening-line { margin: 0; font-size: 16px; line-height: 1.45; }

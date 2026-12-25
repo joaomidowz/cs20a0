@@ -5,13 +5,14 @@
 // briga, atraso, polêmica nem frase entre aspas. O resto fica para nomes inventados.
 import { cachedWorldResults, canonicalOrgId, circuitClock, circuitReady, userEntryOf, userOrgAt, worldEventsOf, worldResult, worldResultsUntil, type WorldEvent, type WorldEventResult } from './circuit';
 import { coachOfOrg, coachWorld } from './coaches';
-import { RENEW_MARGIN } from './contracts';
+import { projectOf, RENEW_MARGIN } from './contracts';
 import { announcedRetirementYear, memberBirthYear, memberNick, memberRoles, sceneOrgById, type SceneRosterMember } from './data';
-import { ABSENCES, coverOptions, diaryAt, diaryRng, entryAt, livingAt, monthOfAt, readLiving, seasonOfAt, SLUMPS, type DiaryEntry, type DiaryKind } from './diary';
-import { decentRatingFor, holdNow, orgOf, recentRating, type PlayerCareerState } from './engine';
+import { ABSENCES, coverOptions, diaryAt, diaryRng, entryAt, livingAt, MONTH_WORDS, monthOfAt, readLiving, seasonOfAt, SLUMPS, type DiaryEntry, type DiaryKind } from './diary';
+import { crisisOf, decentRatingFor, foldedOffers, holdNow, orgOf, recentRating, type ClubCrisis, type PlayerCareerState } from './engine';
 import { randomNick } from './extraTeams';
 import { lifeOf } from './life';
-import { pickOffers } from './offers';
+import { pickOffers, rememberOffers } from './offers';
+import { orgFates } from './orgLife';
 import { placeShare, rankOrderAt } from './ranking';
 import { matesOf, registerCareerWorld } from './squad';
 import { sceneFor } from './startScene';
@@ -103,6 +104,8 @@ function closeMonth(state: PlayerCareerState, season: number, month: number): Pl
   chance(ctx);
   settleRumours(ctx);
   rumours(ctx, pressure);
+  orgFates(ctx, (orgId) => (pressure.get(orgId) ?? 0) >= RISK_AT);
+  yourClub(ctx);
   // Mês sem anotação guarda a mesma lista: nada do mundo é refeito.
   const next = { ...ctx.state, diary: { upTo: at, log: log.length === (state.diary?.log.length ?? 0) ? state.diary?.log ?? [] : [...log] } };
   const swapped = month === MID_YEAR_MONTH && season === state.seasonNumber && log.some((entry) => entry.k === 'troca' && entry.s === season && [entry.o, entry.t].includes(canonicalOrgId(state.orgId)));
@@ -245,12 +248,39 @@ function meetCoach(ctx: Month) {
   const { state } = ctx;
   const recent = recentRating(state);
   const goal = Number((decentRatingFor(state.role, orgOf(state.orgId, state).level) - RENEW_MARGIN).toFixed(2));
-  const doubt = recent && recent.average < goal && !state.clubWarning && ctx.rng('coach-voce')() < 0.5;
+  const doubt = recent && recent.average < goal && !state.clubWarning && !projectOf(state) && ctx.rng('coach-voce')() < 0.5;
   ctx.state = {
     ...state,
     life: { ...lifeOf(state), coachTrust: Math.min(NEW_COACH_TRUST, lifeOf(state).coachTrust) },
     ...(doubt ? { clubWarning: { season: state.seasonNumber, orgId: orgOf(state.orgId, state).id, status: 'aviso' as const, atPlayed: recentRating(state, Infinity)!.played, target: goal, average: recent.average } } : {})
   };
+}
+
+/** A organização do seu time: do boato à reunião, e o que acontece com você quando ela acaba ou outra compra o elenco. */
+function yourClub(ctx: Month) {
+  const { state, season, month } = ctx;
+  if (season !== state.seasonNumber || state.status !== 'ACTIVE' || state.orgId === 'lan-house') return;
+  const orgId = canonicalOrgId(state.orgId);
+  const crisis = crisisOf(state);
+  const now = ctx.log.filter((entry) => entry.s === season && entry.m === month && entry.o === orgId);
+  const has = (kind: DiaryKind) => now.some((entry) => entry.k === kind);
+  const stage = (next: ClubCrisis['stage']): ClubCrisis => ({ orgId, stage: next, season, month });
+  if (has('acaba')) {
+    const offers = foldedOffers(state, `fim:${season}:${month}`);
+    ctx.state = {
+      ...state,
+      clubCrisis: stage('ficou'),
+      clubWarning: null,
+      recentOffers: rememberOffers(state, offers),
+      pendingMove: { kind: 'folded', average: recentRating(state)?.average ?? 0, offers, reason: `A organização encerrou o time de CS em ${MONTH_WORDS[month - 1]}. O elenco quer seguir junto até alguém comprar os cinco.` }
+    };
+  } else if (has('compra')) {
+    // Comprado em julho: o clube novo paga o resto do ano.
+    const owed = state.contract?.owed?.season === season ? state.contract.owed : null;
+    ctx.state = { ...state, clubCrisis: null, morale: Math.min(100, (state.morale ?? 60) + 5), ...(owed && state.contract ? { contract: { ...state.contract, owed: { season, months: owed.months + 12 - month } } } : {}) };
+  } else if (has('firme')) ctx.state = { ...state, clubCrisis: null, morale: Math.min(100, (state.morale ?? 60) + 3) };
+  else if (has('crise')) ctx.state = { ...state, clubCrisis: stage('boato') };
+  else if (crisis?.stage === 'boato') ctx.state = { ...state, clubCrisis: stage('reuniao') };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

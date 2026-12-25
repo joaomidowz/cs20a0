@@ -12,6 +12,7 @@ import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
 import { dynastySwissBestOf } from '../dynasty/format';
 import type { HistoricalTeam, Player } from '../types';
 import { worldCircuitOf, type EventFormat, type EventTemplate, type EventTier } from './calendar';
+import { circuitStamp, worldCircuitIn } from './circuitLife';
 import { mapProfile } from './careerMaps';
 import { sceneOrgById } from './data';
 import { orgIdByName } from './startScene';
@@ -87,19 +88,22 @@ export function circuitClock(state: Pick<PlayerCareerState, 'seasonNumber' | 'ca
   return state.history.length ? { season: state.seasonNumber - 1, month: 12 } : { season: state.seasonNumber, month: 0 };
 }
 
-const eventsBySeason = new Map<number, WorldEvent[]>();
-/** Os campeonatos do circuito mundial da temporada (Majors, Tier S e Tier A), em ordem de mês. */
-export function worldEventsOf(_state: PlayerCareerState, season: number): WorldEvent[] {
-  const cached = eventsBySeason.get(season);
+const eventsBySeason = new Map<string, WorldEvent[]>();
+/** Os campeonatos do circuito mundial da temporada (Majors, Tier S e Tier A), em ordem de mês, como são nesta carreira. */
+export function worldEventsOf(state: Pick<PlayerCareerState, 'seed'>, season: number): WorldEvent[] {
+  const year = yearOfSeason(season);
+  const key = `${circuitStamp(state.seed, year)}:${season}`;
+  const cached = eventsBySeason.get(key);
   if (cached) return cached;
-  const events = worldCircuitOf(yearOfSeason(season)).map((template, index): WorldEvent => ({
+  const events = worldCircuitIn(state.seed, year).map((template, index): WorldEvent => ({
     key: `${season}:${index}`, season, index, name: template.name, tier: template.tier, format: template.format, month: template.month,
     invites: FIELD_SIZE[template.format] - QUALIFIER_SLOTS[template.format], qualifierSlots: QUALIFIER_SLOTS[template.format]
   }));
-  eventsBySeason.set(season, events);
+  eventsBySeason.set(key, events);
   return events;
 }
 
+/** O molde da vaga (formato e final): o mesmo em toda carreira, mesmo quando o nome ou a sede mudam (circuitLife.ts). */
 const templateOf = (event: WorldEvent): EventTemplate => worldCircuitOf(yearOfSeason(event.season))[event.index];
 
 /** O campeonato do mundo com esse nome na temporada ("ESL Pro League 2027" na temporada 2), ou null (regionais, lan). */

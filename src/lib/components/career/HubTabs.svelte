@@ -14,11 +14,15 @@
   // Vida (corpo e casa).
   import './hub.css';
   import type { Snippet } from 'svelte';
+  import HubShape from './HubShape.svelte';
+  import { TRAITS, TRAIT_LABEL, type Trait } from '$lib/game/playerCareer/stance';
 
   export let career: FactRow[];
   export let team: FactRow[];
   export let image: FactRow[];
   export let home: FactRow[];
+  /** O seu jeito de ser (stance.ts): o hexágono da aba Imagem. */
+  export let shape: { values: Record<Trait, number>; traits: Trait[]; label: string; text: string } | null = null;
   export let coach: CoachView | null = null;
   export let onCoach: () => void = () => {};
   export let rungs: RungView[];
@@ -68,6 +72,17 @@
         </div>
       {/each}
     </dl>
+    {/if}
+
+    {#if tab === 'imagem' && shape}
+      <div class="self">
+        <div class="self-shape"><HubShape values={shape.values} mine={shape.traits} /></div>
+        <div>
+          <p><span>Seu perfil</span><b>{shape.label}</b></p>
+          <p class="why">{shape.text} Muda com as escolhas fora do treino e com as entrevistas.</p>
+          <ul>{#each TRAITS as trait}<li class:on={shape.traits.includes(trait)}><span>{TRAIT_LABEL[trait]}</span><b>{Math.round(shape.values[trait])}</b></li>{/each}</ul>
+        </div>
+      </div>
     {/if}
 
     {#if tab === 'time' && coach}
@@ -127,6 +142,16 @@
   .rows .num { font: 800 24px/1 var(--display); font-variant-numeric: tabular-nums; }
   .rows .meter, .rows .why, .rows .do { grid-column: 1 / -1; }
   .rows .why { color: var(--muted); font: 500 13px/1.4 var(--body); }
+
+  .self { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: center; gap: 12px 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .self-shape { justify-self: center; width: min(100%, 320px); }
+  .self p { display: grid; gap: 3px; margin: 0; }
+  .self p span { color: var(--muted); font: 500 13px/1.3 var(--body); }
+  .self p b { font: 800 26px/1 var(--display); text-transform: uppercase; }
+  .self .why { margin-top: 6px; color: var(--muted); font: 500 13px/1.4 var(--body); }
+  .self ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .self li { display: flex; justify-content: space-between; color: var(--muted); font: 500 14px/1.4 var(--body); }
+  .self li.on, .self li b { color: var(--text); font-weight: 700; }
 
   .coach { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
   .coach-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }

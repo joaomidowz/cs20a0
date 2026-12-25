@@ -9,19 +9,22 @@ import {
   canonicalOrgId, circuitClock, circuitFromOf, clockValue, fieldClock, userOrgAt, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, worldResultsUntil,
   type CircuitClock, type WorldEventResult
 } from './circuit';
+import { circuitChanges } from './circuitLife';
 import { sceneOrgById } from './data';
+import { MONTH_WORDS } from './diary';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
-import { dynastyNews, livingNews, whereNews } from './livingNews';
+import { dynastyNews, livingNews, tierNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { moveReasons, moveStory } from './moveStory';
 import { rankOrderAt } from './ranking';
+import { teamNameOf } from './startScene';
 import { LEADERS } from './worldNumbers';
 import { worldMovesView } from './worldView';
-import { yearOfSeason } from './world';
+import { seatMovesOf, yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
 export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista' | 'palpite' | 'mundo';
@@ -108,13 +111,16 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
   const seasons = [clock.season - 1, clock.season].filter((season) => season >= from);
   const events = seasons.flatMap((season) => eventsOf(state, season));
   const items: NewsItem[] = [];
-  const nameOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? orgOf(orgId).name;
+  // O time pode ter mudado de nome nesta carreira: cada notícia usa o do mês dela.
+  let when = clock;
+  const nameAt = (orgId: string, at: CircuitClock) => teamNameOf(orgId, { seed: state.seed, ...at }) ?? orgOf(orgId).name;
+  const nameOf = (orgId: string) => nameAt(orgId, when);
   const mineAt = (at: CircuitClock) => userOrgAt(state, at.season, at.month);
   const add = (at: CircuitClock, item: Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName' | 'filters'> & { filters: NewsFilter[]; teams?: string[] }) => {
     const { teams = item.orgId ? [item.orgId] : [], ...rest } = item;
     const mine = item.you || teams.includes(mineAt(at));
     items.push({
-      ...rest, season: at.season, month: at.month, when: whenOf(at), orgName: item.orgId ? nameOf(item.orgId) : '',
+      ...rest, season: at.season, month: at.month, when: whenOf(at), orgName: item.orgId ? nameAt(item.orgId, at) : '',
       filters: mine ? ['time', ...item.filters] : item.filters, weight: item.weight + (mine ? 25 : 0)
     });
   };
@@ -124,6 +130,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
   const knocked = new Map<string, number>();
   for (const event of events) {
     const at = { season: event.season, month: event.month };
+    when = at;
     const rank = (orgId: string) => event.ranks.get(orgId) ?? 999;
     const ranked = (orgId: string) => `${nameOf(orgId)} (${rank(orgId)}º)`;
     const base: Array<[string, string]> = [['Campeonato', event.name]];
@@ -198,8 +205,9 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
     }
   }
 
+  when = clock;
   for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
-  for (const item of [...livingNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
+  for (const item of [...livingNews(state, seasons, nameOf), ...tierNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state, every, keep, nameOf)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
@@ -341,6 +349,18 @@ function yearNews(state: PlayerCareerState, seasons: number[], clock: CircuitClo
       at, key: `sede:${season}`, kind: 'sede', title: `Os Majors de ${yearOfSeason(season)} têm sede nova`, text: `${moved.map((event) => `${event.location!.split(',')[0]} recebe o ${event.name} em ${MONTH_LABEL[event.month - 1]}`).join('. ')}.`,
       filters: ['resultados'], weight: 45, orgId: null, numbers: now.map((event): [string, string] => [MONTH_LABEL[event.month - 1], event.location ?? event.name])
     });
+    // Os outros campeonatos: quem muda de cidade e quem dá lugar a um novo (circuitLife.ts).
+    for (const change of circuitChanges(state.seed, yearOfSeason(season))) {
+      const [from, to] = [change.before.location?.split(',')[0], change.now.location.split(',')[0]];
+      const renamed = change.before.name !== change.now.name;
+      found.push(change.kind === 'novo' ? {
+        at, key: `sede:${season}:${change.slot}`, kind: 'sede', title: `${change.before.name} sai do calendário`, text: `Não acontece mais em ${yearOfSeason(season)}. A data de ${MONTH_WORDS[change.month - 1]} fica com um campeonato novo em ${to}: ${change.now.name}.`,
+        filters: ['resultados'], weight: 42, orgId: null, numbers: [['Sai', change.before.name], ['Entra', change.now.name], ['Sede', change.now.location]]
+      } : {
+        at, key: `sede:${season}:${change.slot}`, kind: 'sede', title: renamed ? `${change.before.name} vira ${change.now.name}` : `${change.now.name} muda para ${to}`, text: `O campeonato de ${MONTH_WORDS[change.month - 1]} troca ${from} por ${to} em ${yearOfSeason(season)}.`,
+        filters: ['resultados'], weight: 30, orgId: null, numbers: [['Antes', change.before.location!], ['Agora', change.now.location]]
+      });
+    }
   }
   return found;
 }
@@ -386,6 +406,14 @@ function marketNews(state: PlayerCareerState, every: boolean, keep: string | nul
   });
 }
 
+/** De quem era a sua vaga, para onde ele foi e, se for o caso, o veterano que vai te formar. */
+function arrivalText(state: PlayerCareerState, season: number, orgId: string, nameOf: (orgId: string) => string): string {
+  const seat = [...state.seatsTaken].reverse().find((taken) => taken.orgId === orgId && taken.season === season);
+  if (!seat || seat.nick === 'a definir') return '';
+  const move = seatMovesOf(state.seed).find((entry) => entry.fromId === orgId && entry.nick === seat.nick);
+  return `${seat.project ? `A ${nameOf(orgId)} apostou em você para aprender com o ${seat.project}. ` : ''}A vaga era de ${seat.nick}${move ? `, que foi para a ${move.toName}` : ''}. `;
+}
+
 /** Sobre você: estreia, títulos, sequências, recorde, troca de time e marcos. */
 function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: string) => string): Dated[] {
   const played = playedEvents(state);
@@ -404,7 +432,7 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
     };
     const previous = played[index - 1];
     if (index === 0) push('estreia', 'A sua estreia', `Primeiro campeonato da carreira: ${result.name}. Você terminou com ${result.placement} e rating ${result.rating.toFixed(2)}.`, 60);
-    else if (previous && (previous.result.orgId ?? previous.orgId) !== team) push('time', `Camisa nova: ${nameOf(team)}`, `O primeiro campeonato pelo time foi o ${result.name}.`, 80);
+    else if (previous && (previous.result.orgId ?? previous.orgId) !== team) push('time', `Camisa nova: ${nameOf(team)}`, `${arrivalText(state, season, team, nameOf)}O primeiro campeonato pelo time foi o ${result.name}.`, 80);
     if (result.placement === 'Campeão') {
       titles += 1;
       if (titles === 1) push('titulo', 'O seu primeiro título', `Você ganhou o ${result.name} com rating ${result.rating.toFixed(2)}.`, 115);

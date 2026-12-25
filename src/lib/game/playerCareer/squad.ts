@@ -8,7 +8,8 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { registerCircuitLife } from './circuitLife';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
 import { randomNick } from './extraTeams';
@@ -97,6 +98,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     mapsFrom: state.mapsFrom ?? state.seasonNumber + 1,
     // Save de antes do mundo vivo: lesão, coach demitido, boato e troca de julho começam na próxima temporada.
     livingWorldFrom: state.livingWorldFrom ?? state.seasonNumber + 1,
+    // Save de antes das organizações vivas: elas valem a partir da próxima temporada.
+    orgLifeFrom: state.orgLifeFrom ?? state.seasonNumber + 1,
     // Save que ainda está em 2026: o elenco garantido até 2027 fica na virada. Quem já virou o ano segue com o mundo que viu.
     ...(state.guaranteedFrom === undefined && state.seasonNumber === 1 ? { guaranteedFrom: 2 } : {})
   }));
@@ -216,6 +219,9 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerWorldRules(state.seed, state.worldRulesFrom);
   registerTransferWindow(state.seed, state.windowFrom, state.squadHolds);
   registerGuaranteed(state.seed, state.guaranteedFrom);
+  registerOrgLife(state.seed, state.orgLifeFrom);
+  registerCircuitLife(state.seed, state.orgLifeFrom === undefined ? undefined : yearOfSeason(state.orgLifeFrom));
+  registerSceneLevels(state.seed, state.orgTiers);
   registerDiary(state.seed, state.diary?.log);
   // Quem você trouxe sem time (no banco ou já no time) sai do mercado do mundo.
   const reserve = state.squadPlan?.reserve;

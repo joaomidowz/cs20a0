@@ -2,7 +2,7 @@
   // Palpites do Major (pickem.ts): quatro semifinalistas e o campeão. Vale medalha, nunca dinheiro.
   import TeamBadge from './TeamBadge.svelte';
   import { MEDAL_LABEL, PICKS, type MajorPick, type PickBoard } from '$lib/game/playerCareer/pickem';
-  import { sceneOrgById } from '$lib/game/playerCareer/data';
+  import { teamNameOf } from '$lib/game/playerCareer/startScene';
 
   export let board: PickBoard | null = null;
   export let past: MajorPick[] = [];
@@ -13,7 +13,7 @@
   let key = '';
   $: if (board && board.key !== key) { key = board.key; semis = board.pick?.semis ?? []; champion = board.pick?.champion ?? ''; }
 
-  const nameOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? orgId;
+  const nameOf = (orgId: string) => teamNameOf(orgId) ?? orgId;
   function toggle(orgId: string) {
     if (semis.includes(orgId)) { semis = semis.filter((item) => item !== orgId); if (champion === orgId) champion = ''; }
     else if (semis.length < PICKS) semis = [...semis, orgId];

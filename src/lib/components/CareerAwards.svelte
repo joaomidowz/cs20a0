@@ -5,7 +5,7 @@
   import './career/hub.css';
   import CareerHltvTop from './CareerHltvTop.svelte';
   import NewsFace from './career/NewsFace.svelte';
-  import { sceneOrgById } from '$lib/game/playerCareer/data';
+  import { teamNameOf } from '$lib/game/playerCareer/startScene';
   import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
   import { AWARD_LABEL, monthAwardsOf, myAwardCount, yearAwardsOf, type AwardWindow, type Nominee } from '$lib/game/playerCareer/monthAwards';
   import { careerClock } from '$lib/game/playerCareer/worldView';
@@ -35,7 +35,7 @@
   $: counted = myAwardCount(state);
   $: log = open?.key === 'ano' ? state.history.find((entry) => entry.seasonNumber === open?.window.season) ?? null : null;
 
-  const teamOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? '';
+  const teamOf = (orgId: string) => teamNameOf(orgId) ?? '';
   const face = (nominee: Nominee) => ({ nick: nominee.nick, orgId: nominee.orgId, orgName: teamOf(nominee.orgId), you: nominee.you });
   const nameOf = (nominee: Nominee) => (nominee.you ? `${nominee.nick} (você)` : nominee.nick);
 

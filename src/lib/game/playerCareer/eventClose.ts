@@ -8,6 +8,7 @@ import { settlePromise } from './interviews';
 import { checkPersonalGoal } from './personalGoals';
 import { rivalriesOf, settleRival, trackRivalries } from './rivals';
 import { celebrateResult } from './squad';
+import { stanceAfterEvent } from './stance';
 
 export interface SettledEvent { state: PlayerCareerState; rivalLine: string | null; goalLine: string | null; notes: string[]; qualifier: boolean }
 
@@ -30,7 +31,9 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   // A promessa feita à imprensa: cumpriu ou não?
   const promised = settlePromise(aimed.state, index, result);
   // A vida fora do servidor anda com o campeonato: Mental, pressão, saudade e adaptação (morando fora).
-  const lifeTick = tickLife(promised.state, result.benched ? null : result);
+  // O seu perfil (stance.ts) muda um pouco o que o campeonato deixa: fãs, coach, moral, pressão.
+  const shaped = qualifier || result.benched || result.skipped ? promised.state : stanceAfterEvent(career, promised.state);
+  const lifeTick = tickLife(shaped, result.benched ? null : result);
   return { state: lifeTick.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes], qualifier };
 }
 

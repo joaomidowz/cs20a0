@@ -1,10 +1,10 @@
 {
-  "version": "4.4",
-  "total": 445,
+  "version": "4.5",
+  "total": 450,
   "generatedAt": "2026-12-25",
   "entries": [
     {
-      "version": "4.4",
+      "version": "4.5",
       "date": "2026-12-25",
       "hash": "dbfc7e7",
       "title": "Carreira: veto do IGL e táticas da Overpass",
@@ -44,6 +44,41 @@
       "hash": "808ce9f",
       "title": "Carreira: muito mais situações de round",
       "summary": "Exec, defesa, retake, pós-plant, vantagem e desvantagem, montados com o que está acontecendo no round e o lugar em que você está. Você também escolhe se decide todas, só a decisiva ou nenhuma."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "e6d632f",
+      "title": "Carreira: que tipo de jogador você é",
+      "summary": "Toda semana você faz uma escolha fora do treino: família, festa, redes, estudo, elenco ou estrelismo. Não gasta bloco nem cansa. As escolhas e as entrevistas formam o seu perfil num hexágono, como influencer arrogante ou estudioso caseiro, e ele muda fãs, pressão e a confiança do coach."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "6c1c211",
+      "title": "Carreira: campeonatos mudam de cidade",
+      "summary": "Todo ano um ou dois campeonatos grandes trocam de sede, e às vezes um sai do calendário e entra um novo no lugar. As notícias de janeiro contam o que mudou. Major nunca é cancelado."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "a63a5c0",
+      "title": "Carreira: times acabam, nascem e mudam de tier",
+      "summary": "Times sobem e caem de tier na virada do ano, e uma organização pode acabar. Os cinco seguem juntos até alguém comprar o elenco, ou cada um vai para o mercado. Se for o seu time, você escolhe: seguir com o elenco sem salário, assinar com outro ou ficar livre. Carreiras em andamento entram na próxima temporada."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "254354b",
+      "title": "Carreira: jogar com o FalleN na FURIA",
+      "summary": "Entry ou AWPer brasileiro que se destaca muito pode ser chamado pela FURIA para aprender com o FalleN, na vaga de um dos estrangeiros. É raro, e o treino rende mais ao lado dele."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "ee643ed",
+      "title": "Carreira: time forte repõe à altura",
+      "summary": "Quando um titular de time grande para de jogar, quem entra é do nível dele. A disputa pelos títulos continua forte com o passar dos anos."
     },
     {
       "version": "4.3",
@@ -807,41 +842,6 @@
       "hash": "5397b43",
       "title": "Caixas do Major sem retroatividade",
       "summary": "O recurso contava TODOS os majors ranqueados do histórico como caixas pendentes — quem tinha muitas runs via uma pilha infinita."
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "23378bd",
-      "title": "Isento fora do ladder de 16 não leva coins nem queima faixa",
-      "summary": ""
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "59dab80",
-      "title": "Restaura contagem de baús nas missões do serviço da coleção",
-      "summary": "O 80519b9 removeu o hunk de missões por achar que era WIP não commitado, mas 3cc3439 já tinha subido a exportação e os testes; sem a chamada, a missão de baús para de contar."
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "80519b9",
-      "title": "Derruba hunk alheio de missões do serviço da coleção",
-      "summary": "O commit das caixas levou, por engano, um import e uma chamada de advanceMissionActivity ainda sem a exportação correspondente em missions.ts (WIP de outra sessão), quebrando o server:build."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "3cc3439",
-      "title": "Missões solo/lineups/baús diárias e prêmios da Season até o 16º",
-      "summary": "- Solo renova todo dia e paga o triplo (1680/630/1050/1260) - Novas diárias: 3 lineups distintas do dia (majors.lineup_key, solo e competitivo somam) e 5 baús (conta no addCards, vale diário/grátis/caixa/comprado) - Season fecha pagando …"
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "923a64c",
-      "title": "Changelog da versao",
-      "summary": ""
     }
   ]
 }

@@ -7,7 +7,7 @@
 // (eles leem este ranking: seria recursão).
 import type { EventTier, Region } from './calendar';
 import { ORG_BASE_POWER, sceneOrgById } from './data';
-import { sceneFor, sceneOrgIn } from './startScene';
+import { sceneFor, sceneOrgIn, teamNameOf } from './startScene';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { TEAM_TIER_BY_LEVEL, homeLevelOf, levelFromRank, type TeamTier } from './tiers';
 import { canonicalOrgId, circuitClock, circuitFromOf, circuitGeneration, clockValue, placementsOf, worldEventByName, worldResultsUntil, type CircuitClock } from './circuit';
@@ -162,7 +162,8 @@ export function teamRanking(state: PlayerCareerState, at?: { season: number; mon
     // Nunca currentLevelOf aqui: ele pergunta ao ranking (recursão). O seu time mostra o nível de temporada.
     const level = orgId === userOrg ? homeLevelOf(state, state.orgId) : levelFromRank(rank, homeLevelOf(state, orgId));
     return {
-      orgId, name: org.name, rank, points: Math.round(current.points.get(orgId) ?? 0),
+      // O mês já fechou: vale o nome que saiu dele.
+      orgId, name: teamNameOf(orgId, { seed: state.seed, season: now.season, month: now.month + 1 })!, rank, points: Math.round(current.points.get(orgId) ?? 0),
       delta: before ? (before.index.get(orgId) ?? position) - position : 0,
       tier: TEAM_TIER_BY_LEVEL[level] ?? 'LAN', level, region: org.region ?? 'eu'
     };

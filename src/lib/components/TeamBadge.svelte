@@ -6,6 +6,7 @@
 <script lang="ts">
   import { crestFor, crestParts } from '$lib/game/visuals/crest';
   import { licensedImageSrc, orgLogoFor } from '$lib/game/visuals/licensed';
+  import { badgeOf } from '$lib/game/playerCareer/shirts';
 
   export let id = '';
   export let name = '';
@@ -16,9 +17,12 @@
 
   const clipId = `crest-clip-${(instanceCounter += 1)}`;
   // Generated crest by default; a licensed image only when `licensed-images.json` registers one for the org or the team-year.
-  $: crest = crestFor({ orgId, name, id });
+  // Na carreira a organização de um time pode mudar: com o nome novo, o escudo é o da organização nova.
+  $: worn = badgeOf(name);
+  $: who = worn === undefined ? { orgId, name, id } : { orgId: null, name, id: worn ?? name };
+  $: crest = crestFor(who);
   $: parts = crestParts(crest);
-  $: licensed = orgLogoFor({ orgId, name, id });
+  $: licensed = worn === null ? null : orgLogoFor(who);
 </script>
 
 <span class="team-badge {size}" class:highlight aria-hidden="true">

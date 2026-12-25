@@ -12,6 +12,7 @@
 // e fecha o teto até a virada (MEDIA_FREE_BLOCKS). Nenhuma das duas tira overall.
 import { createSeededRng } from '../simulation';
 import { retirementHazard } from '../career/aging';
+import { projectOf } from './contracts';
 import { calibration } from './data';
 import type { PlayerCareerState, SeasonLog, TournamentResult } from './engine';
 import { entryKind } from './qualifiers';
@@ -23,6 +24,10 @@ export const GROWTH_LAST_AGE = 34;
 export const CEILING_BONUS_CAP = 4;
 /** O treino rende no máximo isto de overall por temporada (o resto vem do rating no fechamento). */
 export const TRAINING_SEASON_CAP = 5;
+/** Quanto o treino rende a mais no ano para quem aprende com um veterano (contracts.ts, projectOf). */
+export const PROJECT_TRAINING = 2;
+/** O máximo que o treino soma nesta temporada. */
+export const trainingCapOf = (state: Pick<PlayerCareerState, 'contract' | 'orgId' | 'seasonNumber'>): number => TRAINING_SEASON_CAP + (projectOf(state) ? PROJECT_TRAINING : 0);
 /** Quanto o treino passa do teto numa temporada (vira teto novo no fim dela, se não houve lesão). */
 export const CEILING_SEASON_ROOM = 1;
 /** Em boa sequência cabe o segundo ponto acima do teto na mesma temporada. O total da carreira não muda (CEILING_BONUS_CAP). */
@@ -157,7 +162,7 @@ export interface TrainingSession {
   overallUp: boolean;
   /** O +1 passou do teto de hoje: vira teto novo no fim da temporada, se não houver lesão. */
   aboveCeiling: boolean;
-  /** O treino já deu o máximo da temporada (TRAINING_SEASON_CAP): a sessão conta, o overall não sobe mais. */
+  /** O treino já deu o máximo da temporada (trainingCapOf): a sessão conta, o overall não sobe mais. */
   seasonCapped: boolean;
 }
 
@@ -172,7 +177,7 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
   const need = weeksFor(state, above, onStreak(state));
   const progress = trainProgressOf(state) + 1;
   const season = seasonTrainOf(state);
-  const seasonCapped = season.gained >= TRAINING_SEASON_CAP;
+  const seasonCapped = season.gained >= trainingCapOf(state);
   const overallUp = progress >= need && state.overall < trainingCeiling(fixed) && !seasonCapped;
   return {
     state: {

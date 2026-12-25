@@ -5,7 +5,7 @@
 import { MONTH_LABEL, TIER_LABEL, type EventTier, type Region } from './calendar';
 import { circuitClock, worldEventsOf, worldResult, type CircuitClock, type WorldEvent, type WorldEventResult } from './circuit';
 import { memberNick, sceneOrgById, sceneOrgs } from './data';
-import { orgIdByName } from './startScene';
+import { orgIdByName, teamNameOf } from './startScene';
 import { evpsOf, orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import { teamRanking, type RankedTeam } from './ranking';
 import { teamTierTitle, type TeamTier } from './tiers';
@@ -139,7 +139,7 @@ export interface WorldEventsView {
 
 function teamRef(state: PlayerCareerState, orgId: string): WorldTeamRef {
   const mine = orgId === state.orgId;
-  return { orgId: sceneOrgById.has(orgId) ? orgId : null, name: mine ? orgOf(state.orgId).name : sceneOrgById.get(orgId)?.name ?? orgId, mine };
+  return { orgId: sceneOrgById.has(orgId) ? orgId : null, name: mine ? orgOf(state.orgId).name : teamNameOf(orgId) ?? orgId, mine };
 }
 
 function teamByName(state: PlayerCareerState, name: string): WorldTeamRef {

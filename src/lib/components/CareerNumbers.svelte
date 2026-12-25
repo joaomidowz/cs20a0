@@ -2,7 +2,7 @@
   // Os números do ano: os seus (worldNumbers.ts myNumbersOf), a ficha de 7 notas (playerSheet.ts), o seu rating em jogo
   // grande e os líderes do mundo por estatística.
   import TeamBadge from './TeamBadge.svelte';
-  import { sceneOrgById } from '$lib/game/playerCareer/data';
+  import { teamNameOf } from '$lib/game/playerCareer/startScene';
   import type { PlayerRole } from '$lib/game/playerCareer/engine';
   import type { BigGames } from '$lib/game/playerCareer/headToHead';
   import { ROLE_NAME, type PlayerSheet } from '$lib/game/playerCareer/playerSheet';
@@ -72,7 +72,7 @@
           <h5>{board.meta.label}</h5>
           <ol>
             {#each board.rows as row (row.nick)}
-              <li class:you={row.nick.toLowerCase() === nick.toLowerCase()}><TeamBadge orgId={row.orgId} name={sceneOrgById.get(row.orgId)?.name ?? ''} size="sm" /><b>{row.nick}</b><span>{board.meta.format(row.value)}</span></li>
+              <li class:you={row.nick.toLowerCase() === nick.toLowerCase()}><TeamBadge orgId={row.orgId} name={teamNameOf(row.orgId) ?? ''} size="sm" /><b>{row.nick}</b><span>{board.meta.format(row.value)}</span></li>
             {/each}
           </ol>
         </div>

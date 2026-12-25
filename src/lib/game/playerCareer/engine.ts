@@ -9,23 +9,26 @@ import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
 import { orgIn, rosterIn, seatMovesOf, seatSlotOf, MID_YEAR_MONTH, windowActive, type SquadHold } from './world';
 import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
-import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
+import { eventNow } from './circuitLife';
+import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, openSeatsOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
+import { nextOrgTiers } from './orgLife';
+import { teamNameOf, type SceneLevels } from './startScene';
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
-import { pickOffers, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
-import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
+import { pickOffers, PROJECT_OVERALL_MID, projectOffer, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
+import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import { closePersonalGoal, type PersonalGoal } from './personalGoals';
 import { forgetOldMaps } from './mapRotation';
 import type { DecisionLog } from './decisions';
 import { diaryAt, type WorldDiary } from './diary';
 import { catchUpDiary, closeDiaryYear, settleYourRumour, yourRumourOf } from './living';
-import type { CareerLife } from './life';
+import { lifeOf, type CareerLife } from './life';
 import type { Talk, TalkMemory } from './talks';
 import type { MapId } from '../types';
 import type { EventArc, StudyCut } from './form';
@@ -288,17 +291,24 @@ export interface CareerOffer {
   kind?: 'renewal' | 'buyout' | 'sale' | 'promotion' | 'loan' | 'return';
   /** A multa que o time de lá paga para te tirar (buyout e sale). */
   buyoutUsd?: number;
+  /** O time quer formar você ao lado de um veterano. */
+  project?: CareerProject;
 }
 
 /** Corte ou proposta no meio da temporada, esperando a sua decisão. */
 export interface PendingMove {
-  /** cut: o time te cortou · poach: um time de cima te chamou · request: você pediu para sair. */
-  kind: 'cut' | 'poach' | 'request';
+  /** cut: o time te cortou · poach: um time de cima te chamou · request: você pediu para sair · folded: a organização do
+   *  seu time acabou. */
+  kind: 'cut' | 'poach' | 'request' | 'folded';
   /** Média de rating dos últimos campeonatos que motivou a mudança. */
   average: number;
   reason: string;
   offers: CareerOffer[];
 }
+
+/** A organização do seu time em risco (orgLife.ts): `boato`, o futuro virou assunto; `reuniao`, a diretoria chamou você e espera
+ *  resposta; `ficou`, você disse que fica; `junto`, ela acabou e você segue com o elenco, sem salário, até alguém comprar. */
+export interface ClubCrisis { orgId: string; stage: 'boato' | 'reuniao' | 'ficou' | 'junto'; season: number; month: number }
 
 export interface SeasonLog {
   /** Cumpriu a meta do clube (clubGoal)? Sem o campo: lan house ou temporada de antes da meta. */
@@ -417,6 +427,8 @@ export interface SeatTaken {
   late?: boolean;
   /** Função com que você tomou a vaga (saves antigos: sem). Vaga com função nunca é recalculada ao carregar. */
   role?: PlayerRole;
+  /** Chegou para aprender com este veterano (offers.ts, projectOffer). */
+  project?: string;
 }
 
 export interface StartingOption {
@@ -470,6 +482,8 @@ export interface PlayerCareerState {
   coachTalk?: { window: string; count: number; tips: TrainedAttribute[]; /** Semana em que a dica foi dada. */ tipWindow?: string };
   /** Corte ou proposta esperando decisão (entre campeonatos). */
   pendingMove?: PendingMove | null;
+  /** A organização do seu time em risco ou já acabada. */
+  clubCrisis?: ClubCrisis | null;
   /** Trocas de time da temporada em andamento (vão para o SeasonLog). */
   seasonMoves?: string[];
   /** Fim de temporada ruim: a org não renova (sem "Ficar" na janela de mercado). */
@@ -504,6 +518,10 @@ export interface PlayerCareerState {
   happeningLog?: Record<string, number>;
   /** A semana em curso: blocos usados, o que você fez e se a sessão de treino já contou. */
   week?: { window: string; used: number; picks: string[]; trainStepped: boolean; /** As cartas da mesa desta semana. */ cards?: string[] };
+  /** O seu jeito de ser (stance.ts): seis lados de 0 a 100, sem valor é 0. A escolha fora do treino da semana, e as últimas 12. */
+  traits?: Partial<Record<import('./stance').Trait, number>>;
+  stanceWeek?: { window: string; pick: string; cards: string[] };
+  stanceLog?: string[];
   /** As últimas 24 atividades (campeonato em que foi feita e o tipo): retorno decrescente. */
   weekLog?: Array<{ at: number; group: string }>;
   /** Carta → campeonato em que foi usada (cooldown da carta; não zera no ano novo). */
@@ -562,6 +580,12 @@ export interface PlayerCareerState {
   worldRulesFrom?: number;
   /** Temporada a partir da qual cada time do mundo troca em média 2 titulares por ano (world.ts, registerTransferWindow). */
   windowFrom?: number;
+  /** Temporada a partir da qual as organizações vivas valem (parte 4: time grande repõe no nível dele): carreira nova na 2;
+   *  save de antes, na seguinte à em que abriu esta versão. */
+  orgLifeFrom?: number;
+  /** Os times que mudaram de nível em cada virada, pelo ranking do fim do ano (orgLife.ts): temporada que começa -> time ->
+   *  nível novo. Só entra quem mudou; vale daquela temporada em diante. */
+  orgTiers?: SceneLevels;
   /** Temporada a partir da qual o contrato garantido de um elenco inteiro vale (world.ts, registerGuaranteed): carreira nova
    *  desde a 1; save que ainda está em 2026, da 2; quem já passou da virada para 2027 fica como está. */
   guaranteedFrom?: number;
@@ -618,7 +642,7 @@ export interface PlayerCareerState {
   studyCut?: StudyCut | null;
 }
 
-const LAN_HOUSE = { id: 'lan-house', name: 'Lan House do Bairro', level: 5 };
+export const LAN_HOUSE = { id: 'lan-house', name: 'Lan House do Bairro', level: 5 };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** Campeonatos por temporada do nível (o meio da faixa; a temporada sorteia dentro dela). */
@@ -639,7 +663,7 @@ function calendarFor(state: PlayerCareerState, orgId: string, seed: string, coun
   const orgRegion = 'region' in org ? (org.region as Region | undefined) : undefined;
   const orgCountry = 'country' in org ? (org.country as string | null) : null;
   const region = orgRegion ?? regionOf(orgCountry ?? state.country);
-  const events = seasonEvents(org.level, region, count, seed, state.year).filter((event) => event.month > afterMonth);
+  const events = seasonEvents(org.level, region, count, seed, state.year).filter((event) => event.month > afterMonth).map((event) => eventNow(state.seed, state.year, event));
   return events.map((event, offset) => ({
     index: fromIndex + offset,
     name: `${event.name} ${state.year}`,
@@ -661,9 +685,11 @@ export const marketValueUsd = (overall: number) => Math.max(30_000, Math.round((
 /** Quem você desloca ao assinar: o jogador da SUA função no elenco real; sem função casada, o primeiro genérico. */
 export function seatToTake(org: SceneOrg, role: PlayerRole): SeatTaken {
   // Função da coleta ou, se ela veio vazia, a do catálogo do jogo (ZywOo é AWPer mesmo sem role na Liquipedia).
-  const byRole = org.roster.find((member) => memberRoles(member)[0] === role) ?? org.roster.find((member) => memberRoles(member).includes(role));
-  const generic = org.roster.find((member) => !memberRoles(member).length);
-  const chosen = byRole ?? generic ?? org.roster[0];
+  // Com um veterano formando gente no time (FalleN na FURIA), a vaga é a de um estrangeiro: nunca a dele nem a do núcleo.
+  const open = openSeatsOf(org);
+  const byRole = open.find((member) => memberRoles(member)[0] === role) ?? open.find((member) => memberRoles(member).includes(role));
+  const generic = open.find((member) => !memberRoles(member).length);
+  const chosen = byRole ?? generic ?? open[0];
   return { orgId: org.id, orgName: org.name, nick: chosen ? memberNick(chosen) : 'a definir', viaRole: Boolean(byRole), role };
 }
 
@@ -751,6 +777,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     realSceneFrom: 1,
     livingWorldFrom: 1,
     guaranteedFrom: 1,
+    orgLifeFrom: 2,
     year: 2026,
     history: [],
     calendar: null,
@@ -810,7 +837,12 @@ export function ensureDraw(state: PlayerCareerState): PlayerCareerState {
   return { ...state, realSceneFrom: state.realSceneFrom ?? 1, pendingDraw: drawStartingOptions(state.seed, state.country, state.role, state.age) };
 }
 
-const baseOrgOf = (orgId: string) => (orgId === LAN_HOUSE.id ? LAN_HOUSE : sceneOrgById.get(orgId) ?? { id: orgId, name: orgId, level: 5 });
+const baseOrgOf = (orgId: string) => {
+  const org = orgId === LAN_HOUSE.id ? LAN_HOUSE : sceneOrgById.get(orgId) ?? { id: orgId, name: orgId, level: 5 };
+  // A organização pode ter mudado nesta carreira (shirts.ts): a vaga é a mesma, com o nome de hoje.
+  const name = teamNameOf(org.id) ?? org.name;
+  return name === org.name ? org : { ...org, name };
+};
 
 /** A org no nível de hoje (currentLevelOf, tiers.ts): quem está num degrau diferente do catálogo joga o circuito do
  *  degrau novo. Sem estado, o catálogo. */
@@ -934,6 +966,18 @@ function squadHoldOf(state: PlayerCareerState, level: number): Pick<PlayerCareer
   return hold ? { squadHolds: { ...(state.squadHolds ?? {}), [next]: hold } } : {};
 }
 
+/** A virada dos tiers (orgLife.ts). O nível de um time em que você já jogou deixa de ser desta carreira e volta a seguir o
+ *  ranking como o dos outros: em `orgLevels` fica só o do seu time de agora. */
+function turnedTiers(state: PlayerCareerState, orgId: string, level: number, order: readonly string[]): Pick<PlayerCareerState, 'orgTiers' | 'orgLevels'> {
+  const next = state.seasonNumber + 1;
+  if (state.orgLifeFrom === undefined || next < state.orgLifeFrom) return {};
+  const changed = nextOrgTiers(state, order, orgId === LAN_HOUSE.id ? null : { orgId, level });
+  return {
+    ...(Object.keys(changed).length ? { orgTiers: { ...(state.orgTiers ?? {}), [next]: changed } } : {}),
+    ...(state.orgLevels ? { orgLevels: orgId in state.orgLevels ? { [orgId]: state.orgLevels[orgId] } : {} } : {})
+  };
+}
+
 /** O seu time agora e as posições dele que nenhuma janela mexe. null: lan house. */
 export function holdNow(state: PlayerCareerState, level: number = orgOf(state.orgId, state).level): SquadHold | null {
   if (state.orgId === LAN_HOUSE.id) return null;
@@ -949,8 +993,10 @@ export function holdNow(state: PlayerCareerState, level: number = orgOf(state.or
  * `playerTop`: o ranking de jogadores do fim do ano (playerRanking.ts, a mesma lista da tela Mundo com todos os blocos
  * fechados). A página passa quando o circuito do mundo fechou a temporada; ele vira o Top 20 HLTV, a sua posição e o
  * Rookie of the Year (o estreante mais bem colocado), para o prêmio bater com o que você acompanhou no ano. Sem ele (testes, saves sem circuito), vale a nota da temporada.
+ * `teamOrder`: o ranking de times do fim do ano, de cima a baixo. Decide quem sobe e quem cai de tier na virada (orgLife.ts);
+ * sem ele, ninguém muda.
  */
-export function finishSeason(open: PlayerCareerState, worldRank: number | null = null, playerTop: RankedPlayer[] | null = null): PlayerCareerState {
+export function finishSeason(open: PlayerCareerState, worldRank: number | null = null, playerTop: RankedPlayer[] | null = null, teamOrder: readonly string[] | null = null): PlayerCareerState {
   if (open.status !== 'ACTIVE' || !open.calendar || open.calendar.some((entry) => entry.status !== 'PLAYED')) return open;
   // O diário do mundo fecha dezembro antes da virada: as trocas de julho e os boatos certos entram nela.
   const state = closeDiaryYear(open);
@@ -1023,9 +1069,9 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   // O mercado olha a temporada no nível em que ela foi jogada (a promoção vale para a próxima). Com contrato, a janela
   // depende dele (contractWindow): sob contrato só quem paga a multa; no último ano, renovação ou livre.
   const blockedOffers: BlockedOffer[] = [];
-  const offers = withRumoured(state, buildOffers(state, seasonRating, titles, rng, blockedOffers));
+  const offers = withProject(state, withRumoured(state, buildOffers(state, seasonRating, titles, rng, blockedOffers)), seasonRating, titles, blockedOffers);
   // Temporada ruim sem título numa org real: rescindem (sob contrato) ou não renovam. Sem "Ficar"; sobram as ofertas ou a Lan House.
-  const rescinded = org.id !== LAN_HOUSE.id && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
+  const rescinded = org.id !== LAN_HOUSE.id && !projectOf(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
   const market = contractWindow(state, org, offers, seasonRating, titles, rescinded);
   if (market.salaryPaid) log.salaryPaid = market.salaryPaid;
   if (market.note) log.contractNote = market.note;
@@ -1036,6 +1082,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ...(log.goalMet !== undefined ? { morale: Math.max(0, Math.min(100, (state.morale ?? 60) + (log.goalMet ? GOAL_MORALE : -GOAL_MORALE))) } : {}),
     clubWarning: null,
     ...squadHoldOf(state, newLevel),
+    ...(teamOrder ? turnedTiers(promotedState, org.id, newLevel, teamOrder) : {}),
     // Férias na virada da temporada: sobra só um quinto do cansaço.
     fatigue: Math.round((state.fatigue ?? 0) * 0.2),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
@@ -1051,7 +1098,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     history: [...state.history.map(withoutLines), log],
     calendar: null,
     pendingOffers: market.pendingOffers,
-    blockedOffers: market.underContract ? [] : blockedOffers,
+    blockedOffers: market.underContract ? blockedOffers.filter((entry) => entry.why === 'project') : blockedOffers,
     recentOffers: rememberOffers(state, market.pendingOffers ?? []),
     pendingMove: null,
     seasonMoves: [],
@@ -1097,7 +1144,7 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
   const mine = contract && contract.orgId === org.id ? contract : null;
   // Emprestado: quem paga é a base (o contrato é com ela).
   const loan = state.loan ?? null;
-  const salaryPaid = mine ? mine.salaryUsd * 12 : loan && contract && contract.orgId === loan.fromOrgId ? contract.salaryUsd * 12 : 0;
+  const salaryPaid = mine ? yearSalary(mine, state.seasonNumber) : loan && contract && contract.orgId === loan.fromOrgId ? contract.salaryUsd * 12 : 0;
   const yearOf = (season: number) => state.year + (season - state.seasonNumber);
   if (org.id === LAN_HOUSE.id) return { pendingOffers: offers.length ? offers : null, released: false, sold: false, underContract: false, salaryPaid, contract: null, note: null };
   if (loan && loan.until <= state.seasonNumber) return loanEndWindow(state, org, loan, contract, seasonRating, titles, salaryPaid);
@@ -1121,7 +1168,7 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
       return { pendingOffers: [...youth, ...buyers], released: false, sold: false, underContract: true, salaryPaid, contract: mine, note };
     }
     // Temporada fraca sob contrato: às vezes o time aceita a multa de alguém do mesmo nível ou de baixo e te vende.
-    const weak = titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
+    const weak = !projectOf(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
     const saleRng = createSeededRng(`${state.seed}:sale:${state.seasonNumber}`);
     if (weak && saleRng() < SALE_CHANCE) {
       const [buyer] = pickOffers(state, saleRng, [{ levels: [org.level, org.level + 1], count: 1, bump: -0.03 }], { season: state.seasonNumber + 1 }).filter((offer) => offer.orgId !== org.id);
@@ -1249,6 +1296,12 @@ function withRumoured(state: PlayerCareerState, offers: CareerOffer[]): CareerOf
   return org && seatKeepsIdentity(state, org) ? [offerFrom(org, state), ...offers].slice(0, 4) : offers;
 }
 
+/** O time que quer formar você ao lado do veterano entra na frente das outras propostas. */
+function withProject(state: PlayerCareerState, offers: CareerOffer[], rating: number, titles: number, blocked: BlockedOffer[]): CareerOffer[] {
+  const project = projectOffer(state, state.seasonNumber + 1, { rating, titles }, { blocked });
+  return project ? [project, ...offers.filter((offer) => offer.orgId !== project.orgId)].slice(0, 4) : offers;
+}
+
 function buildOffers(state: PlayerCareerState, seasonRating: number, titles: number, rng: () => number, blocked: BlockedOffer[] = []): CareerOffer[] {
   const org = orgOf(state.orgId, state);
   const decentFor = (level: number) => decentRatingFor(state.role, level);
@@ -1292,7 +1345,7 @@ export function acceptOffer(state: PlayerCareerState, orgId: string): PlayerCare
   if (!offer) return state;
   // A vaga é de quem está no time NESTA temporada (o mundo também troca jogadores).
   const org = orgIn(state.seed, state.seasonNumber, orgId);
-  const seat = org ? { ...seatToTake(org, state.role), season: state.seasonNumber } : null;
+  const seat = org ? { ...seatToTake(org, state.role), season: state.seasonNumber, ...(offer.project ? { project: offer.project.mentor } : {}) } : null;
   const orgLevels = joinedLevels(state, offer);
   const moved = { ...withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, pendingOffers: null, released: false, sold: false, ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
   // Empréstimo: joga a temporada lá, o contrato segue sendo com a base, e volta no fim.
@@ -1357,6 +1410,8 @@ export interface ClubGoal {
   titles: number;
   played: number;
   status: 'sem-jogo' | 'cumprida' | 'abaixo' | 'risco';
+  /** Você está aprendendo com um veterano: a vaga é segura enquanto o projeto dura. */
+  project: CareerProject | null;
   /** O prazo do aviso, enquanto corre. */
   warning: { target: number; left: number; average: number | null } | null;
 }
@@ -1370,11 +1425,11 @@ export function clubGoal(state: PlayerCareerState): ClubGoal | null {
   const all = recentRating(state, Infinity);
   const titles = state.calendar.filter((entry) => entry.result && !entry.result.skipped && entryKind(entry) === 'event' && entry.result.placement === 'Campeão').length;
   const average = all?.average ?? null;
-  const status = average === null ? 'sem-jogo' : titles >= 1 || average >= target ? 'cumprida' : average < floor ? 'risco' : 'abaixo';
+  const status = average === null ? 'sem-jogo' : titles >= 1 || average >= target ? 'cumprida' : average < floor && !projectOf(state) ? 'risco' : 'abaixo';
   const notice = activeWarning(state);
   const since = notice?.status === 'aviso' ? (all?.played ?? 0) - notice.atPlayed : 0;
   return {
-    target, floor, average, titles, played: all?.played ?? 0, status,
+    target, floor, average, titles, played: all?.played ?? 0, status, project: projectOf(state),
     warning: notice?.status === 'aviso' ? { target: notice.target, left: Math.max(0, WARNING_EVENTS - since), average: since > 0 ? recentRating(state, since)?.average ?? null : null } : null
   };
 }
@@ -1405,7 +1460,10 @@ export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 5
   const struggling = recent.average < decent - 0.10;
   const tense = morale < 50 || relationshipAverage < 45 || recent.average < decent - 0.18;
   const warning = activeWarning(state);
-  if (warning?.status === 'aviso') {
+  // Quem chegou para aprender com o veterano tem a vaga segura enquanto o projeto dura.
+  // Sem organização não há quem avise nem quem corte.
+  const safe = projectOf(state) !== null || crisisOf(state)?.stage === 'junto';
+  if (warning?.status === 'aviso' && !safe) {
     const since = recent.played - warning.atPlayed;
     if (since < WARNING_EVENTS) return state;
     const answer = recentRating(state, since)?.average ?? recent.average;
@@ -1426,10 +1484,12 @@ export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 5
       }
     };
   }
-  if (!warning && struggling && tense && rng() < 0.55) {
+  if (!safe && !warning && struggling && tense && rng() < 0.55) {
     const goal = Number((decent - RENEW_MARGIN).toFixed(2));
     return { ...state, clubWarning: { season: state.seasonNumber, orgId: org.id, status: 'aviso', atPlayed: recent.played, target: goal, average: recent.average } };
   }
+  const project = projectCall(state, recent);
+  if (project) return project;
   const target = org.level - 1;
   if (target >= 0 && recent.average >= starRatingFor(state.role, target) && rng() < 0.4) {
     const offers = pickOffers(state, rng, [{ levels: [target], count: 1, bump: 0.06 }], { season: state.seasonNumber });
@@ -1447,6 +1507,26 @@ export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 5
     }
   }
   return state;
+}
+
+/** Campeonatos no ano antes de o veterano poder te chamar no meio dele. */
+const PROJECT_EVENTS = 3;
+/** Até julho, depois do seu primeiro ano: o time do veterano pode te tirar de onde você está, se você está voando. */
+function projectCall(state: PlayerCareerState, recent: { average: number; played: number }): PlayerCareerState | null {
+  const done = (state.calendar ?? []).filter((entry) => entry.status === 'PLAYED');
+  if (state.seasonNumber < 2 || recent.played < PROJECT_EVENTS || Math.max(0, ...done.map((entry) => entry.month ?? 0)) > MID_YEAR_MONTH) return null;
+  const titles = done.filter((entry) => entry.result?.placement === 'Campeão' && entryKind(entry) === 'event').length + (state.history.at(-1)?.titles ?? 0);
+  const offer = projectOffer(state, state.seasonNumber, { rating: recent.average, titles }, { overall: PROJECT_OVERALL_MID });
+  // Sorteio próprio: não mexe na ordem dos outros sorteios da carreira.
+  if (!offer || createSeededRng(`${state.seed}:projeto:${state.seasonNumber}:${recent.played}`)() >= 0.5) return null;
+  return {
+    ...state,
+    recentOffers: rememberOffers(state, [offer]),
+    pendingMove: {
+      kind: 'poach', average: recent.average, offers: withBuyout(state, [offer]),
+      reason: `Média ${recent.average.toFixed(2)} nos últimos ${Math.min(3, recent.played)} campeonatos. A ${offer.orgName} quer formar você ao lado do ${offer.project!.mentor}.`
+    }
+  };
 }
 
 /** Sob contrato, quem te tira no meio do ano paga a multa (o que falta do contrato, contando esta temporada). */
@@ -1473,9 +1553,9 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
   const next = withQualifiers({ ...state, orgId }, drawn, played.length, lastMonth);
   const target = orgIn(state.seed, state.seasonNumber, orgId);
   const late = state.diary !== undefined && state.diary.upTo >= diaryAt(state.seasonNumber, MID_YEAR_MONTH);
-  const seat = target ? { ...seatToTake(target, state.role), season: state.seasonNumber, ...(late ? { late: true } : {}) } : null;
   // Contrato novo com o time de lá a partir desta temporada (a multa do antigo, se havia, foi paga por ele).
   const offer = state.pendingMove?.offers.find((candidate) => candidate.orgId === orgId);
+  const seat = target ? { ...seatToTake(target, state.role), season: state.seasonNumber, ...(late ? { late: true } : {}), ...(offer?.project ? { project: offer.project.mentor } : {}) } : null;
   const contract = orgId === LAN_HOUSE.id ? null : target ? signed(state, offer ?? offerFrom(target, state), state.seasonNumber) : state.contract ?? null;
   return {
     ...state,
@@ -1487,6 +1567,7 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
     pendingMove: null,
     movedSeason: state.seasonNumber,
     clubWarning: null,
+    clubCrisis: null,
     seasonMoves: [...(state.seasonMoves ?? []), note],
     ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {})
   };
@@ -1498,8 +1579,8 @@ export function acceptMove(state: PlayerCareerState, orgId: string): PlayerCaree
   if (!move) return state;
   const from = orgOf(state.orgId).name;
   if (orgId === LAN_HOUSE.id) {
-    if (move.kind !== 'cut') return state;
-    return moveMidSeason(state, LAN_HOUSE.id, `Cortado do ${from} → Lan House`);
+    if (move.kind !== 'cut' && move.kind !== 'folded') return state;
+    return moveMidSeason(state, LAN_HOUSE.id, `${move.kind === 'cut' ? 'Cortado do' : 'Saiu do'} ${from} → Lan House`);
   }
   const offer = move.offers.find((candidate) => candidate.orgId === orgId);
   if (!offer) return state;
@@ -1510,10 +1591,71 @@ export function acceptMove(state: PlayerCareerState, orgId: string): PlayerCaree
 /** Recusa a proposta de um time de cima: o elenco atual gosta (moral +4). Corte não dá pra recusar. */
 export function declineMove(state: PlayerCareerState): PlayerCareerState {
   if (!state.pendingMove || state.pendingMove.kind === 'cut') return state;
+  if (state.pendingMove.kind === 'folded') return stayTogether(state);
   // Pediu para sair e desistiu: fica, sem o bônus de moral de quem recusou proposta.
   if (state.pendingMove.kind === 'request') return { ...state, pendingMove: null };
   return { ...state, pendingMove: null, morale: Math.min(100, (state.morale ?? 60) + 4) };
 }
+
+/** A crise que vale agora: a do time em que você está. */
+export const crisisOf = (state: PlayerCareerState): ClubCrisis | null => (state.clubCrisis?.orgId === (sceneOrgById.get(state.orgId)?.id ?? state.orgId) ? state.clubCrisis : null);
+
+/** A situação do clube em uma linha, para o painel de metas (null: nada acontecendo). */
+export function crisisLine(state: PlayerCareerState): { short: string; text: string } | null {
+  const crisis = crisisOf(state);
+  if (!crisis) return null;
+  return crisis.stage === 'junto'
+    ? { short: 'Sem organização', text: 'O elenco segue sem organização e sem salário até alguém comprar os cinco.' }
+    : { short: 'Futuro em dúvida', text: 'A organização estuda deixar o CS.' };
+}
+
+/** Quanto o elenco se aproxima de quem fica sem salário para seguir junto. */
+export const TOGETHER_BOND = 10;
+const closer = (relationships: Record<string, number>, by: number) => Object.fromEntries(Object.entries(relationships).map(([id, value]) => [id, Math.min(100, value + by)]));
+/** A organização acabou e você segue com o elenco: sem salário dali em diante, com o vestiário mais unido. */
+function stayTogether(state: PlayerCareerState): PlayerCareerState {
+  const crisis = crisisOf(state);
+  if (!crisis) return { ...state, pendingMove: null };
+  return {
+    ...state,
+    pendingMove: null,
+    clubCrisis: { ...crisis, stage: 'junto' },
+    relationships: closer(state.relationships, TOGETHER_BOND),
+    morale: Math.min(100, (state.morale ?? 60) + 5),
+    ...(state.contract?.orgId === state.orgId ? { contract: { ...state.contract, owed: { season: crisis.season, months: crisis.month } } } : {})
+  };
+}
+
+/** O que muda se você diz na reunião que fica. */
+export const MEETING_BOND = 4;
+export const MEETING_TRUST = 5;
+/** Dá para sair agora? Uma troca por temporada, como em qualquer pedido. */
+export const canLeaveCrisis = (state: PlayerCareerState): boolean => crisisOf(state)?.stage === 'reuniao' && !state.pendingMove && !settledThisSeason(state) && Boolean(state.calendar?.some((entry) => entry.status === 'UPCOMING'));
+/** A reunião com a diretoria: ficar aproxima o elenco e o coach; pedir para sair põe o agente atrás de time, sem multa. */
+export function answerMeeting(state: PlayerCareerState, answer: 'fica' | 'sai'): PlayerCareerState {
+  const crisis = crisisOf(state);
+  if (crisis?.stage !== 'reuniao') return state;
+  const stayed: PlayerCareerState = { ...state, clubCrisis: { ...crisis, stage: 'ficou' } };
+  if (answer === 'fica') return { ...stayed, relationships: closer(state.relationships, MEETING_BOND), life: { ...lifeOf(state), coachTrust: Math.min(100, lifeOf(state).coachTrust + MEETING_TRUST) } };
+  if (!canLeaveCrisis(state)) return state;
+  const offers = foldedOffers(state, `reuniao:${crisis.season}:${crisis.month}`);
+  const name = orgOf(state.orgId, state).name;
+  return {
+    ...stayed,
+    transferRequestedSeason: state.seasonNumber,
+    recentOffers: rememberOffers(state, offers),
+    pendingMove: {
+      kind: 'request', average: recentRating(state)?.average ?? 0, offers,
+      reason: offers.length ? `O futuro do ${name} é incerto e a diretoria te libera sem multa. O agente achou ${offers.length} interessado${offers.length > 1 ? 's' : ''}.` : `O ${name} te libera sem multa, mas ninguém fez proposta agora.`
+    }
+  };
+}
+
+/** Quem te quer quando o seu time balança ou acaba: até três times do mesmo nível ou de um degrau abaixo. */
+export const foldedOffers = (state: PlayerCareerState, topic: string): CareerOffer[] => {
+  const level = Math.min(4, orgOf(state.orgId, state).level);
+  return pickOffers(state, createSeededRng(`${state.seed}:clube:${topic}`), [{ levels: [level, Math.min(4, level + 1)], count: 3, bump: 0 }], { season: state.seasonNumber });
+};
 
 /** Pode pedir para sair agora? (time de verdade, temporada em andamento, uma vez por temporada) */
 export function canRequestTransfer(state: PlayerCareerState): boolean {

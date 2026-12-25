@@ -70,6 +70,26 @@ function noteOf(commit) {
       title: 'Carreira: muito mais situações de round',
       summary: 'Exec, defesa, retake, pós-plant, vantagem e desvantagem, montados com o que está acontecendo no round e o lugar em que você está. Você também escolhe se decide todas, só a decisiva ou nenhuma.'
     },
+    'e6d632f': {
+      title: 'Carreira: que tipo de jogador você é',
+      summary: 'Toda semana você faz uma escolha fora do treino: família, festa, redes, estudo, elenco ou estrelismo. Não gasta bloco nem cansa. As escolhas e as entrevistas formam o seu perfil num hexágono, como influencer arrogante ou estudioso caseiro, e ele muda fãs, pressão e a confiança do coach.'
+    },
+    '6c1c211': {
+      title: 'Carreira: campeonatos mudam de cidade',
+      summary: 'Todo ano um ou dois campeonatos grandes trocam de sede, e às vezes um sai do calendário e entra um novo no lugar. As notícias de janeiro contam o que mudou. Major nunca é cancelado.'
+    },
+    'a63a5c0': {
+      title: 'Carreira: times acabam, nascem e mudam de tier',
+      summary: 'Times sobem e caem de tier na virada do ano, e uma organização pode acabar. Os cinco seguem juntos até alguém comprar o elenco, ou cada um vai para o mercado. Se for o seu time, você escolhe: seguir com o elenco sem salário, assinar com outro ou ficar livre. Carreiras em andamento entram na próxima temporada.'
+    },
+    '254354b': {
+      title: 'Carreira: jogar com o FalleN na FURIA',
+      summary: 'Entry ou AWPer brasileiro que se destaca muito pode ser chamado pela FURIA para aprender com o FalleN, na vaga de um dos estrangeiros. É raro, e o treino rende mais ao lado dele.'
+    },
+    'ee643ed': {
+      title: 'Carreira: time forte repõe à altura',
+      summary: 'Quando um titular de time grande para de jogar, quem entra é do nível dele. A disputa pelos títulos continua forte com o passar dos anos.'
+    },
     'aa6b96f': {
       title: 'Carreira: FURIA com os cinco até o fim de 2027',
       summary: 'FalleN, yuurih, KSCERATO, YEKINDAR e molodoy têm contrato garantido até o fim de 2027: ninguém para e ninguém é trocado. Vale em carreira nova ou que ainda está em 2026.'

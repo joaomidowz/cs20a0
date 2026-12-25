@@ -3,9 +3,12 @@
   // onde você está e o que acontece se não chegar; com o aviso do clube correndo, o prazo toma o lugar da meta.
   import './hub.css';
   import type { ClubGoal } from '$lib/game/playerCareer/engine';
+  import { yearOfSeason } from '$lib/game/playerCareer/world';
 
   export let goal: ClubGoal;
   export let teamName: string;
+  /** A organização em risco ou já acabada (engine.ts, crisisLine). */
+  export let crisis: { short: string; text: string } | null = null;
 
   const num = (value: number) => value.toFixed(2);
   $: warning = goal.warning;
@@ -17,6 +20,7 @@
   $: line = warning
     ? `Média ${num(warning.target)} ou mais ${warning.left > 1 ? `nos próximos ${warning.left} campeonatos` : 'no próximo campeonato'}, ou o ${teamName} te corta.`
     : goal.status === 'cumprida' ? (goal.titles ? 'O título já garante a sua vaga no fim do ano.' : 'Se fechar o ano assim, a vaga é sua.')
+    : goal.project ? `Vaga segura até o fim de ${yearOfSeason(goal.project.until)}: você veio aprender com o ${goal.project.mentor}.`
     : goal.status === 'risco' ? `Fechar o ano abaixo de ${num(goal.floor)} sem título é dispensa.`
     : goal.status === 'abaixo' ? 'Ainda não segura a vaga. Um título também resolve.'
     : `Fechar o ano com ${num(goal.target)} ou ganhar um título segura a sua vaga.`;
@@ -28,6 +32,7 @@
     <div class="track" aria-hidden="true"><span class="cx-bar {tone}"><i style={`width: ${fillOf(current, target)}%`}></i></span></div>
   {/if}
   <p>{#if current !== null}<b class={tone === 'good' ? 'cx-good' : tone === 'bad' ? 'cx-bad' : ''}>Você está em {num(current)}.</b>{' '}{/if}{line}</p>
+  {#if crisis}<p class="cx-bad">{crisis.text}</p>{/if}
 </section>
 
 <style>
@@ -41,4 +46,5 @@
   .track::after { content: ''; position: absolute; inset: -3px auto -3px 66.67%; width: 2px; background: var(--text); }
   p { margin: 0; color: var(--muted); font: 500 13px/1.45 var(--body); }
   p b { color: var(--text); }
+  p.cx-bad { color: var(--accent-2); }
 </style>
