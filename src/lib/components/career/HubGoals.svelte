@@ -3,6 +3,7 @@
   // ficam aqui; no notebook elas abrem numa janela.
   import './hub.css';
   import type { ClubGoal, PlayerCareerState } from '$lib/game/playerCareer/engine';
+  import { yearOfSeason } from '$lib/game/playerCareer/world';
   import { GOAL_LEVEL_LABEL, goalOptions, goalProgress, goalReward, type PersonalGoal } from '$lib/game/playerCareer/personalGoals';
 
   export let state: PlayerCareerState;
@@ -23,6 +24,7 @@
   $: tone = warning || goal?.status === 'risco' ? 'cx-bad' : goal?.status === 'cumprida' ? 'cx-good' : '';
   $: line = !goal ? '' : warning ? `Chegue lá ${warning.left > 1 ? `nos próximos ${warning.left} campeonatos` : 'no próximo campeonato'}, ou o ${teamName} te corta.`
     : goal.status === 'cumprida' ? (goal.titles ? 'O título já garante a sua vaga.' : 'Fechando o ano assim, a vaga é sua.')
+    : goal.project ? `Vaga segura até o fim de ${yearOfSeason(goal.project.until)}, com o ${goal.project.mentor}.`
     : goal.status === 'risco' ? `Abaixo de ${goal.floor.toFixed(2)} sem título é dispensa.`
     : 'Um título também garante a vaga.';
   const prize = (option: PersonalGoal) => { const reward = goalReward(state, option.level); return `Moral +${reward.morale}, +${reward.fame.toLocaleString('pt-BR')} fãs`; };

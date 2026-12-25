@@ -6,7 +6,7 @@
   import { ATTR_LABEL, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
-  import { STREAK_EVENTS, TRAINING_SEASON_CAP, seasonTrainOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
+  import { STREAK_EVENTS, seasonTrainOf, trainingCapOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import type { MapId } from '$lib/game/types';
@@ -49,7 +49,7 @@
   $: split = customTrainingSplit(picked);
   /** Uma sessão por semana conta para o overall, e só sem estar cansado (agenda.ts). */
   $: steppedNow = Boolean(career.week && career.week.window === trainingWindow && career.week.trainStepped);
-  $: maxedYear = seasonTrainOf(career).gained >= TRAINING_SEASON_CAP;
+  $: maxedYear = seasonTrainOf(career).gained >= trainingCapOf(career);
   /** Quadradinhos do próximo +1: aparecem sempre que o treino ainda soma, mesmo quando o +1 só sai no ano que vem
    *  (o treino feito agora fica guardado). Somem só no máximo da carreira e na idade em que o treino só segura. */
   $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && !outlook.more) ? null
@@ -174,7 +174,7 @@
   {#if outlook}
     {@render squares()}
     {#if maxedYear}
-      <p>O treino já rendeu os +{TRAINING_SEASON_CAP} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
+      <p>O treino já rendeu os +{trainingCapOf(career)} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
       <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : outlook.media ? 'Mídia demais: 1 a mais.' : 'Vale treino, PUG, scrim e tudo o que dá habilidade.'}</p>
     {:else if outlook.stage === 'time' && steps}

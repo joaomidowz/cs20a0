@@ -3,6 +3,7 @@
   // onde você está e o que acontece se não chegar; com o aviso do clube correndo, o prazo toma o lugar da meta.
   import './hub.css';
   import type { ClubGoal } from '$lib/game/playerCareer/engine';
+  import { yearOfSeason } from '$lib/game/playerCareer/world';
 
   export let goal: ClubGoal;
   export let teamName: string;
@@ -17,6 +18,7 @@
   $: line = warning
     ? `Média ${num(warning.target)} ou mais ${warning.left > 1 ? `nos próximos ${warning.left} campeonatos` : 'no próximo campeonato'}, ou o ${teamName} te corta.`
     : goal.status === 'cumprida' ? (goal.titles ? 'O título já garante a sua vaga no fim do ano.' : 'Se fechar o ano assim, a vaga é sua.')
+    : goal.project ? `Vaga segura até o fim de ${yearOfSeason(goal.project.until)}: você veio aprender com o ${goal.project.mentor}.`
     : goal.status === 'risco' ? `Fechar o ano abaixo de ${num(goal.floor)} sem título é dispensa.`
     : goal.status === 'abaixo' ? 'Ainda não segura a vaga. Um título também resolve.'
     : `Fechar o ano com ${num(goal.target)} ou ganhar um título segura a sua vaga.`;

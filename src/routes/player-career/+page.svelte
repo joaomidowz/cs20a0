@@ -69,7 +69,7 @@
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
-  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, STREAK_EVENTS, TEAM_CEILING, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -1771,8 +1771,10 @@
     if (log.retireHint) add('corpo', 'bad', 'O corpo pede para parar', 'Você pode seguir até os 40 ou pendurar o mouse agora.');
     const tooLow = state.pendingOffers ? state.blockedOffers?.find((entry) => entry.why === 'overall') : undefined;
     if (tooLow) add('overall', 'bad', `Faltou overall para o ${teamTierLabel(Math.max(0, log.orgLevel - 1))}`, `O seu rating chamou atenção, mas ${tooLow.orgName} pede ${tooLow.need} de overall e você tem ${state.overall}.`);
-    const noEnglish = state.blockedOffers?.filter((entry) => entry.why !== 'overall') ?? [];
+    const noEnglish = state.blockedOffers?.filter((entry) => !entry.why) ?? [];
     if (state.pendingOffers && noEnglish.length) add('ingles', 'bad', 'Recusaram por causa do inglês', `${noEnglish.map((entry) => `${entry.orgName} (pede ${entry.need})`).join(', ')}. O seu inglês: ${myFluency(state, 'en')}. Aulas na semana e jogar em time de call em inglês sobem o nível.`);
+    const wanted = state.blockedOffers?.find((entry) => entry.why === 'project');
+    if (wanted) add('projeto', '', `A ${wanted.orgName} procura um ${ROLE_META[state.role].label} para formar com o ${wanted.mentor}`, `Pede ${wanted.need} de overall (você tem ${state.overall}), rating médio de ${wanted.rating?.toFixed(2)} no ano (o seu foi ${log.seasonRating.toFixed(2)}) e um título.`);
     const moves = squadChanges(state);
     if (moves && (moves.arrived.length || moves.left.length)) add('elenco', '', `${orgOf(state.orgId, state).name} para ${state.year}`, squadMovesText(moves));
     if (log.moves?.length) add('trocas', '', 'Trocas na temporada', `${log.moves.join('. ')}.`);
@@ -1802,10 +1804,11 @@
       return {
         key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale',
         label: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'sale' ? 'Vendido' : offer.kind === 'promotion' ? 'Promoção da base' : offer.kind === 'loan' ? 'Empréstimo de 1 temporada' : offer.kind === 'return' ? 'Fim do empréstimo'
-          : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
+          : offer.project ? `Aprender com o ${offer.project.mentor}` : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
         title: offer.kind === 'renewal' ? `Ficar no ${offer.orgName}` : offer.kind === 'promotion' ? `Subir para o ${offer.orgName}` : offer.kind === 'return' ? `Voltar para a ${offer.orgName}` : offer.orgName,
         facts: [
           ...(offer.kind !== 'renewal' ? [{ label: 'Vaga de', value: seat?.nick ?? 'a definir' }] : []),
+          ...(offer.project ? [{ label: 'Projeto', value: `vaga segura até ${yearOfSeason(state, offer.project.until)}, treino rende até +${TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano` }] : []),
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
           ...(language ? [{ label: 'Call', value: `${LANGUAGE_LABEL[language]}, ${speaks(fluency).replace(/^(seu nível é|você é) /, '')}`, warn: languagePenalty(fluency) > 0 }] : []),
@@ -3505,6 +3508,7 @@
               <span class="label" class:up={offer.orgLevel < currentLevel}>{offer.orgLevel < currentLevel ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === currentLevel ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`}</span>
               <b class="display">{offer.orgName}</b>
               <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
+              {#if offer.project}<span class="ln">Aprender com o <b>{offer.project.mentor}</b>: vaga segura até {yearOfSeason(career, offer.project.until)}, treino rende até +{TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano</span>{/if}
                   {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
               {#if TEAM_CEILING[offer.orgLevel]}<span class="ln">Leva você até <b class:warn-text={career.overall >= TEAM_CEILING[offer.orgLevel]}>{TEAM_CEILING[offer.orgLevel]}</b> de overall</span>{/if}
               {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}

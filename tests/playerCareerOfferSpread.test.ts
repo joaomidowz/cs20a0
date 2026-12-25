@@ -97,8 +97,9 @@ describe('propostas de todas as orgs (D11)', () => {
         spreadOf(country, en, level, (done, offer) => {
           const org = orgIn(done.seed, done.seasonNumber, offer.orgId)!;
           expect(seatKeepsIdentity(done, org), offer.orgName).toBe(true);
-          // A subida da base para o time principal não passa pela régua (o clube já conhece o garoto).
-          if (offer.kind !== 'promotion') expect(languageGate(done, org), offer.orgName).toBeNull();
+          // A subida da base para o time principal não passa pela régua (o clube já conhece o garoto), nem a chamada para
+          // aprender com o veterano (o núcleo do time fala a sua língua).
+          if (offer.kind !== 'promotion' && !offer.project) expect(languageGate(done, org), offer.orgName).toBeNull();
         });
       }
     }

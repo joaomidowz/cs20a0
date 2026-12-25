@@ -5,15 +5,16 @@
 // menos e quem já te fez proposta nesta temporada ou na anterior pesa bem menos. O nível é o de hoje (levelIn, que lê
 // currentLevelOf e o ranking); o sorteio usa o rng da carreira (createSeededRng), então a mesma carreira tem as
 // mesmas propostas.
-import { ENGLISH_REQUIRED, levelIn, offerFrom, seatToTake, type CareerOffer, type PlayerCareerState } from './engine';
-import { keepsIdentity, memberNick, orgLanguage, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
-import { orgIn, topFive } from './world';
+import { ENGLISH_REQUIRED, LAN_HOUSE, levelIn, offerFrom, seatToTake, starRatingFor, type CareerOffer, type PlayerCareerState, type PlayerRole } from './engine';
+import { guaranteedUntil, keepsIdentity, MENTOR_ORGS, memberNick, memberRoles, mentorIn, orgIdentity, orgLanguage, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
+import { orgIn, topFive, yearOfSeason } from './world';
 import { myFluency, type Language } from './language';
 
 /** Um pedaço da janela: os níveis (o primeiro é o principal), quantas propostas no máximo e o ajuste de salário. */
 export interface OfferGroup { levels: number[]; count: number; bump: number }
-/** Quem te queria e não fez proposta: pelo idioma da call (`need` de inglês) ou pelo overall (`why: 'overall'`). */
-export interface BlockedOffer { orgName: string; need: number; why?: 'overall' }
+/** Quem te queria e não fez proposta: pelo idioma da call (`need` de inglês), pelo overall (`why: 'overall'`) ou porque
+ *  procura alguém da sua função para formar e você ainda não chegou lá (`why: 'project'`: overall em `need` e média em `rating`). */
+export interface BlockedOffer { orgName: string; need: number; why?: 'overall' | 'project'; mentor?: string; rating?: number }
 export interface RecentOffer { orgId: string; season: number }
 
 /** Peso de quem está no segundo nível da janela (um degrau abaixo do principal). */
@@ -58,6 +59,56 @@ export function seatKeepsIdentity(state: Pick<PlayerCareerState, 'nick' | 'count
   return keepsIdentity(org.id, org.roster, after);
 }
 
+/** As funções que o projeto forma: AWPer e entry. */
+export const PROJECT_ROLES: readonly PlayerRole[] = ['awper', 'entry'];
+/** Até que idade alguém é projeto. */
+export const PROJECT_MAX_AGE = 23;
+/** Overall que o projeto pede no fim do ano e no meio dele. É para ser raro: quem treina toda semana fecha 2026 com 74 na
+ *  mediana, e só o quarto de cima chega a 76. */
+export const PROJECT_OVERALL = 76;
+export const PROJECT_OVERALL_MID = 80;
+
+/** A média que o projeto pede: a régua de estrela do Tier S na sua função, seja qual for o circuito em que você joga. */
+export const projectRating = (role: PlayerRole): number => Number(starRatingFor(role, 1).toFixed(2));
+
+/** O time que procura alguém como você para formar ao lado do veterano, na temporada em que você entraria. */
+function projectOrg(state: PlayerCareerState, season: number): { org: SceneOrg; mentor: string } | null {
+  if (!PROJECT_ROLES.includes(state.role) || state.age > PROJECT_MAX_AGE || state.orgId === LAN_HOUSE.id) return null;
+  for (const orgId of MENTOR_ORGS) {
+    const org = orgId === state.orgId ? null : orgIn(state.seed, season, orgId);
+    const mentor = org && mentorIn(org);
+    if (org && mentor && orgIdentity(org.id).nation === state.country && seatKeepsIdentity(state, org)) return { org, mentor: memberNick(mentor) };
+  }
+  return null;
+}
+
+/**
+ * A chamada para aprender com o veterano: um AWPer ou entry jovem do país do time que se destaca muito pula os degraus e
+ * entra na vaga de um estrangeiro. Não pede o idioma da call (o núcleo fala o seu), mas a call continua sendo a do time.
+ * Quem ficou perto entra em `blocked`: a tela diz o que falta.
+ */
+export function projectOffer(state: PlayerCareerState, season: number, form: { rating: number; titles: number }, options: { overall?: number; blocked?: BlockedOffer[] } = {}): CareerOffer | null {
+  const found = projectOrg(state, season);
+  if (!found) return null;
+  const need = options.overall ?? PROJECT_OVERALL;
+  const rating = projectRating(state.role);
+  if (state.overall < need || form.rating < rating || form.titles < 1) {
+    options.blocked?.push({ orgName: found.org.name, need, why: 'project', mentor: found.mentor, rating });
+    return null;
+  }
+  // O elenco garantido diz até quando o veterano fica; sem garantia, vale a temporada em que você chega.
+  const held = state.guaranteedFrom !== undefined && season >= state.guaranteedFrom ? guaranteedUntil(found.org.id) : null;
+  let until = season;
+  while (held !== null && yearOfSeason(until + 1) <= held) until += 1;
+  return { ...offerFrom(found.org, state), project: { mentor: found.mentor, until } };
+}
+
+/** O time tem um veterano que faz a call: não chama outro IGL enquanto ele está lá. */
+const callTaken = (state: PlayerCareerState, org: SceneOrg): boolean => {
+  const mentor = state.role === 'igl' ? mentorIn(org) : null;
+  return Boolean(mentor && memberRoles(mentor)[0] === 'igl');
+};
+
 /** Quem já te fez proposta nesta temporada ou na anterior. */
 const offeredRecently = (state: PlayerCareerState, orgId: string): boolean =>
   (state.recentOffers ?? []).some((entry) => entry.orgId === orgId && entry.season >= state.seasonNumber - 1);
@@ -96,7 +147,7 @@ export function pickOffers(
       const level = levelIn(state, base);
       if (!levels.includes(level)) continue;
       const org = orgIn(state.seed, options.season, base.id) ?? base;
-      if (!seatKeepsIdentity(state, org)) continue;
+      if (callTaken(state, org) || !seatKeepsIdentity(state, org)) continue;
       const gate = languageGate(state, org);
       if (gate) {
         if (gate.language === 'en' && options.blocked && !options.blocked.some((entry) => entry.orgName === org.name)) options.blocked.push({ orgName: org.name, need: gate.need });

@@ -5,6 +5,13 @@
 // fica livre (free agent) e escolhe entre as propostas ou volta para a lan house.
 import { createSeededRng } from '../simulation';
 
+/** O time te chamou para aprender com um veterano (offers.ts, projectOffer). */
+export interface CareerProject {
+  mentor: string;
+  /** Última temporada do projeto (inclusive): até ela ninguém te corta, rescinde ou vende. */
+  until: number;
+}
+
 export interface CareerContract {
   orgId: string;
   /** Primeira e última temporada cobertas (inclusive). */
@@ -14,7 +21,15 @@ export interface CareerContract {
   salaryUsd: number;
   /** Multa de rescisão na assinatura (quem quiser te tirar antes do fim paga o valor do momento, buyoutFor). */
   buyoutUsd: number;
+  /** Contratado para aprender com um veterano. */
+  project?: CareerProject;
 }
+
+/** O projeto que vale agora: neste time e nesta temporada. */
+export const projectOf = (state: { contract?: CareerContract | null; orgId: string; seasonNumber: number }): CareerProject | null => {
+  const contract = state.contract;
+  return contract?.project && contract.orgId === state.orgId && state.seasonNumber <= contract.project.until ? contract.project : null;
+};
 
 /** Fatia do valor de mercado que vira salário no ano, por nível (0 elite … 4 Tier C): quanto mais alto o tier, mais o
  *  time paga. Um 90 no Tier S fica perto de US$ 19 mil/mês; um 69 no Tier C, perto de US$ 700. */
@@ -54,7 +69,7 @@ export const coversNext = (contract: CareerContract | null | undefined, orgId: s
   Boolean(contract && contract.orgId === orgId && contract.until > season);
 
 /** Contrato novo a partir de `from`, com a duração da proposta. */
-export function contractFrom(offer: { orgId: string; salaryUsd: number; years?: number }, from: number, marketValue: number): CareerContract {
+export function contractFrom(offer: { orgId: string; salaryUsd: number; years?: number; project?: CareerProject }, from: number, marketValue: number): CareerContract {
   const years = Math.max(1, Math.min(CONTRACT_MAX_YEARS, offer.years ?? 1));
-  return { orgId: offer.orgId, from, until: from + years - 1, salaryUsd: offer.salaryUsd, buyoutUsd: buyoutFor(marketValue, years) };
+  return { orgId: offer.orgId, from, until: from + years - 1, salaryUsd: offer.salaryUsd, buyoutUsd: buyoutFor(marketValue, years), ...(offer.project ? { project: offer.project } : {}) };
 }

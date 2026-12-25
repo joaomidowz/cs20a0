@@ -5,7 +5,7 @@
 // briga, atraso, polêmica nem frase entre aspas. O resto fica para nomes inventados.
 import { cachedWorldResults, canonicalOrgId, circuitClock, circuitReady, userEntryOf, userOrgAt, worldEventsOf, worldResult, worldResultsUntil, type WorldEvent, type WorldEventResult } from './circuit';
 import { coachOfOrg, coachWorld } from './coaches';
-import { RENEW_MARGIN } from './contracts';
+import { projectOf, RENEW_MARGIN } from './contracts';
 import { announcedRetirementYear, memberBirthYear, memberNick, memberRoles, sceneOrgById, type SceneRosterMember } from './data';
 import { ABSENCES, coverOptions, diaryAt, diaryRng, entryAt, livingAt, monthOfAt, readLiving, seasonOfAt, SLUMPS, type DiaryEntry, type DiaryKind } from './diary';
 import { decentRatingFor, holdNow, orgOf, recentRating, type PlayerCareerState } from './engine';
@@ -245,7 +245,7 @@ function meetCoach(ctx: Month) {
   const { state } = ctx;
   const recent = recentRating(state);
   const goal = Number((decentRatingFor(state.role, orgOf(state.orgId, state).level) - RENEW_MARGIN).toFixed(2));
-  const doubt = recent && recent.average < goal && !state.clubWarning && ctx.rng('coach-voce')() < 0.5;
+  const doubt = recent && recent.average < goal && !state.clubWarning && !projectOf(state) && ctx.rng('coach-voce')() < 0.5;
   ctx.state = {
     ...state,
     life: { ...lifeOf(state), coachTrust: Math.min(NEW_COACH_TRUST, lifeOf(state).coachTrust) },

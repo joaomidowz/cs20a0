@@ -29,5 +29,9 @@
   "guaranteedContract": {
     "_sobre": "Time que garantiu o elenco inteiro até o fim do ano indicado: nesse tempo ninguém sai, ninguém é trocado e ninguém para. A FURIA segue com os cinco em 2027 (o FalleN desistiu de parar em 30/11/2026 e continua no time; os outros quatro por informação do dono do jogo).",
     "furia-2026": 2027
+  },
+  "mentor": {
+    "_sobre": "Veterano que forma gente nova no time: enquanto ele está no elenco, a vaga que se abre para você é a de um estrangeiro (nunca a dele nem a do núcleo do país), e um AWPer ou entry jovem do país que se destaca muito pode ser chamado direto (offers.ts, projectOffer).",
+    "furia-2026": "FalleN"
   }
 }

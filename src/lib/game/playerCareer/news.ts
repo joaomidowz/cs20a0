@@ -21,7 +21,7 @@ import { moveReasons, moveStory } from './moveStory';
 import { rankOrderAt } from './ranking';
 import { LEADERS } from './worldNumbers';
 import { worldMovesView } from './worldView';
-import { yearOfSeason } from './world';
+import { seatMovesOf, yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
 export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista' | 'palpite' | 'mundo';
@@ -386,6 +386,14 @@ function marketNews(state: PlayerCareerState, every: boolean, keep: string | nul
   });
 }
 
+/** De quem era a sua vaga, para onde ele foi e, se for o caso, o veterano que vai te formar. */
+function arrivalText(state: PlayerCareerState, season: number, orgId: string, nameOf: (orgId: string) => string): string {
+  const seat = [...state.seatsTaken].reverse().find((taken) => taken.orgId === orgId && taken.season === season);
+  if (!seat || seat.nick === 'a definir') return '';
+  const move = seatMovesOf(state.seed).find((entry) => entry.fromId === orgId && entry.nick === seat.nick);
+  return `${seat.project ? `A ${nameOf(orgId)} apostou em você para aprender com o ${seat.project}. ` : ''}A vaga era de ${seat.nick}${move ? `, que foi para a ${move.toName}` : ''}. `;
+}
+
 /** Sobre você: estreia, títulos, sequências, recorde, troca de time e marcos. */
 function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: string) => string): Dated[] {
   const played = playedEvents(state);
@@ -404,7 +412,7 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
     };
     const previous = played[index - 1];
     if (index === 0) push('estreia', 'A sua estreia', `Primeiro campeonato da carreira: ${result.name}. Você terminou com ${result.placement} e rating ${result.rating.toFixed(2)}.`, 60);
-    else if (previous && (previous.result.orgId ?? previous.orgId) !== team) push('time', `Camisa nova: ${nameOf(team)}`, `O primeiro campeonato pelo time foi o ${result.name}.`, 80);
+    else if (previous && (previous.result.orgId ?? previous.orgId) !== team) push('time', `Camisa nova: ${nameOf(team)}`, `${arrivalText(state, season, team, nameOf)}O primeiro campeonato pelo time foi o ${result.name}.`, 80);
     if (result.placement === 'Campeão') {
       titles += 1;
       if (titles === 1) push('titulo', 'O seu primeiro título', `Você ganhou o ${result.name} com rating ${result.rating.toFixed(2)}.`, 115);

@@ -606,7 +606,7 @@ const ENTRY_AGE = 22;
 export const memberDebutYear = (member: SceneRosterMember): number | null =>
   (member.catalogBaseId ? CATALOG_FIRST_YEAR.get(member.catalogBaseId.toLowerCase()) ?? null : null);
 
-const BIRTH = rawBirthYears as unknown as { players: Record<string, number>; announcedRetirement: Record<string, number | string>; guaranteedContract: Record<string, number | string> };
+const BIRTH = rawBirthYears as unknown as { players: Record<string, number>; announcedRetirement: Record<string, number | string>; guaranteedContract: Record<string, number | string>; mentor: Record<string, string> };
 const birthKey = (member: SceneRosterMember) => (member.catalogBaseId ?? member.nick).toLowerCase();
 
 /** Ano a partir do qual o jogador já falou em parar (FalleN em 2027; o contrato garantido segura até ele acabar); null para quem não anunciou. */
@@ -619,6 +619,25 @@ export function announcedRetirementYear(member: SceneRosterMember): number | nul
 export function guaranteedUntil(orgId: string): number | null {
   const year = BIRTH.guaranteedContract[orgId];
   return typeof year === 'number' ? year : null;
+}
+
+/** Os times que têm um veterano formando gente nova (id). */
+export const MENTOR_ORGS: readonly string[] = Object.keys(BIRTH.mentor).filter((key) => key !== '_sobre');
+
+/** O veterano que forma gente nova no time, se ele está neste elenco. */
+export function mentorIn(org: Pick<SceneOrg, 'id' | 'roster'>): SceneRosterMember | null {
+  const nick = BIRTH.mentor[org.id];
+  return (nick && org.roster.find((member) => memberNick(member) === nick)) || null;
+}
+
+/** De quem pode ser a vaga que se abre para você: com o mentor no time, só a de quem é de fora do país do núcleo (ou,
+ *  se não há ninguém de fora, a de qualquer um menos ele). */
+export function openSeatsOf(org: Pick<SceneOrg, 'id' | 'roster'>): SceneRosterMember[] {
+  const mentor = mentorIn(org);
+  if (!mentor) return org.roster;
+  const nation = orgIdentity(org.id).nation;
+  const foreign = org.roster.filter((member) => member !== mentor && nationOf(member) !== nation);
+  return foreign.length ? foreign : org.roster.filter((member) => member !== mentor);
 }
 
 export function memberBirthYear(member: SceneRosterMember): number | null {
