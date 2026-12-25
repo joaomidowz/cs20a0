@@ -3,6 +3,7 @@
 // Major), mercado de ofertas, envelhecimento pelo motor calibrado (career/aging.ts) e veredito de aposentadoria.
 // Assimetrias de função seguem o desenho do artifact (AWPer rating alto/oscila; IGL rating menor mas time mais
 // forte) e os pesos do worldGen. Tudo determinístico por seed da carreira.
+import type { EventFacts, PackedStats } from './eventStats';
 import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
 import { orgIn, rosterIn, seatMovesOf, seatSlotOf, windowActive, type SquadHold } from './world';
@@ -134,10 +135,14 @@ export interface TournamentResult {
   /** A linha de todos que jogaram (rating e rounds): o rating da temporada no ranking. Saves antigos: sem; o histórico
    *  guarda só o da última temporada (é o que o ranking ainda lê). */
   lines?: EventLine[];
+  /** Eliminações, viradas e mapas em ordem (eventStats.ts): só na temporada atual e na última, como `lines`. */
+  facts?: EventFacts;
+  /** A sua linha completa no campeonato: fica para sempre no histórico (marcos e números da carreira). */
+  me?: PackedStats;
 }
 
 /** A linha de um jogador no campeonato, na mesma régua de rating do MVP (Rating 3.0 contra o campeonato inteiro). */
-export interface EventLine { nick: string; orgId: string; rating: number; rounds: number }
+export interface EventLine { nick: string; orgId: string; rating: number; rounds: number; /** Os números completos (eventStats.ts STAT_KEYS). Linha antiga: sem. */ s?: PackedStats }
 
 export interface PlayHighlight { kind: 'ace' | 'quad' | 'triple' | 'clutch' | 'comeback'; kills: number; against?: number; /** Virada: o pior placar do mapa, o seu primeiro ("3-10"). */ from?: string; map: string; round: number; opponent: string }
 
@@ -147,8 +152,8 @@ export interface TrophyCase { byTier: Record<EventTier, number>; /** Vices (fina
 
 /** A temporada sem as linhas de todos os jogadores dos campeonatos (o resto do resultado fica). */
 function withoutLines(log: SeasonLog): SeasonLog {
-  if (!log.tournaments.some((result) => result.lines)) return log;
-  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, ...result }) => result) };
+  if (!log.tournaments.some((result) => result.lines || result.facts)) return log;
+  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, facts: _facts, ...result }) => result) };
 }
 
 /** EVP: os 4 melhores do campeonato depois do MVP (pelo rating de quadra), no seu campeonato e no circuito do mundo. */

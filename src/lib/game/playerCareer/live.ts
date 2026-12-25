@@ -29,6 +29,7 @@ import { gunName, verdictLine, whatHappened } from './midround/story';
 import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
+import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
 import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
@@ -722,7 +723,7 @@ export function awardsSoFar(campaign: CampaignMajorState) {
   return computeMajorAwards(result.rounds, result.championId);
 }
 
-export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines'] }
+export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines']; facts?: EventFacts; me?: PackedStats }
 
 /**
  * Prêmios do evento pelo kill feed de TODAS as séries (o motor joga o campo inteiro): campeão, MVP (o mesmo
@@ -776,7 +777,10 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
     : [];
   const topPlayers = final ? ranked.map((award) => ({ nick: award.playerId === me ? state.nick : award.name, orgId: orgOfTeam(award.teamId), rating: Math.round(award.rating * 100) / 100 })) : [];
   // Todos que jogaram, na régua do MVP (o mesmo campo inteiro): o rating da temporada no ranking de jogadores.
-  const lines = final ? aggregatePlayerLines(series).map((line) => ({ nick: line.playerId === me ? state.nick : line.name, orgId: orgOfTeam(line.teamId), rating: Math.round(line.rating * 100) / 100, rounds: line.rounds })) : [];
+  const awardLines = final ? aggregatePlayerLines(series) : [];
+  const packed = packStats(series, awardLines);
+  const lines = awardLines.map((line) => ({ nick: line.playerId === me ? state.nick : line.name, orgId: orgOfTeam(line.teamId), rating: Math.round(line.rating * 100) / 100, rounds: line.rounds, s: packed(line) }));
+  const mine = awardLines.find((line) => line.playerId === me);
   return {
     ...(final ? { champion: nameOf(final.winnerId === final.teamA.id ? final.teamA : final.teamB) } : {}),
     ...(mvp ? { mvp } : {}),
@@ -787,7 +791,8 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
     ...(stages?.length ? { stages } : {}),
     ...(placements.length ? { placements } : {}),
     ...(topPlayers.length ? { topPlayers } : {}),
-    ...(lines.length ? { lines } : {})
+    ...(lines.length ? { lines, facts: eventFactsOf(series, orgOfTeam) } : {}),
+    ...(mine ? { me: packed(mine) } : {})
   };
 }
 

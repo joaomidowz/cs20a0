@@ -21,6 +21,7 @@ import { ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, scene
 import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
 import { qualifierWinners } from './qualifiers';
+import { eventFactsOf, packStats, type EventFacts } from './eventStats';
 import { worldOrgIn, yearOfSeason } from './world';
 
 /** Sobe quando a simulação do circuito muda: o cache antigo deixa de valer e o circuito é jogado de novo. */
@@ -52,6 +53,8 @@ export interface WorldEventResult {
   topPlayers: Array<{ nick: string; orgId: string; rating: number }>;
   /** Todos que jogaram (versão 2 do cache em diante). */
   lines?: EventLine[];
+  /** Eliminações, viradas e mapas em ordem (eventStats.ts), para as notícias. Cache antigo: sem. */
+  facts?: EventFacts;
   userPlayed: boolean;
 }
 
@@ -173,6 +176,7 @@ function userWorldResult(state: PlayerCareerState, event: WorldEvent, result: To
     mvp: result.mvp ? { nick: result.mvp.nick, orgId: result.mvp.you ? userOrg : orgIdByName(result.mvp.team) ?? '', rating: result.mvp.rating } : null,
     topPlayers: result.topPlayers ?? [],
     ...(result.lines ? { lines: result.lines } : {}),
+    ...(result.facts ? { facts: result.facts } : {}),
     userPlayed: true
   };
 }
@@ -397,13 +401,17 @@ function finishWorldRun(run: WorldRun): WorldEventResult {
   const awards = computeMajorAwards(result.rounds, result.championId);
   const ranked = awards?.topPlayers ?? [];
   const pick = pickEventMvp(ranked, champion, runnerUp) ?? awards?.mvp ?? null;
+  const series = result.rounds.flatMap((round) => round.series);
+  const lines = aggregatePlayerLines(series);
+  const packed = packStats(series, lines);
   return {
     key: event.key, season: event.season, name: event.name, tier: event.tier, month: event.month, field,
     placements: result.campaigns.map((entry) => ({ orgId: entry.organizationId, place: ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId)),
     champion, runnerUp,
     mvp: pick ? { nick: pick.name, orgId: pick.teamId, rating: round2(pick.rating) } : null,
     topPlayers: ranked.map((award) => ({ nick: award.name, orgId: award.teamId, rating: round2(award.rating) })),
-    lines: aggregatePlayerLines(result.rounds.flatMap((round) => round.series)).map((line) => ({ nick: line.name, orgId: line.teamId, rating: round2(line.rating), rounds: line.rounds })),
+    lines: lines.map((line) => ({ nick: line.name, orgId: line.teamId, rating: round2(line.rating), rounds: line.rounds, s: packed(line) })),
+    facts: eventFactsOf(series),
     userPlayed: false
   };
 }
