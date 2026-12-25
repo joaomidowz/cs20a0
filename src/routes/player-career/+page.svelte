@@ -19,6 +19,7 @@
   import { buildRetrospective } from '$lib/game/playerCareer/retrospective';
   import CareerHltvTop from '$lib/components/CareerHltvTop.svelte';
   import CareerWorld from '$lib/components/CareerWorld.svelte';
+  import { withWorldYear } from '$lib/game/playerCareer/worldLog';
   import CareerHonors from '$lib/components/CareerHonors.svelte';
   import HubCalendar from '$lib/components/career/HubCalendar.svelte';
   import HubNext from '$lib/components/career/HubNext.svelte';
@@ -512,7 +513,8 @@
     career = state;
     seasonClosing = !circuitReady(state);
     // O Top 20 HLTV do ano é o mesmo ranking de jogadores da tela Mundo, fechado: a posição não pula no prêmio.
-    if (!seasonClosing) career = finishSeason(state, teamRankOf(state, state.orgId), playerRanking(state));
+    // O diário do mundo anota o ano antes de fechar: depois da virada o cache já pode não ter mais estes campeonatos.
+    if (!seasonClosing) career = finishSeason(withWorldYear(state), teamRankOf(state, state.orgId), playerRanking(state));
   }
   $: if (seasonClosing && career && $circuitProgress.tick >= 0 && circuitReady(career)) closeSeason(career);
 

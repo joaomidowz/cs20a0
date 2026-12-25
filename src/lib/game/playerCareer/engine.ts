@@ -521,6 +521,8 @@ export interface PlayerCareerState {
   pendingTalk?: Talk | null;
   /** Dilema da semana esperando a sua escolha (career-dilemmas). */
   pendingDilemma?: { id: string; eventIndex: number } | null;
+  /** O diário do mundo (worldLog.ts): um resumo por temporada fechada. Save antigo: sem, começa no próximo fim de ano. */
+  worldLog?: import('./worldLog').WorldYear[];
   /** Temporada em que você trocou de time no meio do ano: o time novo não te corta nem te vende até o fim dela. */
   movedSeason?: number;
   /** Aviso do clube: a média caiu e ele deu um prazo. 'salvo' é quem cumpriu (não avisa de novo na temporada). */
