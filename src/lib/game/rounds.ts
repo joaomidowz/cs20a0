@@ -131,6 +131,8 @@ export interface MapState {
   clutchCarry?: Record<TeamSide, number>;
   /** Inclinação da carreira para o round (fôlego de quem está atrás), por `setCareerLift`. */
   careerLift?: { side: TeamSide; edge: number } | null;
+  /** Round aberto e ainda não fechado (carreira, decisão no meio do round). Os outros modos abrem e fecham na mesma hora. */
+  draft?: RoundDraft | null;
   finished: boolean;
   winner: TeamSide | null;
   comeback: TeamSide | null;
@@ -881,12 +883,38 @@ function pickHighlight(kills: RoundKill[], winner: TeamSide, clutch: { player: P
   return { highlight, multiKill };
 }
 
+/** A round that has been played but not written down yet: the player career stops here to let the player choose. */
+export interface RoundDraft {
+  index: number;
+  overtime: boolean;
+  pistolRound: boolean;
+  sideA: MapSide;
+  sides: Record<TeamSide, MapSide>;
+  economy: { a: TeamEconomy; b: TeamEconomy };
+  momentumBefore: { a: number; b: number };
+  timeout: TeamSide | null;
+  timeoutTimingUsed: TimeoutTiming | null;
+  deficitBefore: { a: number; b: number };
+  /** Team A's chance when the winner was drawn. */
+  probability: number;
+  winner: TeamSide;
+  ending: RoundEnding;
+  script: RoundScript | null;
+  kills: RoundKill[];
+  clutch: boolean;
+  winnerDeaths: number;
+  highlight: RoundHighlight | null;
+  multiKill: RoundTag | null;
+  bomb: RoundBomb | null;
+}
+
 /**
- * Plays the next round. Throws when a decision (side or eco call) is still pending: callers resolve it with
- * `applyDecision` (humans) or `autoDecide` (bots and expired timers) first.
+ * Opens the next round: buys, winner and kills, with nothing written to the score yet. Throws when a decision (side or
+ * eco call) is still pending: callers resolve it with `applyDecision` (humans) or `autoDecide` (bots and expired timers).
  */
-export function playNextRound(state: MapState): RoundDetail {
+export function openRound(state: MapState): RoundDraft {
   if (state.finished) throw new MapDecisionError('MAP_FINISHED', 'The map is over');
+  if (state.draft) throw new MapDecisionError('DECISION_NOT_PENDING', 'The open round must be closed first');
   const pending = pendingDecision(state);
   if (pending) throw new MapDecisionError('DECISION_NOT_PENDING', `A ${pending.type} decision must be resolved first`);
   const rng = state.rng;
@@ -942,7 +970,16 @@ export function playNextRound(state: MapState): RoundDetail {
   if (script?.intent === 'plant') ending = winner === script.side ? (rng() < 0.65 ? 'bomb' : 'elimination') : 'defuse';
   else if (script?.intent === 'defuse') ending = winner === script.side ? 'defuse' : rng() < 0.65 ? 'bomb' : 'elimination';
   else if (script?.intent === 'save' && winner !== script.side) ending = sides[script.side] === 't' ? 'time' : 'bomb';
-  const { kills, clutch, winnerDeaths, highlight, multiKill, bomb } = buildKills(state, winner, ending, economy, sides, script);
+  const built = buildKills(state, winner, ending, economy, sides, script);
+  return { index, overtime, pistolRound, sideA, sides, economy, momentumBefore, timeout, timeoutTimingUsed, deficitBefore, probability, winner, ending, script, ...built };
+}
+
+/** Writes an opened round down: score, economy, tags, half and map end, and what comes before the next round. */
+export function closeRound(state: MapState, draft: RoundDraft): RoundDetail {
+  const { index, overtime, pistolRound, sideA, sides, economy, momentumBefore, timeout, timeoutTimingUsed, deficitBefore, winner, ending, script, kills, clutch, winnerDeaths, highlight, multiKill, bomb } = draft;
+  const { a, b } = state.teams;
+  const loser = other(winner);
+  if (state.draft) state.draft = null;
 
   if (winner === 'a') state.scoreA += 1;
   else state.scoreB += 1;
@@ -1069,6 +1106,11 @@ export function playNextRound(state: MapState): RoundDetail {
     }
   }
   return detail;
+}
+
+/** Plays the next round from start to end, or finishes the one that is open. */
+export function playNextRound(state: MapState): RoundDetail {
+  return closeRound(state, state.draft ?? openRound(state));
 }
 
 function finish(state: MapState, winner: TeamSide) {
