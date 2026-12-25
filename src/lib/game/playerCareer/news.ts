@@ -17,6 +17,7 @@ import { dynastyNews, livingNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
+import { moveReasons, moveStory } from './moveStory';
 import { rankOrderAt } from './ranking';
 import { LEADERS } from './worldNumbers';
 import { worldMovesView } from './worldView';
@@ -43,6 +44,8 @@ export interface NewsItem {
   you?: boolean;
   /** O selo: boato (laranja), confirmado (verde) ou o que não se confirmou. */
   tag?: { text: string; tone: 'risk' | 'good' | 'muted' };
+  /** Mudança pequena de elenco: fica no filtro Mercado, fora de "Tudo" e da capa. */
+  minor?: boolean;
   /** O placar grande da notícia aberta. */
   score?: string;
   /** Os números da notícia aberta. */
@@ -100,7 +103,7 @@ const onlyMine = (facts: EventFacts | undefined, mine: string): EventFacts | und
   facts && { matches: facts.matches.filter((match) => match.winner === mine || match.loser === mine), maps: facts.maps[mine] ? { [mine]: facts.maps[mine] } : {} };
 
 /** Tudo o que dá para contar da temporada do relógio e da anterior, do mais novo ao mais velho. */
-function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
+function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, keep: string | null = null): NewsItem[] {
   const from = circuitFromOf(state);
   const seasons = [clock.season - 1, clock.season].filter((season) => season >= from);
   const events = seasons.flatMap((season) => eventsOf(state, season));
@@ -198,18 +201,19 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
   for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
   for (const item of [...livingNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
-  for (const item of marketNews(state)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
+  for (const item of marketNews(state, every, keep, nameOf)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
 
   const seen = new Set<string>();
   return items.filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)))
     .sort((a, b) => clockValue(b) - clockValue(a) || b.weight - a.weight || a.key.localeCompare(b.key));
 }
 
-/** A central: os últimos 6 meses. `keep` é a notícia pedida por outra tela, que abre mesmo sendo mais velha. */
-export function careerNews(state: PlayerCareerState, keep: string | null = null): NewsItem[] {
+/** A central: os últimos 6 meses. `keep` é a notícia pedida por outra tela, que abre mesmo sendo mais velha;
+ *  `every` traz também as mudanças pequenas de elenco (só a tela Mundo precisa delas). */
+export function careerNews(state: PlayerCareerState, keep: string | null = null, every = false): NewsItem[] {
   const clock = circuitClock(state);
   const oldest = clock.season * 12 + clock.month - NEWS_MONTHS;
-  return allNews(state, clock).filter((item) => item.season * 12 + item.month > oldest || item.key === keep);
+  return allNews(state, clock, every, keep).filter((item) => item.season * 12 + item.month > oldest || item.key === keep);
 }
 
 /** As notícias de uma temporada inteira, para o "Como foi" do ano (yearReview.ts). */
@@ -360,18 +364,26 @@ function previewNews(state: PlayerCareerState, clock: CircuitClock, events: News
 }
 
 /** O mercado da virada: as manchetes que a tela Mundo já separa (worldView.ts), com as despedidas. */
-function marketNews(state: PlayerCareerState): Draft[] {
-  // A troca que era boato e a de julho têm a notícia delas (livingNews.ts).
-  const told = (state.diary?.log ?? []).filter((entry) => entry.s === state.seasonNumber && ((entry.k === 'fim' && entry.b === 'troca' && entry.y === 1) || entry.k === 'troca'));
-  const seen = new Set<string>(told.flatMap((entry) => [entry.n!, ...(entry.w ? [entry.w] : [])]));
-  return worldMovesView(state).flatMap((group) => group.lines.map((line) => ({ line, goodbye: group.kind === 'aposentadoria' })))
-    .filter(({ line }) => line.headline && !seen.has(line.nick) && Boolean(seen.add(line.nick)))
+function marketNews(state: PlayerCareerState, every: boolean, keep: string | null, nameOf: (orgId: string) => string): Draft[] {
+  const all = worldMovesView(state).flatMap((group) => group.lines.map((line) => ({ line, kind: group.kind }))).filter(({ line }) => line.newsKey === line.key);
+  // As maiores vão para a capa e para "Tudo"; o resto fica no filtro Mercado e abre pela aba Trocas.
+  const seen = new Set<string>((state.diary?.log ?? []).filter((entry) => entry.s === state.seasonNumber && ((entry.k === 'fim' && entry.b === 'troca' && entry.y === 1) || entry.k === 'troca')).flatMap((entry) => [entry.n!, ...(entry.w ? [entry.w] : [])]));
+  const main = new Set(all.filter(({ line }) => line.headline && !seen.has(line.nick) && Boolean(seen.add(line.nick)))
     .sort((a, b) => (b.line.weight ?? 0) - (a.line.weight ?? 0))
-    .filter(({ line }, index) => index < MARKET_KEPT || line.orgId === state.orgId)
-    .map(({ line, goodbye }): Draft => ({
-      key: line.key, kind: 'mercado', title: line.headline!, text: line.note, filters: ['mercado'], weight: Math.min(98, 40 + Math.round((line.weight ?? 0) / 5)) + (goodbye ? 5 : 0),
-      orgId: line.orgId, nick: line.nick, numbers: [[goodbye ? 'Último time' : 'Movimento', line.detail]]
-    }));
+    .filter(({ line }, index) => index < MARKET_KEPT || line.orgId === state.orgId).map(({ line }) => line.key));
+  return all.filter(({ line }) => every || main.has(line.key) || line.key === keep).map(({ line, kind }): Draft => {
+    const swap = kind === 'troca';
+    const move = { nick: line.nick, season: state.seasonNumber, ...line.move };
+    const story = swap ? moveStory(state, move, nameOf) : null;
+    // Banco, dispensa e aposentadoria já dizem o que houve na linha; o motivo soma o que se sabia antes.
+    const [reason] = story || kind !== 'banco' || !line.move.fromId ? [] : moveReasons(state, move, nameOf).reasons.filter((entry) => entry.label !== 'Contrato no fim');
+    return {
+      key: line.key, kind: 'mercado', title: line.headline ?? line.title, text: story?.text ?? (reason ? `${line.note} ${reason.text}` : line.note), filters: ['mercado'],
+      weight: main.has(line.key) ? Math.min(98, 40 + Math.round((line.weight ?? 0) / 5)) + (kind === 'aposentadoria' ? 5 : 0) : 10, orgId: line.orgId, nick: line.nick,
+      numbers: story?.numbers ?? [...(reason ? [['Motivo', reason.label] as [string, string]] : []), [kind === 'aposentadoria' ? 'Último time' : 'Movimento', line.detail]],
+      ...(main.has(line.key) ? {} : { minor: true })
+    };
+  });
 }
 
 /** Sobre você: estreia, títulos, sequências, recorde, troca de time e marcos. */
@@ -434,4 +446,5 @@ export function coverOf(items: NewsItem[]): NewsItem | null {
   const at = newest.season * 12 + newest.month;
   return items.filter((item) => at - (item.season * 12 + item.month) <= 1).sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key))[0];
 }
-export const filterNews = (items: NewsItem[], filter: NewsFilter | 'tudo'): NewsItem[] => (filter === 'tudo' ? items : items.filter((item) => item.filters.includes(filter)));
+export const filterNews = (items: NewsItem[], filter: NewsFilter | 'tudo'): NewsItem[] =>
+  (filter !== 'tudo' ? items.filter((item) => item.filters.includes(filter)) : items.some((item) => item.minor) ? items.filter((item) => !item.minor) : items);

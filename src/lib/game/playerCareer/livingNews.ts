@@ -9,10 +9,11 @@ import { diaryAt, entryAt, isPhase, livingAt, monthOfAt, type DiaryEntry } from 
 import { orgOf, type PlayerCareerState } from './engine';
 import { fiveOf } from './honors';
 import { NEW_COACH_TRUST } from './living';
+import { moveStory } from './moveStory';
 import type { Draft } from './news';
 import { rankOrderAt } from './ranking';
 import { createSeededRng } from '../simulation';
-import { isInvented, npcContractIn, rosterIn, worldHistory, worldOrgOfNick, yearOfSeason } from './world';
+import { isInvented, MID_YEAR_MONTH, npcContractIn, rosterIn, worldHistory, worldOrgOfNick, yearOfSeason } from './world';
 
 export type LivingDraft = Draft & { at: CircuitClock };
 type NameOf = (orgId: string) => string;
@@ -71,6 +72,7 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
       numbers: [['Time', org], ...(rank < 999 ? [['Ranking', `${rank}º`] as [string, string]] : [])], ...extra
     });
     const market: Partial<Draft> = { filters: ['mercado'] };
+    const story = (move: DiaryEntry, month?: number, partner = move.w) => moveStory(state, { nick: move.n!, season: move.s, fromId: move.o ?? null, toId: move.t ?? null, with: partner, month }, nameOf);
     switch (entry.k) {
       case 'lesao': return add(`${entry.n} fica fora por lesão`, `${entry.w} joga na ${org} até a volta, prevista para ${backIn(entry.u!)}.`, 42, { numbers: [['Time', org], ['Entra', entry.w!], ['Volta', backIn(entry.u!)]] });
       case 'pausa': return add(`${entry.n} faz uma pausa`, `Fica longe das partidas até ${backIn(entry.u!)}. ${entry.w} entra na ${org}.`, 45, { numbers: [['Time', org], ['Entra', entry.w!], ['Volta', backIn(entry.u!)]] });
@@ -101,7 +103,7 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
         return add(yours ? `Seu coach caiu: ${entry.n} sai da ${org}` : `${org} demite ${entry.n}`, yours ? `${who} O trabalho com você começa do zero, com confiança de no máximo ${NEW_COACH_TRUST}.` : `Os resultados ficaram abaixo do esperado. ${who}`, 58,
           { ...market, nick: undefined, numbers: [['Sai', entry.n!], ['Entra', entry.w!], ...(entry.a ? [['Idade', `${entry.a} anos`] as [string, string]] : [])], ...(rumour?.b === 'coach' && rumour.y === 1 ? { tag: CERTO } : {}) });
       }
-      case 'troca': return add(`${entry.n} troca ${org} por ${nameOf(entry.t!)}`, `Negócio da janela de julho. ${entry.w} faz o caminho contrário.`, 48, { ...market, orgId: entry.t!, teams: [orgId, entry.t!], numbers: [['Sai', org], ['Chega', nameOf(entry.t!)], ['Na troca', entry.w!]], ...(rumour?.b === 'troca' && rumour.y === 1 ? { tag: CERTO } : {}) });
+      case 'troca': return add(`${entry.n} troca ${org} por ${nameOf(entry.t!)}`, story(entry, MID_YEAR_MONTH).text, 48, { ...market, orgId: entry.t!, teams: [orgId, entry.t!], numbers: story(entry, MID_YEAR_MONTH).numbers, ...(rumour?.b === 'troca' && rumour.y === 1 ? { tag: CERTO } : {}) });
       case 'retorno': return add(`${entry.n} volta a jogar`, `Tinha parado na virada do ano e fecha com a ${org} no lugar de ${entry.w}.`, 65, { ...market, numbers: [['Time', org], ['Sai', entry.w!]] });
       case 'boato': {
         const rumoured: Partial<Draft> = { ...market, tag: BOATO };
@@ -113,7 +115,7 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
       case 'fim': {
         // O que se confirmou já é notícia sozinho (o banco, a demissão, a troca de julho): só a virada e a sua proposta entram aqui.
         if (entry.b === 'voce') return entry.y ? add(`A proposta da ${nameOf(entry.t!)} chegou`, 'O boato era verdade. A resposta é sua na janela do fim do ano.', 80, { ...market, tag: CERTO, orgId: entry.t! }) : add(`A proposta da ${nameOf(entry.t!)} não veio`, 'O boato não passou de boato.', 55, { ...market, tag: ERRADO, orgId: entry.t! });
-        if (entry.y) return entry.b === 'troca' && entry.m === 1 ? add(`${entry.n} é da ${nameOf(entry.t!)}`, `O boato era verdade: a saída da ${org} aconteceu na virada do ano.`, 50, { ...market, tag: CERTO, orgId: entry.t!, teams: [orgId, entry.t!], numbers: [['Saiu de', org], ['Chegou na', nameOf(entry.t!)]] }) : undefined;
+        if (entry.y) return entry.b === 'troca' && entry.m === 1 ? add(`${entry.n} é da ${nameOf(entry.t!)}`, story(entry, undefined, rumour?.w).text, 50, { ...market, tag: CERTO, orgId: entry.t!, teams: [orgId, entry.t!], numbers: story(entry, undefined, rumour?.w).numbers }) : undefined;
         if (entry.b === 'troca') return add(`${entry.n} não vai para a ${nameOf(entry.t!)}`, 'A janela passou e o negócio não saiu.', 30, { ...market, tag: ERRADO });
         if (entry.f === 'saiu') return add(`${entry.n} sai da ${org} antes do banco`, entry.t ? `A troca com a ${nameOf(entry.t)} em julho encerrou o assunto.` : 'A vaga ficou com quem voltou a jogar em julho.', 26, { ...market, tag: ERRADO });
         return add(`${entry.n} segue na ${org}`, entry.b === 'coach' ? 'A troca de coach não aconteceu.' : 'A vaga de titular continua com o mesmo dono.', 26, { ...market, tag: ERRADO, ...(entry.b === 'coach' ? { nick: undefined } : {}) });

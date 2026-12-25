@@ -3,7 +3,7 @@
   // campeonatos de Major, Tier S e Tier A do mundo. Os dados saem de worldView.ts (puro); aqui é só desenho. Resultado
   // só até o mês da sua temporada; o campeonato que o circuito ainda calcula em segundo plano mostra carregamento na
   // própria linha, e a tela relê o cache a cada 2 s sem travar nada.
-  import { onMount } from 'svelte';
+  import { onMount, tick as settle } from 'svelte';
   import CareerHltvTop from './CareerHltvTop.svelte';
   import TeamBadge from './TeamBadge.svelte';
   import CareerEventStars from './CareerEventStars.svelte';
@@ -60,6 +60,27 @@
   const MONTH_NAME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
   let tab: WorldTab = start;
+  /** A notícia aberta veio da aba Trocas: o voltar leva para lá. */
+  let fromMoves = false;
+  let world: HTMLElement;
+  let movesAt = 0;
+  /** A janela que rola por baixo desta tela. */
+  const scroller = () => world?.closest('.modal') ?? null;
+  async function openMove(key: string) {
+    movesAt = scroller()?.scrollTop ?? 0;
+    newsKey = key;
+    fromMoves = true;
+    tab = 'noticias';
+    await settle();
+    scroller()?.scrollTo({ top: 0 });
+  }
+  async function backToMoves() {
+    tab = 'trocas';
+    newsKey = null;
+    fromMoves = false;
+    await settle();
+    scroller()?.scrollTo({ top: movesAt });
+  }
   let board: Board = 'times';
   let showAll = false;
   let tick = 0;
@@ -90,7 +111,7 @@
     top = shows('jogadores') ? playerRankingView(current) : null;
     honors = shows('jogadores') ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
-    news = active === 'noticias' ? careerNews(current, newsKey) : [];
+    news = active === 'noticias' ? careerNews(current, newsKey, true) : [];
     mine = active === 'numeros' ? myNumbersOf(current) : null;
     sheet = active === 'numeros' ? mySheet(current) : null;
     big = active === 'numeros' ? bigGames(current) : [];
@@ -113,16 +134,16 @@
     `${row.rank}º ${row.name}, ${row.tierLabel}, ${row.pointsLabel} pontos${row.trend === 'up' ? `, subiu ${Math.abs(row.delta)}` : row.trend === 'down' ? `, caiu ${Math.abs(row.delta)}` : ''}. Abrir o time`;
 </script>
 
-<div class="world">
+<div class="world" bind:this={world}>
   <div class="world-tabs" role="tablist" aria-label="Seções do Mundo">
     {#each TABS as item (item.key)}
-      <button type="button" role="tab" id={`world-tab-${item.key}`} aria-selected={tab === item.key} aria-controls="world-panel" class:on={tab === item.key} on:click={() => { tab = item.key; newsKey = null; }}>{item.label}</button>
+      <button type="button" role="tab" id={`world-tab-${item.key}`} aria-selected={tab === item.key} aria-controls="world-panel" class:on={tab === item.key} on:click={() => { tab = item.key; newsKey = null; fromMoves = false; }}>{item.label}</button>
     {/each}
   </div>
 
   <div class="world-panel" id="world-panel" role="tabpanel" aria-labelledby={`world-tab-${tab}`}>
     {#if tab === 'noticias'}
-      <CareerNews items={news} nick={state.nick} openKey={newsKey} />
+      <CareerNews items={news} nick={state.nick} openKey={newsKey} onBack={fromMoves ? backToMoves : null} />
     {:else if tab === 'numeros'}
       <CareerNumbers {mine} {totals} {sheet} {big} role={state.role} nick={state.nick}>
         {#if curve}<CareerCurve {curve} />{/if}
@@ -183,8 +204,11 @@
             <ul class="move-list">
               {#each group.lines as line (line.key)}
                 <li class="move {group.kind}">
-                  {#if line.orgId}<TeamBadge id={line.orgId} name={line.orgName} size="sm" />{:else}<span class="mv-dot" aria-hidden="true"></span>{/if}
-                  <span class="mv-copy"><b>{line.nick}</b><span>{line.detail}</span><small>{line.note}</small></span>
+                  <button type="button" on:click={() => void openMove(line.newsKey)}>
+                    {#if line.orgId}<TeamBadge id={line.orgId} name={line.orgName} size="sm" />{:else}<span class="mv-dot" aria-hidden="true"></span>{/if}
+                    <span class="mv-copy"><b>{line.nick}</b><span>{line.detail}</span><small>{line.note}</small></span>
+                    <span class="mv-more">Notícia</span>
+                  </button>
                 </li>
               {/each}
             </ul>
@@ -290,7 +314,10 @@
 
   .moves { display: grid; gap: 2px; }
   .move-list { display: grid; margin: 0; padding: 0; list-style: none; }
-  .move { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .move { border-bottom: 1px solid var(--line); }
+  .move button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .move button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mv-more { color: var(--accent); font: 700 12px/1.3 var(--body); text-decoration: underline; text-underline-offset: 3px; }
   .move.vaga { padding-left: 8px; border-left: 3px solid var(--accent); }
   .mv-dot { width: 26px; height: 26px; border: 1px dashed var(--line); }
   .mv-copy { display: grid; gap: 2px; min-width: 0; }

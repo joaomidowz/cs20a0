@@ -93,6 +93,8 @@
   .news li + li, .lines li + li { border-top: 1px solid var(--line); }
   .news b { font: 700 14px/1.3 var(--body); overflow-wrap: anywhere; }
   .cover span span, .news span span, .lines span { color: var(--muted); font: 500 13px/1.4 var(--body); overflow-wrap: anywhere; }
+  /* Na Central só o começo: a notícia inteira abre com um toque. */
+  .news span span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .cover:focus-visible, .news button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .recap { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .champ { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 12px 8px; }

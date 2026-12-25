@@ -10,6 +10,11 @@
   export let nick: string;
   /** A notícia que já abre (veio de um toque na Central). */
   export let openKey: string | null = null;
+  /** De onde a notícia foi aberta, se não foi desta lista: o voltar leva para lá. */
+  export let onBack: (() => void) | null = null;
+
+  const PAGE = 40;
+  let pages = 1;
 
   const FILTERS: Array<{ key: NewsFilter | 'tudo'; label: string }> = [
     { key: 'tudo', label: 'Tudo' }, { key: 'time', label: 'Seu time' }, { key: 'mercado', label: 'Mercado' }, { key: 'resultados', label: 'Resultados' }, { key: 'premios', label: 'Prêmios' }
@@ -37,7 +42,7 @@
 
 {#if open}
   <article class="open">
-    <button type="button" class="cx-link" on:click={() => show(null)}>Voltar para as notícias</button>
+    <button type="button" class="cx-link" on:click={() => (onBack ? onBack() : show(null))}>{onBack ? 'Voltar para as trocas' : 'Voltar para as notícias'}</button>
     <div class="top"><NewsFace item={open} big /><div><small>{open.when}</small>{#if open.tag}<i class="nw-tag {open.tag.tone}">{open.tag.text}</i>{/if}<h3>{open.title}</h3></div></div>
     <p>{open.text}</p>
     {#if open.score}<strong class="score">{open.score.replace('-', ' a ')}</strong>{/if}
@@ -48,7 +53,7 @@
   </article>
 {:else}
   <div class="filters" role="group" aria-label="Filtrar notícias">
-    {#each FILTERS as option (option.key)}<button type="button" class:on={filter === option.key} aria-pressed={filter === option.key} on:click={() => (filter = option.key)}>{option.label}</button>{/each}
+    {#each FILTERS as option (option.key)}<button type="button" class:on={filter === option.key} aria-pressed={filter === option.key} on:click={() => { filter = option.key; pages = 1; }}>{option.label}</button>{/each}
   </div>
   {#if cover}
     <button type="button" class="cover" on:click={() => cover && show(cover.key)}>
@@ -56,10 +61,11 @@
       <span><small>{cover.when}</small>{#if cover.tag}<i class="nw-tag {cover.tag.tone}">{cover.tag.text}</i>{/if}<b>{cover.title}</b><span>{cover.text}</span></span>
     </button>
     <ul>
-      {#each rest as item (item.key)}
+      {#each rest.slice(0, PAGE * pages) as item (item.key)}
         <li><button type="button" on:click={() => show(item.key)}><NewsFace {item} /><span>{#if item.tag}<i class="nw-tag {item.tag.tone}">{item.tag.text}</i>{/if}<b>{item.title}</b><span>{item.text}</span></span><small>{item.when}</small></button></li>
       {/each}
     </ul>
+    {#if rest.length > PAGE * pages}<button type="button" class="cx-btn" on:click={() => (pages += 1)}>Ver mais {Math.min(PAGE, rest.length - PAGE * pages)} de {rest.length - PAGE * pages}</button>{/if}
   {:else}
     <p class="empty">{filter === 'tudo' ? 'As primeiras notícias chegam depois do seu próximo campeonato.' : 'Nada com este filtro nos últimos 6 meses.'}</p>
   {/if}
@@ -78,7 +84,7 @@
   li + li { border-top: 1px solid var(--line); }
   li button { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 12px; width: 100%; padding: 10px 4px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
   li b { font: 700 15px/1.3 var(--body); overflow-wrap: anywhere; }
-  li span span { color: var(--muted); font: 500 13px/1.45 var(--body); overflow-wrap: anywhere; }
+  li span span { display: -webkit-box; overflow: hidden; color: var(--muted); font: 500 13px/1.45 var(--body); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .open { display: grid; justify-items: start; gap: 14px; min-width: 0; }
   .top { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px; }
   .top > div { display: grid; justify-items: start; gap: 6px; min-width: 0; }

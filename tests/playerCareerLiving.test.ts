@@ -8,10 +8,12 @@ import { ABSENCES, diaryAt, entryAt, fieldOrg, livingAt, registerDiary, type Dia
 import { createPlayerCareer, finishSeason, recordEventResult, startSeason, type PlayerCareerState } from '../src/lib/game/playerCareer/engine';
 import { advanceDiary, diaryReady, FIRED_CAP, worldReady, yourSlump } from '../src/lib/game/playerCareer/living';
 import { simulateSceneEvent } from '../src/lib/game/playerCareer/live';
-import { careerNews, newsOfYear } from '../src/lib/game/playerCareer/news';
+import { moveReasons, moveStory } from '../src/lib/game/playerCareer/moveStory';
+import { careerNews, filterNews, newsOfYear } from '../src/lib/game/playerCareer/news';
 import { playerRanking } from '../src/lib/game/playerCareer/playerRanking';
 import { ensureSquad, registerCareerWorld } from '../src/lib/game/playerCareer/squad';
-import { isInvented, midYearWindow, orgIn, rosterIn, worldHistory, worldRosters } from '../src/lib/game/playerCareer/world';
+import { isInvented, midYearWindow, npcContractIn, orgIn, rosterIn, worldHistory, worldRosters } from '../src/lib/game/playerCareer/world';
+import { worldMovesView } from '../src/lib/game/playerCareer/worldView';
 
 const SEED = 'mundo-vivo';
 const born = (seed: string, extra: Partial<PlayerCareerState> = {}): PlayerCareerState => ({
@@ -191,6 +193,38 @@ describe('mundo vivo (living.ts)', () => {
     }
     expect(new Set(items.map((item) => item.title)).size).toBeGreaterThan(20);
   });
+
+  it('toda mudança da aba Trocas abre uma notícia, com motivo só quando há fato', () => {
+    const third = startSeason(second.closed);
+    for (const state of [second.open, third]) {
+      registerCareerWorld(state);
+      const lines = worldMovesView(state).flatMap((group) => group.lines);
+      expect(lines.length).toBeGreaterThan(50);
+      const all = new Map(careerNews(state, null, true).map((item) => [item.key, item]));
+      const labels = new Map<string, number>();
+      // A janela da virada sai dos 6 meses no fim do ano: a aba pede a notícia pela chave (aqui, uma em cada 25).
+      for (const line of lines.filter((entry, index) => all.has(entry.newsKey) || index % 25 === 0)) {
+        const item = all.get(line.newsKey) ?? careerNews(state, line.newsKey).find((entry) => entry.key === line.newsKey);
+        expect(item, line.key).toBeTruthy();
+        expect(item!.text.length, line.key).toBeGreaterThan(15);
+        expect(`${item!.title} ${item!.text}`).not.toMatch(/undefined|null|NaN|—|["“”]/);
+        const label = new Map(item!.numbers).get('Motivo');
+        if (label) labels.set(label, (labels.get(label) ?? 0) + 1);
+      }
+      if (state === third) expect(labels.size).toBeGreaterThan(3);
+      expect(filterNews([...all.values()], 'tudo').some((item) => item.minor)).toBe(false);
+      expect(careerNews(state).some((item) => item.minor)).toBe(false);
+    }
+    // Quem está no fim do contrato, em fase ruim ou em time que caiu tem o fato na notícia; quem não tem, troca direta.
+    for (const line of worldMovesView(third).find((group) => group.kind === 'troca')!.lines) {
+      const move = { nick: line.nick, season: 3, ...line.move };
+      const { reasons } = moveReasons(third, move, (id) => id);
+      const contract = npcContractIn(SEED, 2, rosterIn(SEED, 2, line.move.fromId!, 12).find((member) => memberNick(member) === line.nick)!)?.until === 2;
+      expect(reasons.some((reason) => reason.label === 'Contrato no fim'), line.nick).toBe(contract);
+      if (!reasons.length) expect(moveStory(third, move, (id) => id).numbers[0]).toEqual(['Motivo', 'Troca direta']);
+    }
+    registerCareerWorld(second.closed);
+  }, 20_000);
 
   it('o seu deslumbre custa rendimento e a conversa com o coach encerra', () => {
     const state: PlayerCareerState = { ...second.open, diary: { upTo: second.open.diary!.upTo, log: [...second.open.diary!.log, { s: 2, m: 12, k: 'deslumbre', o: second.open.orgId, n: 'tester', p: -4, u: diaryAt(3, 2) }] } };
