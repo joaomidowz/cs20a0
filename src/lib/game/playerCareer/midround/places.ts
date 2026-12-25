@@ -1,5 +1,5 @@
 // src/lib/game/playerCareer/midround/places.ts
-// As posições dos 7 mapas do rodízio atual, com o nome que cada língua usa e quem pode estar em cada uma. É daqui que a
+// As posições dos mapas do rodízio (os 7 de hoje e a Overpass, que abre a carreira), com o nome que cada língua usa e quem pode estar em cada uma. É daqui que a
 // cena do round (scene.ts) tira onde você está. Mapa fora desta lista joga só com as situações antigas.
 import type { Language, MapId, MapSide } from '../../types';
 
@@ -120,7 +120,21 @@ B long|m|B long|on|B long|t|B
 B main|m|B main|in|B main|tp|B
 pilar|m|pillar|at|pillar|cp|B
 fundo do B|m|back site|in|back site|cp|B
-palácio|m|palace|in|palace|cr|B`
+palácio|m|palace|in|palace|cr|B`,
+  overpass: `banheiro|m|toilets|in|toilets|tcp|A
+fundo|m|A long|on|A long|tcp|A
+banco|m|bank|at|bank|cr|A
+van|f|van|at|van|cp|A
+base CT|f|CT|in|CT|cr|AB
+fonte|f|fountain|at|fountain|t|M
+parque|m|playground|in|playground|t|AM
+balão|m|balloons|at|balloons|tc|AM
+ligação|f|connector|in|connector|tcr|BM
+sapão|m|monster|in|monster|tp|B
+água|f|water|in|water|tcpr|B
+areia|f|sandbags|at|sandbags|cp|B
+pilar|m|pillar|at|pillar|cp|B
+varanda|f|heaven|in|heaven|cr|B`
 };
 
 const parse = (map: string, text: string): Place[] => text.split('\n').map((line) => {
@@ -159,7 +173,8 @@ const PEEKS: Partial<Record<MapId, { t: string; ct: string; awp: string }>> = {
   nuke: { t: 'lado de fora|rampa|metal', ct: 'lado de fora|rampa|telhado TR', awp: 'lado de fora|rampa' },
   cache: { t: 'meio|galpão|miolo', ct: 'meio|galpão|3D', awp: 'meio|galpão' },
   ancient: { t: 'meio|donut|rampa do B', ct: 'meio|caverna|donut', awp: 'meio|rampa do B' },
-  anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' }
+  anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' },
+  overpass: { t: 'banheiro|balão|água', ct: 'banheiro|balão|água', awp: 'fundo|banheiro' }
 };
 
 export const peeksFor = (map: MapId | null, side: MapSide, awp: boolean): Place[] => {

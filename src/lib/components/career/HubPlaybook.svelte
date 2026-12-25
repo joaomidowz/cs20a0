@@ -7,7 +7,8 @@
   import { playedCount } from '$lib/game/playerCareer/engine';
   import { careerPool } from '$lib/game/playerCareer/mapRotation';
   import { careerCoachOf } from '$lib/game/playerCareer/squad';
-  import { canStudyTactic, canSwapTactic, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { VETO_TRUST, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { lifeOf } from '$lib/game/playerCareer/life';
   import { MAP_NAMES } from '$lib/game/maps';
   import type { Language, MapId } from '$lib/game/types';
   import TacticDrawing from './TacticDrawing.svelte';
@@ -25,6 +26,7 @@
       mine: 'A sua parte', studied: { nova: 'Você ainda não decorou', treinada: 'Você já estudou', decorada: 'Você sabe de cor' }, steps: 'Passo a passo', others: 'A parte de cada função', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       study: 'Estudar a sua parte', studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
       swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
+      veto: { yours: 'O veto dos mapas é seu.', coach: (now: number, need: number) => `O coach faz o veto dos mapas. Ele passa para você com ${need} de confiança (hoje ${now}).` },
       empty: 'Ainda não há táticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} assumiu` : 'Coach novo'}: jogadas refeitas neste mapa`, parceiro: 'Parceiro novo no time: o domínio caiu um pouco.', time: 'Time novo, caderno novo.' },
       rivals: 'pelas demos', known: 'Você conhece do tempo no time', closed: 'Abre na próxima semana de treino', scheme: 'Esquema fora de escala',
       roles: { entry: 'Entry', support: 'Suporte', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
@@ -35,6 +37,7 @@
       mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       study: 'Study your part', studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
       swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
+      veto: { yours: 'You run the map veto.', coach: (now: number, need: number) => `The coach runs the map veto. It becomes yours at ${need} trust (now ${now}).` },
       empty: 'No tactics written for this map yet.', news: { coach: (name: string) => `${name ? `${name} took over` : 'New coach'}: plays reworked on this map`, parceiro: 'New teammate: the team lost a bit of practice.', time: 'New team, new playbook.' },
       rivals: 'from the demos', known: 'You know from your time there', closed: 'Opens in the next training week', scheme: 'Sketch, not to scale',
       roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
@@ -45,6 +48,7 @@
       mine: 'Tu parte', studied: { nova: 'Todavía no la sabes de memoria', treinada: 'Ya la estudiaste', decorada: 'La sabes de memoria' }, steps: 'Paso a paso', others: 'La parte de cada rol', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molo' },
       study: 'Estudiar tu parte', studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
       swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
+      veto: { yours: 'El veto de mapas es tuyo.', coach: (now: number, need: number) => `El coach hace el veto de mapas. Pasa a ti con ${need} de confianza (hoy ${now}).` },
       empty: 'Todavía no hay tácticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} asumió` : 'Coach nuevo'}: jugadas rehechas en este mapa`, parceiro: 'Compañero nuevo: el dominio bajó un poco.', time: 'Equipo nuevo, cuaderno nuevo.' },
       rivals: 'según las demos', known: 'Lo conoces de tu paso por el equipo', closed: 'Abre en la próxima semana de entrenamiento', scheme: 'Esquema fuera de escala',
       roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
@@ -74,6 +78,7 @@
   $: swapOpen = canSwapTactic(career);
   $: ongoing = Boolean(career.calendar?.some((entry) => entry.status === 'UPCOMING'));
   $: direct = career.role === 'igl' || !careerCoachOf(career);
+  $: vetoLine = career.role !== 'igl' || !careerCoachOf(career) ? null : canVetoMaps(career) ? t.veto.yours : t.veto.coach(Math.round(lifeOf(career).coachTrust), VETO_TRUST);
   $: nades = open ? [...new Set(open.tactic.nades.map((nade) => nade.kind))] : [];
 
   function pickMap(next: MapId) {
@@ -101,6 +106,7 @@
     {#each maps as id (id)}<button type="button" aria-pressed={map === id} on:click={() => pickMap(id)}>{MAP_NAMES[id]}</button>{/each}
   </div>
 
+  {#if vetoLine}<p class="note">{vetoLine}</p>{/if}
   {#if newsLine}<p class="note"><b>{newsLine}</b></p>{/if}
   {#each favorites as rival (rival.name)}<p class="note"><b>{rival.name}</b>, {t.rivals}: {rival.plays.map((tactic) => `${t[tactic.side]} ${tactic.name[language]}`).join(', ')}.</p>{/each}
   {#each remembered as rival (rival.name)}<p class="note">{t.known} <b>{rival.name}</b>: {rival.plays.map((tactic) => tactic.name[language]).join(', ')}.</p>{/each}

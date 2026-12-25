@@ -1,8 +1,8 @@
 // src/lib/game/playerCareer/playbookData.ts
-// As 49 táticas do caderno do time: 7 mapas, 4 de TR e 3 de CT, nas 3 línguas do jogo. Só dados: a regra (domínio,
+// As 56 táticas do caderno do time: 8 mapas, 4 de TR e 3 de CT, nas 3 línguas do jogo. Só dados: a regra (domínio,
 // treino, estudo, manjada) mora em playbook.ts. Cada texto é "português | inglês | espanhol"; em espanhol as posições
 // ficam em inglês, menos medio, rampa e puente. O desenho sai das rotas e das granadas, sobre um esquema do mapa
-// fora de escala. Mapa sem táticas escritas (Overpass, Train, Vertigo, Cobblestone) não aparece aqui.
+// fora de escala. Mapa sem táticas escritas (Train, Vertigo, Cobblestone) não aparece aqui.
 import type { Language, MapId } from '../types';
 import type { PlayerRole } from './engine';
 
@@ -76,6 +76,11 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
     amain: same('A Main', 90, 62), canal: same('Canal', 72, 66), heaven: same('Heaven', 74, 18), plat: same('Plat', 92, 24), tunel: place('Túnel | Tunnel | Tunnel', 64, 26), meio: place('Meio | Mid | Medio', 54, 50),
     ponte: place('Ponte | Bridge | Puente', 52, 64), portasmeio: place('Portas do meio | Mid Doors | Mid Doors', 50, 34), conectora: place('Conector do A | A Connector | A Connector', 66, 48), conectorb: place('Conector do B | B Connector | B Connector', 34, 42),
     ruinas: place('Ruínas | Ruins | Ruins', 34, 74), blong: same('B Long', 8, 50), bmain: same('B Main', 22, 60), pilar: place('Pilar | Pillar | Pillar', 12, 26), fundob: place('Fundo do B | Back Site | Back Site', 24, 16), palacio: place('Palácio | Palace | Palace', 40, 20)
+  },
+  overpass: {
+    T: place('TR | T | TR', 62, 94), CT: place('Base CT | CT | CT', 50, 8), A: same('A', 34, 22), B: same('B', 76, 32),
+    banheiro: place('Banheiro | Toilets | Toilets', 28, 52), fundo: place('Fundo | A Long | A Long', 12, 38), banco: place('Banco | Bank | Bank', 36, 8), van: same('Van', 18, 14), fonte: place('Fonte | Fountain | Fountain', 40, 82), parque: place('Parque | Playground | Playground', 22, 72),
+    balao: place('Balão | Balloons | Balloons', 44, 60), ligacao: place('Ligação | Connector | Connector', 56, 48), sapao: place('Sapão | Monster | Monster', 90, 58), agua: place('Água | Water | Water', 74, 50), areia: place('Areia | Sandbags | Sandbags', 92, 38), pilar: place('Pilar | Pillar | Pillar', 88, 24), varanda: place('Varanda | Heaven | Heaven', 66, 18)
   }
 };
 
@@ -711,5 +716,94 @@ export const TACTICS: readonly Tactic[] = [
     awper: 'Cravar o meio pelo conector do A | Hold mid from A connector | Holdear medio desde A connector',
     lurker: 'Cravar o B do pilar e não pickar | Hold B from pillar and do not peek | Holdear B desde pillar y no pickear',
     igl: 'Voltar o canal antes de eles virarem para o B | Bring canal back before they turn to B | Traer de vuelta a los de canal antes de que giren a B'
+  }),
+
+  // Overpass
+  tactic('overpass-tr-exec-a', 'Exec A | A execute | Exec de A', 'T>fonte>fundo>A*3, T>parque>banheiro>A*2', 'S:banco S:CT F:A M:van', [
+    'Dominar o banheiro antes de ir para o fundo | Take toilets before moving to A long | Tomar toilets antes de ir a A long',
+    'Smoke no banco e na base CT | Smoke bank and CT | Smoke en bank y CT',
+    'Molotov na van e flash por cima do bomb | Molotov van and flash over the site | Molo en van y flash por encima del site',
+    'Fundo e banheiro saem juntos | A long and toilets go together | A long y toilets salen juntos'
+  ], {
+    entry: 'Sair do banheiro na flash e limpar a van | Swing out of toilets off the flash and clear van | Salir de toilets con la flash y limpiar van',
+    support: 'Smokar o banco e molotovar a van | Smoke bank and molly van | Smokear bank y molotovear van',
+    rifler: 'Sair do fundo junto e tradar o entry | Come out of A long on time and trade the entry | Salir de A long a tiempo y tradear al entry',
+    awper: 'Cravar o banco até a smoke cair | Hold bank until the smoke lands | Holdear bank hasta que caiga la smoke',
+    lurker: 'Ficar na ligação e pegar quem roda do B | Stay in connector and catch the rotation from B | Quedarse en connector y agarrar al que rota de B',
+    igl: 'Segurar a saída até ter gente no fundo e no banheiro | Hold the go until both A long and toilets are set | Frenar la salida hasta tener gente en A long y toilets'
+  }),
+  tactic('overpass-tr-b-sapao', 'B pelo sapão | B through monster | B por monster', 'T>sapao>B*3, T>ligacao>agua>B*2', 'S:varanda S:areia F:B M:pilar', [
+    'Três no sapão, dois descem para a água | Three in monster, two drop to water | Tres en monster, dos bajan a water',
+    'Smoke na varanda para tirar a visão de cima | Smoke heaven to cut the view from above | Smoke en heaven para tapar la vista de arriba',
+    'Molotov no pilar e flash por cima | Molotov pillar and flash over | Molo en pillar y flash por encima',
+    'Sapão e água entram no mesmo tempo | Monster and water go in at the same time | Monster y water entran al mismo tiempo'
+  ], {
+    entry: 'Sair do sapão na flash e limpar o pilar | Swing out of monster off the flash and clear pillar | Salir de monster con la flash y limpiar pillar',
+    support: 'Smokar a varanda e bangar o bomb | Smoke heaven and flash the site | Smokear heaven y flashear el site',
+    rifler: 'Entrar pela água e limpar a areia | Push through water and clear sandbags | Entrar por water y limpiar sandbags',
+    awper: 'Cravar a varanda até a smoke cair | Hold heaven until the smoke lands | Holdear heaven hasta que caiga la smoke',
+    lurker: 'Subir até a ligação e segurar quem volta do A | Go up to connector and hold whoever comes back from A | Subir a connector y frenar al que vuelve de A',
+    igl: 'Mandar plantar para o sapão e cravar a volta | Call the plant for monster and hold the retake | Mandar plantar para monster y holdear el retake'
+  }),
+  tactic('overpass-tr-banheiro-vira-b', 'Banheiro e vira B | Toilets into B | Toilets y giro a B', 'T>fonte>banheiro>ligacao>B*4, T>sapao', 'F:banheiro S:fundo S:varanda F:B', [
+    'Dominar o banheiro com quatro | Take toilets with four | Tomar toilets con cuatro',
+    'Smoke no fundo para parecer que é A | Smoke A long to sell the A hit | Smoke en A long para vender el A',
+    'Descer pela ligação sem correr | Drop through connector without running | Bajar por connector sin correr',
+    'Smoke na varanda e entrar no B com o sapão | Smoke heaven and hit B along with monster | Smoke en heaven y entrar a B junto con monster'
+  ], {
+    entry: 'Tomar o banheiro na flash e descer primeiro | Take toilets off the flash and drop first | Tomar toilets con la flash y bajar primero',
+    support: 'Bangar o banheiro e guardar a smoke da varanda | Flash toilets and save the heaven smoke | Flashear toilets y guardar la smoke de heaven',
+    rifler: 'Descer atrás do entry e tradar na água | Drop behind the entry and trade in water | Bajar detrás del entry y tradear en water',
+    awper: 'Cravar o fundo enquanto o time desce | Hold A long while the team drops | Holdear A long mientras baja el equipo',
+    lurker: 'Esperar quieto no sapão até o time chegar | Wait quietly in monster until the team arrives | Esperar en silencio en monster hasta que llegue el equipo',
+    igl: 'Virar só quando o B mandar ajuda para o A | Turn only when B sends help to A | Girar solo cuando B mande ayuda a A'
+  }),
+  tactic('overpass-tr-rush-b', 'Rush no B | B rush | Rush de B', 'T>sapao>B*5', 'F:B F:pilar S:varanda', [
+    'Os cinco correm direto para o sapão | All five run straight to monster | Los cinco corren directo a monster',
+    'Duas flashes na saída, sem parar | Two flashes on the way out, no stopping | Dos flashes a la salida, sin parar',
+    'Smoke na varanda já entrando | Smoke heaven on the way in | Smoke en heaven ya entrando'
+  ], {
+    entry: 'Sair correndo do sapão e ir até o pilar | Run out of monster and get to pillar | Salir corriendo de monster y llegar a pillar',
+    support: 'Bangar a saída do sapão sem parar de correr | Flash the monster exit without stopping | Flashear la salida de monster sin parar de correr',
+    rifler: 'Colar no entry e tradar na hora | Stick to the entry and trade right away | Pegarse al entry y tradear al toque',
+    awper: 'Entrar por último e cravar a varanda | Go in last and hold heaven | Entrar último y holdear heaven',
+    lurker: 'Entrar junto e olhar a água | Go in with the team and watch water | Entrar con el equipo y mirar water',
+    igl: 'Plantar rápido e espalhar o time | Plant fast and spread the team | Plantar rápido y repartir al equipo'
+  }),
+  tactic('overpass-ct-b-tres', 'Três no B | Three on B | Tres en B', 'pilar, areia, varanda, ligacao, banco', 'M:sapao S:agua F:sapao', [
+    'Três no B, um na ligação e um no banco | Three on B, one in connector and one at bank | Tres en B, uno en connector y uno en bank',
+    'Molotov no sapão para atrasar | Molotov monster to slow them down | Molo en monster para demorarlos',
+    'O A joga vivo e espera a volta | A stays alive and waits for help | A juega vivo y espera la vuelta'
+  ], {
+    entry: 'Ficar no pilar e brigar com quem sair do sapão | Fight the monster exit from pillar | Pelear la salida de monster desde pillar',
+    support: 'Molotovar o sapão e smokar a água | Molly monster and smoke water | Molotovear monster y smokear water',
+    rifler: 'Jogar na areia e cruzar com o pilar | Play sandbags and crossfire with pillar | Jugar en sandbags y cruzar con pillar',
+    awper: 'Ficar na varanda e cravar o sapão | Hold monster from heaven | Holdear monster desde heaven',
+    lurker: 'Ficar no banco e segurar o A sem dar a cara | Hold A from bank without peeking | Holdear A desde bank sin asomarse',
+    igl: 'Ficar na ligação e decidir a rotação | Stay in connector and decide the rotation | Quedarse en connector y decidir la rotación'
+  }),
+  tactic('overpass-ct-avanco-banheiro', 'Avanço no banheiro | Toilets push | Avance en toilets', 'CT>banheiro*2, banco, pilar, varanda', 'F:banheiro S:fundo M:parque', [
+    'Smoke no fundo para fechar um lado | Smoke A long to close one side | Smoke en A long para cerrar un lado',
+    'Flash no banheiro e dois avançam | Flash toilets and two push | Flash en toilets y avanzan dos',
+    'Achou alguém, avisa e volta para o banco | Find someone, call it and go back to bank | Si ven a alguien, avisan y vuelven a bank'
+  ], {
+    entry: 'Avançar no banheiro na flash | Push toilets off the flash | Avanzar en toilets con la flash',
+    support: 'Bangar o banheiro e smokar o fundo | Flash toilets and smoke A long | Flashear toilets y smokear A long',
+    rifler: 'Ir atrás do entry e tradar | Follow the entry and trade | Ir detrás del entry y tradear',
+    awper: 'Ficar no banco e cravar o fundo | Hold A long from bank | Holdear A long desde bank',
+    lurker: 'Segurar o B sozinho e não pickar | Hold B alone and do not peek | Holdear B solo y no pickear',
+    igl: 'Mandar voltar antes de eles virarem para o B | Call them back before the turn to B | Mandar volver antes de que giren a B'
+  }),
+  tactic('overpass-ct-awp-banco', 'AWP no banco | AWP at bank | AWP en bank', 'banco, van, CT, areia, varanda', 'S:banheiro M:fundo F:fundo', [
+    'AWP no banco cravando o fundo | AWP at bank holding A long | AWP en bank holdeando A long',
+    'Smoke no banheiro para deixar um lado só | Smoke toilets to leave only one side open | Smoke en toilets para dejar un solo lado',
+    'Deu um tiro, troca de ângulo | One shot, then change the angle | Un tiro y cambia de ángulo'
+  ], {
+    entry: 'Jogar na van e tradar a AWP | Play van and trade the AWP | Jugar en van y tradear a la AWP',
+    support: 'Smokar o banheiro e bangar o fundo | Smoke toilets and flash A long | Smokear toilets y flashear A long',
+    rifler: 'Segurar a areia e atrasar o B | Hold sandbags and slow B down | Holdear sandbags y demorar el B',
+    awper: 'Cravar o fundo e trocar de ângulo depois do tiro | Hold A long and change angle after the shot | Holdear A long y cambiar de ángulo después del tiro',
+    lurker: 'Segurar a varanda e descer só no retake | Hold heaven and drop only on the retake | Holdear heaven y bajar solo en el retake',
+    igl: 'Esperar na base CT e rodar para o lado que apertar | Wait in CT and rotate to the side under pressure | Esperar en CT y rotar al lado apretado'
   })
 ];

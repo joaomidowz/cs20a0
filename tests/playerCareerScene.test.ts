@@ -57,8 +57,8 @@ const fresh = (moments: DeskMoment[]) => moments.filter((moment) => isGenerated(
 const sample = (maps: number, options: Options = {}) => ROLES.flatMap((role) => Array.from({ length: maps }, (_, index) => fresh(playMap(`cena-${role}-${index}`, role, { free: true, ...options, used: [] }).moments)).flat());
 
 describe('as posições', () => {
-  it('7 mapas, nomes nas 3 línguas, e os dois lados sempre têm onde estar nos dois bombs', () => {
-    expect([...MAPS].sort()).toEqual(['ancient', 'anubis', 'cache', 'dust2', 'inferno', 'mirage', 'nuke']);
+  it('8 mapas, nomes nas 3 línguas, e os dois lados sempre têm onde estar nos dois bombs', () => {
+    expect([...MAPS].sort()).toEqual(['ancient', 'anubis', 'cache', 'dust2', 'inferno', 'mirage', 'nuke', 'overpass']);
     for (const map of MAPS) {
       const places = PLACES[map]!;
       expect(new Set(places.map((place) => place.id)).size).toBe(places.length);
@@ -141,7 +141,7 @@ describe('as situações novas', () => {
   });
 
   it('mapa sem posições escritas joga com as antigas', () => {
-    for (let index = 0; index < 8; index += 1) expect(fresh(playMap(`fora-${index}`, 'rifler', { map: 'overpass', free: true }).moments)).toEqual([]);
+    for (let index = 0; index < 8; index += 1) expect(fresh(playMap(`fora-${index}`, 'rifler', { map: 'vertigo', free: true }).moments)).toEqual([]);
   });
 
   it('a mesma situação, no mesmo lugar, quase nunca volta antes do descanso', () => {

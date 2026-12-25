@@ -1,5 +1,5 @@
 // src/lib/game/playerCareer/playbook.ts
-// O caderno de táticas do seu time. As 49 táticas são dados fixos (playbookData.ts); aqui mora o que muda na carreira:
+// O caderno de táticas do seu time. As 56 táticas são dados fixos (playbookData.ts); aqui mora o que muda na carreira:
 // quanto o time domina cada uma, quantas vezes usou e ganhou, qual está manjada e o quanto você estudou a sua parte.
 // O domínio é do time e a sua parte é sua: coach ou parceiro novo derruba o domínio, nunca o que você estudou.
 // Trocar uma tática é refazer a jogada: a versão nova volta a "nova", com o placar zerado, e os rivais não conhecem.
@@ -60,6 +60,8 @@ export const BURN_USES = 3;
 export const BURN_REST = 2;
 /** Confiança do coach para ele aceitar a troca que você sugere (quem é IGL troca direto). */
 export const SWAP_TRUST = 60;
+/** Confiança alta: a partir daqui o coach deixa o IGL fazer o veto. Abaixo disso, o veto é do coach. */
+export const VETO_TRUST = 70;
 /** Quanto o estudo do IGL rende em relação às outras funções. */
 export const IGL_STUDY = 2;
 
@@ -215,6 +217,10 @@ export function studyTactic(state: PlayerCareerState, id: string): PlayerCareerS
   const key = partKey(state.role, id);
   return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + gain) }, studied: trainingWindowOf(state)! });
 }
+
+/** Quem faz o veto: só o IGL com confiança alta do coach. Em qualquer outro caso é o coach (sem tela de escolha). */
+export const canVetoMaps = (state: PlayerCareerState): boolean =>
+  state.role === 'igl' && Boolean(careerCoachOf(state)) && lifeOf(state).coachTrust >= VETO_TRUST;
 
 export const canSwapTactic = (state: PlayerCareerState): boolean => {
   const window = trainingWindowOf(state);

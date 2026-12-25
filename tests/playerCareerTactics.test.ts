@@ -8,10 +8,10 @@ import { lifeOf } from '../src/lib/game/playerCareer/life';
 import type { DeskMoment } from '../src/lib/game/playerCareer/midround/desk';
 import { judgeCall, plainProfile } from '../src/lib/game/playerCareer/midround/odds';
 import { tacticChoice, type TacticBook } from '../src/lib/game/playerCareer/midround/tactics';
-import { afterTacticChoice, playbookOf, registerTacticUse, tacticBookOf, tacticById } from '../src/lib/game/playerCareer/playbook';
+import { VETO_TRUST, afterTacticChoice, canVetoMaps, playbookOf, registerTacticUse, tacticBookOf, tacticById } from '../src/lib/game/playerCareer/playbook';
 import { TACTICS } from '../src/lib/game/playerCareer/playbookData';
 import { autoDecide, pendingDecision, playNextRound } from '../src/lib/game/rounds';
-import type { Language } from '../src/lib/game/types';
+import type { Language, MapId } from '../src/lib/game/types';
 import { dice, table } from './helpers/careerMap';
 
 function career(role: PlayerRole, points = 0): PlayerCareerState {
@@ -22,12 +22,13 @@ function career(role: PlayerRole, points = 0): PlayerCareerState {
 }
 
 /** Joga mapas com o caderno do time e devolve todas as paradas. */
-function play(role: PlayerRole, maps: number, points = 0, language: Language = 'pt-BR', from = 0) {
+function play(role: PlayerRole, maps: number, points = 0, language: Language = 'pt-BR', from = 0, map?: MapId) {
   const moments: DeskMoment[] = [];
   let now = career(role, points);
   const perMap: Array<{ stops: number; uses: number }> = [];
   for (let index = from; index < from + maps; index += 1) {
     const { state, desk } = table(`tatica-${index}`, role);
+    if (map) state.mapId = map;
     const used: string[] = [];
     let uses = 0;
     const real = tacticBookOf(() => now, (next) => { now = next; });
@@ -74,6 +75,13 @@ describe('a call do time no round', () => {
     // A tática ocupa uma das escolhas do mapa, não vira uma a mais (a prorrogação tem as dela).
     expect(perMap.reduce((sum, map) => sum + map.stops, 0) / perMap.length).toBeLessThan(3.8);
     expect(perMap.some((map) => map.uses > 3)).toBe(true);
+  });
+
+  it('Overpass: as 7 jogadas entram no round, com os lugares do mapa', () => {
+    const calls = (['rifler', 'support', 'lurker'] as PlayerRole[]).flatMap((role) => play(role, 45, 0, 'pt-BR', 0, 'overpass').moments).filter((moment) => kindOf(moment) === 'tatica');
+    const ids = calls.map((moment) => movesOf(moment).find((move) => move.startsWith('parte@'))!.split('@')[1]);
+    expect(new Set(ids)).toEqual(new Set(TACTICS.filter((tactic) => tactic.map === 'overpass').map((tactic) => tactic.id)));
+    for (const { facts } of calls) expect(facts.scene!.map).toBe('overpass');
   });
 
   it('sem travessão nem espaço vazio nas 3 línguas', () => {
@@ -140,6 +148,16 @@ describe('o IGL', () => {
       expect(facts.score.them - facts.score.us).toBeGreaterThanOrEqual(3);
     }
     expect(play('rifler', 30).moments.some((moment) => ['intervalo', 'jogada'].includes(kindOf(moment)))).toBe(false);
+  });
+
+  it('só veta com confiança alta do coach; nos outros casos o veto é do coach', () => {
+    const trust = (role: PlayerRole, coachTrust: number) => { const state = career(role); return { ...state, life: { ...lifeOf(state), coachTrust } }; };
+    expect(canVetoMaps(trust('igl', VETO_TRUST))).toBe(true);
+    expect(canVetoMaps(trust('igl', VETO_TRUST - 1))).toBe(false);
+    // Carreira nova começa com 50: o coach veta.
+    expect(canVetoMaps(career('igl'))).toBe(false);
+    for (const role of ['entry', 'support', 'rifler', 'awper', 'lurker'] as PlayerRole[]) expect(canVetoMaps(trust(role, 100))).toBe(false);
+    expect(canVetoMaps({ ...trust('igl', 100), orgId: 'lan-house' })).toBe(false);
   });
 
   it('faz o veto da série, e o campeonato segue', () => {

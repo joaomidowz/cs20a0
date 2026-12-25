@@ -40,7 +40,7 @@
   import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubPlaybook from '$lib/components/career/HubPlaybook.svelte';
-  import { afterTacticChoice, playbookOf, levelOfPoints, syncPlaybook, tacticBookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
+  import { afterTacticChoice, canVetoMaps, playbookOf, levelOfPoints, syncPlaybook, tacticBookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
   import VetoBoard from '$lib/components/live/VetoBoard.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
@@ -61,7 +61,6 @@
   import { MAP_NAMES, getMapName } from '$lib/game/maps';
   import { toSeriesResult } from '$lib/game/online/live-series';
   import { createRunStats } from '$lib/game/runStats';
-  import { language } from '$lib/game/pageState';
   import { adoptUsed, CALL_MODES, callModeOf, callStyleOf, rememberCall, stopsForYou, type CallMode } from '$lib/game/playerCareer/callMemory';
   import { logDecision, mapTarget, type ClutchProfile, type ReadQuality } from '$lib/game/playerCareer/decisions';
   import { clockText } from '$lib/game/playerCareer/midround/clock';
@@ -473,7 +472,7 @@
 
   function chooseInterview(tone: InterviewTone) {
     if (!career?.pendingInterview) return;
-    const outcome = answerInterview(career, tone, $language);
+    const outcome = answerInterview(career, tone, $game.language);
     career = outcome.state;
     interviewResult = { quote: outcome.quote, line: outcome.line, chips: outcome.chips };
   }
@@ -829,7 +828,7 @@
 
   function chooseWeek(actionId: string) {
     if (!career) return;
-    const result = applyAgenda(career, actionId, $language);
+    const result = applyAgenda(career, actionId, $game.language);
     career = result.state;
     weekLine = result.line;
     weekChips = result.chips;
@@ -986,7 +985,7 @@
     running = true;
     // A call automática acabou de jogar um round: ele aparece inteiro antes do próximo.
     if (wait) await sleep(wait);
-    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $language, tactics: tacticBookOf(() => career!, (next) => (career = next)), veto: career.role === 'igl' && callMode !== 'none', profile: callProfileOf(career, liveArc) };
+    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $game.language, tactics: tacticBookOf(() => career!, (next) => (career = next)), veto: canVetoMaps(career) && callMode !== 'none', profile: callProfileOf(career, liveArc) };
     while (live && !eventDone(live, liveSetup) && token === runToken) {
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
@@ -1211,7 +1210,7 @@
       if (!career.pendingHappening && !career.pendingInterview && !result.benched) {
         const key = `${career.seasonNumber}:${index}`;
         const lostMatchPoint = result.placement !== 'Campeão' && (career.decisions?.recent ?? []).some((call) => call.key === key && !call.won && call.matchPoint);
-        const postTalk = momentTalk(career, 'post', index, lostMatchPoint, $language);
+        const postTalk = momentTalk(career, 'post', index, lostMatchPoint, $game.language);
         if (postTalk) career = withTalk(career, postTalk);
       }
       // Nada esperando resposta: pode vir um dilema da semana (conflito real, no máximo 3 por temporada).
@@ -2410,10 +2409,10 @@
       {/if}{/snippet}
       {#snippet vetoPanel()}{#if vetoNow && career && live && liveUserSeries}
         {@const pool = [...vetoNow.available, ...vetoNow.steps.map((step) => step.mapId)]}
-        <VetoBoard available={vetoNow.available} steps={vetoNow.steps} turnTeamId={live.userTeamId} myTeamId={live.userTeamId} action={vetoNow.action} language={$language}
+        <VetoBoard available={vetoNow.available} steps={vetoNow.steps} turnTeamId={live.userTeamId} myTeamId={live.userTeamId} action={vetoNow.action} language={$game.language}
           teamNames={{ [liveUserSeries.config.teamA.id]: liveUserSeries.config.teamA.name, [liveUserSeries.config.teamB.id]: liveUserSeries.config.teamB.name }}
           familiarity={Object.fromEntries(mapProfile(career.orgId, career.year, pool, career.mapTraining ?? {}).map((rating) => [rating.mapId, rating.score]))}
-          notes={vetoNotesOf(career, pool, $language)} onAction={pickVeto} />
+          notes={vetoNotesOf(career, pool, $game.language)} onAction={pickVeto} />
       {/if}{/snippet}
       {#snippet callPanel()}{#if clutch && board}
           {@const facts = clutch.facts}
@@ -2439,7 +2438,7 @@
                 {/if}
                 <span>Você tem {money(facts.money)}</span>
                 {#if clutch.cut && facts.scene && facts.alive}
-                  {#if isGenerated(clutch.situation.id) && facts.scene.place && !clutch.situation.text.includes(placeText(facts.scene.place, $language, 'em'))}<span>{placeText(facts.scene.place, $language, 'em')}</span>{/if}
+                  {#if isGenerated(clutch.situation.id) && facts.scene.place && !clutch.situation.text.includes(placeText(facts.scene.place, $game.language, 'em'))}<span>{placeText(facts.scene.place, $game.language, 'em')}</span>{/if}
                   <span>{facts.scene.hp} de vida</span>
                   <span>{facts.scene.mine.length ? nadeLine(facts.scene.mine) : 'sem granada'}</span>
                 {/if}
@@ -3497,7 +3496,7 @@
           {/if}
           <button class="cta" data-autofocus on:click={closeInterview}>{queuedStart ? 'Ir para o campeonato' : 'Continuar'}</button>
         {:else if career.pendingInterview}
-          {@const interview = interviewView(career.pendingInterview, $language)}
+          {@const interview = interviewView(career.pendingInterview, $game.language)}
           <span class="eyebrow">Entrevista · {career.pendingInterview.moment === 'pre' ? 'antes' : 'depois'} do {career.calendar?.[career.pendingInterview.eventIndex]?.name ?? 'campeonato'}</span>
           <h2 class="display" id="interview-title">{interview.question}</h2>
           <div class="happening-choices">

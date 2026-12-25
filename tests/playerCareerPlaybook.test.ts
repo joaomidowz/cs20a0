@@ -1,5 +1,5 @@
 // tests/playerCareerPlaybook.test.ts
-// O caderno de táticas da Carreira: os dados das 49 jogadas nas 3 línguas, o save (novo e antigo), treino, estudo,
+// O caderno de táticas da Carreira: os dados das 56 jogadas nas 3 línguas, o save (novo e antigo), treino, estudo,
 // troca, uso, manjada, coach, parceiro e time novos, e a função que o round vai ler.
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, recordEventResult, startSeason, type PlayerCareerState, type PlayerRole } from '../src/lib/game/playerCareer/engine';
@@ -27,11 +27,11 @@ const play = (state: PlayerCareerState) => recordEventResult(state, state.calend
 const setPoints = (state: PlayerCareerState, id: string, p: number): PlayerCareerState => ({ ...state, playbook: { ...state.playbook!, tactics: { ...state.playbook!.tactics, [id]: { p } } } });
 const points = (state: PlayerCareerState, id: string) => state.playbook!.tactics[id]?.p ?? 0;
 
-describe('as 49 táticas', () => {
-  it('7 mapas, 4 de TR e 3 de CT, com id único', () => {
-    expect(TACTICS).toHaveLength(49);
-    expect(new Set(TACTICS.map((tactic) => tactic.id)).size).toBe(49);
-    for (const map of ['mirage', 'inferno', 'dust2', 'nuke', 'cache', 'ancient', 'anubis'] as const) {
+describe('as 56 táticas', () => {
+  it('8 mapas, 4 de TR e 3 de CT, com id único', () => {
+    expect(TACTICS).toHaveLength(56);
+    expect(new Set(TACTICS.map((tactic) => tactic.id)).size).toBe(56);
+    for (const map of ['mirage', 'inferno', 'dust2', 'nuke', 'cache', 'ancient', 'anubis', 'overpass'] as const) {
       expect(tacticsOf(map, 'tr')).toHaveLength(4);
       expect(tacticsOf(map, 'ct')).toHaveLength(3);
     }
@@ -260,6 +260,6 @@ describe('a call para o round', () => {
     const state = setPoints({ ...ready('call-2'), playbook: { ...ready('call-2').playbook!, tactics: {} } }, EXEC_B, 5);
     expect(tacticCall(state, 'inferno', 'tr')!.tactic.id).toBe(EXEC_B);
     expect(tacticCall(markBurned(state, EXEC_B), 'inferno', 'tr')!.tactic.id).not.toBe(EXEC_B);
-    expect(tacticCall(state, 'overpass', 'tr')).toBeNull();
+    expect(tacticCall(state, 'vertigo', 'tr')).toBeNull();
   });
 });
