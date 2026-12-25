@@ -162,7 +162,8 @@ export function teamRanking(state: PlayerCareerState, at?: { season: number; mon
     // Nunca currentLevelOf aqui: ele pergunta ao ranking (recursão). O seu time mostra o nível de temporada.
     const level = orgId === userOrg ? homeLevelOf(state, state.orgId) : levelFromRank(rank, homeLevelOf(state, orgId));
     return {
-      orgId, name: teamNameOf(orgId, { seed: state.seed, ...now })!, rank, points: Math.round(current.points.get(orgId) ?? 0),
+      // O mês já fechou: vale o nome que saiu dele.
+      orgId, name: teamNameOf(orgId, { seed: state.seed, season: now.season, month: now.month + 1 })!, rank, points: Math.round(current.points.get(orgId) ?? 0),
       delta: before ? (before.index.get(orgId) ?? position) - position : 0,
       tier: TEAM_TIER_BY_LEVEL[level] ?? 'LAN', level, region: org.region ?? 'eu'
     };

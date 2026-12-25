@@ -1,8 +1,36 @@
 {
   "version": "4.3",
-  "total": 439,
+  "total": 443,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "6c1c211",
+      "title": "Carreira: campeonatos mudam de cidade",
+      "summary": "Todo ano um ou dois campeonatos grandes trocam de sede, e às vezes um sai do calendário e entra um novo no lugar. As notícias de janeiro contam o que mudou. Major nunca é cancelado."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "a63a5c0",
+      "title": "Carreira: times acabam, nascem e mudam de tier",
+      "summary": "Times sobem e caem de tier na virada do ano, e uma organização pode acabar. Os cinco seguem juntos até alguém comprar o elenco, ou cada um vai para o mercado. Se for o seu time, você escolhe: seguir com o elenco sem salário, assinar com outro ou ficar livre. Carreiras em andamento entram na próxima temporada."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "254354b",
+      "title": "Carreira: jogar com o FalleN na FURIA",
+      "summary": "Entry ou AWPer brasileiro que se destaca muito pode ser chamado pela FURIA para aprender com o FalleN, na vaga de um dos estrangeiros. É raro, e o treino rende mais ao lado dele."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "ee643ed",
+      "title": "Carreira: time forte repõe à altura",
+      "summary": "Quando um titular de time grande para de jogar, quem entra é do nível dele. A disputa pelos títulos continua forte com o passar dos anos."
+    },
     {
       "version": "4.3",
       "date": "2026-12-25",
@@ -814,34 +842,6 @@
       "hash": "f87176d",
       "title": "Nota interna fora do changelog",
       "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "c8f63d9",
-      "title": "Changelog da versao",
-      "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "808b51b",
-      "title": "Menu estilizado no Time e entrada mais leve no online",
-      "summary": "Função, coach e filtros do Time agora abrem em menu no estilo do jogo; quem está com conta entra no online já com seu nick e organização (sem digitar), o toggle do time da coleção virou chave on/off ao lado do Criar sala, e o card de buscar partida ficou compacto com o detalhe no botão de interrogação."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "4190fe2",
-      "title": "Changelog da versao",
-      "summary": ""
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "eb4b6dd",
-      "title": "Email de acesso troca o link cru pela faixa do codigo",
-      "summary": "O layout fica o mesmo do e-mail de link; o bloco com a URL crua sai e a faixa com o codigo de 6 digitos entra no lugar, facil de selecionar no celular."
     }
   ]
 }
