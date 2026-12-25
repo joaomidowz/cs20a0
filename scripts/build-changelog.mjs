@@ -48,7 +48,7 @@ function noteOf(commit) {
   const pinned = {
     '50b8e79': {
       title: 'Carreira: boatos com selo e notícias do mundo',
-      summary: 'Boato sai com selo e depois é confirmado ou desmentido. As notícias contam dinastias, quem voltou, quem foi para o banco e onde estão os jogadores que saíram do topo.'
+      summary: 'Boato sai com selo e depois é confirmado ou desmentido. Toda troca de time tem a sua notícia, com o motivo: boato, contrato, fase, ranking ou reforço. E tem dinastias, quem voltou a jogar e onde estão os jogadores que saíram do topo.'
     },
     '27f2579': {
       title: 'Carreira: mercado vivo',
