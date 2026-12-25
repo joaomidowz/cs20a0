@@ -76,9 +76,9 @@ vermelho|m|T red|at|T red|tc|M
 galpão|m|garage|in|garage|cr|AM
 segredo|m|secret|in|secret|tp|B
 duto|m|vent|in|vent|cpr|AB
-porta do baixo|f|B doors|at|B doors|cpr|B`,
+double doors|m|double doors|at|double doors|cpr|B`,
   cache: `galpão|m|A main|in|A main|tp|A
-porta do A|f|squeaky|at|squeaky|tp|A
+azul|f|squeaky|at|squeaky|tp|A
 empilhadeira|f|forklift|at|forklift|cp|A
 fundo do A|m|quad|at|quad|cp|A
 carro|m|truck|at|truck|cr|A

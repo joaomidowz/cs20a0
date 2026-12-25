@@ -57,11 +57,11 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
     T: place('TR | T | TR', 8, 52), CT: place('Base CT | CT | CT', 92, 50), A: same('A', 58, 50), B: same('B', 64, 14),
     miolo: place('Miolo | Hut | Hut', 42, 44), metal: place('Metal | Squeaky | Squeaky', 44, 58), telhado: place('Telhado TR | T Roof | T Roof', 26, 62), radio: place('Rádio | Radio | Radio', 28, 32),
     cat: place('Cat | Rafters | Rafters', 70, 40), pardal: place('Pardal | Heaven | Heaven', 74, 54), rampa: place('Rampa | Ramp | Rampa', 42, 22), fora: place('Fora | Outside | Outside', 48, 80),
-    vermelho: place('Vermelho | T Red | T Red', 30, 86), galpao: place('Galpão | Garage | Garage', 72, 72), segredo: place('Segredo | Secret | Secret', 66, 92), duto: place('Duto | Vent | Vent', 58, 32), portabaixo: place('Porta do baixo | B Doors | B Doors', 80, 20)
+    vermelho: place('Vermelho | T Red | T Red', 30, 86), galpao: place('Galpão | Garage | Garage', 72, 72), segredo: place('Segredo | Secret | Secret', 66, 92), duto: place('Duto | Vent | Vent', 58, 32), portabaixo: place('Double Doors | Double Doors | Double Doors', 80, 20)
   },
   cache: {
     T: place('TR | T | TR', 92, 44), CT: place('Base CT | CT | CT', 8, 46), A: same('A', 28, 22), B: same('B', 28, 80),
-    galpao: place('Galpão | A Main | A Main', 56, 10), porta: place('Porta | Squeaky | Squeaky', 54, 26), empilhadeira: place('Empilhadeira | Forklift | Forklift', 38, 12), fundoa: place('Fundo do A | Quad | Quad', 16, 12),
+    galpao: place('Galpão | A Main | A Main', 56, 10), porta: place('Azul | Squeaky | Squeaky', 54, 26), empilhadeira: place('Empilhadeira | Forklift | Forklift', 38, 12), fundoa: place('Fundo do A | Quad | Quad', 16, 12),
     carro: place('Carro | Truck | Truck', 16, 32), meio: place('Meio | Mid | Medio', 54, 48), garagem: place('Garagem | Garage | Garage', 72, 48), rampa: place('Rampa | Highway | Highway', 38, 38), ligacao: place('Ligação | Connector | Connector', 32, 52),
     duto: place('Duto | Vents | Vents', 46, 64), miolo: place('Miolo | B Main | B Main', 58, 84), tresd: place('3D | Checkers | Checkers', 44, 90), ceu: place('Céu | Heaven | Heaven', 16, 66), baixo: place('Debaixo do céu | Hell | Hell', 12, 80)
   },
@@ -393,14 +393,14 @@ export const TACTICS: readonly Tactic[] = [
   tactic('nuke-tr-rampa-rapida', 'Rampa rápida | Fast ramp | Rampa rápida', 'T>radio>rampa>B*4, T>miolo', 'F:rampa M:rampa S:portabaixo', [
     'Quatro passam o rádio correndo | Four run through radio | Cuatro pasan radio corriendo',
     'Duas flashes na rampa e entrada sem parar | Two flashes into ramp and go in without stopping | Dos flashes en rampa y entrar sin parar',
-    'Descer para o baixo e smoke na porta | Drop to B and smoke B doors | Bajar a B y smoke en B doors'
+    'Descer para o B e smoke no double doors | Drop to B and smoke double doors | Bajar a B y smoke en double doors'
   ], {
     entry: 'Entrar na rampa na flash e brigar primeiro | Enter ramp off the flash and take the first fight | Entrar a rampa con la flash y pelear primero',
     support: 'Bangar a rampa duas vezes | Flash ramp twice | Flashear rampa dos veces',
     rifler: 'Entrar colado no entry e descer | Go in right behind the entry and drop down | Entrar pegado al entry y bajar',
-    awper: 'Descer por último e cravar a porta do baixo | Go down last and hold B doors | Bajar último y holdear B doors',
+    awper: 'Descer por último e cravar o double doors | Go down last and hold double doors | Bajar último y holdear double doors',
     lurker: 'Fazer barulho no miolo para segurar o A | Make noise at hut to hold A | Hacer ruido en hut para clavar A',
-    igl: 'Smokar a porta do baixo e chamar o plant | Smoke B doors and call the plant | Smokear B doors y dar la call del plant'
+    igl: 'Smokar o double doors e chamar o plant | Smoke double doors and call the plant | Smokear double doors y dar la call del plant'
   }),
   tactic('nuke-tr-barulho-a', 'Barulho no A | A noise, ramp down | Ruido en A', 'T>miolo*2, T>radio>rampa>B*3', 'F:A M:miolo F:rampa S:rampa', [
     'Dois fazem barulho no miolo e no metal | Two make noise at hut and squeaky | Dos hacen ruido en hut y squeaky',
@@ -447,23 +447,23 @@ export const TACTICS: readonly Tactic[] = [
     support: 'Molotovar o miolo e bangar o metal | Molly hut and flash squeaky | Molotovear hut y flashear squeaky',
     rifler: 'Cruzar com o cat dentro do A | Crossfire with rafters inside A | Cruzar con rafters dentro de A',
     awper: 'Cravar o metal do pardal | Hold squeaky from heaven | Holdear squeaky desde heaven',
-    lurker: 'Smokar a rampa e ficar vivo na porta do baixo | Smoke ramp and stay alive at B doors | Smokear rampa y quedar vivo en B doors',
+    lurker: 'Smokar a rampa e ficar vivo no double doors | Smoke ramp and stay alive at double doors | Smokear rampa y quedar vivo en double doors',
     igl: 'Descer pelo duto e pela porta ao mesmo tempo | Go down vent and doors at the same time | Bajar por vent y por la puerta al mismo tiempo'
   }),
 
   // Cache
   tactic('cache-tr-exec-a', 'Exec A | A execute | Exec de A', 'T>galpao>A*3, T>porta>A*2', 'S:carro S:rampa F:A M:fundoa', [
-    'Três no galpão, dois na porta | Three in A main, two at squeaky | Tres en A main, dos en squeaky',
+    'Três no galpão, dois na azul | Three in A main, two at squeaky | Tres en A main, dos en squeaky',
     'Smoke no carro e na rampa | Smoke truck and highway | Smoke en truck y highway',
     'Molotov no fundo do A e flash por cima | Molotov quad and flash over | Molo en quad y flash por encima',
-    'A porta abre quando o galpão sair | Squeaky opens when A main goes | Squeaky abre cuando sale A main'
+    'A azul abre quando o galpão sair | Squeaky opens when A main goes | Squeaky abre cuando sale A main'
   ], {
     entry: 'Sair do galpão na flash e olhar a empilhadeira | Swing out of A main off the flash and check forklift | Salir de A main con la flash y mirar forklift',
     support: 'Smokar o carro e molotovar o fundo do A | Smoke truck and molly quad | Smokear truck y molotovear quad',
-    rifler: 'Abrir a porta no tempo do galpão e tradar | Open squeaky in time with A main and trade | Abrir squeaky al tiempo de A main y tradear',
+    rifler: 'Abrir a azul no tempo do galpão e tradar | Open squeaky in time with A main and trade | Abrir squeaky al tiempo de A main y tradear',
     awper: 'Cravar o carro de dentro do galpão | Hold truck from inside A main | Holdear truck desde A main',
     lurker: 'Ficar na garagem e segurar o meio | Stay in garage and hold mid | Quedarse en garage y holdear medio',
-    igl: 'Dar o tempo da porta | Give the timing for squeaky | Dar el tiempo de squeaky'
+    igl: 'Dar o tempo da azul | Give the timing for squeaky | Dar el tiempo de squeaky'
   }),
   tactic('cache-tr-split-a', 'Meio e split A | Mid and A split | Medio y split de A', 'T>garagem>meio>rampa>A*3, T>galpao>A*2', 'S:ligacao F:meio F:A S:carro', [
     'Tomar o meio com flash da garagem | Take mid with a flash from garage | Tomar medio con flash desde garage',
@@ -509,7 +509,7 @@ export const TACTICS: readonly Tactic[] = [
     'Molotov no galpão e no miolo para atrasar | Molotov A main and B main to slow them down | Molo en A main y B main para demorar',
     'O do meio roda pela ligação | The mid player rotates through connector | El de medio rota por connector'
   ], {
-    entry: 'Brigar a porta do A e recuar para o carro | Fight squeaky and fall back to truck | Pelear squeaky y volver a truck',
+    entry: 'Brigar a azul e recuar para o carro | Fight squeaky and fall back to truck | Pelear squeaky y volver a truck',
     support: 'Ficar no céu, segurar o B e molotovar o miolo | Hold B from heaven and molly B main | Holdear B desde heaven y molotovear B main',
     rifler: 'Ficar no 3D e cruzar com quem está no céu | Play checkers and crossfire with heaven | Jugar en checkers y cruzar con heaven',
     awper: 'Cravar o meio e mudar de lado depois do tiro | Hold mid and switch side after the shot | Holdear medio y cambiar de lado después del tiro',
