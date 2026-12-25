@@ -8,6 +8,7 @@ import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
 import { orgIn, rosterIn, seatMovesOf, seatSlotOf, MID_YEAR_MONTH, windowActive, type SquadHold } from './world';
 import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
+import { eventNow } from './circuitLife';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, openSeatsOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
@@ -653,7 +654,7 @@ function calendarFor(state: PlayerCareerState, orgId: string, seed: string, coun
   const orgRegion = 'region' in org ? (org.region as Region | undefined) : undefined;
   const orgCountry = 'country' in org ? (org.country as string | null) : null;
   const region = orgRegion ?? regionOf(orgCountry ?? state.country);
-  const events = seasonEvents(org.level, region, count, seed, state.year).filter((event) => event.month > afterMonth);
+  const events = seasonEvents(org.level, region, count, seed, state.year).filter((event) => event.month > afterMonth).map((event) => eventNow(state.seed, state.year, event));
   return events.map((event, offset) => ({
     index: fromIndex + offset,
     name: `${event.name} ${state.year}`,

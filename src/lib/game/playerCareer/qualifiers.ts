@@ -5,7 +5,8 @@
 // qualificatórias de quem não é você são simuladas série a série pela força dos times (o motor completo fica para os
 // campeonatos do circuito, D6). Qualificatória não é título, nem MVP, nem entra na média ou no histórico.
 import { createSeededRng } from '../simulation';
-import { regionOf, worldCircuitOf, type EventTier, type Region } from './calendar';
+import { regionOf, type EventTier, type Region } from './calendar';
+import { worldCircuitIn } from './circuitLife';
 import { sceneOrgById } from './data';
 import type { CalendarEntry, PlayerCareerState, TournamentResult } from './engine';
 import { canonicalOrgId, skipsEvent, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, type WorldEvent, type WorldInvites } from './circuit';
@@ -124,8 +125,8 @@ function qualifierEntry(event: WorldEvent, region: QualifierRegion): CalendarEnt
 }
 
 /** A entrada do campeonato grande, como o calendário do circuito escreve (engine.ts calendarFor). */
-export function mainEntryOf(event: WorldEvent): CalendarEntry {
-  const template = worldCircuitOf(yearOfSeason(event.season))[event.index];
+export function mainEntryOf(state: Pick<PlayerCareerState, 'seed'>, event: WorldEvent): CalendarEntry {
+  const template = worldCircuitIn(state.seed, yearOfSeason(event.season))[event.index];
   return {
     index: 0, name: mainName(event), status: 'UPCOMING', month: template.month, tier: template.tier, format: template.format, finalBestOf: template.finalBestOf,
     ...(template.organizer ? { organizer: template.organizer } : {}),
@@ -195,7 +196,7 @@ export function applyQualifierResult(state: PlayerCareerState, entryIndex: numbe
   if (entry.result?.placement !== 'Classificado' && entry.result?.placement !== 'Convidado') return state;
   const event = worldEventByKey(state, entry.qualifiesFor);
   if (!event || calendar.some((other) => other.name === mainName(event))) return state;
-  const next = [...calendar.slice(0, entryIndex + 1), mainEntryOf(event), ...calendar.slice(entryIndex + 1)].map((item, index) => ({ ...item, index }));
+  const next = [...calendar.slice(0, entryIndex + 1), mainEntryOf(state, event), ...calendar.slice(entryIndex + 1)].map((item, index) => ({ ...item, index }));
   return { ...state, calendar: next };
 }
 

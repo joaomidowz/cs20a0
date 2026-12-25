@@ -9,7 +9,9 @@ import {
   canonicalOrgId, circuitClock, circuitFromOf, clockValue, fieldClock, userOrgAt, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, worldResultsUntil,
   type CircuitClock, type WorldEventResult
 } from './circuit';
+import { circuitChanges } from './circuitLife';
 import { sceneOrgById } from './data';
+import { MONTH_WORDS } from './diary';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
@@ -347,6 +349,18 @@ function yearNews(state: PlayerCareerState, seasons: number[], clock: CircuitClo
       at, key: `sede:${season}`, kind: 'sede', title: `Os Majors de ${yearOfSeason(season)} têm sede nova`, text: `${moved.map((event) => `${event.location!.split(',')[0]} recebe o ${event.name} em ${MONTH_LABEL[event.month - 1]}`).join('. ')}.`,
       filters: ['resultados'], weight: 45, orgId: null, numbers: now.map((event): [string, string] => [MONTH_LABEL[event.month - 1], event.location ?? event.name])
     });
+    // Os outros campeonatos: quem muda de cidade e quem dá lugar a um novo (circuitLife.ts).
+    for (const change of circuitChanges(state.seed, yearOfSeason(season))) {
+      const [from, to] = [change.before.location?.split(',')[0], change.now.location.split(',')[0]];
+      const renamed = change.before.name !== change.now.name;
+      found.push(change.kind === 'novo' ? {
+        at, key: `sede:${season}:${change.slot}`, kind: 'sede', title: `${change.before.name} sai do calendário`, text: `Não acontece mais em ${yearOfSeason(season)}. A data de ${MONTH_WORDS[change.month - 1]} fica com um campeonato novo em ${to}: ${change.now.name}.`,
+        filters: ['resultados'], weight: 42, orgId: null, numbers: [['Sai', change.before.name], ['Entra', change.now.name], ['Sede', change.now.location]]
+      } : {
+        at, key: `sede:${season}:${change.slot}`, kind: 'sede', title: renamed ? `${change.before.name} vira ${change.now.name}` : `${change.now.name} muda para ${to}`, text: `O campeonato de ${MONTH_WORDS[change.month - 1]} troca ${from} por ${to} em ${yearOfSeason(season)}.`,
+        filters: ['resultados'], weight: 30, orgId: null, numbers: [['Antes', change.before.location!], ['Agora', change.now.location]]
+      });
+    }
   }
   return found;
 }

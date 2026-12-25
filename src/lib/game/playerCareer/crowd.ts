@@ -14,6 +14,7 @@ export const CROWD_LABEL: Record<Crowd, string> = { casa: 'Em casa, torcida a fa
 /** O país da sede, como o jogo escreve no local, e como ele aparece no cadastro de jogadores e times. */
 const HOST: Record<string, string> = {
   Alemanha: 'Germany', Argentina: 'Argentina', Austrália: 'Australia', Bélgica: 'Belgium', Brasil: 'Brazil', China: 'China', Dinamarca: 'Denmark', Espanha: 'Spain', 'Estados Unidos': 'United States',
+  Áustria: 'Austria', Canadá: 'Canada', Chile: 'Chile', 'Coreia do Sul': 'South Korea', Itália: 'Italy', Japão: 'Japan', Portugal: 'Portugal', Tailândia: 'Thailand',
   França: 'France', Hungria: 'Hungary', Polônia: 'Poland', 'Reino Unido': 'United Kingdom', Romênia: 'Romania', Singapura: 'Singapore', Ucrânia: 'Ukraine'
 };
 /** O país onde o campeonato é jogado; null em campeonato online, híbrido ou regional (sem cidade no local). */
