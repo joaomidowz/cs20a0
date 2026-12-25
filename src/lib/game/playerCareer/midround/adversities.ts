@@ -200,10 +200,12 @@ export const ADVERSITIES = {
   // ── Picks e gap ───────────────────────────────────────────────────────────────────────────────────────────────────
   onde_pickar: row('*', 'o', 'pick crava', (c) => early(c) && !c.f.awp && armed(c), [
     ['Round {r}. Onde pickar?', 'Round {r}. Where do you peek?', 'Ronda {r}. ¿Dónde pickeas?'],
-    ['Começo de round e o time deixou o pick com você. Onde?', 'Round just started and the team gives you the peek. Where?', 'Empieza la ronda y el equipo te deja el pick. ¿Dónde?']], { weight: 3, spots: true }),
+    ['Começo de round e o time deixou o pick com você. Onde?', 'Round just started and the team gives you the peek. Where?', 'Empieza la ronda y el equipo te deja el pick. ¿Dónde?'],
+    ['O time quer um pick antes de decidir o round. Por onde?', 'The team wants a pick before committing. Which way?', 'El equipo quiere un pick antes de decidir la ronda. ¿Por dónde?']], { weight: 3, spots: true }),
   pick_awp: row('*', 'o', 'pick crava', (c) => early(c) && c.f.awp, [
     ['Round {r}, você de AWP. Onde pickar?', 'Round {r} and you have the AWP. Where do you peek?', 'Ronda {r} y tienes la AWP. ¿Dónde pickeas?'],
-    ['A AWP está com você e o round acabou de abrir. Qual linha?', 'You have the AWP and the round just opened. Which line?', 'Tienes la AWP y la ronda recién abre. ¿Qué línea?']], { weight: 5, spots: true }),
+    ['A AWP está com você e o round acabou de abrir. Qual linha?', 'You have the AWP and the round just opened. Which line?', 'Tienes la AWP y la ronda recién abre. ¿Qué línea?'],
+    ['O time espera a sua AWP abrir o round. Por onde?', 'The team is waiting for your AWP to open the round. Which way?', 'El equipo espera que tu AWP abra la ronda. ¿Por dónde?']], { weight: 5, spots: true }),
   flash_pick: row('*', 'om', 'aceita guardaflash abre segura muda', (c) => mateHasFlash(c) && Boolean(c.s.facing), [
     ['O parceiro oferece uma flash para você abrir {e:em}.', 'Your teammate offers a flash so you can swing {e}.', 'Tu compañero te ofrece una flash para abrir {e:em}.'],
     ['Flash pronta na mão do parceiro. É só pedir. Você está {p:em}.', "Your teammate has a flash ready. Just ask. You're {p:em}.", 'Tu compañero tiene la flash lista. Solo pídela. Estás {p:em}.']], { weight: 2, must: 'aceita' }),

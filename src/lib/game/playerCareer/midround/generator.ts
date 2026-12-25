@@ -179,6 +179,9 @@ function factorsOf(adversity: AdversityId, id: MoveId, context: MoveContext, lan
   return out;
 }
 
+/** As que perguntam onde pickar. */
+export const PICKS: AdversityId[] = ['onde_pickar', 'pick_awp'];
+
 export interface GenerateInput {
   role: PlayerRole;
   facts: MomentFacts;
@@ -191,6 +194,8 @@ export interface GenerateInput {
   used: readonly string[];
   /** Jogadas suas que este rival já viu demais. */
   expected?: readonly string[];
+  /** Só estas adversidades. */
+  only?: readonly AdversityId[];
 }
 
 /** Uma situação nova para o instante, ou null. `attempt` troca o sorteio quando as opções saíram desiguais demais. */
@@ -199,7 +204,7 @@ export function generate(input: GenerateInput, attempt = 0): ClutchSituation | n
   const context = contextOf(facts, scene, role);
   const rng = createSeededRng(`${input.seed}:generate`);
   const place = scene.place?.id ?? '';
-  const adversity = draw(rng, adversitiesFor(role, facts, scene), (id) => {
+  const adversity = draw(rng, adversitiesFor(role, facts, scene).filter((id) => !input.only || input.only.includes(id)), (id) => {
     const { weight = 1, clumsy } = adversityOf(id);
     const nerves = clumsy ? (input.bond < 50 ? 1.6 : input.bond > 75 ? 0.5 : 1) : 1;
     return weight * nerves * rested(used, (parts) => parts.adversity === id, REST.adversity) * rested(used, (parts) => parts.adversity === id && parts.place === place, REST.same);

@@ -156,6 +156,8 @@ export const MOMENTS_PER_MAP = 3;
 export const MOMENTS_BIG_MATCH = 5;
 /** Metade das escolhas dentro do round sai do gerador (midround/generator.ts); a outra metade, das 330. */
 export const NEW_SITUATIONS = 0.5;
+/** Em quantas das escolhas o round para no começo para você dizer onde pickar (de AWP, mais). */
+export const PICK_STOPS = { awp: 0.4, others: 0.05 };
 /** Quantas vezes o rival precisa ver a mesma jogada sua, no mesmo mapa, para já esperar por ela. */
 export const HABIT_SEEN = 3;
 /** Guardar a sua arma com parceiros vivos: quanto da chance do round sobra para eles. */

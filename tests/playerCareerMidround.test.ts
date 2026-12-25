@@ -61,9 +61,9 @@ describe('o round para, você escolhe e ele continua', () => {
     for (let index = from; index < from + 500; index += 1) {
       const game = table(`mapa-${index}`, role);
       playMap(game, role, dice, {
-        moment: ({ facts, cut, kills, options }) => {
+        moment: ({ facts, cut, kills, options, situation }) => {
           stops += 1;
-          expect(options).toHaveLength(3);
+          expect(options).toHaveLength(situation.id.startsWith('g:gap:') ? 2 : 3);
           if (!cut) return;
           // O que a tela diz é o que aconteceu: vivos, C4 e relógio.
           const step = aliveSteps(kills)[kills.length];

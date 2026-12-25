@@ -89,7 +89,7 @@ export function nadesOf(seed: string, index: number, kit: Kit, role: string | un
   const full: Nade[] = role === 'support' ? ['S', 'F', 'M', 'F'] : rng() < 0.6 ? ['S', 'F', 'M'] : ['F', 'S', 'F'];
   const count = kit.nades >= 0.9 ? full.length : kit.nades >= 0.5 ? 2 : 1;
   const bag = count === 1 ? [full[Math.floor(rng() * 3)]] : full.slice(0, count);
-  return bag.map((nade) => ({ nade, until: 18 + rng() * 100 + (role === 'support' ? 18 : 0) }));
+  return bag.map((nade) => ({ nade, until: 18 + rng() * 130 + (role === 'support' ? 18 : 0) }));
 }
 
 const ZONES: Zone[] = ['A', 'M', 'B'];
