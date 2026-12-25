@@ -523,6 +523,10 @@ export interface PlayerCareerState {
   pendingTalk?: Talk | null;
   /** Dilema da semana esperando a sua escolha (career-dilemmas). */
   pendingDilemma?: { id: string; eventIndex: number } | null;
+  /** Entrevista esperando a sua resposta (interviews.ts). */
+  pendingInterview?: import('./interviews').Interview | null;
+  /** O que você já disse à imprensa e a promessa em aberto. */
+  press?: import('./interviews').PressMemory;
   /** O diário do mundo (worldLog.ts): um resumo por temporada fechada. Save antigo: sem, começa no próximo fim de ano. */
   worldLog?: import('./worldLog').WorldYear[];
   /** Temporada em que você trocou de time no meio do ano: o time novo não te corta nem te vende até o fim dela. */

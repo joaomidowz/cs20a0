@@ -4,6 +4,7 @@
 import { entryKind, applyQualifierResult } from './qualifiers';
 import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
 import { tickLife } from './tick';
+import { settlePromise } from './interviews';
 import { checkPersonalGoal } from './personalGoals';
 import { rivalriesOf, settleRival, trackRivalries } from './rivals';
 import { celebrateResult } from './squad';
@@ -26,9 +27,11 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   // O placar com cada rival, e a meta pessoal que se prova em quadra.
   const tracked = trackRivalries(settled.state, result, celebrated.rival?.eventIndex === index ? celebrated.rival.nick : null);
   const aimed = checkPersonalGoal(tracked.state);
+  // A promessa feita à imprensa: cumpriu ou não?
+  const promised = settlePromise(aimed.state, index, result);
   // A vida fora do servidor anda com o campeonato: Mental, pressão, saudade e adaptação (morando fora).
-  const lifeTick = tickLife(aimed.state, result.benched ? null : result);
-  return { state: lifeTick.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: lifeTick.notes, qualifier };
+  const lifeTick = tickLife(promised.state, result.benched ? null : result);
+  return { state: lifeTick.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

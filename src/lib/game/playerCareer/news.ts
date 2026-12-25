@@ -12,6 +12,7 @@ import {
 import { sceneOrgById } from './data';
 import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
+import { pressNews } from './interviews';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { rankOrderAt } from './ranking';
@@ -20,7 +21,7 @@ import { worldMovesView } from './worldView';
 import { yearOfSeason } from './world';
 
 export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
-export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco';
+export type NewsKind = 'premio' | 'carrasco' | 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco' | 'entrevista';
 export interface NewsItem {
   key: string;
   kind: NewsKind;
@@ -400,6 +401,11 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
     bad = result.rating < 0.95 ? bad + 1 : 0;
     if (good === 3) push('alta', 'Você está em alta', 'Três campeonatos seguidos com rating de 1.15 para cima.', 50);
     if (bad === 3) push('baixa', 'Fase ruim', 'Três campeonatos seguidos com rating abaixo de 0.95.', 50);
+  });
+  // O que você disse à imprensa: a única notícia com aspas, porque a frase é sua.
+  for (const said of pressNews(state)) if (seasons.includes(said.season)) found.push({
+    at: { season: said.season, month: said.month }, key: `entrevista:${said.season}:${said.event}:${said.moment}`, kind: 'entrevista', title: said.title, text: said.text, filters: [], weight: 58,
+    orgId: sceneOrgById.has(said.orgId) ? said.orgId : null, nick: state.nick, you: true, numbers: [['Campeonato', said.event], ['Tom', said.tone]]
   });
   for (const mark of milestonesOf(state)) if (seasons.includes(mark.season)) found.push({
     at: { season: mark.season, month: mark.month }, key: `marco:${mark.kind}:${mark.value}`, kind: 'marco', title: milestoneTitle(mark), text: milestoneText(mark), filters: ['premios'], weight: 65,

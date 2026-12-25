@@ -42,28 +42,29 @@ export const TALK_REST = 4;
 
 const ROLE_NAME: Record<string, string> = { igl: 'IGL', entry: 'entry', awper: 'AWPer', lurker: 'lurker', support: 'suporte', rifler: 'rifler' };
 
+/** O que o rival fez, contado em terceira pessoa: o jogo não inventa fala de jogador real. */
 export const TRASH_TALK = [
-  (rival: string, me: string) => `"${me}? Só joga bem em servidor de treino. No palco a gente resolve."`,
-  (rival: string, me: string) => `"Time do ${me} é marketing. Quero ver segurar o nosso execute."`,
-  (rival: string, me: string) => `"Vou fazer o ${me} pedir pause no primeiro mapa."`,
-  (rival: string, me: string) => `"Respeito, mas ${me} ainda não ganhou nada que importa."`,
-  (rival: string, me: string) => `"Se o ${me} ganhar um duelo meu, eu pago a janta do time inteiro."`,
-  (rival: string, me: string) => `"Já assisti as demos do ${me}. Ele repete tudo. Fácil de ler."`,
-  (rival: string, me: string) => `"Hype demais pra pouco resultado. Vamos ver o ${me} sob pressão."`,
-  (rival: string, me: string) => `"O ${me} fala muito na stream. No servidor eu falo por ele."`
+  (rival: string, me: string) => `${rival} entra querendo mostrar que ${me} não aguenta pressão.`,
+  (rival: string, me: string) => `${rival} escolheu ${me} como alvo antes do campeonato.`,
+  (rival: string, me: string) => `${rival} fez pouco do time de ${me} numa entrevista.`,
+  (rival: string, me: string) => `${rival} passou a semana estudando as demos de ${me}.`,
+  (rival: string, me: string) => `${rival} acha que ${me} tem mais fama do que resultado.`,
+  (rival: string, me: string) => `${rival} deixou claro que quer o duelo com ${me}.`,
+  (rival: string, me: string) => `${rival} riu quando perguntaram sobre ${me}.`,
+  (rival: string, me: string) => `${rival} deixou ${me} de fora quando listou quem preocupa na chave.`
 ];
 
-/** Quem ganhou de você da última vez fala disto; quem perdeu, disto. */
-export const REMATCH_TALK: Record<'won' | 'lost', Array<(me: string) => string>> = {
+/** Quem perdeu a última para você chega querendo o troco; quem ganhou, confiante. A chave é o seu resultado. */
+export const REMATCH_TALK: Record<'won' | 'lost', Array<(rival: string, me: string) => string>> = {
   won: [
-    (me) => `"O ${me} ganhou a última. Agora eu sei como ele joga."`,
-    (me) => `"Fiquei com aquela derrota na cabeça. Quero o ${me} de novo."`,
-    (me) => `"Uma vitória em cima de mim e o ${me} já acha que manda. Vamos ver."`
+    (rival, me) => `${rival} não esqueceu a última derrota e quer ${me} de novo.`,
+    (rival, me) => `${rival} estudou aquela derrota e chega pronto para ${me}.`,
+    (rival, me) => `${rival} pediu o troco contra ${me}.`
   ],
   lost: [
-    (me) => `"Já ganhei do ${me} e ganho outra vez."`,
-    (me) => `"O ${me} ainda deve estar vendo a demo da última derrota."`,
-    (me) => `"De novo o ${me}? Já sei como essa termina."`
+    (rival, me) => `${rival} ganhou a última e espera ganhar de ${me} outra vez.`,
+    (rival, me) => `${rival} lembrou a última derrota de ${me} antes do campeonato.`,
+    (rival, me) => `${rival} chega tranquilo para enfrentar ${me} de novo.`
   ]
 };
 
@@ -110,6 +111,12 @@ const freshRivalry = (state: PlayerCareerState, nick: string, role: string, orgN
 const heated = (state: PlayerCareerState, rivalry: Rivalry, by: number): Rivalry =>
   ({ ...rivalry, heat: Math.min(100, heatOf(state, rivalry) + by), lastSeason: state.seasonNumber });
 
+/** Você provocou numa entrevista: a rivalidade esquenta com quem já era rival. */
+export function heatRivalry(state: PlayerCareerState, nick: string, by: number): PlayerCareerState {
+  const known = rivalriesOf(state).find((rivalry) => sameNick(rivalry.nick, nick));
+  return known ? withRivalry(state, heated(state, known, by)) : state;
+}
+
 /** Chance de provocação antes do campeonato: 18%, mais com fama e em evento grande. */
 export function rivalChance(state: PlayerCareerState, eventIndex: number): number {
   const entry = state.calendar?.[eventIndex];
@@ -150,7 +157,7 @@ export function rollRival(state: PlayerCareerState, eventIndex: number): PlayerC
   const role = ROLE_NAME[roleKey] ?? roleKey;
   const past = rivalriesOf(state).find((rivalry) => sameNick(rivalry.nick, nick));
   const line = past?.last
-    ? REMATCH_TALK[past.last][Math.floor(rng() * REMATCH_TALK[past.last].length)](state.nick)
+    ? REMATCH_TALK[past.last][Math.floor(rng() * REMATCH_TALK[past.last].length)](nick, state.nick)
     : TRASH_TALK[Math.floor(rng() * TRASH_TALK.length)](nick, state.nick);
   const rivalry = { ...heated(state, past ?? freshRivalry(state, nick, role, team.name), HEAT.provocation), role, orgName: team.name, talkedAt: at };
   return { ...withRivalry(state, rivalry), pendingRival: { nick, role, orgId: team.orgId, orgName: team.name, eventIndex, line } };

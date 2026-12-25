@@ -67,6 +67,7 @@
   import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
+  import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, STREAK_EVENTS, TEAM_CEILING, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
@@ -450,6 +451,23 @@
     if (career?.calendar?.length && career.calendar.every((entry) => entry.status === 'PLAYED')) closeSeason(career);
   }
 
+  let interviewResult: { quote: string; line: string; chips: AgendaChip[] } | null = null;
+
+  function chooseInterview(tone: InterviewTone) {
+    if (!career?.pendingInterview) return;
+    const outcome = answerInterview(career, tone);
+    career = outcome.state;
+    interviewResult = { quote: outcome.quote, line: outcome.line, chips: outcome.chips };
+  }
+
+  function closeInterview() {
+    if (career?.pendingInterview) career = skipInterview(career);
+    interviewResult = null;
+    const queued = queuedStart;
+    queuedStart = null;
+    if (queued && career?.calendar?.[queued.index]?.status === 'UPCOMING') launchEntry(queued.index, queued.mode);
+  }
+
   function closeTalk() {
     if (career?.pendingTalk) career = dismissTalk(career);
     talkResult = null;
@@ -538,6 +556,9 @@
       // Nem acontecimento nem rival: alguém do time pode puxar conversa antes de viajar.
       const preTalk = momentTalk(career, 'pre', index);
       if (preTalk) { career = { ...career, pendingTalk: preTalk }; queuedStart = { index, mode }; return; }
+      // Nada disso: pode ter um repórter na chegada (Major, rival ou ex-time na chave).
+      career = rollInterview(career, 'pre', index);
+      if (career.pendingInterview) { queuedStart = { index, mode }; return; }
     }
     launchEntry(index, mode);
   }
@@ -1139,14 +1160,17 @@
       career = rollHappening(career, 'post', { eventIndex: index, result });
       if (!career.pendingHappening) career = rollHappening(career, 'between', { eventIndex: index + 1 });
       // Sem acontecimento: alguém do time pode puxar conversa (com match point perdido e Mental baixo, o coach).
-      if (!career.pendingHappening && !result.benched) {
+      if (pressFirst(result)) career = rollInterview(career, 'post', index, result);
+      if (!career.pendingHappening && !career.pendingInterview && !result.benched) {
         const key = `${career.seasonNumber}:${index}`;
         const lostMatchPoint = result.placement !== 'Campeão' && (career.decisions?.recent ?? []).some((call) => call.key === key && !call.won && call.matchPoint);
         const postTalk = momentTalk(career, 'post', index, lostMatchPoint);
         if (postTalk) career = { ...career, pendingTalk: postTalk };
       }
       // Nada esperando resposta: pode vir um dilema da semana (conflito real, no máximo 3 por temporada).
-      if (!result.benched) career = rollDilemma(career, index + 1);
+      if (!result.benched && !career.pendingInterview) career = rollDilemma(career, index + 1);
+      // Por último, a entrevista: só com a mesa vazia.
+      if (!pressFirst(result)) career = rollInterview(career, 'post', index, result);
     }
     // O resultado e o próximo passo ficam no topo da Central: volta para lá em vez de cair no meio da página.
     void tick().then(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -1422,7 +1446,7 @@
   $: teamBond = squadMates.length ? Math.round(squadMates.reduce((sum, mate) => sum + mate.relationship, 0) / squadMates.length) : null;
   $: abroad = career && career.orgId !== 'lan-house' ? livesAbroad(career, (orgOf(career.orgId, career) as { region?: string }).region) : false;
   // O coach abre a temporada: a meta do ano, antes do primeiro campeonato.
-  $: if (career && !live && career.status === 'ACTIVE' && !career.pendingTalk && !career.pendingHappening && !career.pendingDilemma && !career.pendingRival && !career.pendingMove) {
+  $: if (career && !live && career.status === 'ACTIVE' && !career.pendingTalk && !career.pendingHappening && !career.pendingDilemma && !career.pendingRival && !career.pendingMove && !career.pendingInterview) {
     const opening = seasonTalk(career);
     if (opening) career = { ...career, pendingTalk: opening };
   }
@@ -3315,8 +3339,8 @@
           <button class="cta" data-autofocus on:click={closeRival}>{queuedStart ? 'Ir para o campeonato' : 'Continuar'}</button>
         {:else if career.pendingRival}
           <span class="eyebrow">Provocação · antes do {career.calendar?.[career.pendingRival.eventIndex]?.name ?? 'campeonato'}</span>
-          <h2 class="display" id="rival-title">{career.pendingRival.nick} ({career.pendingRival.role} da {career.pendingRival.orgName}) falou de você</h2>
-          <blockquote class="rival-quote">{career.pendingRival.line}</blockquote>
+          <h2 class="display" id="rival-title">{career.pendingRival.nick} ({career.pendingRival.role} da {career.pendingRival.orgName}) provocou você</h2>
+          <p class="rival-quote">{career.pendingRival.line}</p>
           {#if rivalPast}<p class="happening-odds">Placar entre vocês: {rivalPast.wins} a {rivalPast.losses}.</p>{/if}
           <div class="happening-choices">
             {#each RIVAL_CHOICES as choice, choiceIndex (choice.key)}
@@ -3386,6 +3410,36 @@
             {/each}
           </div>
           <p class="happening-odds">Cada caminho tem um custo. O efeito depende do seu momento (saudade, corpo, cansaço).</p>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if career && !live && (career.pendingInterview || interviewResult) && !career.pendingHappening && !happeningResult && !career.pendingRival && !rivalResult && !career.pendingTalk && !talkResult && !career.pendingDilemma && !dilemmaResult && !career.pendingMove}
+    <div class="modal-backdrop" role="presentation">
+      <div class="modal wide happening interview" role="alertdialog" aria-modal="true" aria-labelledby="interview-title" use:focusInside>
+        {#if interviewResult}
+          <span class="eyebrow">Entrevista · a sua resposta</span>
+          <h2 class="display" id="interview-title">“{interviewResult.quote}”</h2>
+          <p class="happening-line">{interviewResult.line}</p>
+          {#if interviewResult.chips.length}
+            <ul class="happening-chips">
+              {#each interviewResult.chips as chip (chip.label)}
+                <li class:up={chip.kind === 'fatigue' ? chip.value < 0 : chip.value > 0} class:down={chip.kind === 'fatigue' ? chip.value > 0 : chip.value < 0}>{chipText(chip)}</li>
+              {/each}
+            </ul>
+          {/if}
+          <button class="cta" data-autofocus on:click={closeInterview}>{queuedStart ? 'Ir para o campeonato' : 'Continuar'}</button>
+        {:else if career.pendingInterview}
+          {@const interview = interviewView(career.pendingInterview)}
+          <span class="eyebrow">Entrevista · {career.pendingInterview.moment === 'pre' ? 'antes' : 'depois'} do {career.calendar?.[career.pendingInterview.eventIndex]?.name ?? 'campeonato'}</span>
+          <h2 class="display" id="interview-title">{interview.question}</h2>
+          <div class="happening-choices">
+            {#each interview.answers as answer, answerIndex (answer.tone)}
+              <button class="happening-choice" data-autofocus={answerIndex === 0 ? '' : undefined} on:click={() => chooseInterview(answer.tone)}><b class="tone">{answer.label}</b><span>“{answer.quote}”</span><small>{answer.hint}</small></button>
+            {/each}
+          </div>
+          <button class="link-btn talk-skip" on:click={closeInterview}>Passar sem falar</button>
         {/if}
       </div>
     </div>
@@ -4104,6 +4158,7 @@
   .live-overview-btn { margin-left: auto; white-space: nowrap; }
   .rival-chip { padding: 3px 8px; border: 1px solid var(--accent-2); color: var(--accent-2); font: 800 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
   .rival-quote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--accent-2); color: var(--text); font-size: 18px; font-style: italic; line-height: 1.4; }
+  .happening-choice .tone { display: block; margin-bottom: 4px; color: var(--accent); font: 800 13px/1.2 var(--body); }
   .happening-choice small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
   .overview-modal { width: min(1180px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
   .overview-awards { display: grid; gap: 8px; margin-top: 14px; }
