@@ -39,7 +39,9 @@ const META_HASHES = new Set([
   // Anotação interna do changelog: mudanças seguintes ainda não estavam prontas para publicar.
   '85dbb7a28ef172ec6197e279c5341227cb226d6d',
   // Isenção de ranking da conta do dono: interna por decisão dele, nunca vira nota para o jogador.
-  'f74bb3ee81008cf203cb3e5b8df0a08f027e024c'
+  'f74bb3ee81008cf203cb3e5b8df0a08f027e024c',
+  // Ajuste de equilíbrio interno por decisão do dono: não vira nota para o jogador.
+  '8110bd4731c6c75485e6fde250298fa3abfe85b7'
 ]);
 const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(changelog\):/.test(commit.subject);
 
