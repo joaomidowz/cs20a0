@@ -397,6 +397,14 @@ export const EVENT_FORM_SWING = 3.5;
 /** Até quanto o mais forte do campeonato abre do segundo sem desconto, e quanto vale o que passar disso. */
 export const SUPERTEAM_EDGE = 1.5;
 export const SUPERTEAM_DAMPING = 0.35;
+/** Com o seu time já o mais forte do campeonato, cada parceiro conta estes pontos a menos na força do time. Só na conta:
+ *  a carta deles não muda e o seu jogador não perde nada (pedido do dono: títulos de quem treina perto de 46%). */
+export const FAVORITE_MATES_OFF = 0.5;
+
+/** O mesmo jogador com alguns pontos a menos em tudo o que entra na força do time. */
+const DIMMED = ['overall', 'firepower', 'clutch', 'entry', 'awp', 'support', 'igl', 'experience', 'consistency', 'mental'] as const;
+const dimmed = (player: Player, points: number): Player =>
+  ({ ...player, ...Object.fromEntries(DIMMED.map((key) => [key, Number(player[key] ?? 60) - points])) });
 
 export function startSceneEvent(state: PlayerCareerState, eventIndex: number, played?: Record<string, unknown>, stage: MajorStageKey | null = null, arc: EventArc = eventArcOf(state, eventIndex)): SceneEventField {
   const field = buildSceneEvent(state, eventIndex, played, stage, arc, false);
@@ -467,6 +475,11 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
   // O arco da carreira (form.ts): a fase do bloco soma ou tira força do seu time; o estudo dos rivais vale nas séries
   // contra você e, como o seu time só joga as próprias séries, entra como desconto na sua força. Os dois depois do teto
   // do supertime, para o time dominante sentir o arco inteiro. O arco vem congelado do save no evento em andamento.
+  if (ranked[0]?.id === campaign.userTeamId) {
+    const weaker = new Map(userPlayers.slice(1).map((mate) => [mate.id, dimmed(mate, FAVORITE_MATES_OFF)]));
+    const lighter = calculateHistoricalTeamPower(sceneOrgToEngineTeam({ ...(userOrg as SceneOrg), id: campaign.userTeamId, name: userName }, userPlayers), allPlayers.map((player) => weaker.get(player.id) ?? player));
+    ranked[0].team = { ...ranked[0].team, power: ranked[0].team.power - Math.max(0, fair.power - lighter.power) };
+  }
   const arcPower = arcPowerOf(arc);
   const userEngineOrg = campaign.engine.byId.get(campaign.userTeamId);
   if (arcPower && userEngineOrg) userEngineOrg.team = { ...userEngineOrg.team, power: userEngineOrg.team.power + arcPower };

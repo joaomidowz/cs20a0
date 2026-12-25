@@ -141,6 +141,16 @@ describe('treino entre campeonatos', () => {
   });
 });
 
+describe('favorito do campeonato', () => {
+  it('o desconto dos parceiros fica só na conta: as cartas em quadra são as de sempre', async () => {
+    const { startSceneEvent, FAVORITE_MATES_OFF } = await import('../src/lib/game/playerCareer/live');
+    expect(FAVORITE_MATES_OFF).toBeLessThanOrEqual(0.5);
+    const career = careerAtRealOrg('favorito');
+    const event = career.calendar!.find((entry) => entry.status === 'UPCOMING')!;
+    expect(startSceneEvent(career, event.index).userPlayers).toEqual(userEnginePlayers(career));
+  });
+});
+
 describe('troca de função e saída de parceiro', () => {
   it('trocar de função: o parceiro da nova função assume a sua; resultado bom ou ruim mexe no overall; 1x por temporada', async () => {
     const { canChangeRole, changeRole } = await import('../src/lib/game/playerCareer/squad');
