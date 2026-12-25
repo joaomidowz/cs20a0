@@ -1,0 +1,368 @@
+// src/lib/game/playerCareer/news.ts
+// As notícias da carreira: tudo sai do que já aconteceu no mundo e com você, até o relógio (nunca do futuro). Puro e
+// determinístico: o mesmo save dá as mesmas notícias. Os componentes só desenham o que sai daqui.
+import { MAP_NAMES } from '../maps';
+import { HISTORIC_COMEBACK } from './broadcast';
+import { MONTH_LABEL, majorsOf, type EventTier } from './calendar';
+import {
+  canonicalOrgId, circuitClock, circuitFromOf, clockValue, fieldClock, userOrgAt, worldEventByKey, worldEventByName, worldEventsOf, worldInvites, worldResultsUntil,
+  type CircuitClock, type WorldEventResult
+} from './circuit';
+import { sceneOrgById } from './data';
+import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
+import type { EventFacts, EventMatch } from './eventStats';
+import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
+import { playerRanking, rankingSnapshot } from './playerRanking';
+import { rankOrderAt } from './ranking';
+import { LEADERS } from './worldNumbers';
+import { worldMovesView } from './worldView';
+import { yearOfSeason } from './world';
+
+export type NewsFilter = 'time' | 'mercado' | 'resultados' | 'premios';
+export type NewsKind = 'campeao' | 'mvp' | 'zebra' | 'virada' | 'sequencia' | 'topo' | 'previa' | 'sede' | 'mercado' | 'mes' | 'ano' | 'voce' | 'marco';
+export interface NewsItem {
+  key: string;
+  kind: NewsKind;
+  season: number;
+  month: number;
+  /** "Jun 2027". */
+  when: string;
+  title: string;
+  text: string;
+  filters: NewsFilter[];
+  /** Quanto a notícia pesa: a capa é a mais pesada das recentes. */
+  weight: number;
+  orgId: string | null;
+  orgName: string;
+  /** De quem é a foto, quando a notícia é de um jogador. */
+  nick?: string;
+  you?: boolean;
+  /** O placar grande da notícia aberta. */
+  score?: string;
+  /** Os números da notícia aberta. */
+  numbers: Array<[string, string]>;
+}
+
+/** Quantos meses de notícia ficam na central. */
+export const NEWS_MONTHS = 6;
+/** Zebra: time fora do top 20 elimina um do top 5. */
+export const UPSET_WINNER = 20;
+export const UPSET_LOSER = 5;
+/** Sequência: mapas sem perder e campeonatos seguidos sem passar de fase. */
+export const MAP_STREAKS = [15, 20, 25, 30];
+export const SLUMP_EVENTS = 5;
+/** Quantas trocas da virada do ano viram notícia: as mais pesadas. As do seu time entram sempre. */
+export const MARKET_KEPT = 20;
+/** Virada de time que não é o seu: a comum só vira notícia numa final com time deste tamanho; a histórica, em qualquer fase. */
+const KNOWN_TEAM = 30;
+
+const TIER_WEIGHT: Record<EventTier, number> = { Major: 120, S: 80, A: 55, B: 30, C: 15 };
+const PHASE_TEXT: Record<EventMatch['phase'], string> = { quarterfinal: 'nas quartas', semifinal: 'na semifinal', final: 'na final', stage1: 'no Stage 1', stage2: 'no Stage 2', stage3: 'na fase suíça' };
+const MONTH_NAME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const scoreText = (score: string) => score.replace('-', ' a ');
+const whenOf = ({ season, month }: CircuitClock) => (month < 1 ? `Virada de ${yearOfSeason(season)}` : `${MONTH_LABEL[month - 1]} ${yearOfSeason(season)}`);
+
+interface NewsEvent { key: string; name: string; tier: EventTier; season: number; month: number; champion: string; runnerUp: string; mvp: WorldEventResult['mvp']; field: number; places: WorldEventResult['placements']; facts?: EventFacts; ranks: Map<string, number>; own: boolean }
+
+const ranksCache = new WeakMap<string[], Map<string, number>>();
+function ranksAt(state: PlayerCareerState, at: CircuitClock): Map<string, number> {
+  const order = rankOrderAt(state, at);
+  let ranks = ranksCache.get(order);
+  if (!ranks) ranksCache.set(order, (ranks = new Map(order.map((orgId, index) => [orgId, index + 1]))));
+  return ranks;
+}
+
+/** Os campeonatos que já aconteceram na temporada, do mais antigo ao mais novo: o circuito e os seus de fora dele. */
+function eventsOf(state: PlayerCareerState, season: number): NewsEvent[] {
+  const world = worldResultsUntil(state, season, 12).map((result): NewsEvent => ({
+    key: result.key, name: result.name, tier: result.tier, season, month: result.month, champion: result.champion, runnerUp: result.runnerUp, mvp: result.mvp,
+    field: result.field.length, places: result.placements, facts: result.facts, ranks: ranksAt(state, fieldClock(state, worldEventByKey(state, result.key)!)), own: result.userPlayed
+  }));
+  const own = playedEvents(state).filter((entry) => entry.season === season && !worldEventByName(state, season, entry.result.name))
+    .map(({ orgId, result }): NewsEvent => ({
+      key: `meu:${season}:${result.name}`, name: result.name, tier: result.tier ?? 'C', season, month: result.month ?? 6, champion: '', runnerUp: '', mvp: null,
+      field: result.placements?.length ?? 0, places: result.placements ?? [], facts: onlyMine(result.facts, canonicalOrgId(result.orgId ?? orgId)),
+      ranks: ranksAt(state, { season, month: Math.max(0, (result.month ?? 6) - 1) }), own: true
+    }));
+  return [...world, ...own].sort((a, b) => a.month - b.month || a.key.localeCompare(b.key));
+}
+
+/** Num regional, só o que envolve o seu time vira notícia. */
+const onlyMine = (facts: EventFacts | undefined, mine: string): EventFacts | undefined =>
+  facts && { matches: facts.matches.filter((match) => match.winner === mine || match.loser === mine), maps: facts.maps[mine] ? { [mine]: facts.maps[mine] } : {} };
+
+export function careerNews(state: PlayerCareerState): NewsItem[] {
+  const clock = circuitClock(state);
+  const from = circuitFromOf(state);
+  const seasons = [clock.season - 1, clock.season].filter((season) => season >= from);
+  const events = seasons.flatMap((season) => eventsOf(state, season));
+  const items: NewsItem[] = [];
+  const nameOf = (orgId: string) => sceneOrgById.get(orgId)?.name ?? orgOf(orgId).name;
+  const mineAt = (at: CircuitClock) => userOrgAt(state, at.season, at.month);
+  const add = (at: CircuitClock, item: Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName' | 'filters'> & { filters: NewsFilter[]; teams?: string[] }) => {
+    const { teams = item.orgId ? [item.orgId] : [], ...rest } = item;
+    const mine = item.you || teams.includes(mineAt(at));
+    items.push({
+      ...rest, season: at.season, month: at.month, when: whenOf(at), orgName: item.orgId ? nameOf(item.orgId) : '',
+      filters: mine ? ['time', ...item.filters] : item.filters, weight: item.weight + (mine ? 25 : 0)
+    });
+  };
+
+  const streak = new Map<string, number>();
+  const slump = new Map<string, number>();
+  for (const event of events) {
+    const at = { season: event.season, month: event.month };
+    const rank = (orgId: string) => event.ranks.get(orgId) ?? 999;
+    const ranked = (orgId: string) => `${nameOf(orgId)} (${rank(orgId)}º)`;
+    const base: Array<[string, string]> = [['Campeonato', event.name]];
+    if (event.champion) {
+      add(at, {
+        key: `campeao:${event.key}`, kind: 'campeao', title: `${nameOf(event.champion)} é campeão`, text: `${event.name}. ${event.runnerUp ? `Final contra ${nameOf(event.runnerUp)}.` : ''}`.trim(),
+        filters: ['resultados'], weight: TIER_WEIGHT[event.tier], orgId: event.champion, teams: [event.champion, event.runnerUp],
+        score: event.facts?.matches.find((match) => match.phase === 'final')?.score,
+        numbers: [...base, ...(event.runnerUp ? [['Vice', nameOf(event.runnerUp)] as [string, string]] : []), ...(event.mvp ? [['MVP', `${event.mvp.nick}, ${event.mvp.rating.toFixed(2)}`] as [string, string]] : [])]
+      });
+      if (event.mvp && (event.tier === 'Major' || event.tier === 'S')) {
+        const you = event.own && event.mvp.nick.toLowerCase() === state.nick.toLowerCase();
+        add(at, {
+          key: `mvp:${event.key}`, kind: 'mvp', title: you ? 'Você é o MVP' : `${event.mvp.nick} é o MVP`, text: `Melhor jogador do ${event.name}, com rating ${event.mvp.rating.toFixed(2)}.`,
+          filters: ['premios'], weight: TIER_WEIGHT[event.tier] - 15, orgId: event.mvp.orgId || null, nick: event.mvp.nick, you, numbers: [...base, ['Rating', event.mvp.rating.toFixed(2)]]
+        });
+      }
+    }
+    for (const match of event.facts?.matches ?? []) {
+      const phase = PHASE_TEXT[match.phase];
+      const teams = [match.winner, match.loser];
+      if (match.out && rank(match.loser) <= UPSET_LOSER && rank(match.winner) > UPSET_WINNER) {
+        add(at, {
+          key: `zebra:${event.key}:${match.winner}:${match.loser}`, kind: 'zebra', title: `Zebra: ${nameOf(match.winner)} elimina ${nameOf(match.loser)}`,
+          text: `O ${rank(match.winner)}º do mundo tirou o ${rank(match.loser)}º ${phase}: ${scoreText(match.score)}.`, filters: ['resultados'], weight: 90 + (event.tier === 'Major' ? 15 : 0),
+          orgId: match.winner, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
+        });
+      }
+      if (!match.back) continue;
+      const [behind, ahead] = match.back.from.split('-').map(Number);
+      const historic = ahead - behind >= HISTORIC_COMEBACK;
+      const known = Math.min(rank(match.winner), rank(match.loser)) <= KNOWN_TEAM;
+      const playoff = !match.phase.startsWith('stage');
+      const mine = teams.includes(mineAt(at));
+      if (!mine && !(known && (historic || match.phase === 'final'))) continue;
+      const loser = teams.find((orgId) => orgId !== match.back!.orgId)!;
+      const map = match.back.map ? MAP_NAMES[match.back.map] : 'mapa';
+      add(at, {
+        key: `virada:${event.key}:${match.winner}:${match.loser}`, kind: 'virada', title: `${historic ? 'Virada histórica' : 'Virada'}: ${nameOf(match.back.orgId)} sai de ${match.back.from}`,
+        text: `Fechou a ${map} em ${scoreText(match.back.to)} contra ${nameOf(loser)}, ${phase}.`, filters: ['resultados'], weight: (historic ? 85 : 35) + (playoff ? 8 : 0),
+        orgId: match.back.orgId, teams, score: match.back.to, numbers: [...base, ['Mapa', map], ['Pior placar', match.back.from], ['Série', `${nameOf(match.winner)} ${match.score}`]]
+      });
+    }
+    for (const [orgId, maps] of Object.entries(event.facts?.maps ?? {})) {
+      const before = streak.get(orgId) ?? 0;
+      const lost = maps.lastIndexOf('L');
+      const now = lost < 0 ? before + maps.length : maps.length - 1 - lost;
+      streak.set(orgId, now);
+      const step = MAP_STREAKS.filter((value) => value <= now && (lost >= 0 || value > before)).at(-1);
+      if (step) add(at, {
+        key: `invicto:${event.key}:${orgId}`, kind: 'sequencia', title: `${nameOf(orgId)} não perde há ${now} mapas`, text: `A sequência seguia viva no fim do ${event.name}.`,
+        filters: ['resultados'], weight: 65 + step, orgId, numbers: [...base, ['Mapas seguidos', String(now)], ['Ranking', `${rank(orgId)}º`]]
+      });
+    }
+    // Sem passar de fase: caiu nas quartas de uma chave de 8 ou antes do mata-mata nas outras.
+    for (const { orgId, place } of event.places) {
+      const early = place >= (event.field <= 8 ? 5 : 9);
+      const run = early ? (slump.get(orgId) ?? 0) + 1 : 0;
+      slump.set(orgId, run);
+      if (run === SLUMP_EVENTS && (rank(orgId) <= KNOWN_TEAM || orgId === mineAt(at))) add(at, {
+        key: `jejum:${event.key}:${orgId}`, kind: 'sequencia', title: `${nameOf(orgId)} em má fase`, text: `São ${run} campeonatos seguidos sem passar da primeira fase. O último foi o ${event.name}.`,
+        filters: ['resultados'], weight: 60, orgId, numbers: [...base, ['Campeonatos seguidos', String(run)], ['Ranking', `${rank(orgId)}º`]]
+      });
+    }
+  }
+
+  for (const item of [...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
+  for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
+  for (const item of marketNews(state)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
+
+  const oldest = clock.season * 12 + clock.month - NEWS_MONTHS;
+  const seen = new Set<string>();
+  return items.filter((item) => item.season * 12 + item.month > oldest && !seen.has(item.key) && Boolean(seen.add(item.key)))
+    .sort((a, b) => clockValue(b) - clockValue(a) || b.weight - a.weight || a.key.localeCompare(b.key));
+}
+
+type Draft = Omit<NewsItem, 'season' | 'month' | 'when' | 'orgName'> & { teams?: string[] };
+type Dated = Draft & { at: CircuitClock };
+
+/** Troca no topo do ranking de times (mês a mês) e do de jogadores (a cada bloco de campeonatos fechado). */
+function topChanges(state: PlayerCareerState, seasons: number[], clock: CircuitClock, nameOf: (orgId: string) => string): Dated[] {
+  const months: Array<CircuitClock & { top: string }> = (state.worldLog ?? []).filter((year) => !seasons.includes(year.season))
+    .flatMap((year) => year.tops.map((top, index) => ({ season: year.season, month: index + 1, top })));
+  if (seasons[0]) months.push({ season: seasons[0], month: 0, top: rankOrderAt(state, { season: seasons[0], month: 0 })[0] });
+  for (const season of seasons) for (let month = 1; month <= (season === clock.season ? clock.month : 12); month += 1) months.push({ season, month, top: rankOrderAt(state, { season, month })[0] });
+  const changes: Dated[] = [];
+  let since = 0;
+  let known = false;
+  months.forEach((entry, index) => {
+    if (index === 0 || entry.top === months[index - 1].top) return;
+    const old = months[index - 1].top;
+    const held = index - since;
+    // Quem já estava no topo quando a conta começou pode estar lá há mais tempo: sem número de meses.
+    const after = known && held > 1 ? `Depois de ${held} meses, ${nameOf(old)} perde o topo.` : `${nameOf(old)} perde o topo.`;
+    changes.push({
+      at: { season: entry.season, month: entry.month }, key: `topo:${entry.season}:${entry.month}`, kind: 'topo', title: `${nameOf(entry.top)} é o novo número 1`, text: after,
+      filters: ['resultados'], weight: 100, orgId: entry.top, teams: [entry.top, old], numbers: [['Novo líder', nameOf(entry.top)], ['Líder anterior', nameOf(old)], ...(known && held > 1 ? [['Meses no topo', String(held)] as [string, string]] : [])]
+    });
+    since = index;
+    known = true;
+  });
+  // Jogadores: só na temporada do calendário aberto, a única em que o ranking sabe voltar no tempo.
+  const points = new Map<number, number>();
+  for (const entry of state.calendar ?? []) if (entry.status === 'PLAYED') {
+    const snapshot = rankingSnapshot(state, { season: state.seasonNumber, eventIndex: entry.index });
+    if (snapshot.lastIndex >= 0) points.set(snapshot.lastIndex, snapshot.month);
+  }
+  let leader: string | null = null;
+  for (const [eventIndex, month] of [...points].sort((a, b) => a[0] - b[0])) {
+    const [first, second] = playerRanking(state, { season: state.seasonNumber, eventIndex });
+    if (first && leader && first.nick !== leader) changes.push({
+      at: { season: state.seasonNumber, month }, key: `topo:jogador:${state.seasonNumber}:${eventIndex}`, kind: 'topo', title: first.you ? 'Você é o número 1 do mundo' : `${first.nick} é o novo número 1 dos jogadores`,
+      text: `${leader} perde a liderança do ranking de jogadores.`, filters: ['premios'], weight: 95, orgId: first.teamId ?? null, nick: first.nick, you: first.you,
+      numbers: [['Líder', first.nick], ...(second ? [['Segundo', second.nick] as [string, string]] : [])]
+    });
+    leader = first?.nick ?? leader;
+  }
+  return changes;
+}
+
+/** O resumo de cada mês com campeonato terminado; no mês sem campeonato no mundo, como fica o topo do ranking. */
+function monthlyNews(state: PlayerCareerState, events: NewsEvent[], seasons: number[], clock: CircuitClock, nameOf: (orgId: string) => string): Dated[] {
+  return seasons.flatMap((season) => Array.from({ length: 12 }, (_, index) => index + 1).flatMap((month): Dated[] => {
+    const done = events.filter((event) => event.season === season && event.month === month && event.champion);
+    if (!done.length) {
+      // Campeonato marcado que ainda não terminou de ser calculado não é mês parado.
+      if ((season === clock.season && month > clock.month) || worldEventsOf(state, season).some((event) => event.month === month)) return [];
+      const [first, second] = rankOrderAt(state, { season, month });
+      return [{
+        at: { season, month }, key: `mes:${season}:${month}`, kind: 'mes', title: `${MONTH_NAME[month - 1]} sem campeonato grande`, text: `${nameOf(first)} segue em primeiro no ranking, com ${nameOf(second)} em segundo.`,
+        filters: ['resultados'], weight: 10, orgId: first, numbers: [['Número 1', nameOf(first)], ['Número 2', nameOf(second)]]
+      }];
+    }
+    const best = done.flatMap((event) => (event.mvp ? [event.mvp] : [])).sort((a, b) => b.rating - a.rating)[0];
+    const top = rankOrderAt(state, { season, month })[0];
+    const won = new Map<string, string[]>();
+    for (const event of done) won.set(event.champion, [...(won.get(event.champion) ?? []), event.name]);
+    return [{
+      at: { season, month }, key: `mes:${season}:${month}`, kind: 'mes', title: `${MONTH_NAME[month - 1]} em resumo`,
+      text: `${[...won].map(([orgId, names]) => `${nameOf(orgId)} levou ${names.join(' e ')}`).join('. ')}. ${nameOf(top)} fecha o mês em primeiro.`,
+      filters: ['resultados'], weight: 20, orgId: null, numbers: [['Campeonatos', String(done.length)], ['Número 1', nameOf(top)], ...(best ? [['Melhor MVP', `${best.nick}, ${best.rating.toFixed(2)}`] as [string, string]] : [])]
+    }];
+  }));
+}
+
+/** Janeiro: o ano que passou em números, o Top 20 e as sedes novas dos Majors. */
+function yearNews(state: PlayerCareerState, seasons: number[], clock: CircuitClock): Dated[] {
+  const found: Dated[] = [];
+  for (const season of new Set([...seasons, state.seasonNumber])) {
+    const at = season > clock.season ? { season, month: 0 } : { season, month: 1 };
+    if (season === clock.season && clock.month < 1) continue;
+    const last = state.worldLog?.find((year) => year.season === season - 1);
+    if (last) {
+      const rating = last.leaders.find((leader) => leader.key === 'rating');
+      found.push({
+        at, key: `ano:${last.year}`, kind: 'ano', title: `${last.year} em números`, text: rating ? `${rating.nick} fechou o ano com o maior rating do mundo: ${rating.value.toFixed(2)}.` : 'Os líderes do ano no mundo.',
+        filters: ['premios'], weight: 70, orgId: rating?.orgId ?? null, ...(rating ? { nick: rating.nick } : {}),
+        numbers: last.leaders.map((leader): [string, string] => [LEADERS[leader.key].label, `${leader.nick}, ${LEADERS[leader.key].format(leader.value)}`])
+      });
+    }
+    const log = state.history.find((entry) => entry.seasonNumber === season - 1);
+    const first = log?.hltvTop?.[0];
+    if (log && first) found.push({
+      at, key: `top20:${log.year}`, kind: 'ano', title: first.you ? `Você é o melhor jogador de ${log.year}` : `${first.nick} é o melhor jogador de ${log.year}`,
+      text: log.hltvRank ? `Você fechou o ano em ${log.hltvRank}º.` : 'O Top 20 do ano está fechado.', filters: ['premios'], weight: 90, orgId: first.teamId ?? null, nick: first.nick, you: first.you,
+      numbers: log.hltvTop!.slice(0, 5).map((player, index): [string, string] => [`${index + 1}º`, player.nick])
+    });
+    const [now, before] = [majorsOf(yearOfSeason(season)), majorsOf(yearOfSeason(season - 1))];
+    const moved = now.filter((event, index) => event.location && event.name !== before[index]?.name);
+    if (season > 1 && moved.length) found.push({
+      at, key: `sede:${season}`, kind: 'sede', title: `Os Majors de ${yearOfSeason(season)} têm sede nova`, text: `${moved.map((event) => `${event.location!.split(',')[0]} recebe o ${event.name} em ${MONTH_LABEL[event.month - 1]}`).join('. ')}.`,
+      filters: ['resultados'], weight: 45, orgId: null, numbers: now.map((event): [string, string] => [MONTH_LABEL[event.month - 1], event.location ?? event.name])
+    });
+  }
+  return found;
+}
+
+/** O que vem no próximo mês com campeonato do mundo: os favoritos e quem chega em alta. */
+function previewNews(state: PlayerCareerState, clock: CircuitClock, events: NewsEvent[], nameOf: (orgId: string) => string): Draft[] {
+  if (!state.calendar || clock.season !== state.seasonNumber) return [];
+  const next = worldEventsOf(state, clock.season).filter((event) => event.month > clock.month);
+  return next.filter((event) => event.month === next[0].month).map((event): Draft => {
+    const entry = state.calendar!.find((candidate) => candidate.kind !== 'qualifier' && candidate.name === `${event.name} ${yearOfSeason(event.season)}`);
+    const { invited } = worldInvites(state, event, Boolean(entry));
+    const recent = events.filter((done) => done.champion && (event.season - done.season) * 12 + event.month - done.month <= 3);
+    const hot = invited.map((orgId) => ({ orgId, titles: recent.filter((done) => done.champion === orgId).length })).filter((team) => team.titles > 0).sort((a, b) => b.titles - a.titles)[0];
+    const [first, second, third] = invited.map(nameOf);
+    return {
+      key: `previa:${event.key}`, kind: 'previa', title: `Vem aí: ${event.name}`, text: `${first}, ${second} e ${third} chegam como favoritos.${hot ? ` ${nameOf(hot.orgId)} vem de ${hot.titles === 1 ? 'título' : `${hot.titles} títulos`} nos últimos 3 meses.` : ''}`,
+      filters: ['resultados'], weight: event.tier === 'Major' ? 60 : 20, orgId: invited[0], ...(entry ? { you: true } : {}),
+      numbers: [['Quando', MONTH_LABEL[event.month - 1]], ['Convidados', String(event.invites)], ['Vagas de qualificatória', String(event.qualifierSlots)]]
+    };
+  });
+}
+
+/** O mercado da virada: as manchetes que a tela Mundo já separa (worldView.ts), com as despedidas. */
+function marketNews(state: PlayerCareerState): Draft[] {
+  const seen = new Set<string>();
+  return worldMovesView(state).flatMap((group) => group.lines.map((line) => ({ line, goodbye: group.kind === 'aposentadoria' })))
+    .filter(({ line }) => line.headline && !seen.has(line.nick) && Boolean(seen.add(line.nick)))
+    .sort((a, b) => (b.line.weight ?? 0) - (a.line.weight ?? 0))
+    .filter(({ line }, index) => index < MARKET_KEPT || line.orgId === state.orgId)
+    .map(({ line, goodbye }): Draft => ({
+      key: line.key, kind: 'mercado', title: line.headline!, text: line.note, filters: ['mercado'], weight: Math.min(98, 40 + Math.round((line.weight ?? 0) / 5)) + (goodbye ? 5 : 0),
+      orgId: line.orgId, nick: line.nick, numbers: [[goodbye ? 'Último time' : 'Movimento', line.detail]]
+    }));
+}
+
+/** Sobre você: estreia, títulos, sequências, recorde, troca de time e marcos. */
+function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: string) => string): Dated[] {
+  const played = playedEvents(state);
+  const found: Dated[] = [];
+  let titles = 0;
+  let best = 0;
+  let good = 0;
+  let bad = 0;
+  played.forEach(({ season, orgId, result }, index) => {
+    const at = { season, month: result.month ?? 6 };
+    const team = result.orgId ?? orgId;
+    const show = seasons.includes(season);
+    const push = (key: string, title: string, text: string, weight: number) => {
+      if (show) found.push({ at, key: `voce:${key}:${season}:${result.name}`, kind: 'voce', title, text, filters: key === 'titulo' ? ['resultados'] : [], weight, orgId: sceneOrgById.has(team) ? team : null, nick: state.nick, you: true, numbers: numbersOf(result) });
+    };
+    const previous = played[index - 1];
+    if (index === 0) push('estreia', 'A sua estreia', `Primeiro campeonato da carreira: ${result.name}. Você terminou com ${result.placement} e rating ${result.rating.toFixed(2)}.`, 60);
+    else if (previous && (previous.result.orgId ?? previous.orgId) !== team) push('time', `Camisa nova: ${nameOf(team)}`, `O primeiro campeonato pelo time foi o ${result.name}.`, 80);
+    if (result.placement === 'Campeão') {
+      titles += 1;
+      if (titles === 1) push('titulo', 'O seu primeiro título', `Você ganhou o ${result.name} com rating ${result.rating.toFixed(2)}.`, 115);
+    }
+    if (index >= 5 && result.rating > best) push('recorde', `Rating ${result.rating.toFixed(2)}: recorde seu`, `O melhor campeonato da carreira até aqui. O recorde anterior era ${best.toFixed(2)}.`, 55);
+    best = Math.max(best, result.rating);
+    good = result.rating >= 1.15 ? good + 1 : 0;
+    bad = result.rating < 0.95 ? bad + 1 : 0;
+    if (good === 3) push('alta', 'Você está em alta', 'Três campeonatos seguidos com rating de 1.15 para cima.', 50);
+    if (bad === 3) push('baixa', 'Fase ruim', 'Três campeonatos seguidos com rating abaixo de 0.95.', 50);
+  });
+  for (const mark of milestonesOf(state)) if (seasons.includes(mark.season)) found.push({
+    at: { season: mark.season, month: mark.month }, key: `marco:${mark.kind}:${mark.value}`, kind: 'marco', title: milestoneTitle(mark), text: milestoneText(mark), filters: ['premios'], weight: 65,
+    orgId: sceneOrgById.has(mark.orgId) ? mark.orgId : null, nick: state.nick, you: true, numbers: [['Rating médio', mark.rating.toFixed(2)], ...(mark.event ? [['Campeonato', mark.event] as [string, string]] : [])]
+  });
+  return found;
+}
+
+const numbersOf = (result: TournamentResult): Array<[string, string]> => [['Campeonato', result.name], ['Colocação', result.placement], ['Rating', result.rating.toFixed(2)], ['Séries', `${result.seriesWins} a ${result.seriesLosses}`]];
+
+/** A capa: a notícia mais pesada dos dois meses mais novos. */
+export function coverOf(items: NewsItem[]): NewsItem | null {
+  const newest = items[0];
+  if (!newest) return null;
+  const at = newest.season * 12 + newest.month;
+  return items.filter((item) => at - (item.season * 12 + item.month) <= 1).sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key))[0];
+}
+export const filterNews = (items: NewsItem[], filter: NewsFilter | 'tudo'): NewsItem[] => (filter === 'tudo' ? items : items.filter((item) => item.filters.includes(filter)));
