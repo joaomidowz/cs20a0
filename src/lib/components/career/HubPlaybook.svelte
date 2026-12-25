@@ -7,7 +7,7 @@
   import { playedCount } from '$lib/game/playerCareer/engine';
   import { careerPool } from '$lib/game/playerCareer/mapRotation';
   import { careerCoachOf } from '$lib/game/playerCareer/squad';
-  import { VETO_TRUST, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { VETO_TRUST, assignedTactic, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
   import { lifeOf } from '$lib/game/playerCareer/life';
   import { MAP_NAMES } from '$lib/game/maps';
   import type { Language, MapId } from '$lib/game/types';
@@ -24,7 +24,7 @@
       maps: 'Mapa', tr: 'TR', ct: 'CT', levels: { nova: 'Nova', treinada: 'Treinada', decorada: 'Decorada' }, burned: 'Manjada',
       burnedWhy: 'Os rivais já conhecem esta jogada. Ela descansa em 2 campeonatos.', never: 'Ainda não usada', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'vezes'}, ganhou ${wins}`,
       mine: 'A sua parte', studied: { nova: 'Você ainda não decorou', treinada: 'Você já estudou', decorada: 'Você sabe de cor' }, steps: 'Passo a passo', others: 'A parte de cada função', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
-      study: 'Estudar a sua parte', studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
+      passed: 'O IGL passou esta. O treino do mapa já ensina a sua parte.', other: (play: string) => `Neste mapa, o IGL passou ${play}. É ela que o treino do mapa ensina.`, studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
       swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
       veto: { yours: 'O veto dos mapas é seu.', coach: (now: number, need: number) => `O coach faz o veto dos mapas. Ele passa para você com ${need} de confiança (hoje ${now}).` },
       empty: 'Ainda não há táticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} assumiu` : 'Coach novo'}: jogadas refeitas neste mapa`, parceiro: 'Parceiro novo no time: o domínio caiu um pouco.', time: 'Time novo, caderno novo.' },
@@ -35,7 +35,7 @@
       maps: 'Map', tr: 'T', ct: 'CT', levels: { nova: 'New', treinada: 'Practiced', decorada: 'Mastered' }, burned: 'Scouted',
       burnedWhy: 'Rivals already know this play. It cools off after 2 events.', never: 'Not used yet', used: (uses: number, wins: number) => `Used ${uses} ${uses === 1 ? 'time' : 'times'}, won ${wins}`,
       mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
-      study: 'Study your part', studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
+      passed: 'The IGL picked this one. Map practice already teaches your part.', other: (play: string) => `On this map the IGL picked ${play}. That is the one map practice teaches.`, studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
       swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
       veto: { yours: 'You run the map veto.', coach: (now: number, need: number) => `The coach runs the map veto. It becomes yours at ${need} trust (now ${now}).` },
       empty: 'No tactics written for this map yet.', news: { coach: (name: string) => `${name ? `${name} took over` : 'New coach'}: plays reworked on this map`, parceiro: 'New teammate: the team lost a bit of practice.', time: 'New team, new playbook.' },
@@ -46,7 +46,7 @@
       maps: 'Mapa', tr: 'TR', ct: 'CT', levels: { nova: 'Nueva', treinada: 'Entrenada', decorada: 'De memoria' }, burned: 'Leída',
       burnedWhy: 'Los rivales ya conocen esta jugada. Descansa en 2 torneos.', never: 'Sin usar todavía', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'veces'}, ganó ${wins}`,
       mine: 'Tu parte', studied: { nova: 'Todavía no la sabes de memoria', treinada: 'Ya la estudiaste', decorada: 'La sabes de memoria' }, steps: 'Paso a paso', others: 'La parte de cada rol', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molo' },
-      study: 'Estudiar tu parte', studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
+      passed: 'El IGL pasó esta. El entrenamiento del mapa ya enseña tu parte.', other: (play: string) => `En este mapa el IGL pasó ${play}. Es la que enseña el entrenamiento del mapa.`, studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
       swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
       veto: { yours: 'El veto de mapas es tuyo.', coach: (now: number, need: number) => `El coach hace el veto de mapas. Pasa a ti con ${need} de confianza (hoy ${now}).` },
       empty: 'Todavía no hay tácticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} asumió` : 'Coach nuevo'}: jugadas rehechas en este mapa`, parceiro: 'Compañero nuevo: el dominio bajó un poco.', time: 'Equipo nuevo, cuaderno nuevo.' },
@@ -75,6 +75,8 @@
   $: favorites = map && sawDemos(career) ? rivals.map((rival) => ({ name: rival.name, plays: SIDES.flatMap((side) => rivalFavorite(career, rival.orgId, map!, side) ?? []) })).filter((rival) => rival.plays.length) : [];
   $: remembered = map ? rivals.map((rival) => ({ name: rival.name, plays: knownFrom(career, rival.orgId).filter((tactic) => tactic.map === map) })).filter((rival) => rival.plays.length) : [];
   $: studyOpen = canStudyTactic(career);
+  /** Só o IGL escolhe o que estudar; nas outras funções vem a jogada que ele passou. */
+  $: assigned = career.role !== 'igl' && map ? assignedTactic(career, map, book) : null;
   $: swapOpen = canSwapTactic(career);
   $: ongoing = Boolean(career.calendar?.some((entry) => entry.status === 'UPCOMING'));
   $: direct = career.role === 'igl' || !careerCoachOf(career);
@@ -155,8 +157,9 @@
             <summary>{t.others}</summary>
             <dl>{#each ROLES.filter((role) => role !== career.role) as role (role)}<div><dt>{t.roles[role]}</dt><dd>{open.tactic.parts[role][language]}</dd></div>{/each}</dl>
           </details>
+          {#if assigned}<p class="note">{assigned.id === open.tactic.id ? t.passed : t.other(`${t[assigned.side]} ${assigned.name[language]}`)}</p>{/if}
           <div class="acts">
-            <button type="button" class="cx-btn" disabled={!studyOpen} on:click={() => open && onChange(studyTactic(career, open.tactic.id))}>{studyOpen ? (career.role === 'igl' ? t.studyIgl : t.study) : ongoing ? t.studyDone : t.closed}</button>
+            {#if career.role === 'igl'}<button type="button" class="cx-btn" disabled={!studyOpen} on:click={() => open && onChange(studyTactic(career, open.tactic.id))}>{studyOpen ? t.studyIgl : ongoing ? t.studyDone : t.closed}</button>{/if}
             {#if ongoing}<button type="button" class="cx-btn" disabled={!swapOpen} on:click={() => open && swap(open.tactic.id)}>{swapOpen ? (direct ? t.swap : t.suggest) : t.swapDone}</button>{/if}
           </div>
           <p class="after" aria-live="polite">{#if answer?.id === open.tactic.id}<b>{answer.text}</b>{:else if swapOpen}{t.swapWhy}{/if}</p>

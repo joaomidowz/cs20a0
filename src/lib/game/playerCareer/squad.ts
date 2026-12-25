@@ -17,7 +17,7 @@ import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
 import { MAP_NAMES } from '../maps';
 import type { MapId } from '../types';
 import { mindBump } from './life';
-import { playbookOf, progressLine, tacticById, trainTactic } from './playbook';
+import { assignedTactic, playbookOf, progressLine, tacticById, trainTactic } from './playbook';
 import { entryKind } from './qualifiers';
 import { languagePenalty, learn, myFluency, nativeLanguage, NON_NATIVE_MAX, type Language } from './language';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros e o live consome.
@@ -518,7 +518,8 @@ export function trainMap(state: PlayerCareerState, mapId: MapId, tacticId?: stri
   const before = state.mapTraining?.[mapId] ?? 0;
   const after = Math.min(MAP_TRAIN_CAP, before + MAP_TRAIN_STEP);
   const name = MAP_NAMES[mapId] ?? mapId;
-  const tactic = tacticId ? tacticById(tacticId) : null;
+  // Só o IGL escolhe a jogada; as outras funções treinam a que ele passou.
+  const tactic = state.role === 'igl' ? (tacticId ? tacticById(tacticId) : null) : assignedTactic(state, mapId);
   const trained = tactic?.map === mapId ? trainTactic(state, tactic.id) : state;
   const line = after > before ? `${name}: +${after - before} de entrosamento no mapa. Cansaço +5.` : `${name} já está no máximo de treino.`;
   return {

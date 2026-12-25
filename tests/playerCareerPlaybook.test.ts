@@ -11,7 +11,7 @@ import { lifeOf } from '../src/lib/game/playerCareer/life';
 import { TACTIC_PLACES, TACTICS, type Localized } from '../src/lib/game/playerCareer/playbookData';
 import {
   applyNewCoach, applyNewMates, changePlaybook, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, rivalFavorite, sawDemos,
-  studyDemos, studyTactic, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
+  assignedTactic, studyDemos, studyTactic, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
 } from '../src/lib/game/playerCareer/playbook';
 
 const LANGUAGES = ['pt-BR', 'en', 'es'] as const;
@@ -116,8 +116,8 @@ describe('treinar, estudar e trocar', () => {
     expect(used.playbook!.tactics[EXEC_B]).toMatchObject({ p: 5, uses: 10, wins: 5 });
   });
 
-  it('o treino de mapa também treina a jogada escolhida; de outro mapa, não', () => {
-    const state = setPoints(ready('train-2'), EXEC_B, 1);
+  it('o treino de mapa também treina a jogada que o IGL escolheu; de outro mapa, não', () => {
+    const state = setPoints(ready('train-2', 'igl'), EXEC_B, 1);
     const result = trainMap(state, 'inferno', EXEC_B);
     expect(points(result.state, EXEC_B)).toBe(2);
     expect(result.state.mapTraining?.inferno).toBe(8);
@@ -126,16 +126,34 @@ describe('treinar, estudar e trocar', () => {
     expect(trainMap(result.state, 'inferno', EXEC_B).state).toBe(result.state);
   });
 
-  it('estudar é uma vez por semana: a sua parte; o IGL rende o dobro e sobe a jogada do time', () => {
-    const support = setPoints(ready('study-1'), EXEC_B, 0);
-    const studied = studyTactic(support, EXEC_B);
-    expect(partPoints(studied.playbook!, 'support', EXEC_B)).toBe(1);
-    expect(points(studied, EXEC_B)).toBe(0);
+  it('quem não é IGL treina a jogada que o IGL passou, aprende a parte dele junto e não estuda por conta', () => {
+    const state = ready('train-3');
+    const passed = assignedTactic(state, 'inferno')!;
+    expect(passed.map).toBe('inferno');
+    expect(assignedTactic(state, 'inferno')).toBe(passed);
+    const other = tacticsOf('inferno').find((tactic) => tactic.id !== passed.id)!;
+    const result = trainMap(state, 'inferno', other.id).state;
+    expect(points(result, passed.id)).toBe(points(state, passed.id) + 1);
+    expect(points(result, other.id)).toBe(points(state, other.id));
+    expect(partPoints(result.playbook!, 'support', passed.id)).toBe(1);
+    expect(studyTactic(state, EXEC_B)).toBe(state);
+  });
+
+  it('o IGL passa a que está mais perto de decorar e pula a já decorada e a manjada', () => {
+    let state = ready('train-4');
+    const [first, second, third] = tacticsOf('inferno');
+    for (const tactic of tacticsOf('inferno')) state = setPoints(state, tactic.id, 0);
+    state = setPoints(setPoints(setPoints(state, first.id, 5), second.id, 4), third.id, 3);
+    expect(assignedTactic(state, 'inferno')!.id).toBe(second.id);
+    expect(assignedTactic(markBurned(state, second.id), 'inferno')!.id).toBe(third.id);
+  });
+
+  it('o IGL estuda uma vez por semana: rende o dobro na parte dele e sobe a jogada do time', () => {
+    const studied = studyTactic(setPoints(ready('study-1', 'igl'), EXEC_B, 0), EXEC_B);
+    expect(partPoints(studied.playbook!, 'igl', EXEC_B)).toBe(2);
+    expect(points(studied, EXEC_B)).toBe(2);
     expect(studyTactic(studied, EXEC_B)).toBe(studied);
-    const igl = studyTactic(setPoints(ready('study-1', 'igl'), EXEC_B, 0), EXEC_B);
-    expect(partPoints(igl.playbook!, 'igl', EXEC_B)).toBe(2);
-    expect(points(igl, EXEC_B)).toBe(2);
-    expect(partPoints(studyTactic(play(studied), EXEC_B).playbook!, 'support', EXEC_B)).toBe(2);
+    expect(partPoints(studyTactic(play(studied), EXEC_B).playbook!, 'igl', EXEC_B)).toBe(4);
   });
 
   it('IGL troca direto; nas outras funções a confiança do coach decide, e a recusa gasta a semana', () => {
@@ -196,7 +214,7 @@ describe('coach, parceiro e time novos', () => {
     let state = ready('coach-1');
     const maps = careerPool(state).maps.filter((map) => tacticsOf(map).length);
     for (const map of maps) for (const tactic of tacticsOf(map)) state = setPoints(state, tactic.id, 5);
-    state = studyTactic(state, EXEC_B);
+    state = trainTactic(state, EXEC_B);
     const next = applyNewCoach(state, 'coach:novo', 'Fulano');
     for (const map of maps) {
       const redone = tacticsOf(map).filter((tactic) => next.playbook!.tactics[tactic.id].v === 1);

@@ -7,7 +7,7 @@ import { chooseStartingOrg, createPlayerCareer, startSeason, type PlayerCareerSt
 import { settleEvent } from '../src/lib/game/playerCareer/eventClose';
 import { lifeOf } from '../src/lib/game/playerCareer/life';
 import { trainingWindowOf } from '../src/lib/game/playerCareer/squad';
-import { applyStance, drawStance, oppositeOf, profileOf, pullTrait, stanceAfterEvent, stanceChips, stancePicked, traitsOf, STANCE_BY_ID, STANCE_CARDS, TRAITS, type Trait } from '../src/lib/game/playerCareer/stance';
+import { applyStance, drawStance, oppositeOf, profileOf, pullTrait, stanceAfterEvent, stanceChips, stancesPicked, traitsOf, STANCE_BY_ID, STANCE_CARDS, TRAITS, type Trait } from '../src/lib/game/playerCareer/stance';
 
 function seasonAt(seed: string, real = true): PlayerCareerState {
   const career = createPlayerCareer({ nick: 'tester', country: 'Brazil', role: 'awper', seed });
@@ -59,23 +59,27 @@ describe('a mesa da semana', () => {
       expect(new Set(both).size).toBe(6);
     }
   });
-  it('não gasta bloco, não cansa, não conta como treino e vale uma por semana', () => {
+  it('não gasta bloco, não cansa, não conta como treino e vale duas por semana', () => {
     const state = seasonAt('perfil-uma');
-    const [first, second] = drawStance(state);
+    const [first, second, third] = drawStance(state);
     const done = applyStance(state, first.id).state;
     expect(blocksLeft(done)).toBe(blocksLeft(state));
     expect(done.fatigue ?? 0).toBe(state.fatigue ?? 0);
     expect(done.trained).toEqual(state.trained ?? {});
     expect(done.week).toEqual(state.week);
-    expect(stancePicked(done)).toBe(first.id);
-    expect(applyStance(done, second.id).state).toBe(done);
+    expect(stancesPicked(done)).toEqual([first.id]);
+    expect(applyStance(done, first.id).state).toBe(done);
+    const both = applyStance(done, second.id).state;
+    expect(stancesPicked(both)).toEqual([first.id, second.id]);
+    expect(drawStance(both)).toEqual(drawStance(state));
+    expect(applyStance(both, third.id).state).toBe(both);
   });
   it('ainda dá para escolher com os blocos da semana já gastos, e a semana seguinte abre de novo', () => {
     let state = seasonAt('perfil-semana');
     for (const card of drawAgenda(state)) state = applyAgenda(state, card.id).state;
     const done = applyStance(state, drawStance(state)[1].id).state;
-    expect(stancePicked(done)).not.toBeNull();
-    expect(stancePicked(nextWeek(done))).toBeNull();
+    expect(stancesPicked(done)).toHaveLength(1);
+    expect(stancesPicked(nextWeek(done))).toEqual([]);
   });
   it('não repete a carta feita nas semanas seguintes', () => {
     let state = seasonAt('perfil-repete');

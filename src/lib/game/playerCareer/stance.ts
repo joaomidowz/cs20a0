@@ -1,5 +1,5 @@
 // src/lib/game/playerCareer/stance.ts
-// Fora do treino: toda semana, três escolhas que não gastam bloco nem cansam. Cada uma puxa um dos seis jeitos de ser
+// Fora do treino: toda semana, três cartas que não gastam bloco nem cansam, e você faz até duas. Cada uma puxa um dos seis jeitos de ser
 // (estudioso, arrogante, influencer, festeiro, parceiro, caseiro), que formam um hexágono: puxar um lado afasta o oposto e
 // os outros esfriam devagar. O seu perfil são os dois lados mais fortes ("Influencer arrogante"), e ele muda um pouco o que
 // cada campeonato deixa. Nada aqui dá habilidade nem conta como treino, e a tela mostra tudo o que muda.
@@ -173,8 +173,13 @@ export function drawStance(state: PlayerCareerState): StanceCard[] {
     return list.length ? [list[Math.floor(rng() * list.length)]] : [];
   });
 }
-/** A carta escolhida nesta semana (null: ainda dá para escolher). */
-export const stancePicked = (state: PlayerCareerState): string | null => (state.stanceWeek && state.stanceWeek.window === trainingWindowOf(state) ? state.stanceWeek.pick : null);
+/** Quantas das três cartas dá para fazer. */
+export const STANCE_PICKS = 2;
+/** As cartas já feitas nesta semana. */
+export const stancesPicked = (state: PlayerCareerState): string[] => {
+  const week = state.stanceWeek;
+  return week && week.window === trainingWindowOf(state) ? [week.pick, ...(week.second ? [week.second] : [])] : [];
+};
 
 /** O que a carta mostra: tudo o que ela muda, fora o lado do hexágono. */
 export function stanceChips(card: StanceCard): AgendaChip[] {
@@ -188,12 +193,13 @@ export function stanceChips(card: StanceCard): AgendaChip[] {
 }
 
 export interface StanceResult { state: PlayerCareerState; line: string; chips: AgendaChip[] }
-/** Faz a escolha da semana. Não gasta bloco, não cansa e não conta como treino. */
+/** Faz uma das escolhas da semana (até duas, nunca a mesma). Não gasta bloco, não cansa e não conta como treino. */
 export function applyStance(state: PlayerCareerState, id: string): StanceResult {
   const window = trainingWindowOf(state);
   const cards = drawStance(state);
   const card = cards.find((entry) => entry.id === id);
-  if (!window || !card || stancePicked(state)) return { state, line: 'A escolha desta semana já foi feita. A próxima abre depois do campeonato.', chips: [] };
+  const done = stancesPicked(state);
+  if (!window || !card || done.length >= STANCE_PICKS || done.includes(id)) return { state, line: 'As escolhas desta semana já foram feitas. As próximas abrem depois do campeonato.', chips: [] };
   const chips: AgendaChip[] = [];
   let next = applyEffects(state, card.effects, chips);
   const life = lifeOf(next);
@@ -203,7 +209,7 @@ export function applyStance(state: PlayerCareerState, id: string): StanceResult 
   if (homesick !== life.homesick) chips.push({ label: 'Saudade', value: homesick - life.homesick, kind: 'fatigue' });
   next = pullTrait({
     ...next, life: { ...life, coachTrust, homesick },
-    stanceWeek: { window, pick: card.id, cards: cards.map((entry) => entry.id) },
+    stanceWeek: { window, pick: done[0] ?? card.id, ...(done.length ? { second: card.id } : {}), cards: cards.map((entry) => entry.id) },
     stanceLog: [...(state.stanceLog ?? []), card.id].slice(-MEMORY)
   }, card.trait);
   const [was, now] = [profileOf(state), profileOf(next)];

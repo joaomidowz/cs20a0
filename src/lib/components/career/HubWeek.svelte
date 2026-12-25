@@ -9,8 +9,8 @@
   import { STREAK_EVENTS, seasonTrainOf, trainingCapOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
-  import { levelOfPoints, playbookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
-  import { TRAIT_LABEL, drawStance, profileOf, stanceChips, stancePicked, traitsOf } from '$lib/game/playerCareer/stance';
+  import { assignedTactic, levelOfPoints, playbookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
+  import { STANCE_PICKS, TRAIT_LABEL, drawStance, profileOf, stanceChips, stancesPicked, traitsOf } from '$lib/game/playerCareer/stance';
   import HubShape from './HubShape.svelte';
   import type { MapId } from '$lib/game/types';
 
@@ -26,7 +26,7 @@
   export let coachLine: string | null = null;
   export let onTrain: (skills: TrainedAttribute[]) => void;
   export let onCard: (id: string) => void;
-  /** A escolha fora do treino (stance.ts): uma por semana, sem gastar bloco. */
+  /** A escolha fora do treino (stance.ts): até duas por semana, sem gastar bloco. */
   export let onStance: (id: string) => void;
   export let onMap: (map: MapId, tactic?: string) => void;
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
@@ -58,7 +58,7 @@
   $: cards = drawAgenda(career);
   $: tips = coachTipsOf(career);
   $: choices = drawStance(career);
-  $: chosen = stancePicked(career);
+  $: chosen = stancesPicked(career);
   $: profile = profileOf(career);
   $: freeDone = pickedThisWeek(career, 'treino-livre');
   $: split = customTrainingSplit(picked);
@@ -76,6 +76,8 @@
   $: if (maps.length && !maps.some((map) => map.mapId === mapPick)) mapPick = (maps.filter((map) => map.mapId !== notice?.leaving).at(-1) ?? maps[0]).mapId;
   $: tactics = mapPick ? tacticsOf(mapPick) : [];
   $: book = playbookOf(career);
+  /** Só o IGL escolhe a jogada; nas outras funções vem a que ele passou. */
+  $: assigned = career.role !== 'igl' && mapPick ? assignedTactic(career, mapPick, book) : null;
   const pointsOf = (tactics: typeof book.tactics, id: string) => tactics[id]?.p ?? 0;
   // Sem escolha, ou o mapa mudou: sugere a que está mais perto de decorar.
   $: if (!tactics.some((tactic) => tactic.id === tacticPick)) tacticPick = [...tactics].filter((tactic) => levelOfPoints(pointsOf(book.tactics, tactic.id)) !== 'decorada').sort((a, b) => pointsOf(book.tactics, b.id) - pointsOf(book.tactics, a.id))[0]?.id ?? tactics[0]?.id ?? '';
@@ -164,11 +166,11 @@
   {/if}
   {#if choices.length && (!phone || part === 'escolhas') && (!shared || outside)}
   <div class="acts extra" class:alone={shared}>
-    {#if shared}{@render swap()}{:else}<div class="lab"><b>Fora do treino</b><span>{desk ? '1 por semana, de graça' : '1 por semana, não gasta bloco nem cansa'}</span></div>{/if}
+    {#if shared}{@render swap()}{:else}<div class="lab"><b>Fora do treino</b><span>{desk ? 'Até 2, de graça' : `Faça até ${STANCE_PICKS}: não gasta bloco nem cansa`}</span></div>{/if}
     <div class="cards three">
       {#each choices as card (card.id)}
-        {@const done = chosen === card.id}
-        <button type="button" class="wcard" class:done disabled={Boolean(chosen)} title={card.title} on:click={() => onStance(card.id)}>
+        {@const done = chosen.includes(card.id)}
+        <button type="button" class="wcard" class:done disabled={done || chosen.length >= STANCE_PICKS} title={card.title} on:click={() => onStance(card.id)}>
           <span class="wtop"><span>Mais {TRAIT_LABEL[card.trait].toLowerCase()}</span>{#if done}<span class="wstate ok">Feito</span>{/if}</span>
           <b>{card.title}</b>
           <span class="chips">{#each stanceChips(card) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>
@@ -194,7 +196,8 @@
       {/each}
     </div>
     <div class="map-go">
-    {#if tactics.length}<label><span>Jogada</span><select bind:value={tacticPick} disabled={!mapOpen} title="A jogada do caderno que o treino também passa">
+    {#if assigned}<p class="passed" title={`O IGL passou esta jogada: ${assigned.name['pt-BR']}. O treino do mapa já ensina a sua parte.`}><span>O IGL passou</span><b>{assigned.side.toUpperCase()}: {assigned.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, assigned.id))})</b></p>
+    {:else if tactics.length}<label><span>Jogada</span><select bind:value={tacticPick} disabled={!mapOpen} title="A jogada do caderno que o treino também passa">
       {#each tactics as tactic (tactic.id)}<option value={tactic.id}>{tactic.side.toUpperCase()}: {tactic.name['pt-BR']} ({levelOfPoints(pointsOf(book.tactics, tactic.id))})</option>{/each}
     </select></label>{/if}
     <button type="button" class="cx-btn go" disabled={!mapOpen || !mapPick} on:click={() => mapPick && onMap(mapPick, tacticPick || undefined)}>{mapOpen ? `Treinar ${maps.find((map) => map.mapId === mapPick)?.name ?? 'mapa'} +8` : 'Mapa treinado'}</button>
@@ -312,11 +315,16 @@
   .map-go { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 180px; }
   .map-go label { display: grid; gap: 2px; min-width: 0; color: var(--muted); font: 600 12px/1.2 var(--body); }
   .map-go select { width: 100%; min-width: 0; min-height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 0; background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); }
+  .passed { display: grid; gap: 2px; min-width: 0; margin: 0; color: var(--muted); font: 600 12px/1.2 var(--body); }
+  .passed b { overflow: hidden; color: var(--text); font: 600 13px/1.3 var(--body); text-overflow: ellipsis; white-space: nowrap; }
+  .phone .passed b { font-size: 16px; white-space: normal; }
   .phone .map-go { gap: 8px; width: auto; }
   .phone .map-go select { min-height: 48px; font-size: 16px; }
   .desk .map-go { grid-template-rows: auto minmax(0, 1fr); gap: 3px; width: auto; }
   .desk .map-go label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .desk .map-go select { min-height: 24px; padding: 0 2px; font-size: 12px; }
+  .desk .passed span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desk .passed b { font-size: 12px; line-height: 24px; }
   .desk .map-go .go { min-height: 26px; padding: 0 4px; font-size: 12px; }
 
   .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }

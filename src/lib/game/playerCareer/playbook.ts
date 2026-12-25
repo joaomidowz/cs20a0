@@ -193,29 +193,42 @@ export function registerTacticUse(state: PlayerCareerState, id: string, won: boo
   return n >= BURN_USES ? markBurned(next, id) : next;
 }
 
-/** O treino de mapa da semana também treina uma jogada (squad.ts, trainMap): +1 ponto. */
+/** O treino de mapa da semana também treina uma jogada (squad.ts, trainMap): +1 ponto do time. Quem não é IGL aprende
+ *  junto a parte dele na jogada. */
 export function trainTactic(state: PlayerCareerState, id: string): PlayerCareerState {
-  return tacticById(id) ? withBook(state, edit(playbookOf(state), id, (record) => ({ ...record, p: cap(record.p + 1) }))) : state;
+  if (!tacticById(id)) return state;
+  const book = edit(playbookOf(state), id, (record) => ({ ...record, p: cap(record.p + 1) }));
+  const key = partKey(state.role, id);
+  return withBook(state, state.role === 'igl' ? book : { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + 1) } });
 }
 
 const partKey = (role: PlayerRole, id: string) => `${role}:${id}`;
 export const partPoints = (book: PlaybookState, role: PlayerRole, id: string): number => book.part[partKey(role, id)] ?? 0;
 
-/** Pode estudar nesta semana? (uma tática por semana, não gasta bloco) */
+/** A jogada que o IGL do time passa para a semana neste mapa, para quem não é IGL: a que está mais perto de decorar e não
+ *  está manjada. Fixa enquanto o caderno não muda. */
+export function assignedTactic(state: PlayerCareerState, map: MapId, book = playbookOf(state)): Tactic | null {
+  const points = (tactic: Tactic) => book.tactics[tactic.id]?.p ?? 0;
+  const list = shuffled(tacticsOf(map), `${state.seed}:igl-passou:${state.orgId}:${map}`);
+  const open = list.filter((tactic) => levelOfPoints(points(tactic)) !== 'decorada');
+  const fresh = open.filter((tactic) => !isBurned(state, tactic.id, book));
+  const pool = fresh.length ? fresh : open.length ? open : list;
+  return pool.reduce<Tactic | null>((best, tactic) => (!best || points(tactic) > points(best) ? tactic : best), null);
+}
+
+/** Pode estudar nesta semana? (uma tática por semana, não gasta bloco). Só o IGL estuda por conta própria. */
 export const canStudyTactic = (state: PlayerCareerState): boolean => {
   const window = trainingWindowOf(state);
-  return Boolean(window && state.status === 'ACTIVE' && state.playbook?.studied !== window);
+  return Boolean(window && state.status === 'ACTIVE' && state.role === 'igl' && state.playbook?.studied !== window);
 };
 
-/** Estudar a tática. Você aprende a sua parte; o IGL estuda a jogada inteira: rende o dobro e sobe o domínio do time. */
+/** O IGL estuda a jogada inteira: rende o dobro na parte dele e sobe o domínio do time. As outras funções aprendem a
+ *  parte delas no treino de mapa (trainTactic). */
 export function studyTactic(state: PlayerCareerState, id: string): PlayerCareerState {
   if (!tacticById(id) || !canStudyTactic(state)) return state;
-  const igl = state.role === 'igl';
-  const gain = igl ? IGL_STUDY : 1;
-  let book = playbookOf(state);
-  if (igl) book = edit(book, id, (record) => ({ ...record, p: cap(record.p + gain) }));
+  const book = edit(playbookOf(state), id, (record) => ({ ...record, p: cap(record.p + IGL_STUDY) }));
   const key = partKey(state.role, id);
-  return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + gain) }, studied: trainingWindowOf(state)! });
+  return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + IGL_STUDY) }, studied: trainingWindowOf(state)! });
 }
 
 /** Quem faz o veto: só o IGL com confiança alta do coach. Em qualquer outro caso é o coach (sem tela de escolha). */
