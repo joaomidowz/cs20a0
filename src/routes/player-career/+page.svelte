@@ -19,6 +19,7 @@
   import { buildRetrospective } from '$lib/game/playerCareer/retrospective';
   import CareerHltvTop from '$lib/components/CareerHltvTop.svelte';
   import CareerWorld from '$lib/components/CareerWorld.svelte';
+  import { milestoneText, milestoneTitle, milestonesOf } from '$lib/game/playerCareer/milestones';
   import { withWorldYear } from '$lib/game/playerCareer/worldLog';
   import CareerHonors from '$lib/components/CareerHonors.svelte';
   import HubCalendar from '$lib/components/career/HubCalendar.svelte';
@@ -1628,6 +1629,7 @@
   $: honorIndex = career?.status === 'ACTIVE' ? honorsIndex(career) : null;
   $: moments = career && trophiesOpen ? careerMoments(career) : [];
   $: shelf = career && (trophiesOpen || career.status === 'RETIRED') ? trophyShelf(career) : [];
+  $: marks = career && trophiesOpen && roomTab === 'historia' ? milestonesOf(career).reverse() : [];
   $: lifeLog = career && trophiesOpen && roomTab === 'historia' ? careerLog(career) : null;
   $: playReel = career && trophiesOpen ? careerPlays(career) : [];
   $: lastLog = career?.history[career.history.length - 1] ?? null;
@@ -3202,6 +3204,9 @@
           {/if}
 
         {:else if roomTab === 'historia'}
+          {#if marks.length}
+            <section class="marks" aria-label="Marcos da carreira"><p class="label trophy-sub">Marcos</p><ul>{#each marks as mark (`${mark.kind}:${mark.value}`)}<li><b>{milestoneTitle(mark)}</b><span>{milestoneText(mark)}</span></li>{/each}</ul></section>
+          {/if}
           {#if lifeLog}
             <dl class="trophy-tiers">
               <div class:has={lifeLog.decisions.length > 0}><dt>Decisões</dt><dd>{lifeLog.decisions.length}</dd></div>
@@ -4008,6 +4013,10 @@
   .tag.major { border-color: var(--gold); color: var(--text); }
   .muted-line { margin: 0; color: var(--muted); font-size: 14px; }
   .trophy-room { display: grid; gap: 12px; }
+  .marks ul { display: grid; margin: 0; padding: 0; list-style: none; }
+  .marks li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .marks b { font: 800 16px/1.2 var(--body); }
+  .marks span { color: var(--muted); font: 500 13px/1.45 var(--body); }
   .room-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
   .room-tabs button { all: unset; cursor: pointer; padding: 8px 12px; color: var(--muted); font: 800 12px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; border-bottom: 2px solid transparent; }
   .room-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
