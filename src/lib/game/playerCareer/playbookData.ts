@@ -63,7 +63,7 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
     T: place('TR | T | TR', 92, 44), CT: place('Base CT | CT | CT', 8, 46), A: same('A', 28, 22), B: same('B', 28, 80),
     galpao: place('Galpão | A Main | A Main', 56, 10), porta: place('Porta | Squeaky | Squeaky', 54, 26), empilhadeira: place('Empilhadeira | Forklift | Forklift', 38, 12), fundoa: place('Fundo do A | Quad | Quad', 16, 12),
     carro: place('Carro | Truck | Truck', 16, 32), meio: place('Meio | Mid | Medio', 54, 48), garagem: place('Garagem | Garage | Garage', 72, 48), rampa: place('Rampa | Highway | Highway', 38, 38), ligacao: place('Ligação | Connector | Connector', 32, 52),
-    duto: place('Duto | Vents | Vents', 46, 64), miolo: place('Miolo | B Main | B Main', 58, 84), tresd: place('3D | Checkers | Checkers', 44, 90), cima: place('Cima | Heaven | Heaven', 16, 66), baixo: place('Baixo | Hell | Hell', 12, 80)
+    duto: place('Duto | Vents | Vents', 46, 64), miolo: place('Miolo | B Main | B Main', 58, 84), tresd: place('3D | Checkers | Checkers', 44, 90), ceu: place('Céu | Heaven | Heaven', 16, 66), baixo: place('Baixo | Hell | Hell', 12, 80)
   },
   ancient: {
     T: place('TR | T | TR', 48, 94), CT: place('Base CT | CT | CT', 50, 8), A: same('A', 22, 26), B: same('B', 78, 32),
@@ -73,7 +73,7 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
   },
   anubis: {
     T: place('TR | T | TR', 54, 94), CT: place('Base CT | CT | CT', 58, 8), A: same('A', 82, 34), B: same('B', 22, 34),
-    amain: same('A Main', 90, 62), canal: same('Canal', 72, 66), heaven: same('Heaven', 74, 18), plat: same('Plat', 92, 24), tunel: place('Túnel | Tunnel | Tunnel', 64, 26), meio: place('Meio | Mid | Medio', 54, 50),
+    amain: same('A Main', 90, 62), canal: same('Canal', 72, 66), ceu: place('Céu | Heaven | Heaven', 74, 18), plat: same('Plat', 92, 24), tunel: place('Túnel | Tunnel | Tunnel', 64, 26), meio: place('Meio | Mid | Medio', 54, 50),
     ponte: place('Ponte | Bridge | Puente', 52, 64), portasmeio: place('Portas do meio | Mid Doors | Mid Doors', 50, 34), conectora: place('Conector do A | A Connector | A Connector', 66, 48), conectorb: place('Conector do B | B Connector | B Connector', 34, 42),
     ruinas: place('Ruínas | Ruins | Ruins', 34, 74), blong: same('B Long', 8, 50), bmain: same('B Main', 22, 60), pilar: place('Pilar | Pillar | Pillar', 12, 26), fundob: place('Fundo do B | Back Site | Back Site', 24, 16), palacio: place('Palácio | Palace | Palace', 40, 20)
   },
@@ -478,45 +478,45 @@ export const TACTICS: readonly Tactic[] = [
     lurker: 'Cravar a ligação para ninguém rodar do B | Hold connector so nobody rotates from B | Holdear connector para que nadie rote de B',
     igl: 'Juntar a rampa e o galpão no mesmo tempo | Sync highway and A main | Juntar highway y A main al mismo tiempo'
   }),
-  tactic('cache-tr-exec-b', 'Exec B | B execute | Exec de B', 'T>miolo>B*4, T>garagem', 'S:cima F:B M:tresd S:CT', [
+  tactic('cache-tr-exec-b', 'Exec B | B execute | Exec de B', 'T>miolo>B*4, T>garagem', 'S:ceu F:B M:tresd S:CT', [
     'Juntar quatro no miolo | Group four in B main | Juntar cuatro en B main',
-    'Smoke em cima e na base CT | Smoke heaven and CT | Smoke en heaven y CT',
+    'Smoke no céu e na base CT | Smoke heaven and CT | Smoke en heaven y CT',
     'Molotov no 3D e flash para sair | Molotov checkers and flash to go out | Molo en checkers y flash para salir',
     'Plantar para o miolo | Plant for B main | Plantar para B main'
   ], {
     entry: 'Sair do miolo na flash e limpar o 3D | Swing out of B main off the flash and clear checkers | Salir de B main con la flash y limpiar checkers',
-    support: 'Smokar em cima e depois a base CT | Smoke heaven, then CT | Smokear heaven y después CT',
+    support: 'Smokar o céu e depois a base CT | Smoke heaven, then CT | Smokear heaven y después CT',
     rifler: 'Sair em segundo e olhar o baixo | Go out second and check hell | Salir segundo y mirar hell',
-    awper: 'Cravar em cima quando a smoke acabar | Hold heaven when the smoke fades | Holdear heaven cuando se vaya la smoke',
+    awper: 'Cravar o céu quando a smoke acabar | Hold heaven when the smoke fades | Holdear heaven cuando se vaya la smoke',
     lurker: 'Fazer barulho no meio para prender a ligação | Make noise mid to pin connector | Hacer ruido en medio para clavar connector',
     igl: 'Soltar a call quando as smokes fecharem | Call the go once the smokes bloom | Dar la call cuando cierren las smokes'
   }),
-  tactic('cache-tr-split-b', 'Meio e split B | Mid and B split | Medio y split de B', 'T>garagem>meio>duto>B*2, T>miolo>B*3', 'S:rampa F:meio S:cima F:B', [
+  tactic('cache-tr-split-b', 'Meio e split B | Mid and B split | Medio y split de B', 'T>garagem>meio>duto>B*2, T>miolo>B*3', 'S:rampa F:meio S:ceu F:B', [
     'Smoke na rampa para tomar o meio | Smoke highway to take mid | Smoke en highway para tomar medio',
     'Dois entram no duto, três ficam no miolo | Two get in vents, three stay in B main | Dos entran a vents, tres quedan en B main',
-    'Smoke em cima e flash no bomb | Smoke heaven and flash the site | Smoke en heaven y flash en el site',
+    'Smoke no céu e flash no bomb | Smoke heaven and flash the site | Smoke en heaven y flash en el site',
     'Duto e miolo saem juntos | Vents and B main go together | Vents y B main salen juntos'
   ], {
     entry: 'Sair do miolo quando o duto abrir | Go out of B main when vents opens | Salir de B main cuando abra vents',
-    support: 'Smokar a rampa e depois em cima | Smoke highway, then heaven | Smokear highway y después heaven',
+    support: 'Smokar a rampa e depois o céu | Smoke highway, then heaven | Smokear highway y después heaven',
     rifler: 'Entrar pelo duto e limpar o baixo | Go through vents and clear hell | Entrar por vents y limpiar hell',
     awper: 'Pegar o meio da garagem e segurar a rampa | Take mid from garage and hold highway | Tomar medio desde garage y holdear highway',
     lurker: 'Ir com o duto e pegar quem vem da ligação | Go with vents and catch whoever comes from connector | Ir con vents y agarrar al que venga de connector',
     igl: 'Ler se o meio caiu e escolher entre B e A | Read if mid is yours and pick B or A | Leer si medio es de ustedes y elegir B o A'
   }),
-  tactic('cache-ct-212', '2-1-2 | 2-1-2 | 2-1-2', 'fundoa, carro, ligacao, cima, tresd', 'M:galpao S:meio M:miolo', [
+  tactic('cache-ct-212', '2-1-2 | 2-1-2 | 2-1-2', 'fundoa, carro, ligacao, ceu, tresd', 'M:galpao S:meio M:miolo', [
     'Dois no A, um no meio e dois no B | Two on A, one mid, two on B | Dos en A, uno en medio y dos en B',
     'Molotov no galpão e no miolo para atrasar | Molotov A main and B main to slow them down | Molo en A main y B main para demorar',
     'O do meio roda pela ligação | The mid player rotates through connector | El de medio rota por connector'
   ], {
     entry: 'Brigar a porta do A e recuar para o carro | Fight squeaky and fall back to truck | Pelear squeaky y volver a truck',
-    support: 'Segurar o B de cima e molotovar o miolo | Hold B from heaven and molly B main | Holdear B desde heaven y molotovear B main',
-    rifler: 'Ficar no 3D e cruzar com quem está em cima | Play checkers and crossfire with heaven | Jugar en checkers y cruzar con heaven',
+    support: 'Ficar no céu, segurar o B e molotovar o miolo | Hold B from heaven and molly B main | Holdear B desde heaven y molotovear B main',
+    rifler: 'Ficar no 3D e cruzar com quem está no céu | Play checkers and crossfire with heaven | Jugar en checkers y cruzar con heaven',
     awper: 'Cravar o meio e mudar de lado depois do tiro | Hold mid and switch side after the shot | Holdear medio y cambiar de lado después del tiro',
     lurker: 'Jogar no fundo do A e deixar eles passarem | Play quad and let them walk past | Jugar en quad y dejarlos pasar',
     igl: 'Mandar o do meio só com info certa | Send the mid player only on solid info | Mandar al de medio solo con info segura'
   }),
-  tactic('cache-ct-meio-duplo', 'Meio duplo com AWP | Double mid with AWP | Medio doble con AWP', 'rampa>meio, ligacao>meio, fundoa, cima, tresd', 'F:meio S:garagem M:garagem', [
+  tactic('cache-ct-meio-duplo', 'Meio duplo com AWP | Double mid with AWP | Medio doble con AWP', 'rampa>meio, ligacao>meio, fundoa, ceu, tresd', 'F:meio S:garagem M:garagem', [
     'AWP e um rifle brigam o meio | The AWP and one rifle fight mid | La AWP y un rifle pelean medio',
     'Flash por cima da garagem para o pick | Flash over garage for the peek | Flash por encima de garage para el pick',
     'Com o meio de vocês, os bombs jogam com menos gente | With mid yours, the sites play with fewer players | Con medio de ustedes, los sites juegan con menos gente'
@@ -630,14 +630,14 @@ export const TACTICS: readonly Tactic[] = [
   }),
 
   // Anubis
-  tactic('anubis-tr-exec-a', 'Exec A | A execute | Exec de A', 'T>amain>A*3, T>canal>A*2', 'S:heaven S:tunel F:A M:plat', [
+  tactic('anubis-tr-exec-a', 'Exec A | A execute | Exec de A', 'T>amain>A*3, T>canal>A*2', 'S:ceu S:tunel F:A M:plat', [
     'Três na A Main, dois no canal | Three in A main, two in canal | Tres en A main, dos en canal',
-    'Smoke no heaven e no túnel | Smoke heaven and tunnel | Smoke en heaven y tunnel',
+    'Smoke no céu e no túnel | Smoke heaven and tunnel | Smoke en heaven y tunnel',
     'Molotov no plat e flash por cima | Molotov plat and flash over | Molo en plat y flash por encima',
     'A Main e canal entram juntos | A main and canal go in together | A main y canal entran juntos'
   ], {
     entry: 'Sair da A Main na flash e limpar o plat | Swing out of A main off the flash and clear plat | Salir de A main con la flash y limpiar plat',
-    support: 'Smokar o heaven e bangar o bomb | Smoke heaven and flash the site | Smokear heaven y flashear el site',
+    support: 'Smokar o céu e bangar o bomb | Smoke heaven and flash the site | Smokear heaven y flashear el site',
     rifler: 'Subir pelo canal e tradar | Come up from canal and trade | Subir por canal y tradear',
     awper: 'Cravar o túnel quando a smoke acabar | Hold tunnel when the smoke fades | Holdear tunnel cuando se vaya la smoke',
     lurker: 'Ficar perto da ponte e segurar o conector do A | Stay near bridge and hold A connector | Quedarse cerca de puente y holdear A connector',
@@ -681,7 +681,7 @@ export const TACTICS: readonly Tactic[] = [
     lurker: 'Continuar no canal e pegar quem largar o A | Stay in canal and catch whoever leaves A | Seguir en canal y agarrar al que deje A',
     igl: 'Virar quando a rotação passar pelo meio | Turn when the rotation crosses mid | Girar cuando la rotación pase por medio'
   }),
-  tactic('anubis-ct-212', '2-1-2 | 2-1-2 | 2-1-2', 'plat, heaven, ponte, pilar, fundob', 'M:amain S:canal M:bmain', [
+  tactic('anubis-ct-212', '2-1-2 | 2-1-2 | 2-1-2', 'plat, ceu, ponte, pilar, fundob', 'M:amain S:canal M:bmain', [
     'Dois no A, um na ponte e dois no B | Two on A, one at bridge, two on B | Dos en A, uno en puente y dos en B',
     'Molotov na A Main e na B Main para atrasar | Molotov A main and B main to slow them down | Molo en A main y B main para demorar',
     'O da ponte recua e ajuda quem pedir | The bridge player falls back and helps whoever calls | El de puente vuelve y ayuda al que pida'
@@ -689,11 +689,11 @@ export const TACTICS: readonly Tactic[] = [
     entry: 'Brigar a A Main do plat | Fight A main from plat | Pelear A main desde plat',
     support: 'Molotovar a B Main e segurar o pilar | Molly B main and hold pillar | Molotovear B main y holdear pillar',
     rifler: 'Ficar na ponte e rodar pelo conector | Play bridge and rotate through the connector | Jugar en puente y rotar por connector',
-    awper: 'Cravar o canal do heaven | Hold canal from heaven | Holdear canal desde heaven',
+    awper: 'Ficar no céu e cravar o canal | Hold canal from heaven | Holdear canal desde heaven',
     lurker: 'Jogar no fundo do B e aparecer por último | Play back site and show up last | Jugar en back site y aparecer último',
     igl: 'Segurar a rotação até ouvir a C4 | Hold the rotation until you hear the bomb | Frenar la rotación hasta escuchar la C4'
   }),
-  tactic('anubis-ct-ponte-agressiva', 'Ponte agressiva | Aggressive bridge | Puente agresivo', 'meio>ponte*2, plat, heaven, pilar', 'F:ponte M:ponte S:ponte', [
+  tactic('anubis-ct-ponte-agressiva', 'Ponte agressiva | Aggressive bridge | Puente agresivo', 'meio>ponte*2, plat, ceu, pilar', 'F:ponte M:ponte S:ponte', [
     'Dois chegam na ponte logo no começo | Two get to bridge right away | Dos llegan a puente apenas empieza',
     'Flash por cima e briga junto | Flash over and fight together | Flash por encima y pelear juntos',
     'Smoke na ponte para voltar | Smoke bridge to fall back | Smoke en puente para volver'

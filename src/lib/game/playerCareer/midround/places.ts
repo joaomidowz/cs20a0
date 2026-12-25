@@ -71,7 +71,7 @@ rádio|m|radio|in|radio|t|BM
 cat|m|rafters|on|rafters|cpr|A
 pardal|m|heaven|in|heaven|cr|A
 rampa|f|ramp|on|rampa|tcpr|B
-lado de fora|m|outside||outside|tc|M
+fora|m|outside||outside|tc|M
 vermelho|m|T red|at|T red|tc|M
 galpão|m|garage|in|garage|cr|AM
 segredo|m|secret|in|secret|tp|B
@@ -89,7 +89,7 @@ ligação|f|connector|in|connector|cr|AM
 duto|m|vents|in|vents|tcr|BM
 miolo|m|B main|in|B main|tp|B
 3D|m|checkers|in|checkers|tcr|B
-heaven do B|m|heaven|in|heaven|cr|B
+céu do B|m|heaven|in|heaven|cr|B
 hell do B|m|hell|in|hell|cr|B`,
   ancient: `A main|m|A main|in|A main|tp|A
 donut|m|donut|in|donut|tcpr|AM
@@ -107,7 +107,7 @@ long do B|m|B long|on|B long|cpr|B
 corredor do B|m|back halls|in|back halls|cr|B`,
   anubis: `A main|m|A main|in|A main|tp|A
 canal|m|canal|in|canal|tcp|AM
-heaven|m|heaven|in|heaven|cpr|A
+céu|m|heaven|in|heaven|cpr|A
 plat|m|plat|on|plat|cp|A
 túnel|m|tunnel|in|tunnel|cr|A
 meio|m|mid||medio|tc|M
@@ -157,6 +157,8 @@ export function placeText(place: Place, lang: Language, form?: string): string {
   if (lang === 'en') return form === 'em' && place.at ? `${place.at} ${place.en}` : place.en;
   if (lang === 'es') return form === 'em' ? `en ${place.es}` : form === 'de' ? `de ${place.es}` : form === 'por' ? `por ${place.es}` : place.es;
   const { pt, feminine } = place;
+  // "Fora" (Nuke) não leva artigo: "lá fora", nunca "no fora".
+  if (pt === 'fora' && form) return form === 'de' ? 'lá de fora' : form === 'por' ? 'por fora' : 'lá fora';
   const s = place.plural ? 's' : '';
   if (form === 'em') return `${feminine ? 'na' : 'no'}${s} ${pt}`;
   if (form === 'de') return `${feminine ? 'da' : 'do'}${s} ${pt}`;
@@ -170,7 +172,7 @@ const PEEKS: Partial<Record<MapId, { t: string; ct: string; awp: string }>> = {
   mirage: { t: 'meio|palácio|tapete do B', ct: 'janelão|ligação|palácio', awp: 'meio|tripla' },
   inferno: { t: 'banana|meio|tapete', ct: 'banana|tapete|arco', awp: 'banana|meio|biblioteca' },
   dust2: { t: 'fundo|porta do meio|varanda', ct: 'fundo|porta do meio|escuro de cima', awp: 'fundo|porta do meio' },
-  nuke: { t: 'lado de fora|rampa|metal', ct: 'lado de fora|rampa|telhado TR', awp: 'lado de fora|rampa' },
+  nuke: { t: 'fora|rampa|metal', ct: 'fora|rampa|telhado TR', awp: 'fora|rampa' },
   cache: { t: 'meio|galpão|miolo', ct: 'meio|galpão|3D', awp: 'meio|galpão' },
   ancient: { t: 'meio|donut|rampa do B', ct: 'meio|caverna|donut', awp: 'meio|rampa do B' },
   anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' },

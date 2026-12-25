@@ -72,6 +72,15 @@ describe('as posições', () => {
   });
 });
 
+describe('os nomes que o dono escolheu', () => {
+  it('em português: céu, e não heaven; na Nuke, fora sem artigo', () => {
+    for (const places of Object.values(PLACES)) for (const place of places!) expect(place.pt).not.toMatch(/heaven/i);
+    const outside = PLACES.nuke!.find((place) => place.pt === 'fora')!;
+    expect(['em', 'de', 'por', 'o'].map((form) => placeText(outside, 'pt-BR', form))).toEqual(['lá fora', 'lá de fora', 'por fora', 'lá fora']);
+    expect(placeText(outside, 'en', 'em')).toBe('outside');
+  });
+});
+
 describe('as peças', () => {
   it('toda frase existe nas 3 línguas, com os mesmos espaços para preencher', () => {
     const slots = (text: string) => [...new Set([...text.matchAll(/\{(\w+)/g)].map((match) => match[1]))].sort();
