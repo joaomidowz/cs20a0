@@ -31,7 +31,8 @@ export interface ClutchSituation {
   /** Lado que a tabela de intenções exige (intents.ts): só cai quando você está nele no round ('any' cai sempre). */
   side: SituationSide;
   text: string;
-  alternatives: [ClutchAlternative, ClutchAlternative, ClutchAlternative];
+  /** Três; no gap (arrisca ou não), duas. */
+  alternatives: ClutchAlternative[];
 }
 
 const build = (role: PlayerRole | 'any', rows: SituationRow[], offset = 0): ClutchSituation[] =>

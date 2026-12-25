@@ -9,7 +9,7 @@ import { ADVERSITIES, adversityOf, type AdversityId } from './adversities';
 import type { MomentFacts } from './facts';
 import { moveOf, type MoveContext, type MoveId, type Say } from './moves';
 import type { PlayType } from './odds';
-import { placeText, type Place } from './places';
+import { peeksFor, placeText, type Place } from './places';
 import type { Nade, Scene } from './scene';
 
 const LANG: Record<Language, 0 | 1 | 2> = { 'pt-BR': 0, en: 1, es: 2 };
@@ -75,7 +75,7 @@ function fill(template: string, context: MoveContext, language: Language, gun: s
     if (slot === 'n') { if (nade) return form === 'o' ? NADE_THE[nade][lang] : NADE[nade][lang]; missing = true; return ''; }
     if (slot === 'mine') { if (s.mine.length) return listOf(s.mine, lang); missing = true; return ''; }
     const values: Record<string, string | number> = {
-      site: s.site, other: s.site === 'A' ? 'B' : 'A', u: f.us, v: f.them, l: f.left, hp: s.hp, k: f.myKills, gun,
+      site: s.site, other: s.site === 'A' ? 'B' : 'A', u: f.us, v: f.them, l: f.left, r: f.score.us + f.score.them + 1, hp: s.hp, k: f.myKills, gun,
       kit: KIT[f.defuser ? 'me' : s.mateKit ? 'mate' : 'none'][lang]
     };
     return String(values[slot]);
@@ -108,7 +108,9 @@ export function adversitiesFor(role: PlayerRole, facts: MomentFacts, scene: Scen
     if (adversity.side !== '*' && adversity.side !== facts.side) return false;
     if (!adversity.kinds.includes(facts.kind) || !adversity.when(context)) return false;
     if (!facts.alive && !adversity.dead) return false;
-    return new Set(adversity.moves.filter((move) => possible(move, context)).map((move) => moveOf(move).type)).size >= 3;
+    if (adversity.must && !possible(adversity.must, context)) return false;
+    if (adversity.spots) return peeksFor(scene.map, facts.side, facts.awp).length >= 2;
+    return new Set(adversity.moves.filter((move) => possible(move, context)).map((move) => moveOf(move).type)).size >= (adversity.options ?? 3);
   });
 }
 
@@ -128,8 +130,26 @@ const FACTOR: Record<string, Say> = {
   trick: ['Atrás em gente, enganar vale mais', 'Outnumbered, a trick is worth more', 'Con menos gente, engañar vale más'],
   ticking: ['O defuse já tinha começado', 'The defuse had already started', 'El defuse ya había empezado'],
   empty: ['O outro lado ficou aberto', 'The other side was open', 'El otro lado quedó abierto'],
+  trade: ['Tinha parceiro ali para tradar', 'You had a teammate there to trade', 'Tenías a alguien ahí para tradear'],
+  flow: ['Eles vinham jogando por ali', 'They had been playing through there', 'Venían jugando por ahí'],
+  dry: ['Eles não vinham jogando por ali', 'They had not been playing through there', 'No venían jugando por ahí'],
+  sneak: ['Longe do bomb, ninguém esperava você', 'Away from the site, nobody expected you', 'Lejos del bomb, nadie te esperaba'],
+  ready: ['Eles já miravam o mesmo lugar', 'They were already aiming at that spot', 'Ya apuntaban al mismo lugar'],
   expected: ['Eles já esperavam isso de você', 'They were expecting that from you', 'Ya esperaban eso de ti']
 };
+
+/** De TR, longe do bomb da jogada: o gap é de quem lurka. */
+const farFromSite = ({ f, s }: MoveContext): boolean => f.side === 't' && s.zone !== s.site;
+
+/** Pickar num lugar: conta por onde eles vêm jogando (de CT) e se tem parceiro por perto. */
+function spotFactors(spot: Place, { f, s }: MoveContext, language: Language, expected: boolean): SceneFactor[] {
+  const say = (key: keyof typeof FACTOR) => FACTOR[key][LANG[language]];
+  const out: SceneFactor[] = [];
+  if (f.side === 'ct' && s.lately) out.push(spot.zones.includes(s.lately) ? { value: BIG, text: say('flow') } : { value: -SMALL, text: say('dry') });
+  if (spot.zones.includes(s.zone)) out.push({ value: SMALL, text: say('trade') });
+  if (expected) out.push({ value: -BIG, text: say('expected') });
+  return out;
+}
 
 /** O tamanho de cada fato: no lugar do sorteio de ±0,08 que as situações antigas usam. */
 const SMALL = 0.05;
@@ -153,6 +173,8 @@ function factorsOf(adversity: AdversityId, id: MoveId, context: MoveContext, lan
   if (adversity === 'ultimo' && f.them >= 2 && (id === 'fakeC4' || id === 'ninja')) add(SMALL, 'trick');
   if (adversity === 'defuse_som') { if (type === 'duel' || id === 'molo' || id === 'flashparc') add(BIG, 'ticking'); if (type === 'read' || id === 'segura') add(-BIG, 'ticking'); }
   if ((adversity === 'ouviu_rotacao' || adversity === 'util_cedo') && ['avanca', 'junto', 'vira', 'corta'].includes(id)) add(SMALL, 'empty');
+  if (id === 'arrisca' && farFromSite(context)) add(SMALL, 'sneak');
+  if (id === 'repick') add(-SMALL, 'ready');
   if (expected) add(-BIG, 'expected');
   return out;
 }
@@ -183,24 +205,30 @@ export function generate(input: GenerateInput, attempt = 0): ClutchSituation | n
     return weight * nerves * rested(used, (parts) => parts.adversity === id, REST.adversity) * rested(used, (parts) => parts.adversity === id && parts.place === place, REST.same);
   });
   if (!adversity) return null;
-  const { moves, say, dead } = adversityOf(adversity);
+  const { moves, say, dead, spots, must, options: count = 3 } = adversityOf(adversity);
   const fits = (says: readonly Say[], nade: Nade | null) => says.flatMap((entry, index) => (fill(entry[0], context, 'pt-BR', input.gunName, nade) === null ? [] : [index]));
 
   const says = facts.alive ? say : dead!;
   const phrase = draw(rng, fits(says, null), (index) => rested(used, (parts) => parts.adversity === adversity && parts.phrase.startsWith(String(index)), REST.phrase));
   if (phrase === null) return null;
 
-  // Três tipos diferentes, uma jogada de cada, em ordem embaralhada.
+  const text = fill(says[phrase][LANG[language]], context, language, input.gunName, null)!;
+  if (spots) return spotSituation(input, context, adversity, phrase, text, attempt);
+
+  // Três tipos diferentes (dois no gap), uma jogada de cada, em ordem embaralhada.
   const dice = createSeededRng(`${input.seed}:moves:${attempt}`);
   const open = moves.filter((move) => possible(move, context));
   const types = [...new Set(open.map((move) => moveOf(move).type))];
   const chosen: MoveId[] = [];
-  while (chosen.length < 3 && types.length) {
+  if (must) { chosen.push(must); types.splice(types.indexOf(moveOf(must).type), 1); }
+  while (chosen.length < count && types.length) {
     const [type] = types.splice(Math.floor(dice() * types.length), 1);
     const move = draw(dice, open.filter((entry) => moveOf(entry).type === type), (entry) => rested(used, (parts) => parts.moves.split('+').includes(entry), REST.moves) + 0.25);
     if (move) chosen.push(move);
   }
-  if (chosen.length < 3) return null;
+  if (chosen.length < count) return null;
+  // A jogada prometida entrou primeiro: sorteia o lugar dela.
+  if (must) chosen.splice(Math.floor(dice() * count), 0, ...chosen.splice(0, 1));
 
   const alternatives = chosen.map((id): ClutchAlternative => {
     const move = moveOf(id);
@@ -215,7 +243,24 @@ export function generate(input: GenerateInput, attempt = 0): ClutchSituation | n
   });
   return {
     id: `g:${adversity}:${place}:${chosen.join('+')}:${phrase}`, role, side: facts.side,
-    text: fill(says[phrase][LANG[language]], context, language, input.gunName, null)!,
-    alternatives: alternatives as ClutchSituation['alternatives']
+    text, alternatives
   };
+}
+
+/** Onde pickar: dois lugares de verdade do mapa e "só cravar", em ordem embaralhada. */
+function spotSituation({ role, facts, scene, language, seed, used, expected }: GenerateInput, context: MoveContext, adversity: AdversityId, phrase: number, text: string, attempt: number): ClutchSituation {
+  const dice = createSeededRng(`${seed}:spots:${attempt}`);
+  const spots = peeksFor(scene.map, facts.side, facts.awp);
+  const key = (spot: Place) => `pick@${spot.id}`;
+  const next = () => draw(dice, spots.filter((spot) => !chosen.includes(spot)), (spot) => rested(used, (parts) => parts.moves.split('+').includes(key(spot)), REST.moves) + 0.25)!;
+  const chosen: Place[] = [];
+  chosen.push(next());
+  chosen.push(next());
+  const say = (id: MoveId, at: MoveContext) => fill(moveOf(id).say[0][LANG[language]], at, language, '', null)!;
+  const rows: Array<{ id: string; alternative: ClutchAlternative }> = chosen.map((spot) => ({
+    id: key(spot),
+    alternative: { text: say('pick', { ...context, s: { ...scene, facing: spot } }), profile: 'gamble', intent: 'kill', factors: spotFactors(spot, context, language, Boolean(expected?.includes(key(spot)))) }
+  }));
+  rows.splice(Math.floor(dice() * 3), 0, { id: 'crava', alternative: { text: say('crava', context), profile: 'solid', intent: 'hold', factors: factorsOf(adversity, 'crava', context, language, Boolean(expected?.includes('crava'))) } });
+  return { id: `g:${adversity}:${scene.place!.id}:${rows.map((entry) => entry.id).join('+')}:${phrase}`, role, side: facts.side, text, alternatives: rows.map((entry) => entry.alternative) };
 }

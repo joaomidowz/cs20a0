@@ -185,7 +185,7 @@ export const TIE = 0.06;
 const FAR = { last: 0.2, middle: 0.5 };
 
 /** Quanto cada opção encaixa no momento, e o motivo que a tela mostra. `whole` marca as que guardam a arma do time todo. */
-export function weighOptions(situation: ClutchSituation, me: CallProfile, facts: MomentFacts, theirs: number, whole: boolean[] = []): [OptionView, OptionView, OptionView] {
+export function weighOptions(situation: ClutchSituation, me: CallProfile, facts: MomentFacts, theirs: number, whole: boolean[] = []): OptionView[] {
   return situation.alternatives.map((alternative, index) => {
     const type = whole[index] ? 'save' : playTypeOf(alternative);
     const factors = factorsFor(type, me, whole[index] ? { ...facts, gunPrice: facts.teamGuns } : facts, theirs, whole[index]);
@@ -202,7 +202,7 @@ export function weighOptions(situation: ClutchSituation, me: CallProfile, facts:
       ...(minus ? [{ text: minus.bad!, good: false, strong: minus.value <= -STRONG }] : [])
     ];
     return { type, reasons, fit: weight + scene + noise };
-  }) as [OptionView, OptionView, OptionView];
+  });
 }
 
 /** O nível que conta para aquela jogada: metade o seu overall, metade o que ela exige. */
@@ -230,6 +230,10 @@ export function roleImpact(type: PlayType, me: Pick<CallProfile, 'role' | 'studi
   return own * study;
 }
 
+/** As opções da que mais cabe para a que menos cabe. */
+export const ranking = (options: ReadonlyArray<{ fit: number }>): Array<0 | 1 | 2> =>
+  options.map((_, index) => index as 0 | 1 | 2).sort((left, right) => options[right].fit - options[left].fit);
+
 export interface CallVerdict {
   type: PlayType;
   profile: ClutchProfile;
@@ -248,7 +252,7 @@ export interface CallVerdict {
 }
 
 export interface JudgeInput {
-  options: [OptionView, OptionView, OptionView];
+  options: OptionView[];
   choice: 0 | 1 | 2;
   me: CallProfile;
   facts: MomentFacts;
@@ -267,11 +271,11 @@ export interface JudgeInput {
 
 /** Julga a escolha e diz para onde ela leva a chance do round. */
 export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp, timed = false, weight = 1 }: JudgeInput): CallVerdict {
-  const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => options[right].fit - options[left].fit);
+  const order = ranking(options);
   const rank = order.indexOf(choice);
   const { type, fit } = options[choice];
   const gap = options[order[0]].fit - fit;
-  const quality: ReadQuality = rank === 0 || gap < TIE ? 'good' : gap >= (rank === 2 ? FAR.last : FAR.middle) ? 'bad' : 'ok';
+  const quality: ReadQuality = rank === 0 || gap < TIE ? 'good' : gap >= (rank === order.length - 1 ? FAR.last : FAR.middle) ? 'bad' : 'ok';
   const before = facts.chance;
   const replied = createSeededRng(`${seed}:reply`)() < replyChance(rival);
   const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < timingChance(type, me, facts) ? 'on' : 'off';
@@ -287,7 +291,7 @@ export function judgeCall({ options, choice, me, facts, rival, seed, money, give
     after = clamp(before + weight * CHOICE_SWING * (push > 0 && replied ? push * REPLY_KEEPS : push) * room, 0.02, 0.98);
   }
   return {
-    type, profile: PROFILE_OF[type], quality, best: order[0], worst: order[2],
+    type, profile: PROFILE_OF[type], quality, best: order[0], worst: order[order.length - 1],
     reason: options[order[0]].reasons.find((reason) => reason.good)?.text ?? 'Era a jogada que mais cabia no momento', before, after,
     answered: replied && quality === 'good' && after > before, timing
   };

@@ -34,6 +34,8 @@ const post = (c: MoveContext) => T(c) && c.f.planted;
 const has = (list: readonly Nade[], wanted: string) => list.some((nade) => wanted.includes(nade));
 /** De CT, sem C4 plantada e com o tempo acabando, ninguém guarda: o relógio já ganha o round. */
 const clockIsOurs = ({ f }: MoveContext): boolean => f.side === 'ct' && !f.planted && f.left < 30;
+/** Um parceiro vivo tem flash (tirando as suas). */
+const mateFlash = ({ f, s }: MoveContext): boolean => f.us >= 2 && s.team.filter((nade) => nade === 'F').length > s.mine.filter((nade) => nade === 'F').length;
 const goodGun = ({ f }: MoveContext) => f.gunPrice >= 1800;
 const rushed = (c: MoveContext) => attack(c) && c.f.left <= 20;
 
@@ -215,8 +217,39 @@ export const MOVES = {
   salvaTodos: {
     type: 'save', intent: 'save', saveAll: true, when: (c) => c.igl && c.f.us < c.f.them && c.f.us >= 2 && c.f.teamGuns >= 1800 && !c.f.noTomorrow && !clockIsOurs(c),
     say: [['Mandar todo mundo guardar', 'Call the full save', 'Pedir que todos guarden']], order: [['Mandar todo mundo guardar', 'Call the full save', 'Pedir que todos guarden']]
+  },
+
+  // ── Picks e gap ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  pick: {
+    type: 'duel', intent: 'kill', when: (c) => !c.f.planted,
+    say: [['Pickar {e:em}', 'Peek {e}', 'Pickear {e}']]
+  },
+  crava: {
+    type: 'safe', intent: 'hold', when: (c) => !c.f.planted,
+    say: [['Só cravar {p:em}', 'Just hold the angle {p:em}', 'Solo holdear {p:em}']]
+  },
+  aceita: {
+    type: 'team', intent: 'kill', when: (c) => mateFlash(c),
+    say: [['Pedir a flash e abrir junto', 'Take the flash and swing with it', 'Pedir la flash y abrir juntos'], ['Abrir na flash do parceiro', "Swing off your teammate's flash", 'Abrir con la flash de tu compañero']]
+  },
+  guardaflash: {
+    type: 'read', intent: 'hold', when: (c) => mateFlash(c) && c.f.left >= 25,
+    say: [['Pedir para guardar a flash e ouvir', 'Ask to save the flash and listen', 'Pedir que guarde la flash y escuchar']]
+  },
+  repick: {
+    type: 'duel', intent: 'kill', when: (c) => c.s.fresh,
+    say: [['Repickar na hora', 'Repeek right away', 'Repickear al toque'], ['Repickar {e:em}', 'Repeek {e}', 'Repickear {e}']]
+  },
+  arrisca: {
+    type: 'duel', intent: 'kill', when: (c) => Boolean(c.s.facing),
+    say: [['Arriscar e passar {e:por}', 'Go for it through {e}', 'Arriesgarte y pasar {e:por}'], ['Ir no gap agora', 'Take the gap now', 'Ir por el hueco ahora']]
+  },
+  naoarrisca: {
+    type: 'safe', intent: 'hold', when: () => true,
+    say: [['Não arriscar e ficar {p:em}', "Don't risk it, stay {p:em}", 'No arriesgar y quedarte {p:em}'], ['Deixar passar', 'Let it go', 'Dejarlo pasar']]
   }
 } satisfies Record<string, Move>;
 
 export type MoveId = keyof typeof MOVES;
-export const moveOf = (id: MoveId): Move => MOVES[id];
+/** A jogada de uma linha guardada: `pick@inferno.banana` é um `pick` com lugar. */
+export const moveOf = (id: string): Move => MOVES[id.split('@')[0] as MoveId];

@@ -2407,7 +2407,7 @@
               <dl class="known" aria-label="O que você sabe agora">{#each clutch.known as fact (fact.label)}<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}</dl>
               {#if clutch.coach && coachView}<p class="clutch-coach"><b>{coachView.name}, na pausa:</b> “{clutch.situation.alternatives[clutch.coach.choice].text}”</p>{/if}
             </div>
-            <div class="calls">
+            <div class="calls" class:two={clutch.situation.alternatives.length === 2}>
               {#each clutch.situation.alternatives as alternative, index}
                 <button class="call" on:click={() => pick(index as 0 | 1 | 2)}>
                   <span class="risk risk-{clutch.options[index].type}">{PLAY_TYPE[clutch.options[index].type]}</span>
@@ -4285,6 +4285,7 @@
   @keyframes clutch-in { from { opacity: 0; transform: translateY(12px); } }
   .clutch-q h2 { font-size: clamp(32px, 4.6vw, 54px); }
   .calls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .calls.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .call { display: grid; gap: 10px; align-content: start; min-height: 132px; padding: 16px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .14s ease, transform .14s ease; }
   .call:hover { border-color: var(--accent); transform: translateY(-3px); }
   .call:active { transform: translateY(0); }
@@ -4533,7 +4534,7 @@
     .path .step-opp { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     .path .step-state { font-size: 11px; }
     .field li { grid-template-columns: 22px minmax(0, 1fr) 32px; gap: 4px 10px; padding: 8px 10px; }
-    .calls { grid-template-columns: minmax(0, 1fr); }
+    .calls, .calls.two { grid-template-columns: minmax(0, 1fr); }
     .board { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .board .label { grid-column: 1 / -1; grid-row: 1; }
     .clutch { padding: 12px; }

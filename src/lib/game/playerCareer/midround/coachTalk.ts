@@ -2,7 +2,7 @@
 // O coach só fala na pausa. No timeout, de qualquer um dos lados, ele indica uma das opções da sua próxima escolha. Todo
 // coach fala; o que tem mais tática acerta mais, e nenhum acerta sempre.
 import { COACH_TIP } from '../tuning';
-import { TIE, type OptionView } from './odds';
+import { ranking, TIE, type OptionView } from './odds';
 
 export interface CoachTip {
   choice: 0 | 1 | 2;
@@ -21,7 +21,7 @@ export const coachReadsLabel = (tactics: number): string => {
 };
 
 export function coachTipFor(options: readonly OptionView[], tactics: number, rng: () => number): CoachTip {
-  const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => options[right].fit - options[left].fit);
+  const order = ranking(options);
   // Quase empate com a melhor também é indicação certa: a escolha valeria como boa.
   const wrong = order.filter((choice) => options[order[0]].fit - options[choice].fit >= TIE);
   const right = rng() < coachReads(tactics) || !wrong.length;

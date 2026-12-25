@@ -37,8 +37,8 @@ export function table(seed: string, role: PlayerRole, overall = 80, gap = 0) {
 
 export type Table = ReturnType<typeof table>;
 export type Pick3 = (moment: DeskMoment) => 0 | 1 | 2;
-export const dice: Pick3 = (moment) => Math.floor(createSeededRng(`${moment.seed}:p`)() * 3) as 0 | 1 | 2;
-export const ranked = (moment: DeskMoment) => ([0, 1, 2] as Array<0 | 1 | 2>).sort((x, y) => moment.options[y].fit - moment.options[x].fit);
+export const dice: Pick3 = (moment) => Math.floor(createSeededRng(`${moment.seed}:p`)() * moment.options.length) as 0 | 1 | 2;
+export const ranked = (moment: DeskMoment) => moment.options.map((_, index) => index as 0 | 1 | 2).sort((x, y) => moment.options[y].fit - moment.options[x].fit);
 
 /** Joga o mapa inteiro. Sem `pick`, ninguém para. */
 export function playMap({ state, desk }: Table, role: PlayerRole, pick: Pick3 | null, on: { moment?: (moment: DeskMoment) => void; round?: (detail: RoundDetail, moment: DeskMoment | null) => void; coach?: number } = {}): MapState {

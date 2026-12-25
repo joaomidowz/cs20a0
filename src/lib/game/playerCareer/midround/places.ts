@@ -150,3 +150,19 @@ export function placeText(place: Place, lang: Language, form?: string): string {
   if (form === 'o') return `${feminine ? 'a' : 'o'}${s} ${pt}`;
   return pt;
 }
+
+// Onde dá para pickar no começo do round: de TR, de CT e de AWP (dos dois lados).
+const PEEKS: Partial<Record<MapId, { t: string; ct: string; awp: string }>> = {
+  mirage: { t: 'meio|palácio|tapete do B', ct: 'janelão|ligação|palácio', awp: 'meio|tripla' },
+  inferno: { t: 'banana|meio|tapete', ct: 'banana|tapete|arco', awp: 'banana|meio|biblioteca' },
+  dust2: { t: 'fundo|porta do meio|varanda', ct: 'fundo|porta do meio|escuro de cima', awp: 'fundo|porta do meio' },
+  nuke: { t: 'lado de fora|rampa|metal', ct: 'lado de fora|rampa|telhado TR', awp: 'lado de fora|rampa' },
+  cache: { t: 'meio|galpão|miolo', ct: 'meio|galpão|3D', awp: 'meio|galpão' },
+  ancient: { t: 'meio|donut|rampa do B', ct: 'meio|caverna|donut', awp: 'meio|rampa do B' },
+  anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' }
+};
+
+export const peeksFor = (map: MapId | null, side: MapSide, awp: boolean): Place[] => {
+  const names = (map && PEEKS[map]?.[awp ? 'awp' : side])?.split('|') ?? [];
+  return names.flatMap((name) => PLACES[map!]!.filter((place) => place.pt === name));
+};

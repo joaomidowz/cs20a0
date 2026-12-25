@@ -21,7 +21,7 @@ import { requestTimeout, type MapState } from '../rounds';
 import type { ClutchProfile, ClutchSituation, ReadQuality } from './decisions';
 import type { CoachTip } from './midround/coachTalk';
 import { CareerDesk, startsHalf, type DeskMoment } from './midround/desk';
-import { plainProfile, type CallProfile, type PlayType } from './midround/odds';
+import { ranking, plainProfile, type CallProfile, type PlayType } from './midround/odds';
 import type { PlayEffect } from './midround/plays';
 import { pauseAfterFor, pauseHabitOf } from './midround/pause';
 import { callProfileOf } from './midround/profile';
@@ -948,11 +948,11 @@ export interface HeadlessCalls {
 }
 
 function headlessChoice(calls: HeadlessCalls, moment: SceneClutchMoment): 0 | 1 | 2 {
-  const order = ([0, 1, 2] as Array<0 | 1 | 2>).sort((left, right) => moment.options[right].fit - moment.options[left].fit);
+  const order = ranking(moment.options);
   if (calls.policy === 'best') return order[0];
-  if (calls.policy === 'worst') return order[2];
+  if (calls.policy === 'worst') return order[order.length - 1];
   if (calls.policy === 'style') return Math.max(0, moment.situation.alternatives.findIndex((alternative) => alternative.profile === (calls.style ?? 'solid'))) as 0 | 1 | 2;
-  return Math.floor(createSeededRng(`${moment.drawSeed}:policy`)() * 3) as 0 | 1 | 2;
+  return Math.floor(createSeededRng(`${moment.drawSeed}:policy`)() * order.length) as 0 | 1 | 2;
 }
 
 /** Simula um campeonato inteiro (ou o resto dele, a partir de um save) e devolve o fechamento. */

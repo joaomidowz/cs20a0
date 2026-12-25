@@ -14,12 +14,18 @@ export interface Adversity {
   dead?: Say[];
   /** Quanto mais específica, mais chance de aparecer (1 = comum). */
   weight?: number;
+  /** Quantas opções (3; no gap, 2). */
+  options?: 2;
+  /** A jogada que a frase promete: sempre é uma das opções. */
+  must?: MoveId;
+  /** As opções são lugares para pickar, e "só cravar". */
+  spots?: boolean;
   /** Coisa que dá errado por falta de entrosamento. */
   clumsy?: boolean;
 }
 
 const KIND: Record<string, MomentKind> = { o: 'open', m: 'mid', c: 'clock', p: 'planted' };
-const row = (side: 't' | 'c' | '*', kinds: string, moves: string, when: Adversity['when'], say: Say[], more: Pick<Adversity, 'dead' | 'weight' | 'clumsy'> = {}): Adversity => ({
+const row = (side: 't' | 'c' | '*', kinds: string, moves: string, when: Adversity['when'], say: Say[], more: Pick<Adversity, 'dead' | 'weight' | 'clumsy' | 'options' | 'spots' | 'must'> = {}): Adversity => ({
   side: side === 'c' ? 'ct' : side, kinds: [...kinds].map((letter) => KIND[letter]), moves: moves.split(' ') as MoveId[], when, say, ...more
 });
 
@@ -27,7 +33,10 @@ const RETAKE = 'retake divide smokeC4 flashparc ouvir guardaNade fakeC4 ninja mu
 const AFTER = 'cruzado flashparc passa guardaNade ouvir abre avanca segura relogio recua molo';
 const armed = ({ f }: MoveContext) => f.gunPrice >= 1000;
 const onSite = ({ s }: MoveContext) => s.zone === s.site;
+const early = ({ f }: MoveContext) => f.second <= 45 && f.us >= 4 && f.them >= 4;
 const calm = ({ f }: MoveContext) => f.us === 5 && f.them === 5;
+
+const mateHasFlash = ({ f, s }: MoveContext) => f.us >= 2 && s.team.filter((nade) => nade === 'F').length > s.mine.filter((nade) => nade === 'F').length;
 
 export const ADVERSITIES = {
   // ── Padrão TR e exec ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -186,7 +195,26 @@ export const ADVERSITIES = {
   eco_certo: row('*', 'omc', 'junto cruzado sincro ouvir caca avanca pegaArma segura', (c) => c.f.ourBuy === 'eco' && c.f.us > c.f.them && !armed(c), [
     ['O eco deu certo: {u} contra {v}. Você está de {gun}, {p:em}.', "The eco is working: {u} on {v}. You're on a {gun}, {p:em}.", 'El eco funciona: {u} contra {v}. Tienes la {gun}, {p:em}.']], { weight: 6 }),
   salvando: row('*', 'cp', 'cruzado ouvir caca segura relogio', ({ f }) => f.us - f.them >= 2 && f.them <= 2 && (f.side === 't') === f.planted, [
-    ['Eles sumiram. Tem cara de quem vai guardar arma: {u} contra {v}.', "They've vanished. Looks like a save: {u} on {v}.", 'Desaparecieron. Parece que van a guardar: {u} contra {v}.']], { weight: 2 })
+    ['Eles sumiram. Tem cara de quem vai guardar arma: {u} contra {v}.', "They've vanished. Looks like a save: {u} on {v}.", 'Desaparecieron. Parece que van a guardar: {u} contra {v}.']], { weight: 2 }),
+
+  // ── Picks e gap ───────────────────────────────────────────────────────────────────────────────────────────────────
+  onde_pickar: row('*', 'o', 'pick crava', (c) => early(c) && !c.f.awp && armed(c), [
+    ['Round {r}. Onde pickar?', 'Round {r}. Where do you peek?', 'Ronda {r}. ¿Dónde pickeas?'],
+    ['Começo de round e o time deixou o pick com você. Onde?', 'Round just started and the team gives you the peek. Where?', 'Empieza la ronda y el equipo te deja el pick. ¿Dónde?']], { weight: 3, spots: true }),
+  pick_awp: row('*', 'o', 'pick crava', (c) => early(c) && c.f.awp, [
+    ['Round {r}, você de AWP. Onde pickar?', 'Round {r} and you have the AWP. Where do you peek?', 'Ronda {r} y tienes la AWP. ¿Dónde pickeas?'],
+    ['A AWP está com você e o round acabou de abrir. Qual linha?', 'You have the AWP and the round just opened. Which line?', 'Tienes la AWP y la ronda recién abre. ¿Qué línea?']], { weight: 5, spots: true }),
+  flash_pick: row('*', 'om', 'aceita guardaflash abre segura muda', (c) => mateHasFlash(c) && Boolean(c.s.facing), [
+    ['O parceiro oferece uma flash para você abrir {e:em}.', 'Your teammate offers a flash so you can swing {e}.', 'Tu compañero te ofrece una flash para abrir {e:em}.'],
+    ['Flash pronta na mão do parceiro. É só pedir. Você está {p:em}.', "Your teammate has a flash ready. Just ask. You're {p:em}.", 'Tu compañero tiene la flash lista. Solo pídela. Estás {p:em}.']], { weight: 2, must: 'aceita' }),
+  flash_pedida: row('*', 'om', 'flashparc guardaNade flashabre segura', ({ f, s }) => f.us >= 2 && f.them >= 2 && s.mine.includes('F'), [
+    ['O parceiro quer pickar e pede a sua flash.', 'Your teammate wants to peek and asks for your flash.', 'Tu compañero quiere pickear y te pide la flash.']], { weight: 1.5, must: 'flashparc' }),
+  repick: row('*', 'omc', 'repick sincro reagrupa muda ouvir recua segura', ({ f, s }) => s.fresh && f.us >= 2 && f.them >= 2, [
+    ['Caiu um na sua mira. Dá para repickar {e:em}.', 'You dropped one. You can repeek {e}.', 'Mataste a uno. Puedes repickear {e}.'],
+    ['Kill sua, e o próximo ainda está {e:em}.', 'You got the kill, and the next one is still {e:em}.', 'Kill tuya, y el siguiente sigue {e:em}.']], { weight: 4, must: 'repick' }),
+  gap: row('*', 'omc', 'arrisca naoarrisca', ({ f, s }) => f.us >= 2 && f.them >= 2 && Boolean(s.facing), [
+    ['Você ouviu um deles largar {e:o}. Abriu um gap.', 'You heard one of them leave {e}. There is a gap.', 'Escuchaste a uno dejar {e}. Se abrió un hueco.'],
+    ['Ninguém olhando {e:o} por uns segundos. Vai ou não vai?', 'Nobody watching {e} for a few seconds. Go or not?', 'Nadie mira {e} por unos segundos. ¿Vas o no?']], { weight: 1.6, options: 2 })
 } satisfies Record<string, Adversity>;
 
 export type AdversityId = keyof typeof ADVERSITIES;

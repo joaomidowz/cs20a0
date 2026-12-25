@@ -39,7 +39,7 @@ const endsHalf = (index: number) => halfOf(index) !== halfOf(index + 1);
 export interface DeskMoment {
   situation: ClutchSituation;
   facts: MomentFacts;
-  options: [OptionView, OptionView, OptionView];
+  options: OptionView[];
   /** Os fatos que a tela mostra antes da escolha. */
   known: Known[];
   /** O que o coach indicou na última pausa (null quando não houve pausa há pouco). */
@@ -396,7 +396,7 @@ export class CareerDesk implements RoundRules {
     const index = state.rounds.length;
     const stakes = decisiveFor(state.rounds, this.mine);
     const purse = context.role === 'igl' && isMoneyCall(situation.id) ? this.purse() : null;
-    const pause = ([0, 1, 2] as const).some((choice) => effectIn(situation, choice, context.role)?.kind === 'timeout');
+    const pause = situation.alternatives.some((_, choice) => effectIn(situation, choice as 0 | 1 | 2, context.role)?.kind === 'timeout');
     return {
       situation, facts, options, cut, free, seed, context, rivalId: state.teams[other(this.mine)].team.id, mapId: state.mapId,
       deciding: !free && !this.decided && (index >= REGULATION || stakes === 'match-point' || (stakes !== null && index >= 16)),
@@ -408,13 +408,13 @@ export class CareerDesk implements RoundRules {
   }
 
   /** Uma situação nova, montada com a cena. Metade das vezes, ou sempre que nenhuma das 330 couber. */
-  private newSituation(state: MapState, context: MomentContext, facts: MomentFacts, me: CallProfile, seed: string, hasOld: boolean): { situation: ClutchSituation; options: [OptionView, OptionView, OptionView] } | null {
+  private newSituation(state: MapState, context: MomentContext, facts: MomentFacts, me: CallProfile, seed: string, hasOld: boolean): { situation: ClutchSituation; options: OptionView[] } | null {
     const { scene } = facts;
     if (!scene || (hasOld && createSeededRng(`${seed}:new?`)() >= NEW_SITUATIONS)) return null;
     const at = `${state.teams[other(this.mine)].team.id}|${state.mapId ?? ''}|`;
     const seen = (context.habits ?? []).filter((line) => line.startsWith(at)).map((line) => line.slice(at.length));
     const expected = [...new Set(seen)].filter((move) => seen.filter((entry) => entry === move).length >= HABIT_SEEN);
-    let best: { situation: ClutchSituation; options: [OptionView, OptionView, OptionView]; gap: number } | null = null;
+    let best: { situation: ClutchSituation; options: OptionView[]; gap: number } | null = null;
     // Uma opção muito melhor que as outras não é escolha: sorteia as jogadas de novo.
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const situation = generate({ role: context.role, facts, scene, language: context.language ?? 'pt-BR', gunName: gunName(facts.gunModel), seed, bond: me.bond, used: context.usedSituationIds, expected }, attempt);
@@ -441,15 +441,15 @@ export class CareerDesk implements RoundRules {
     return { ours: teamMoney(kits), theirs: teamMoney(this.kits[other(this.mine)]), next: teamMoney(kits) + LOSS_BONUS[Math.min(LOSS_BONUS.length - 1, this.steps[this.mine])] };
   }
 
-  private optionsOf(situation: ClutchSituation, context: MomentContext, facts: MomentFacts): [OptionView, OptionView, OptionView] {
-    const effects = ([0, 1, 2] as const).map((choice) => effectIn(situation, choice, context.role));
+  private optionsOf(situation: ClutchSituation, context: MomentContext, facts: MomentFacts): OptionView[] {
+    const effects = situation.alternatives.map((_, choice) => effectIn(situation, choice as 0 | 1 | 2, context.role));
     const options = weighOptions(situation, this.profileOf(context), facts, this.theirs(), effects.map((effect) => effect?.kind === 'save-all' || effect?.kind === 'save-guns'));
     const money = context.role === 'igl' && isMoneyCall(situation.id);
     return options.map((option, index) => {
       const effect = effects[index];
       const reason = money && effect?.kind === 'team' ? this.moneyReason(effect.plan, facts) : effect?.kind === 'timeout' ? pauseReason(facts) : null;
       return reason ? { ...option, ...reason } : option;
-    }) as [OptionView, OptionView, OptionView];
+    }) as OptionView[];
   }
 
   /** Eco, força ou compra parcial: o que as carteiras dizem. */

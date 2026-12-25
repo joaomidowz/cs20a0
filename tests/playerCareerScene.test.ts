@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { adoptUsed, callModeOf, rememberCall, stopsForYou } from '../src/lib/game/playerCareer/callMemory';
 import type { PlayerCareerState, PlayerRole } from '../src/lib/game/playerCareer/engine';
 import { enginePlayer, SLOTS } from '../src/lib/game/playerCareer/live';
-import { ADVERSITIES } from '../src/lib/game/playerCareer/midround/adversities';
+import { ADVERSITIES, adversityOf, type AdversityId } from '../src/lib/game/playerCareer/midround/adversities';
 import { CareerDesk, habitOf, type DeskMoment } from '../src/lib/game/playerCareer/midround/desk';
 import { isGenerated, partsOf, REST } from '../src/lib/game/playerCareer/midround/generator';
 import { MOVES, moveOf, type MoveId } from '../src/lib/game/playerCareer/midround/moves';
@@ -48,7 +48,7 @@ function playMap(seed: string, role: PlayerRole, options: Options = {}) {
     if (!moment) { playNextRound(state); continue; }
     moments.push(moment);
     used.push(moment.situation.id);
-    desk.play(state, Math.floor(createSeededRng(`${moment.seed}:p`)() * 3) as 0 | 1 | 2, () => { playNextRound(state); });
+    desk.play(state, Math.floor(createSeededRng(`${moment.seed}:p`)() * moment.options.length) as 0 | 1 | 2, () => { playNextRound(state); });
   }
   return { moments, state };
 }
@@ -95,8 +95,18 @@ describe('as situações novas', () => {
       const scene = facts.scene!;
       const moves = parts.moves.split('+') as MoveId[];
       kinds.add(parts.adversity);
+      const { must } = adversityOf(parts.adversity as AdversityId);
+      if (must) expect(moves, situation.id).toContain(must);
       const where = `${situation.id} ${situation.text}`;
-      expect(new Set(options.map((option) => option.type)).size, where).toBe(3);
+      if (parts.adversity === 'gap') expect(options.map((option) => option.type).sort(), where).toEqual(['duel', 'safe']);
+      else if (parts.adversity === 'onde_pickar' || parts.adversity === 'pick_awp') {
+        // Dois lugares diferentes, que existem no mapa, e só cravar.
+        const spots = moves.filter((move) => move.startsWith('pick@')).map((move) => move.slice(5));
+        expect(new Set(spots).size, where).toBe(2);
+        for (const spot of spots) expect(PLACES[scene.map!]!.some((place) => place.id === spot), where).toBe(true);
+        expect(facts.awp, where).toBe(parts.adversity === 'pick_awp');
+        expect(options.map((option) => option.type).sort(), where).toEqual(['duel', 'duel', 'safe']);
+      } else expect(new Set(options.map((option) => option.type)).size, where).toBe(3);
       expect(scene.place!.who, where).toContain(flagOf(facts.side, facts.planted));
       if (!facts.alive) { expect(situation.role).toBe('igl'); for (const move of moves) expect(moveOf(move).order, where).toBeTruthy(); }
       if (facts.us === 1 && facts.alive) expect(options.some((option) => option.type === 'team'), where).toBe(false);
@@ -110,7 +120,8 @@ describe('as situações novas', () => {
       }
       for (const text of [situation.text, ...situation.alternatives.map((alternative) => alternative.text)]) expect(text, where).not.toMatch(/[{}]|undefined|null| {2}/);
     }
-    expect(kinds.size).toBeGreaterThan(35);
+    expect(kinds.size).toBeGreaterThan(40);
+    for (const kind of ['onde_pickar', 'pick_awp', 'flash_pick', 'flash_pedida', 'repick', 'gap']) expect(kinds.has(kind), kind).toBe(true);
   }, 30_000);
 
   it('a língua muda o texto, não a situação', () => {

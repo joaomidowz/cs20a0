@@ -37,6 +37,10 @@ export interface Scene {
   /** Em quantos dos últimos rounds deste lado o rival fez a mesma coisa. */
   repeats: number;
   theirNades: boolean;
+  /** A última kill do round foi sua, agora há pouco. */
+  fresh: boolean;
+  /** O bomb que eles jogaram nos dois últimos rounds deste half (null se variou). */
+  lately: Site | null;
 }
 
 export interface SceneInput {
@@ -71,6 +75,11 @@ function repeatsOf(seed: string, index: number): number {
   let count = 0;
   for (let before = index - 1; before >= start && siteOf(seed, before) === siteOf(seed, index); before -= 1) count += 1;
   return count;
+}
+
+function latelyOf(seed: string, index: number): Site | null {
+  const start = index < HALF ? 0 : index < HALF * 2 ? HALF : HALF * 2 + 3 * Math.floor((index - HALF * 2) / 3);
+  return index - 2 >= start && siteOf(seed, index - 1) === siteOf(seed, index - 2) ? siteOf(seed, index - 1) : null;
 }
 
 /** As granadas que o dinheiro comprou, com o segundo em que cada uma sai da mão. O suporte leva mais flash e segura mais. */
@@ -156,6 +165,7 @@ export function sceneOf(input: SceneInput): Scene {
     kitDown: kits[mine].some((kit) => kit.defuser && dead.has(kit.id)),
     mateKit: alive(mine).some((player) => player.id !== meId && Boolean(hands.get(player.id)?.defuser)),
     quiet: cut.second - (last?.second ?? 0), repeats: repeatsOf(seed, index),
-    theirNades: kits[rival].some((kit) => kit.nades >= 0.25)
+    theirNades: kits[rival].some((kit) => kit.nades >= 0.25),
+    fresh: last?.killerId === meId && cut.second - last.second <= 6, lately: latelyOf(seed, index)
   };
 }
