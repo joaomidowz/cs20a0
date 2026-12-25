@@ -25,7 +25,7 @@ const lineKey = (teamId: string, playerId: string) => `${teamId}\u0000${playerId
 const otherSide = (side: TeamSide): TeamSide => (side === 'a' ? 'b' : 'a');
 const TEAM_SIZE = 5;
 
-/** A linha curta de cada jogador. `awards` é o aggregatePlayerLines das mesmas séries (rounds, dano, KAST, trocas). */
+/** A linha curta de cada jogador. `awards` é o aggregatePlayerLines das mesmas séries (rounds, dano, KAST). */
 export function packStats(series: SeriesResult[], awards: MajorPlayerAward[]): (award: MajorPlayerAward) => PackedStats {
   const lines = new Map<string, PackedStats>();
   for (const award of awards) {
@@ -39,8 +39,6 @@ export function packStats(series: SeriesResult[], awards: MajorPlayerAward[]): (
     line[AT.utilityDamage] = Math.round((award.utilityDamage ?? 0) * award.rounds);
     line[AT.damage] = Math.round((award.adr ?? 0) * award.rounds);
     line[AT.kastRounds] = Math.round(((award.kast ?? 0) / 100) * award.rounds);
-    line[AT.tradeKills] = award.tradeKills ?? 0;
-    line[AT.tradedDeaths] = award.tradedDeaths ?? 0;
     line[AT.flashAssists] = award.flashAssists ?? 0;
     line[AT.triples] = award.multiKills.triple;
     line[AT.quads] = award.multiKills.quad;
@@ -78,6 +76,13 @@ export function packStats(series: SeriesResult[], awards: MajorPlayerAward[]): (
             if (index === 0) bump(side, kill.killerId, 'awpOpenings');
           }
           if (kill.noscope) bump(side, kill.killerId, 'noscopes');
+          // Troca pela ordem: vingou o parceiro na kill seguinte. O relógio não serve para comparar, porque nas séries
+          // que o mundo joga sozinho as kills saem espaçadas e quase nunca cabem na janela de segundos do rating.
+          const before = detail.kills[index - 1];
+          if (before && before.killerSide === victimSide && before.killerId === kill.victimId) {
+            bump(side, kill.killerId, 'tradeKills');
+            bump(side, before.victimId, 'tradedDeaths');
+          }
           alive[victimSide].delete(kill.victimId);
           // Clutch: o último vivo de um time inteiro conhecido, contra quem ainda está de pé (1v1 conta para os dois).
           for (const mine of ['a', 'b'] as const) {

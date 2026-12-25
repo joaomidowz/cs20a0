@@ -140,9 +140,9 @@ describe('prêmios e rivalidade', () => {
 
   it('carrasco só na terceira eliminação do ano', () => {
     const state = career('news-nemesis', 12);
-    const [a, b] = rankOrderAt(state, { season: 1, month: 0 });
+    const [a, b, c] = rankOrderAt(state, { season: 1, month: 0 });
     const events = worldEventsOf(state, 1).slice(-4);
-    events.forEach((event) => played(state, event, a, { facts: { matches: [match(a, b)], maps: {} } }));
+    events.forEach((event) => played(state, event, a, { facts: { matches: [match(a, b), match(a, c)], maps: {} } }));
     const items = careerNews(state).filter((item) => item.kind === 'carrasco');
     expect(items).toHaveLength(1);
     expect(items[0].title).toBe(`${sceneOrgById.get(a)!.name} é o carrasco de ${sceneOrgById.get(b)!.name}`);

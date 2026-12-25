@@ -22,12 +22,14 @@ const share = (won: number, lost: number) => (won + 4) / (won + lost + 8);
 const NOTES: Record<SheetKey, { label: string; about: string; metrics: Metric[] }> = {
   fogo: { label: 'Poder de fogo', about: 'Kills, dano e rounds com 3 ou mais kills', metrics: [per('kills'), per('damage'), per('triples', 'quads', 'aces')] },
   espaco: { label: 'Abrir espaço', about: 'Ir primeiro e morrer com alguém para trocar', metrics: [(s) => (openKills(s) + openDeaths(s)) / Math.max(1, statOf(s, 'rounds')), per('tradedDeaths')] },
-  troca: { label: 'Troca', about: 'Vingar o parceiro logo depois da morte', metrics: [per('tradeKills')] },
+  troca: { label: 'Troca', about: 'Vingar o parceiro na kill seguinte', metrics: [per('tradeKills')] },
   abertura: { label: 'Abertura', about: 'Primeira kill do round e duelo de abertura ganho', metrics: [per('openKillsCt', 'openKillsT'), (s) => share(openKills(s), openDeaths(s))] },
   clutch: { label: 'Clutch', about: 'Ganhar sozinho, do 1v1 ao 1v5', metrics: [(s) => clutchPoints(s) / Math.max(1, statOf(s, 'rounds')), (s) => share(clutchesWon(s), clutchesLost(s))] },
   awp: { label: 'AWP', about: 'Kills e aberturas de AWP', metrics: [per('awpKills'), per('awpOpenings')] },
   utilitaria: { label: 'Utilitária', about: 'Dano de granada e flash que vira kill', metrics: [per('utilityDamage'), per('flashAssists')] }
 };
+/** O nome da função no meio de uma frase. */
+export const ROLE_NAME: Record<PlayerRole, string> = { awper: 'AWPer', rifler: 'rifler', entry: 'entry', igl: 'IGL', lurker: 'lurker', support: 'suporte' };
 export const SHEET_KEYS = Object.keys(NOTES) as SheetKey[];
 
 /** Quanto da lista fica abaixo do valor, de 0 a 100 (empate conta metade). */

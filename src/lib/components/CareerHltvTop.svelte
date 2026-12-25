@@ -20,6 +20,9 @@
   /** Títulos e MVPs por nick (símbolos ao lado do nome); sem ele, nada aparece. */
   export let honorsOf: ((nick: string) => PlayerHonors | null) | null = null;
 
+  /** Noite de prêmios: só as posições daqui para baixo já saíram (20, 19... 1). */
+  export let from = 1;
+
   $: best = Math.max(1.0, ...top.map((player) => player.rating ?? 1));
   $: bestPoints = Math.max(1, ...top.map((player) => player.points ?? 0));
   const ratingClass = (rating: number | undefined) => (rating === undefined ? '' : rating >= 1.2 ? 'hot' : rating >= 1.08 ? 'good' : rating < 0.98 ? 'low' : '');
@@ -45,8 +48,9 @@
 
   <ol class="hltv-list">
     {#each top as player, index (player.nick + index)}
-      <li class:you={player.you} class:podium={index < 3} class:first={index === 0}>
+      <li class:you={player.you && index + 1 >= from} class:podium={index < 3} class:first={index === 0}>
         <span class="rank">{index + 1}</span>
+        {#if index + 1 < from}<span class="wait">A revelar</span>{:else}
         {#if player.teamId}<TeamBadge id={player.teamId} name={player.team} size="sm" highlight={player.you} />{/if}
         <span class="who">
           <span class="who-top">
@@ -77,11 +81,14 @@
             {#if player.rating !== undefined}<i style={`width:${Math.max(10, Math.round((player.rating - 0.9) / Math.max(0.05, best - 0.9) * 100))}%`}></i>{/if}
           </span>
         {/if}
+        {/if}
       </li>
     {/each}
   </ol>
 
-  {#if myRank && myRank > 20}
+  {#if from > 1}
+    <p class="me-out" role="status">Agora: {from}º, {top[from - 1]?.nick ?? ''}</p>
+  {:else if myRank && myRank > 20}
     <p class="me-out">{live ? 'Você está em' : 'Você ficou em'} <b>#{myRank}</b>{myRating ? ` com rating ${myRating.toFixed(2)}` : ''}. {live ? 'O rating em Major e Tier S é o que mais pesa; título, MVP e EVP somam por cima.' : 'Para entrar no Top 20, rating alto em Major e Tier S pesa mais.'}</p>
   {:else if myRank === null}
     <p class="me-out">{live ? 'Você entra no ranking com 4 campeonatos contados nos últimos 12 meses.' : 'Você jogou menos de 4 campeonatos e ficou fora do ranking.'}</p>
@@ -103,6 +110,7 @@
   .hltv-list li { display: grid; grid-template-columns: 30px auto minmax(0, 1fr) 76px; align-items: center; gap: 10px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
   .hltv-list li.you { background: color-mix(in srgb, var(--accent) 12%, transparent); border-bottom-color: var(--accent); }
   .rank { color: var(--muted); font: 900 18px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+  .wait { grid-column: 2 / -1; min-height: 34px; color: var(--muted); font: 600 13px/34px var(--body); }
   .podium .rank { color: var(--text); }
   .first .rank { color: var(--gold, #d9a441); font-size: 22px; }
   .who { display: grid; gap: 2px; min-width: 0; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Tela Mundo da Carreira: ranking de times, ranking de jogadores (D7b), trocas da temporada e os
+  // Tela Mundo da Carreira: notícias, números, prêmios, rankings (times, jogadores e a corrida do Major), trocas e os
   // campeonatos de Major, Tier S e Tier A do mundo. Os dados saem de worldView.ts (puro); aqui é só desenho. Resultado
   // só até o mês da sua temporada; o campeonato que o circuito ainda calcula em segundo plano mostra carregamento na
   // própria linha, e a tela relê o cache a cada 2 s sem travar nada.
@@ -9,11 +9,16 @@
   import CareerEventStars from './CareerEventStars.svelte';
   import CareerNews from './CareerNews.svelte';
   import CareerNumbers from './CareerNumbers.svelte';
+  import CareerAwards from './CareerAwards.svelte';
+  import CareerMajorRace from './CareerMajorRace.svelte';
   import { careerNews, type NewsItem } from '$lib/game/playerCareer/news';
   import { myNumbersOf, seasonTotals, type MyNumbers, type PlayerTotals } from '$lib/game/playerCareer/worldNumbers';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { playerRankingView, type PlayerRankingView } from '$lib/game/playerCareer/playerRanking';
   import { teamRanking } from '$lib/game/playerCareer/ranking';
+  import { mySheet, type PlayerSheet } from '$lib/game/playerCareer/playerSheet';
+  import { bigGames, type BigGames } from '$lib/game/playerCareer/headToHead';
+  import { majorRace, topStreak, type MajorRace, type TopStreak } from '$lib/game/playerCareer/races';
   import {
     careerClock,
     rankingView,
@@ -36,16 +41,19 @@
   const TABS = [
     { key: 'noticias', label: 'Notícias' },
     { key: 'numeros', label: 'Números' },
+    { key: 'premios', label: 'Prêmios' },
     { key: 'ranking', label: 'Ranking' },
-    { key: 'top', label: 'Top jogadores' },
     { key: 'trocas', label: 'Trocas' },
     { key: 'campeonatos', label: 'Campeonatos' }
   ] as const;
   type WorldTab = (typeof TABS)[number]['key'];
+  const BOARDS = [{ key: 'times', label: 'Times' }, { key: 'jogadores', label: 'Jogadores' }, { key: 'major', label: 'Corrida do Major' }] as const;
+  type Board = (typeof BOARDS)[number]['key'];
   const RANKING_TOP = 30;
   const MONTH_NAME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
   let tab: WorldTab = start;
+  let board: Board = 'times';
   let showAll = false;
   let tick = 0;
   let events: WorldEventsView | null = null;
@@ -54,21 +62,30 @@
   let moves: WorldMoveGroup[] = [];
   let news: NewsItem[] = [];
   let mine: MyNumbers | null = null;
+  let sheet: PlayerSheet | null = null;
+  let big: BigGames[] = [];
+  let race: MajorRace | null = null;
+  let leader: TopStreak | null = null;
   let totals: PlayerTotals[] = [];
   let honors: Map<string, PlayerHonors> | null = null;
 
   /** Relê a aba aberta e os campeonatos (que dizem se ainda há resultado calculando). Só leitura de cache. */
-  function refresh(_tick: number, active: WorldTab, current: PlayerCareerState, all: boolean) {
+  function refresh(_tick: number, active: WorldTab, list: Board, current: PlayerCareerState, all: boolean) {
+    const shows = (wanted: Board) => active === 'ranking' && list === wanted;
     events = worldEventsView(current);
-    ranking = active === 'ranking' ? rankingView(teamRanking(current, careerClock(current)), current.orgId, all ? Number.POSITIVE_INFINITY : RANKING_TOP) : null;
-    top = active === 'top' ? playerRankingView(current) : null;
-    honors = active === 'top' ? honorsIndex(current) : null;
+    ranking = shows('times') ? rankingView(teamRanking(current, careerClock(current)), current.orgId, all ? Number.POSITIVE_INFINITY : RANKING_TOP) : null;
+    leader = shows('times') ? topStreak(current) : null;
+    race = shows('major') ? majorRace(current) : null;
+    top = shows('jogadores') ? playerRankingView(current) : null;
+    honors = shows('jogadores') ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
     news = active === 'noticias' ? careerNews(current, newsKey) : [];
     mine = active === 'numeros' ? myNumbersOf(current) : null;
+    sheet = active === 'numeros' ? mySheet(current) : null;
+    big = active === 'numeros' ? bigGames(current) : [];
     totals = active === 'numeros' ? seasonTotals(current, careerClock(current).season) : [];
   }
-  $: refresh(tick, tab, state, showAll);
+  $: refresh(tick, tab, board, state, showAll);
   $: honorsOf = (nick: string): PlayerHonors | null => honors?.get(nick.toLowerCase()) ?? null;
   $: until = !events ? '' : events.month === 0 ? 'Pré-temporada' : events.month >= 12 ? 'Temporada encerrada' : `Até ${MONTH_NAME[events.month - 1]}`;
 
@@ -79,6 +96,7 @@
     return () => clearInterval(timer);
   });
 
+  const monthsAt = (first: TopStreak) => `${first.atLeast ? 'há pelo menos' : 'há'} ${first.months === 1 ? '1 mês' : `${first.months} meses`}`;
   const youLine = (row: WorldEventRow) => (row.mine === 'qualifier' ? 'Sua qualificatória' : row.myPlacement ? `Você: ${row.myPlacement}` : 'No seu calendário');
   const rankLabel = (row: RankingView['rows'][number]) =>
     `${row.rank}º ${row.name}, ${row.tierLabel}, ${row.pointsLabel} pontos${row.trend === 'up' ? `, subiu ${Math.abs(row.delta)}` : row.trend === 'down' ? `, caiu ${Math.abs(row.delta)}` : ''}. Abrir o time`;
@@ -95,8 +113,15 @@
     {#if tab === 'noticias'}
       <CareerNews items={news} nick={state.nick} openKey={newsKey} />
     {:else if tab === 'numeros'}
-      <CareerNumbers {mine} {totals} nick={state.nick} />
-    {:else if tab === 'ranking' && ranking}
+      <CareerNumbers {mine} {totals} {sheet} {big} role={state.role} nick={state.nick} />
+    {:else if tab === 'premios'}
+      <CareerAwards {state} {tick} />
+    {:else if tab === 'ranking'}
+      <div class="boards" role="group" aria-label="Escolher o ranking">
+        {#each BOARDS as option (option.key)}<button type="button" class:on={board === option.key} aria-pressed={board === option.key} on:click={() => (board = option.key)}>{option.label}</button>{/each}
+      </div>
+      {#if ranking}
+      {#if leader && leader.months > 0}<p class="world-lead"><b>{leader.name}</b> é o número 1 {monthsAt(leader)}. O {leader.second} vem atrás, a {leader.lead.toLocaleString('pt-BR')} {leader.lead === 1 ? 'ponto' : 'pontos'}.</p>{/if}
       <p class="world-note">{until}. Pontos dos últimos 12 meses pelo tier do campeonato, a colocação e a força do elenco. Toque num time para ver o elenco.</p>
       <ol class="rank-list">
         {#each ranking.rows as row (row.orgId)}
@@ -126,9 +151,12 @@
       {#if ranking.total > RANKING_TOP}
         <button type="button" class="world-more" on:click={() => (showAll = !showAll)}>{showAll ? `Mostrar só o top ${RANKING_TOP}` : `Ver os ${ranking.total} times`}</button>
       {/if}
-    {:else if tab === 'top' && top}
+      {:else if top}
       <p class="world-note">{until}. Ranking dos últimos 12 meses: anda no fim de cada bloco de campeonatos{top.blocksTotal ? ` (${top.blocksClosed} de ${top.blocksTotal} blocos fechados)` : ''}{top.baseWeight > 0 ? `; o ranking real da HLTV ainda pesa ${Math.round(top.baseWeight * 100)}%` : ''}.{top.pending ? ` ${top.pending} campeonato${top.pending === 1 ? '' : 's'} do mundo ainda calculando: o ranking muda quando terminarem.` : ''}</p>
       <CareerHltvTop year={top.year} top={top.rows} myRank={top.myRank} live={true} compact={true} {honorsOf} />
+      {:else if race}
+      <CareerMajorRace {race} {onTeam} />
+      {/if}
     {:else if tab === 'trocas'}
       {#if !moves.length}
         <p class="world-empty">Nenhuma troca no mundo nesta temporada. O mercado mexe na virada do ano.</p>
@@ -213,6 +241,11 @@
   .world-tabs button:hover { color: var(--text); }
   .world-tabs button.on { border-color: var(--accent); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
   .world-panel { display: grid; gap: 10px; min-width: 0; }
+  .boards { display: flex; flex-wrap: wrap; gap: 4px; }
+  .boards button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 14px/1 var(--body); cursor: pointer; }
+  .boards button.on { border-color: var(--accent); color: var(--text); }
+  .world-lead { margin: 0; font: 500 14px/1.5 var(--body); }
+  .world-lead b { color: var(--accent); }
   .world-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
   .world-empty { margin: 0; padding: 12px; border: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
   .world-h { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 6px; color: var(--muted); font: 800 12px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; }

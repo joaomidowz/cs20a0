@@ -4,11 +4,12 @@
   import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
   import type { NewsItem } from '$lib/game/playerCareer/news';
 
-  export let item: NewsItem;
+  /** Uma notícia ou um jogador premiado. */
+  export let item: Pick<NewsItem, 'nick' | 'orgId' | 'orgName' | 'you'>;
   export let big = false;
 
   let broken = false;
-  const photoOf = (news: NewsItem) => {
+  const photoOf = (news: typeof item) => {
     if (!news.nick) return null;
     const found = news.you ? ownPhotoFor(news.nick) : careerPhotoFor({ nickname: news.nick });
     return found ? licensedImageSrc(found) : null;

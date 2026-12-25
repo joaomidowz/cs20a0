@@ -56,6 +56,15 @@ describe('a linha de números', () => {
     expect(statOf(line('a1'), 'noscopes')).toBe(1);
   });
 
+  it('troca é vingar o parceiro na kill seguinte, sem olhar o relógio', () => {
+    expect(statOf(line('b3'), 'tradeKills')).toBe(1); // round 1: a2 matou b2, b3 matou a2
+    expect(statOf(line('b2'), 'tradedDeaths')).toBe(1);
+    expect(statOf(line('a1'), 'tradeKills')).toBe(1); // b3 matou a5, a1 matou b3
+    expect(statOf(line('a5'), 'tradedDeaths')).toBe(1);
+    expect(statOf(line('b5'), 'tradeKills')).toBe(1); // round 2: a5 matou b1, b5 matou a5
+    expect(statOf(line('b2'), 'tradeKills')).toBe(0);
+  });
+
   it('clutch ganho e perdido pelo tamanho', () => {
     expect(statOf(line('a1'), 'won3')).toBe(1);
     expect(statOf(line('b5'), 'lost1')).toBe(1);

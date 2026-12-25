@@ -44,5 +44,7 @@ export function bigGames(state: PlayerCareerState): BigGames[] {
     const rounds = lines.reduce((total, [played]) => total + played, 0);
     return rounds ? [{ label, rounds, rating: Math.round((lines.reduce((total, [played, rating]) => total + played * rating, 0) / rounds) * 100) / 100 }] : [];
   };
-  return [...sum('Todos os jogos', 'all'), ...sum('Mata-mata', 'playoff'), ...sum('Contra o top 5', 'top5')];
+  const [all] = sum('Todos os jogos', 'all');
+  // Quem só jogou mata-mata não tem o que comparar: a linha igual ao total não aparece.
+  return all ? [all, ...[...sum('Mata-mata', 'playoff'), ...sum('Contra o top 5', 'top5')].filter((part) => part.rounds < all.rounds)] : [];
 }

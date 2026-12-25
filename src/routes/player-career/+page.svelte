@@ -19,6 +19,7 @@
   import { buildRetrospective } from '$lib/game/playerCareer/retrospective';
   import CareerHltvTop from '$lib/components/CareerHltvTop.svelte';
   import CareerWorld from '$lib/components/CareerWorld.svelte';
+  import { formerTeams, headToHead } from '$lib/game/playerCareer/headToHead';
   import { milestoneText, milestoneTitle, milestonesOf } from '$lib/game/playerCareer/milestones';
   import { withWorldYear } from '$lib/game/playerCareer/worldLog';
   import CareerHonors from '$lib/components/CareerHonors.svelte';
@@ -1375,6 +1376,8 @@
   $: opponentRoster = career && opponentOrg
     ? viewingOwn ? userEnginePlayers(career) : sceneOrgEnginePlayers(orgIn(career.seed, career.seasonNumber, opponentOrg.id) ?? opponentOrg, `${career.seed}:season:${career.seasonNumber}`)
     : [];
+  $: oppRecord = career && opponentOrg && !viewingOwn ? headToHead(career).find((head) => head.team === opponentOrg?.name) ?? null : null;
+  $: oppFormer = Boolean(career && opponentOrg && !viewingOwn && formerTeams(career).has(opponentOrg.name));
   $: oppRank = career && opponentOrg ? teamRankOf(career, opponentOrg.id) : null;
   $: oppDelta = career && opponentOrg ? teamRanking(career).find((team) => team.orgId === opponentOrg?.id)?.delta ?? 0 : 0;
   $: oppLevel = career && opponentOrg ? currentLevelOf(career, opponentOrg.id) : 5;
@@ -2881,6 +2884,12 @@
             {#if oppCoach}<div title={oppCoach.real ? 'Coach real; idade estimada pelo primeiro ano como coach.' : oppCoach.formerPlayer ? 'Ex-jogador que virou coach.' : 'Coach do mundo da carreira.'}><dt>Coach</dt><dd>{oppCoach.name} · {career.year - oppCoach.born}</dd></div>{/if}
           </dl>
         </div>
+        {#if oppRecord || oppFormer}
+          <p class="opp-record">
+            {#if oppFormer}<b>Seu ex-time.</b>{/if}
+            {#if oppRecord}<span>Seu retrospecto: <b>{oppRecord.won === 1 ? '1 vitória' : `${oppRecord.won} vitórias`} e {oppRecord.lost === 1 ? '1 derrota' : `${oppRecord.lost} derrotas`}</b>. Último jogo: {oppRecord.last.won ? 'vitória' : 'derrota'}{oppRecord.last.score ? ` por ${oppRecord.last.score.replace('-', ' a ')}` : ''} no {oppRecord.last.event}.</span>{/if}
+          </p>
+        {/if}
         <p class="opp-tier-about"><b>{teamTierTitle(oppLevel)}</b> {teamTierAbout(oppLevel)}</p>
         <div class="opp-maps" aria-label="Os 3 mapas mais fortes do time">
           {#each oppMaps.slice(0, 3) as map, mapIndex (map.mapId)}
@@ -4112,6 +4121,8 @@
   @keyframes mapGlow { 0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 75%, transparent); } }
   .opp-maps-note { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
   .opp-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .opp-record { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface-2); font: 500 14px/1.45 var(--body); }
+  .opp-record > b { color: var(--accent-2); }
   .opp-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
   .opp-facts div { display: grid; gap: 3px; min-width: 76px; padding: 6px 10px; border: 1px solid var(--line); background: var(--surface-2); }
   .opp-facts dt { color: var(--muted); font: 700 10px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; }

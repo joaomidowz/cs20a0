@@ -148,7 +148,8 @@ function allNews(state: PlayerCareerState, clock: CircuitClock): NewsItem[] {
       const pair = `${event.season}:${match.winner}:${match.loser}`;
       if (match.out) knocked.set(pair, (knocked.get(pair) ?? 0) + 1);
       if (match.out && knocked.get(pair) === NEMESIS_AT && Math.min(rank(match.winner), rank(match.loser)) <= KNOWN_TEAM) add(at, {
-        key: `carrasco:${pair}`, kind: 'carrasco', title: `${nameOf(match.winner)} é o carrasco de ${nameOf(match.loser)}`, text: `Pela ${NEMESIS_AT}ª vez no ano, ${nameOf(match.loser)} cai para o mesmo adversário. A última foi ${phase}.`,
+        // Um time dominante bate todo mundo: uma notícia por ano para ele, e outra só se a vítima for você.
+        key: `carrasco:${event.season}:${match.winner}${match.loser === mineAt(at) ? ':voce' : ''}`, kind: 'carrasco', title: `${nameOf(match.winner)} é o carrasco de ${nameOf(match.loser)}`, text: `Pela ${NEMESIS_AT}ª vez no ano, ${nameOf(match.loser)} cai para o mesmo adversário. A última foi ${phase}.`,
         filters: ['resultados'], weight: 60, orgId: match.winner, teams, score: match.score, numbers: [...base, ['Eliminações no ano', String(NEMESIS_AT)]]
       });
       if (!match.back) continue;

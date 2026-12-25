@@ -4,6 +4,7 @@
 import { sceneOrgById } from './data';
 import { orgOf, type PlayerCareerState } from './engine';
 import { milestoneText, milestoneTitle, milestonesOf } from './milestones';
+import { AWARD_LABEL } from './monthAwards';
 import { newsOfYear, type NewsKind } from './news';
 import { LEADERS, type LeaderKey } from './worldNumbers';
 
@@ -30,6 +31,13 @@ export function yearReviewOf(state: PlayerCareerState, season: number): YearNote
   const marks = milestonesOf(state).filter((mark) => mark.season === season);
   if (marks.length === 1) notes.push({ key: 'marcos', tone: 'good', title: `Marco: ${milestoneTitle(marks[0])}`, text: milestoneText(marks[0]), news: `marco:${marks[0].kind}:${marks[0].value}`, world: true });
   else if (marks.length) notes.push({ key: 'marcos', tone: 'good', title: 'Marcos do ano', text: `${marks.map(milestoneTitle).join(', ')}.`, world: true });
+
+  const yours = state.worldLog?.find((entry) => entry.season === season)?.mine ?? [];
+  if (yours.length) notes.push({
+    key: 'premios', tone: 'good', title: yours.length === 1 ? 'Prêmio do mês' : `${yours.length} prêmios do mês`, world: true,
+    text: `${[...new Set(yours.map(([key]) => key))].map((key) => { const times = yours.filter(([other]) => other === key).length; return `${AWARD_LABEL[key]}${times > 1 ? ` ${times} vezes` : ''}`; }).join(', ')}.`,
+    ...(yours.length === 1 ? { news: `premio:${season}:${yours[0][1]}${yours[0][0] === 'jogador' ? '' : `:${yours[0][0]}`}` } : {})
+  });
 
   const told = new Set<NewsKind>();
   const strongest = newsOfYear(state, season).filter((item) => HEADLINE_KINDS.includes(item.kind)).sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key))

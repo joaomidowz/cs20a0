@@ -1,11 +1,18 @@
 <script lang="ts">
-  // Os números do ano: os seus (worldNumbers.ts myNumbersOf) e os líderes do mundo por estatística.
+  // Os números do ano: os seus (worldNumbers.ts myNumbersOf), a ficha de 7 notas (playerSheet.ts), o seu rating em jogo
+  // grande e os líderes do mundo por estatística.
   import TeamBadge from './TeamBadge.svelte';
   import { sceneOrgById } from '$lib/game/playerCareer/data';
+  import type { PlayerRole } from '$lib/game/playerCareer/engine';
+  import type { BigGames } from '$lib/game/playerCareer/headToHead';
+  import { ROLE_NAME, type PlayerSheet } from '$lib/game/playerCareer/playerSheet';
   import { LEADERS, LEADER_KEYS, leadersOf, type DuelRow, type MyNumbers, type PlayerTotals } from '$lib/game/playerCareer/worldNumbers';
 
   export let mine: MyNumbers | null = null;
   export let totals: PlayerTotals[] = [];
+  export let sheet: PlayerSheet | null = null;
+  export let big: BigGames[] = [];
+  export let role: PlayerRole;
   export let nick: string;
 
   $: boards = LEADER_KEYS.map((key) => ({ key, meta: LEADERS[key], rows: leadersOf(totals, key, 5) }));
@@ -30,6 +37,29 @@
     <p>Os seus números aparecem depois do primeiro campeonato do ano.</p>
   {/if}
 </section>
+
+{#if sheet}
+  <section aria-labelledby="numbers-sheet">
+    <h4 id="numbers-sheet">Seu estilo de jogo</h4>
+    <p>Cada nota diz quantos por cento do circuito mundial você deixa para trás. O traço é a média de quem também é {ROLE_NAME[role]}.</p>
+    <ul class="notes">
+      {#each sheet.notes as note (note.key)}
+        <li>
+          <span class="note-name"><b>{note.label}</b><small>{note.about}</small></span>
+          <span class="meter" class:over={note.peers !== null && note.value >= note.peers} aria-hidden="true"><i style={`width:${note.value}%`}></i>{#if note.peers !== null}<u style={`left:${note.peers}%`}></u>{/if}</span>
+          <span class="note-value"><b>{note.value}</b>{#if note.peers !== null}<small>média {note.peers}</small>{/if}</span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+{#if big.length > 1}
+  <section aria-labelledby="numbers-big">
+    <h4 id="numbers-big">Jogo grande na carreira</h4>
+    <dl class="basics">{#each big as part (part.label)}<div><dt>{part.label}, {part.rounds.toLocaleString('pt-BR')} rounds</dt><dd>{part.rating.toFixed(2)}</dd></div>{/each}</dl>
+  </section>
+{/if}
 
 <section aria-labelledby="numbers-world">
   <h4 id="numbers-world">Líderes do mundo</h4>
@@ -61,6 +91,17 @@
   .basics div { padding: 10px 12px; box-shadow: 0 0 0 1px var(--line); }
   .basics dt { color: var(--muted); font: 600 12px/1.3 var(--body); }
   .basics dd { margin: 4px 0 0; font: 900 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .notes { display: grid; margin: 0; padding: 0; }
+  .notes li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 68px; gap: 14px; padding: 9px 0; }
+  .note-name, .note-value { display: grid; gap: 2px; min-width: 0; }
+  .notes b { overflow: visible; font: 700 15px/1.25 var(--body); white-space: normal; }
+  .notes small { color: var(--muted); font: 500 12px/1.35 var(--body); }
+  .note-value { justify-items: end; }
+  .note-value b { font: 900 24px/1 var(--display); }
+  .meter { position: relative; height: 10px; background: color-mix(in srgb, var(--muted) 24%, var(--surface)); }
+  .meter i { position: absolute; inset-block: 0; left: 0; background: var(--muted); }
+  .meter.over i { background: var(--accent); }
+  .meter u { position: absolute; inset-block: -4px; width: 2px; background: var(--text); }
   .duels, .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: 18px 24px; }
   table { width: 100%; border-collapse: collapse; font: 600 14px/1.3 var(--body); font-variant-numeric: tabular-nums; }
   th, td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: right; }
