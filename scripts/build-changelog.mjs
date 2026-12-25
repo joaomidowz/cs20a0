@@ -46,6 +46,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '50b8e79': {
+      title: 'Carreira: boatos com selo e notícias do mundo',
+      summary: 'Boato sai com selo e depois é confirmado ou desmentido. As notícias contam dinastias, quem voltou, quem foi para o banco e onde estão os jogadores que saíram do topo.'
+    },
+    '27f2579': {
+      title: 'Carreira: mercado vivo',
+      summary: 'Os outros times mudam durante o ano: janela de trocas em julho, coaches demitidos, lesões, má fase depois do título e jogadores no banco. Também surgem boatos sobre você, que mexem com o coach e podem virar proposta. Carreiras em andamento entram na próxima temporada.'
+    },
     '52486e5': {
       title: 'Carreira: palpites do Major, comparação de jogadores e torcida',
       summary: 'Escolha os 4 semifinalistas e o campeão do Major e ganhe medalha de ouro, prata ou bronze. Compare dois jogadores, veja a evolução do seu rating, guarde o autógrafo de cada Major e jogue com a torcida a favor em casa.'

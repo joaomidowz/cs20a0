@@ -1,8 +1,22 @@
 {
   "version": "4.3",
-  "total": 436,
+  "total": 438,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "50b8e79",
+      "title": "Carreira: boatos com selo e notícias do mundo",
+      "summary": "Boato sai com selo e depois é confirmado ou desmentido. As notícias contam dinastias, quem voltou, quem foi para o banco e onde estão os jogadores que saíram do topo."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "27f2579",
+      "title": "Carreira: mercado vivo",
+      "summary": "Os outros times mudam durante o ano: janela de trocas em julho, coaches demitidos, lesões, má fase depois do título e jogadores no banco. Também surgem boatos sobre você, que mexem com o coach e podem virar proposta. Carreiras em andamento entram na próxima temporada."
+    },
     {
       "version": "4.3",
       "date": "2026-12-25",
@@ -828,20 +842,6 @@
       "hash": "1023bbf",
       "title": "Login por código de 6 dígitos, além do link",
       "summary": "O e-mail de acesso passa a trazer um código que dá para digitar na tela de login quando o link não abre o jogo — vale no celular, no app instalado e em qualquer navegador."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "659c2b6",
-      "title": "Hotfix: economia das caixas e venda de cartas",
-      "summary": "Venda de jogadores e coaches ajustada para 40% do valor da carta; caixa Ouro a 12.000 coins e Prata a 5.000 coins para corrigir o lucro médio no ciclo de abrir, vender e recomprar."
-    },
-    {
-      "version": "3.0",
-      "date": "2026-09-22",
-      "hash": "ce52c6f",
-      "title": "Nova marca visual e modo app",
-      "summary": "Ícone, favicon e imagem de compartilhamento renovados com a marca CS, e o jogo agora pode ser instalado como aplicativo na tela inicial do celular; links compartilhados mostram o banner novo."
     }
   ]
 }
