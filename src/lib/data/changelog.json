@@ -1,8 +1,15 @@
 {
   "version": "4.3",
-  "total": 438,
+  "total": 439,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "aa6b96f",
+      "title": "Carreira: FURIA com os cinco até o fim de 2027",
+      "summary": "FalleN, yuurih, KSCERATO, YEKINDAR e molodoy têm contrato garantido até o fim de 2027: ninguém para e ninguém é trocado. Vale em carreira nova ou que ainda está em 2026."
+    },
     {
       "version": "4.3",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "eb4b6dd",
       "title": "Email de acesso troca o link cru pela faixa do codigo",
       "summary": "O layout fica o mesmo do e-mail de link; o bloco com a URL crua sai e a faixa com o codigo de 6 digitos entra no lugar, facil de selecionar no celular."
-    },
-    {
-      "version": "3.1",
-      "date": "2026-09-22",
-      "hash": "1023bbf",
-      "title": "Login por código de 6 dígitos, além do link",
-      "summary": "O e-mail de acesso passa a trazer um código que dá para digitar na tela de login quando o link não abre o jogo — vale no celular, no app instalado e em qualquer navegador."
     }
   ]
 }
