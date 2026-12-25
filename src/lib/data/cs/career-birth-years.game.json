@@ -25,5 +25,9 @@
   "announcedRetirement": {
     "_sobre": "Quem já anunciou que vai parar: a partir do ano indicado a chance de pendurar é de pelo menos 70% por virada de temporada (ainda pode continuar).",
     "fallen": 2027
+  },
+  "guaranteedContract": {
+    "_sobre": "Time que garantiu o elenco inteiro até o fim do ano indicado: nesse tempo ninguém sai, ninguém é trocado e ninguém para. A FURIA segue com os cinco em 2027 (o FalleN desistiu de parar em 30/11/2026 e continua no time; os outros quatro por informação do dono do jogo).",
+    "furia-2026": 2027
   }
 }

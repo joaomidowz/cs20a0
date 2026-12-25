@@ -606,12 +606,18 @@ const ENTRY_AGE = 22;
 export const memberDebutYear = (member: SceneRosterMember): number | null =>
   (member.catalogBaseId ? CATALOG_FIRST_YEAR.get(member.catalogBaseId.toLowerCase()) ?? null : null);
 
-const BIRTH = rawBirthYears as unknown as { players: Record<string, number>; announcedRetirement: Record<string, number | string> };
+const BIRTH = rawBirthYears as unknown as { players: Record<string, number>; announcedRetirement: Record<string, number | string>; guaranteedContract: Record<string, number | string> };
 const birthKey = (member: SceneRosterMember) => (member.catalogBaseId ?? member.nick).toLowerCase();
 
-/** Ano em que o jogador anunciou que para (FalleN em 2027); null para quem não anunciou. */
+/** Ano a partir do qual o jogador já falou em parar (FalleN em 2027; o contrato garantido segura até ele acabar); null para quem não anunciou. */
 export function announcedRetirementYear(member: SceneRosterMember): number | null {
   const year = BIRTH.announcedRetirement[birthKey(member)] ?? BIRTH.announcedRetirement[member.nick.toLowerCase()];
+  return typeof year === 'number' ? year : null;
+}
+
+/** Até que ano (inclusive) o time garantiu o elenco inteiro; null para quem não garantiu. */
+export function guaranteedUntil(orgId: string): number | null {
+  const year = BIRTH.guaranteedContract[orgId];
   return typeof year === 'number' ? year : null;
 }
 
