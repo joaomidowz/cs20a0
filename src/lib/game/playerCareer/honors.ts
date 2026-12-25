@@ -8,7 +8,7 @@ import { memberNick, rosterBySlot } from './data';
 import { playedCount, type PlayerCareerState } from './engine';
 import { SLOTS } from './live';
 import { matesOf } from './squad';
-import { orgIn, seatMovesOf } from './world';
+import { MID_YEAR_MONTH, orgIn, seatMovesOf } from './world';
 import { careerClock, careerResults, circuitSource, orgIdOfName, seenWorldResults, type WorldSource } from './worldView';
 
 export interface PlayerHonors { titles: number; mvps: number; majors: number }
@@ -28,13 +28,13 @@ export function honorsLabel(honors: PlayerHonors): string {
 
 /** Os 5 que entraram em quadra pelo time na temporada: no seu time, você e os parceiros daquele ano; nos outros, o
  *  elenco nas posições do motor (a mesma escalação que a simulação usa). */
-export function fiveOf(state: PlayerCareerState, season: number, orgId: string): string[] {
+export function fiveOf(state: PlayerCareerState, season: number, orgId: string, month?: number): string[] {
   const yours = season === state.seasonNumber ? state.orgId : state.history.find((log) => log.seasonNumber === season)?.orgId;
   if (yours === orgId) {
     const then = season === state.seasonNumber ? state : { ...state, orgId, seasonNumber: season };
-    return [state.nick, ...matesOf(then).map((mate) => mate.player.nickname ?? '')].filter(Boolean);
+    return [state.nick, ...matesOf(then, month).map((mate) => mate.player.nickname ?? '')].filter(Boolean);
   }
-  const org = orgIn(state.seed, season, orgId);
+  const org = orgIn(state.seed, season, orgId, month);
   return org ? rosterBySlot(org, SLOTS).flatMap((member) => (member ? [memberNick(member)] : [])) : [];
 }
 
@@ -47,9 +47,10 @@ function buildIndex(state: PlayerCareerState, world: WorldEventResult[]): Map<st
     index.set(key, current);
   };
   const lineups = new Map<string, string[]>();
-  const crown = (season: number, orgId: string, major: boolean) => {
-    const key = `${season}:${orgId}`;
-    if (!lineups.has(key)) lineups.set(key, fiveOf(state, season, orgId));
+  // Em julho os times trocam: o título é de quem estava no time naquele mês.
+  const crown = (season: number, orgId: string, major: boolean, month?: number) => {
+    const key = `${season}:${orgId}:${month !== undefined && month <= MID_YEAR_MONTH}`;
+    if (!lineups.has(key)) lineups.set(key, fiveOf(state, season, orgId, month));
     for (const nick of lineups.get(key)!) {
       add(nick, 'titles');
       if (major) add(nick, 'majors');
@@ -59,16 +60,16 @@ function buildIndex(state: PlayerCareerState, world: WorldEventResult[]): Map<st
   for (const { season, orgId, result } of careerResults(state)) {
     if (result.skipped) continue;
     const major = result.tier === 'Major';
-    if (result.placement === 'Campeão') crown(season, orgId, major);
+    if (result.placement === 'Campeão') crown(season, orgId, major, result.month);
     else if (result.champion) {
       const champion = orgIdOfName(result.champion);
-      if (champion) crown(season, champion, major);
+      if (champion) crown(season, champion, major, result.month);
     }
     if (result.mvp) add(result.mvp.you ? state.nick : result.mvp.nick, 'mvps');
   }
   // 2) O circuito do mundo que já aconteceu (o que você jogou com campeão conhecido já contou acima).
   for (const result of world) {
-    crown(result.season, result.champion, result.tier === 'Major');
+    crown(result.season, result.champion, result.tier === 'Major', result.month);
     if (result.mvp) add(result.mvp.nick, 'mvps');
   }
   return index;

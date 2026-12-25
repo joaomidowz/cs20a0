@@ -6,6 +6,7 @@ import { writable } from 'svelte/store';
 import type { PlayerCareerState } from './engine';
 import { cachedWorldResults, circuitClock, pendingWorldEvents, persistWorldCache, startWorldRun, stepWorldRun, storeWorldResult, type WorldEvent, type WorldEventResult, type WorldRun } from './circuit';
 import type { CircuitJob, CircuitMessage } from './circuitJob';
+import { diaryAllows } from './living';
 
 export interface CircuitProgress { pending: number; tick: number }
 /** Muda a cada resultado novo: a página relê ranking, chaves e a trava do "jogar". */
@@ -103,12 +104,14 @@ export function scheduleCircuit(state: PlayerCareerState): void {
   latest = state;
   const pending = pendingWorldEvents(state);
   circuitProgress.update((progress) => (progress.pending === pending.length ? progress : { ...progress, pending: pending.length }));
-  if (!pending.length || busy) return;
-  busy = `${state.seed}|${pending.map((event) => event.key).join(',')}`;
+  // Só os campeonatos do mês que o diário já deixa jogar: a página anota o mês e chama de novo.
+  const open = pending.filter((event) => diaryAllows(state, event));
+  if (!open.length || busy) return;
+  busy = `${state.seed}|${open.map((event) => event.key).join(',')}`;
   const target = ensureWorker();
-  if (!target) return runIdle(state, pending);
+  if (!target) return runIdle(state, open);
   jobId += 1;
-  const job: CircuitJob = { id: jobId, state, known: cachedWorldResults(state.seed), keys: pending.map((event) => event.key) };
+  const job: CircuitJob = { id: jobId, state, known: cachedWorldResults(state.seed), keys: open.map((event) => event.key) };
   target.postMessage(job);
 }
 

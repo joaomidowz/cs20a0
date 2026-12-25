@@ -22,6 +22,8 @@ import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
 import { qualifierWinners } from './qualifiers';
 import { eventFactsOf, packStats, type EventFacts } from './eventStats';
+import { fieldOrg } from './diary';
+import { advanceDiary, diaryAllows } from './living';
 import { worldOrgIn, yearOfSeason } from './world';
 
 /** Sobe quando a simulação do circuito muda: o cache antigo deixa de valer e o circuito é jogado de novo. */
@@ -336,7 +338,8 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const year = yearOfSeason(event.season);
   // Os mapas do mês em que o campeonato acontece.
   const { maps: pool, fresh } = careerPool(state, year, event.month);
-  const orgs = field.map((slot) => worldOrgIn(state.seed, event.season, slot.orgId) ?? sceneOrgById.get(slot.orgId)!);
+  // O time como ele estava naquele mês: o elenco de antes ou depois de julho, quem estava fora e a fase de cada um.
+  const orgs = field.map((slot) => fieldOrg(state.seed, event.season, event.month, worldOrgIn(state.seed, event.season, slot.orgId, event.month) ?? sceneOrgById.get(slot.orgId)!));
   const rosters = new Map<string, Player[]>(orgs.map((org) => [org.id, sceneOrgEnginePlayers(org, seed)]));
   const allPlayers = orgs.flatMap((org) => rosters.get(org.id) ?? []);
   // A faixa do motor pelo nível do mês do campeonato (tiers.ts levelFromRank), nunca pelo currentLevelOf de hoje.
@@ -447,8 +450,11 @@ export const circuitReady = (state: PlayerCareerState): boolean => pendingWorldE
 /** Joga já, na mesma thread, o que falta do circuito (testes e simulações sem tela). */
 export function ensureWorldResults(state: PlayerCareerState): WorldEventResult[] {
   const computed: WorldEventResult[] = [];
+  let now = state;
   for (const event of pendingWorldEvents(state)) {
-    const result = computeWorldResult(state, event);
+    // O mês só começa com o anterior anotado no diário (a cópia daqui; quem grava é o save).
+    if (!diaryAllows(now, event)) now = advanceDiary(now);
+    const result = computeWorldResult(now, event);
     storeWorldResult(state.seed, result);
     computed.push(result);
   }

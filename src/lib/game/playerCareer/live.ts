@@ -52,6 +52,8 @@ import { arcPowerOf, eventArcOf, type EventArc } from './form';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
 import { coachOfOrg } from './coaches';
+import { fieldOrg } from './diary';
+import { catchUpDiary } from './living';
 import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
@@ -173,6 +175,10 @@ export function eventSetup(state: PlayerCareerState, eventIndex: number, stage: 
   return { swiss: false, swissOnly: false, opponents: 7, levels: [level - 1, level + 1], finalBestOf: entry?.finalBestOf ?? 3, stage: null };
 }
 
+/** O adversário como ele chega no campeonato: o elenco do mês, com quem está fora e a fase de cada um (diary.ts). */
+export const rivalOrgOf = (state: PlayerCareerState, org: SceneOrg, eventIndex: number): SceneOrg =>
+  fieldOrg(state.seed, state.seasonNumber, state.calendar?.[eventIndex]?.month ?? careerMonth(state), orgIn(state.seed, state.seasonNumber, org.id) ?? org);
+
 export function sceneEventOpponents(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null = null) {
   const setup = eventSetup(state, eventIndex, stage);
   const seed = `${state.seed}:event:${state.seasonNumber}:${eventIndex}${stage ? `:${stage}` : ''}`;
@@ -202,7 +208,7 @@ export function sceneEventOpponents(state: PlayerCareerState, eventIndex: number
     return pool;
   };
   const picked: SceneOrg[] = [];
-  const rostersOf = () => new Map(picked.map((org) => [org.id, sceneOrgEnginePlayers(orgIn(state.seed, state.seasonNumber, org.id) ?? org, seed)]));
+  const rostersOf = () => new Map(picked.map((org) => [org.id, sceneOrgEnginePlayers(rivalOrgOf(state, org, eventIndex), seed)]));
   // Major: cada stage pelo ranking, como no real (o top 8 só entra no Stage 3).
   if (entry?.format === 'major' && setup.stage) {
     picked.push(...majorStageField(state, setup.stage, rng, eventIndex));
@@ -318,7 +324,7 @@ export function eventTeams(state: PlayerCareerState, eventIndex: number): Array<
   const ranking = majorRanking(state, eventIndex);
   const seed = `${state.seed}:event:${state.seasonNumber}:${eventIndex}:major`;
   const average = (org: SceneOrg) => {
-    const players = sceneOrgEnginePlayers(orgIn(state.seed, state.seasonNumber, org.id) ?? org, seed);
+    const players = sceneOrgEnginePlayers(rivalOrgOf(state, org, eventIndex), seed);
     return Math.round(players.reduce((sum, player) => sum + (player.overall ?? 60), 0) / Math.max(1, players.length));
   };
   const userOrg = orgOf(state.orgId, state);
@@ -365,7 +371,7 @@ function majorFullField(state: PlayerCareerState, eventIndex: number, seed: stri
   // do ranking (2 no Stage 2 e 3 no Stage 1) cobrem qualquer sorteio.
   const spare = orgsOf(rankOrderAt(state, circuitClock(state)).filter((orgId) => !inField.has(orgId)), me).slice(0, 5);
   const picked = [...field, ...spare];
-  const rosters = new Map(picked.map((org) => [org.id, sceneOrgEnginePlayers(orgIn(state.seed, state.seasonNumber, org.id) ?? org, seed)]));
+  const rosters = new Map(picked.map((org) => [org.id, sceneOrgEnginePlayers(rivalOrgOf(state, org, eventIndex), seed)]));
   // O stage de cada um sai da posição na chave do Major mundial: 1º ao 8º no Stage 3, 9º ao 16º no Stage 2, o resto
   // abre no Stage 1 (a sua vaga ocupa uma posição).
   const userPosition = majorWorldPosition(state, eventIndex);
@@ -938,7 +944,9 @@ function headlessChoice(calls: HeadlessCalls, moment: SceneClutchMoment): 0 | 1 
 }
 
 /** Simula um campeonato inteiro (ou o resto dele, a partir de um save) e devolve o fechamento. */
-export function simulateSceneEvent(state: PlayerCareerState, eventIndex: number, played?: Record<string, unknown>, fromStage: MajorStageKey | null = null, carry: StageCarry = { wins: 0, losses: 0 }, calls?: HeadlessCalls, arc: EventArc = eventArcOf(state, eventIndex)): SceneEventOutcome & { campaign: CampaignMajorState | null } {
+export function simulateSceneEvent(now: PlayerCareerState, eventIndex: number, played?: Record<string, unknown>, fromStage: MajorStageKey | null = null, carry: StageCarry = { wins: 0, losses: 0 }, calls?: HeadlessCalls, arc: EventArc = eventArcOf(now, eventIndex)): SceneEventOutcome & { campaign: CampaignMajorState | null } {
+  // Fora da página ninguém garante o diário do mundo em dia antes do campeonato: aqui ele fica.
+  const state = catchUpDiary(now);
   const entry = state.calendar?.[eventIndex];
   const policy = calls && calls.policy !== 'none' && !calls.profile ? { ...calls, profile: callProfileOf(state, arc) } : calls;
   if (entry?.format === 'major') {

@@ -10,6 +10,7 @@ import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, m
 import { sceneOrgIn, usesRealScene } from './startScene';
 import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { coachOfOrg, type CareerCoach } from './coaches';
+import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
 import { randomNick } from './extraTeams';
 import { MAP_TRAIN_CAP, MAP_TRAIN_STEP } from './careerMaps';
 import { MAP_NAMES } from '../maps';
@@ -92,7 +93,9 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     // Save de antes da janela de transferências: os times começam a trocar mais gente a partir da próxima temporada.
     windowFrom: state.windowFrom ?? state.seasonNumber + 1,
     // Save de antes do rodízio de mapas: os 7 do competitivo valem a partir da próxima temporada.
-    mapsFrom: state.mapsFrom ?? state.seasonNumber + 1
+    mapsFrom: state.mapsFrom ?? state.seasonNumber + 1,
+    // Save de antes do mundo vivo: lesão, coach demitido, boato e troca de julho começam na próxima temporada.
+    livingWorldFrom: state.livingWorldFrom ?? state.seasonNumber + 1
   }));
 }
 
@@ -193,10 +196,10 @@ export const membersAt = (state: PlayerCareerState, orgId = state.orgId): Career
 
 /** O seu time na temporada: o elenco do mundo (com as trocas das vagas) e os membros da sua carreira nas posições
  *  deles, lidos do save (nunca de um registro velho da página). */
-export function teamOrgOf(state: PlayerCareerState): SceneOrg | undefined {
-  const org = orgIn(state.seed, state.seasonNumber, state.orgId);
+export function teamOrgOf(state: PlayerCareerState, month?: number): SceneOrg | undefined {
+  const org = orgIn(state.seed, state.seasonNumber, state.orgId, month);
   if (!org) return undefined;
-  const world = new Map([[org.id, worldRosterIn(state.seed, state.seasonNumber, org.id)]]);
+  const world = new Map([[org.id, worldRosterIn(state.seed, state.seasonNumber, org.id, month)]]);
   return { ...org, roster: placeCareerMembers(world, state.careerMembers ?? [], state.seasonNumber).get(org.id) ?? org.roster };
 }
 
@@ -209,6 +212,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerContractStart(state.seed, state.contractsFrom);
   registerWorldRules(state.seed, state.worldRulesFrom);
   registerTransferWindow(state.seed, state.windowFrom, state.squadHolds);
+  registerDiary(state.seed, state.diary?.log);
   // Quem você trouxe sem time (no banco ou já no time) sai do mercado do mundo.
   const reserve = state.squadPlan?.reserve;
   registerCareerTaken(state.seed, [
@@ -246,9 +250,16 @@ export function applyTrained(player: Player, trained: TrainedBonus): Player {
 export const moraleBump = (morale: number | undefined): number => clamp(Math.round(((morale ?? 60) - 60) / 12), -3, 3);
 
 /** Sua carta fora do servidor: a MESMA que entra em quadra (overall + forma da semana + função + treino + moral). */
+/** A fase de alguém do seu time (ou a sua) no próximo campeonato, pelo diário do mundo. */
+export function phaseOf(state: PlayerCareerState, nick: string): DiaryEntry | null {
+  if (!state.diary) return null;
+  const entry = livingAt(state.diary.log, state.diary.upTo + 1).players.get(nick.toLowerCase());
+  return entry && isPhase(entry.k) ? entry : null;
+}
+
 export function myPlayerOf(state: PlayerCareerState): Player {
   const rng = createSeededRng(`${state.seed}:me:${state.seasonNumber}`);
-  const overall = clamp(state.overall + clamp(state.form ?? 0, -3, 3) - fatiguePenalty(state.fatigue), 40, 99);
+  const overall = clamp(state.overall + clamp(state.form ?? 0, -3, 3) - fatiguePenalty(state.fatigue) + (phaseOf(state, state.nick)?.p ?? 0), 40, 99);
   const card = applyTrained(enginePlayer(`${state.seed}:me`, state.nick, overall, state.role, rng), state.trained ?? {});
   // Torcida joga junto: com 20 mil fãs +1 de Mental, com 100 mil +2 (a pressão vira combustível).
   // O Mental de fora do servidor (life.mind) puxa até 3 para cada lado.
@@ -268,6 +279,8 @@ export interface SquadMate {
   relationship: number;
   /** Sinergia pra exibir na carta: o relacionamento escalado pelo que a função entrega ao time. */
   synergy: number;
+  /** A fase dele, quando o diário do mundo anotou uma (o overall já conta com ela). */
+  phase?: DiaryEntry;
 }
 
 /** Relacionamento inicial sorteado por seed (35-65) — o resto a carreira constrói. */
@@ -349,7 +362,7 @@ export function myLanguageFit(state: PlayerCareerState): { language: Language; f
 export const OFF_ROLE_PENALTY = 2;
 
 /** Os 4 parceiros da temporada — exatamente quem entra em quadra com você, com o bônus de sinergia no overall. */
-export function matesOf(state: PlayerCareerState): SquadMate[] {
+export function matesOf(state: PlayerCareerState, month?: number): SquadMate[] {
   const org = orgOf(state.orgId, state);
   const seasonKey = `${state.seed}:season:${state.seasonNumber}`;
   const members = membersAt(state);
@@ -358,7 +371,7 @@ export function matesOf(state: PlayerCareerState): SquadMate[] {
   const roster: Player[] = org.id === 'lan-house'
     ? SLOTS.filter((role) => role !== state.role).slice(0, 4)
         .map((role) => enginePlayer(`${state.seed}:mate:${role}`, randomNick(`${state.seed}:lan:${role}`), ORG_BASE_POWER[5], role, createSeededRng(`${state.seed}:mates:${seasonKey}:${role}`)))
-    : withoutSeat(sceneOrgEnginePlayers(teamOrgOf(state) ?? (org as never), seasonKey), state, members);
+    : withoutSeat(sceneOrgEnginePlayers(teamOrgOf(state, month) ?? (org as never), seasonKey), state, members);
   // Call num idioma que você não domina custa sinergia: os parceiros perdem até 2 de overall em quadra.
   const { penalty } = myLanguageFit(state);
   const plan = state.squadPlan && state.squadPlan.orgId === state.orgId ? state.squadPlan : null;
@@ -389,7 +402,8 @@ export function matesOf(state: PlayerCareerState): SquadMate[] {
   });
   return adjusted.map((player) => {
     const relationship = relationshipOf(state, player.id);
-    return { player: { ...player, overall: clamp((player.overall ?? 60) + synergyBump(relationship) - penalty, 40, 99) }, relationship, synergy: clamp(relationship, 0, 100) };
+    const phase = phaseOf(state, player.nickname ?? '');
+    return { player: { ...player, overall: clamp((player.overall ?? 60) + synergyBump(relationship) - penalty + (phase?.p ?? 0), 40, 99) }, relationship, synergy: clamp(relationship, 0, 100), ...(phase ? { phase } : {}) };
   });
 }
 

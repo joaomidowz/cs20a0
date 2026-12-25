@@ -11,7 +11,7 @@ import { sceneFor, sceneOrgIn } from './startScene';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { TEAM_TIER_BY_LEVEL, homeLevelOf, levelFromRank, type TeamTier } from './tiers';
 import { canonicalOrgId, circuitClock, circuitFromOf, circuitGeneration, clockValue, placementsOf, worldEventByName, worldResultsUntil, type CircuitClock } from './circuit';
-import { worldOrgIn, worldStamp } from './world';
+import { MID_YEAR_MONTH, worldOrgIn, worldStamp } from './world';
 
 /** `level`: o nível do time agora (0 = Tier S com o selo Elite; tiers.ts), de onde sai `tier`. */
 export interface RankedTeam { orgId: string; name: string; rank: number; points: number; delta: number; tier: TeamTier; level: number; region: Region }
@@ -88,12 +88,12 @@ function digest(state: PlayerCareerState): string {
 }
 
 const powers = new Map<string, Map<string, number>>();
-/** A força de cada time na temporada (elenco da seed, sem as suas vagas). */
-function powerOf(seed: string, season: number): Map<string, number> {
-  const key = `${seed}:${season}:${worldStamp(seed)}`;
+/** A força de cada time na temporada (elenco da seed, sem as suas vagas), antes ou depois das trocas de julho. */
+function powerOf(seed: string, season: number, month: number): Map<string, number> {
+  const key = `${seed}:${season}:${month > MID_YEAR_MONTH ? 'fim' : 'começo'}:${worldStamp(seed)}`;
   const cached = powers.get(key);
   if (cached) return cached;
-  const map = new Map(sceneFor(seed, season).orgs.map((org) => [org.id, worldOrgIn(seed, season, org.id)?.power ?? ORG_BASE_POWER[org.level] ?? 60]));
+  const map = new Map(sceneFor(seed, season).orgs.map((org) => [org.id, worldOrgIn(seed, season, org.id, month)?.power ?? ORG_BASE_POWER[org.level] ?? 60]));
   powers.set(key, map);
   if (powers.size > 16) powers.delete(powers.keys().next().value!);
   return map;
@@ -115,8 +115,8 @@ function computed(state: PlayerCareerState, at: CircuitClock): Computed {
   }
   const from = circuitFromOf(state);
   const priorWeight = at.season < from ? 1 : at.season === from ? (12 - at.month) / 12 : 0;
-  const now = powerOf(state.seed, Math.max(1, at.season));
-  const start = priorWeight && from > 1 ? powerOf(state.seed, from) : null;
+  const now = powerOf(state.seed, Math.max(1, at.season), at.month);
+  const start = priorWeight && from > 1 ? powerOf(state.seed, from, 1) : null;
   // Os times da cena daquela temporada (um save antigo segue com os dele até a virada para a cena de agora).
   const { orgs } = sceneFor(state.seed, Math.max(1, at.season));
   for (const org of orgs) {

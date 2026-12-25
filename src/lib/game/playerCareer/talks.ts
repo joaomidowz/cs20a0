@@ -4,6 +4,7 @@
 // A fala vem da função real de quem fala e do SEU momento (mental, atrito, sequência de séries). Cada conversa tem 3
 // respostas; a melhor muda com o contexto e a ordem embaralha. Efeitos pequenos, com limite, e a mesma fala não volta
 // antes do cooldown. A memória guarda as últimas conversas e quem ficou atravessado com você.
+import { wakeUp } from './living';
 import rawLines from '$lib/data/cs/career-lines.game.json';
 import { createSeededRng } from '../simulation';
 import { orgOf, type PlayerCareerState, type PlayerRole, type TournamentResult } from './engine';
@@ -370,7 +371,7 @@ export function answerTalk(state: PlayerCareerState, key: TalkAnswerKey): TalkAn
     talkMemory: nextMemory,
     pendingTalk: null
   };
-  return { state: next, line: good ? REPLY[key].good : REPLY[key].bad, chips: chips.filter((chip) => chip.value !== 0), good };
+  return { state: coachTalk && good ? wakeUp(next) : next, line: good ? REPLY[key].good : REPLY[key].bad, chips: chips.filter((chip) => chip.value !== 0), good };
 }
 
 /** Fecha a conversa sem responder (conta como conversa, não muda nada). */

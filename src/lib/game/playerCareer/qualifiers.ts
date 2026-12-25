@@ -68,7 +68,7 @@ export function qualifierField(state: PlayerCareerState, event: WorldEvent, regi
 function simulatedWinners(state: PlayerCareerState, event: WorldEvent, region: QualifierRegion, slots: number, invites: WorldInvites): string[] {
   const field = qualifierField(state, event, region, false, invites);
   if (field.length < 8) return field.slice(0, slots);
-  const power = (orgId: string) => worldOrgIn(state.seed, event.season, orgId)?.power ?? 70;
+  const power = (orgId: string) => worldOrgIn(state.seed, event.season, orgId, event.month)?.power ?? 70;
   const rng = createSeededRng(`${state.seed}:world:${event.key}:qualifier:${region}`);
   const play = (a: string, b: string) => (rng() < 1 / (1 + Math.exp(-(power(a) - power(b)) / 4)) ? a : b);
   const seeded = [field[0], field[7], field[3], field[4], field[1], field[6], field[2], field[5]];

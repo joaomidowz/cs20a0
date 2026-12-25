@@ -15,7 +15,7 @@ import { evpNicksOf, orgOf, type PlayerCareerState, type RankedPlayer, type Rank
 import { formBlockOf } from './form';
 import { fiveOf } from './honors';
 import { seatedNicks } from './squad';
-import { inventedRises, worldRosters, yearOfSeason } from './world';
+import { MID_YEAR_MONTH, inventedRises, worldRosters, yearOfSeason } from './world';
 import { careerClock, circuitSource, coveredEventKeys, eventKey, orgIdOfName, type WorldSource } from './worldView';
 
 export interface RealRank { key: string; nick: string; rank: number; year: number }
@@ -243,9 +243,9 @@ function rankingOf(state: PlayerCareerState, at: RankingPoint | undefined, sourc
     entry[part] += points;
     row.byEvent.set(event, entry);
   };
-  const place = (event: string, eventSeason: number, orgId: string, slot: number, tier: EventTier, weight: number) => {
-    const key = `${eventSeason}:${orgId}`;
-    if (!fives.has(key)) fives.set(key, fiveOf(state, eventSeason, orgId));
+  const place = (event: string, eventSeason: number, orgId: string, slot: number, tier: EventTier, weight: number, month?: number) => {
+    const key = `${eventSeason}:${orgId}:${month !== undefined && month <= MID_YEAR_MONTH}`;
+    if (!fives.has(key)) fives.set(key, fiveOf(state, eventSeason, orgId, month));
     for (const nick of fives.get(key)!) {
       const row = rowOf(nick);
       if (!row) continue;
@@ -298,12 +298,12 @@ function rankingOf(state: PlayerCareerState, at: RankingPoint | undefined, sourc
     sampleAll(result.lines, result.topPlayers, tier, weight, you.key);
     const slot = SLOT_OF_PLACEMENT[result.placement];
     const event = eventKey(item.season, result.name);
-    if (slot !== undefined) place(event, item.season, item.orgId, slot, tier, weight);
+    if (slot !== undefined) place(event, item.season, item.orgId, slot, tier, weight, result.month);
     for (const line of result.bracket ?? []) {
       const other = (side: 'a' | 'b', lineSlot: number) => {
         if (line.you === side) return;
         const orgId = orgIdOfName(side === 'a' ? line.a : line.b);
-        if (orgId) place(event, item.season, orgId, lineSlot, tier, weight);
+        if (orgId) place(event, item.season, orgId, lineSlot, tier, weight, result.month);
       };
       const winner = line.aWon ? 'a' : 'b';
       const loser = line.aWon ? 'b' : 'a';
@@ -325,7 +325,7 @@ function rankingOf(state: PlayerCareerState, at: RankingPoint | undefined, sourc
     sampleAll(result.lines, result.topPlayers, result.tier, weight, you.key);
     for (const placement of result.placements) {
       const slot = slotOfPlace(placement.place);
-      if (slot !== null) place(result.key, result.season, placement.orgId, slot, result.tier, weight);
+      if (slot !== null) place(result.key, result.season, placement.orgId, slot, result.tier, weight, result.month);
     }
     if (result.mvp) award(result.key, result.mvp.nick, result.tier, weight, false);
     for (const nick of evpNicksOf(result.topPlayers, result.mvp?.nick)) award(result.key, nick, result.tier, weight, true);

@@ -6,7 +6,7 @@
 import type { EventFacts, PackedStats } from './eventStats';
 import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
-import { orgIn, rosterIn, seatMovesOf, seatSlotOf, windowActive, type SquadHold } from './world';
+import { orgIn, rosterIn, seatMovesOf, seatSlotOf, MID_YEAR_MONTH, windowActive, type SquadHold } from './world';
 import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
@@ -16,12 +16,14 @@ import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tie
 import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
-import { pickOffers, rememberOffers, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
+import { pickOffers, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearsLeft, type CareerContract } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import { closePersonalGoal, type PersonalGoal } from './personalGoals';
 import { forgetOldMaps } from './mapRotation';
 import type { DecisionLog } from './decisions';
+import { diaryAt, type WorldDiary } from './diary';
+import { catchUpDiary, closeDiaryYear, settleYourRumour, yourRumourOf } from './living';
 import type { CareerLife } from './life';
 import type { Talk, TalkMemory } from './talks';
 import type { MapId } from '../types';
@@ -410,6 +412,8 @@ export interface SeatTaken {
   viaRole: boolean;
   /** Temporada em que você tomou a vaga (saves antigos: sem). */
   season?: number;
+  /** Tomada depois da janela de julho: o elenco de onde ela saiu é o de depois das trocas (world.ts, registerSeats). */
+  late?: boolean;
   /** Função com que você tomou a vaga (saves antigos: sem). Vaga com função nunca é recalculada ao carregar. */
   role?: PlayerRole;
 }
@@ -553,6 +557,11 @@ export interface PlayerCareerState {
   worldRulesFrom?: number;
   /** Temporada a partir da qual cada time do mundo troca em média 2 titulares por ano (world.ts, registerTransferWindow). */
   windowFrom?: number;
+  /** Temporada a partir da qual o mundo vivo vale (living.ts): carreira nova desde a 1; save de antes, da seguinte à em que
+   *  abriu esta versão. */
+  livingWorldFrom?: number;
+  /** O que aconteceu no mundo mês a mês (diary.ts). Só cresce. */
+  diary?: WorldDiary;
   /** O seu time em cada virada (pela temporada que começa) e as posições que a janela não mexe nele: a sua e as de quem
    *  você trouxe. Gravado no fechamento da temporada. */
   squadHolds?: Record<number, SquadHold>;
@@ -732,6 +741,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     windowFrom: 2,
     mapsFrom: 1,
     realSceneFrom: 1,
+    livingWorldFrom: 1,
     year: 2026,
     history: [],
     calendar: null,
@@ -858,7 +868,9 @@ export function prizeShare(entry: Pick<CalendarEntry, 'prizePool' | 'tier'> | un
 export const playedCount = (state: Pick<PlayerCareerState, 'history' | 'calendar'>) =>
   state.history.reduce((sum, log) => sum + log.tournaments.length, 0) + (state.calendar ?? []).filter((entry) => entry.status === 'PLAYED').length;
 
-export function recordEventResult(state: PlayerCareerState, index: number, result: TournamentResult): PlayerCareerState {
+export function recordEventResult(before: PlayerCareerState, index: number, result: TournamentResult): PlayerCareerState {
+  // O diário do mundo fica em dia antes de o relógio andar (na página ele já está).
+  const state = catchUpDiary(before);
   if (!state.calendar) return state;
   const entry = state.calendar.find((candidate) => candidate.index === index);
   const calendar = state.calendar.map((candidate) => (candidate.index === index ? { ...candidate, status: 'PLAYED' as const, result } : candidate));
@@ -908,13 +920,20 @@ function growBench(plan: SquadPlan | null | undefined, year: number, rng: () => 
  *  podem mudar de time, e chega gente nova no lugar deles). */
 function squadHoldOf(state: PlayerCareerState, level: number): Pick<PlayerCareerState, 'squadHolds'> {
   const next = state.seasonNumber + 1;
-  if (state.orgId === LAN_HOUSE.id || !windowActive(state.seed, next)) return {};
+  if (!windowActive(state.seed, next)) return {};
+  const hold = holdNow(state, level);
+  return hold ? { squadHolds: { ...(state.squadHolds ?? {}), [next]: hold } } : {};
+}
+
+/** O seu time agora e as posições dele que nenhuma janela mexe. null: lan house. */
+export function holdNow(state: PlayerCareerState, level: number = orgOf(state.orgId, state).level): SquadHold | null {
+  if (state.orgId === LAN_HOUSE.id) return null;
   const seat = [...state.seatsTaken].reverse().find((taken) => taken.orgId === state.orgId);
   const slots = new Set((state.careerMembers ?? []).filter((member) => member.orgId === state.orgId && member.since <= state.seasonNumber).map((member) => member.slot));
   if (seat) slots.add(seatSlotOf(state.seed, seat));
   slots.delete(-1);
   const stays = seatMovesOf(state.seed).flatMap((move) => [move.nick.toLowerCase(), move.standIn.toLowerCase()]);
-  return { squadHolds: { ...(state.squadHolds ?? {}), [next]: { orgId: state.orgId, slots: [...slots].sort((a, b) => a - b), level: Math.min(4, level), ...(stays.length ? { stays } : {}) } } };
+  return { orgId: state.orgId, slots: [...slots].sort((a, b) => a - b), level: Math.min(4, level), ...(stays.length ? { stays } : {}) };
 }
 
 /**
@@ -922,8 +941,11 @@ function squadHoldOf(state: PlayerCareerState, level: number): Pick<PlayerCareer
  * fechados). A página passa quando o circuito do mundo fechou a temporada; ele vira o Top 20 HLTV, a sua posição e o
  * Rookie of the Year (o estreante mais bem colocado), para o prêmio bater com o que você acompanhou no ano. Sem ele (testes, saves sem circuito), vale a nota da temporada.
  */
-export function finishSeason(state: PlayerCareerState, worldRank: number | null = null, playerTop: RankedPlayer[] | null = null): PlayerCareerState {
-  if (state.status !== 'ACTIVE' || !state.calendar || state.calendar.some((entry) => entry.status !== 'PLAYED')) return state;
+export function finishSeason(open: PlayerCareerState, worldRank: number | null = null, playerTop: RankedPlayer[] | null = null): PlayerCareerState {
+  if (open.status !== 'ACTIVE' || !open.calendar || open.calendar.some((entry) => entry.status !== 'PLAYED')) return open;
+  // O diário do mundo fecha dezembro antes da virada: as trocas de julho e os boatos certos entram nela.
+  const state = closeDiaryYear(open);
+  if (!state.calendar) return open;
   const rng = createSeededRng(`${state.seed}:season:${state.seasonNumber}`);
   const org = orgOf(state.orgId, state);
   // Qualificatória não é campeonato: fora do título, da média, do acesso e do histórico.
@@ -992,7 +1014,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
   // O mercado olha a temporada no nível em que ela foi jogada (a promoção vale para a próxima). Com contrato, a janela
   // depende dele (contractWindow): sob contrato só quem paga a multa; no último ano, renovação ou livre.
   const blockedOffers: BlockedOffer[] = [];
-  const offers = buildOffers(state, seasonRating, titles, rng, blockedOffers);
+  const offers = withRumoured(state, buildOffers(state, seasonRating, titles, rng, blockedOffers));
   // Temporada ruim sem título numa org real: rescindem (sob contrato) ou não renovam. Sem "Ficar"; sobram as ofertas ou a Lan House.
   const rescinded = org.id !== LAN_HOUSE.id && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
   const market = contractWindow(state, org, offers, seasonRating, titles, rescinded);
@@ -1039,6 +1061,7 @@ export function finishSeason(state: PlayerCareerState, worldRank: number | null 
     next.reputation = Math.max(0, Math.min(100, (next.reputation ?? 50) + closed.reputation));
   }
   next.personalGoal = null;
+  Object.assign(next, settleYourRumour(next, yourRumourOf(state), market.pendingOffers ?? []));
   // Aos 40 a carreira de jogador acaba: pendura o mouse e vira coach.
   return next.age >= MAX_CAREER_AGE ? retire(next, { coach: true }) : next;
 }
@@ -1207,6 +1230,14 @@ export function englishGate(state: PlayerCareerState, candidate: SceneOrg): numb
   const need = ENGLISH_REQUIRED[levelIn(state, candidate)];
   if (!need || orgLanguage(candidate) !== 'en') return null;
   return myFluency(state, 'en') >= need ? null : need;
+}
+
+/** O boato certo sobre você vira proposta: o time dele entra na janela, se ainda te quer. */
+function withRumoured(state: PlayerCareerState, offers: CareerOffer[]): CareerOffer[] {
+  const rumour = yourRumourOf(state);
+  if (!rumour || rumour.y !== 1 || rumour.t === state.orgId || offers.some((offer) => offer.orgId === rumour.t)) return offers;
+  const org = orgIn(state.seed, state.seasonNumber + 1, rumour.t!);
+  return org && seatKeepsIdentity(state, org) ? [offerFrom(org, state), ...offers].slice(0, 4) : offers;
 }
 
 function buildOffers(state: PlayerCareerState, seasonRating: number, titles: number, rng: () => number, blocked: BlockedOffer[] = []): CareerOffer[] {
@@ -1432,7 +1463,8 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
   // As qualificatórias do time novo, só nos meses que faltam.
   const next = withQualifiers({ ...state, orgId }, drawn, played.length, lastMonth);
   const target = orgIn(state.seed, state.seasonNumber, orgId);
-  const seat = target ? { ...seatToTake(target, state.role), season: state.seasonNumber } : null;
+  const late = state.diary !== undefined && state.diary.upTo >= diaryAt(state.seasonNumber, MID_YEAR_MONTH);
+  const seat = target ? { ...seatToTake(target, state.role), season: state.seasonNumber, ...(late ? { late: true } : {}) } : null;
   // Contrato novo com o time de lá a partir desta temporada (a multa do antigo, se havia, foi paga por ele).
   const offer = state.pendingMove?.offers.find((candidate) => candidate.orgId === orgId);
   const contract = orgId === LAN_HOUSE.id ? null : target ? signed(state, offer ?? offerFrom(target, state), state.seasonNumber) : state.contract ?? null;

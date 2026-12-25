@@ -89,14 +89,14 @@ function rankBy(pool: Entry[], parts: Rule['parts']): Entry[] {
 
 /** A função de cada titular na temporada. No seu time valem a sua e a dos parceiros daquele ano; nos outros, a posição em
  *  que o motor escala, trocada pela função de origem quando o jogador só completa a vaga. */
-export function rolesIn(state: PlayerCareerState, season: number, orgId: string): Map<string, PlayerRole> {
+export function rolesIn(state: PlayerCareerState, season: number, orgId: string, month?: number): Map<string, PlayerRole> {
   const yours = season === state.seasonNumber ? state.orgId : state.history.find((log) => log.seasonNumber === season)?.orgId;
   if (yours && canonicalOrgId(yours) === orgId) {
     const then = season === state.seasonNumber ? state : { ...state, orgId: yours, seasonNumber: season };
-    return new Map([[state.nick, state.role] as const, ...matesOf(then).map((mate) => [mate.player.nickname ?? '', mate.player.role as PlayerRole] as const)].map(([nick, value]) => [nick.toLowerCase(), value]));
+    return new Map([[state.nick, state.role] as const, ...matesOf(then, month).map((mate) => [mate.player.nickname ?? '', mate.player.role as PlayerRole] as const)].map(([nick, value]) => [nick.toLowerCase(), value]));
   }
-  const members = new Map(rosterIn(state.seed, season, orgId).map((member) => [memberNick(member).toLowerCase(), member]));
-  return new Map(fiveOf(state, season, orgId).map((nick, index) => {
+  const members = new Map(rosterIn(state.seed, season, orgId, month).map((member) => [memberNick(member).toLowerCase(), member]));
+  return new Map(fiveOf(state, season, orgId, month).map((nick, index) => {
     const known = memberRoles(members.get(nick.toLowerCase())!);
     return [nick.toLowerCase(), known.length && !known.includes(SLOTS[index]) ? known[0] : SLOTS[index]];
   }));
@@ -108,9 +108,10 @@ function entriesOf(state: PlayerCareerState, season: number, from: number, to: n
   const me = state.nick.toLowerCase();
   return regulars(seasonTotals(state, season, to, from), AWARD_SHARE).map((total) => {
     const key = total.nick.toLowerCase();
-    if (!roles.has(total.orgId)) roles.set(total.orgId, rolesIn(state, season, total.orgId));
+    // Quem trocou de time em julho aparece no time de antes ou no de depois, conforme o mês.
+    if (!roles.has(total.orgId)) roles.set(total.orgId, new Map([...rolesIn(state, season, total.orgId, from), ...rolesIn(state, season, total.orgId, to)]));
     const you = key === me && results.some((result) => result.userPlayed);
-    const member = you ? undefined : rosterIn(state.seed, season, total.orgId).find((candidate) => memberNick(candidate).toLowerCase() === key);
+    const member = you ? undefined : [from, to].flatMap((month) => rosterIn(state.seed, season, total.orgId, month)).find((candidate) => memberNick(candidate).toLowerCase() === key);
     const born = member ? memberBirthYear(member) : null;
     const played = results.filter((result) => result.lines?.some((entry) => entry.nick.toLowerCase() === key));
     const places = played.flatMap((result) => { const at = result.placements.find((entry) => entry.orgId === total.orgId); return at ? [{ tier: result.tier, place: at.place }] : []; });

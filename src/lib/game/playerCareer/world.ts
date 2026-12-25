@@ -21,6 +21,8 @@ export interface SceneTransfer {
   toName: string;
   /** Quem fez o caminho contrário na troca. */
   swappedNick: string;
+  /** Mês da janela do meio do ano (sem: na virada). */
+  month?: number;
 }
 
 export interface SceneRetirement {
@@ -323,7 +325,42 @@ const gateStamp = (seed: string): string =>
   `${benchStart.get(seed) ?? '-'}:${contractStart.get(seed) ?? '-'}:${rulesStart.get(seed) ?? '-'}:${realSceneStart(seed)}:${promotedOrgs.get(seed) ?? '-'}:${careerTaken.get(seed) ?? '-'}:${windowStart.get(seed) ?? '-'}`;
 
 /** O carimbo de quem guarda contas do mundo inteiro (ranking, coaches): conta também o seu time em cada virada. */
-export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}`;
+export const worldStamp = (seed: string): string => `${gateStamp(seed)}:${squadHolds.get(seed)?.signature ?? '-'}:${midYear.get(seed)?.signature ?? '-'}`;
+
+/**
+ * O meio do ano (living.ts, o diário do mundo): em julho alguns times trocam titulares. O elenco da temporada tem então duas
+ * fases, até julho e depois dele. `wishes` são os boatos certos do fim do ano: a troca que a virada da temporada seguinte
+ * tenta primeiro. Vem do save: sem diário, o mundo é o de sempre.
+ */
+export const MID_YEAR_MONTH = 7;
+export interface MidMove {
+  season: number;
+  nick: string;
+  /** De onde ele sai; null: estava aposentado e voltou. */
+  fromId: string | null;
+  toId: string;
+  /** Quem faz o caminho contrário (ou perde a vaga para quem voltou). */
+  with: string;
+}
+interface MidYear { signature: string; moves: ReadonlyArray<MidMove>; wishes: ReadonlyArray<MidMove> }
+const midYear = new Map<string, MidYear>();
+const midSignature = (move: MidMove) => `${move.season}@${move.nick}@${move.fromId ?? '-'}@${move.toId}@${move.with}`;
+
+export function registerMidYear(seed: string, moves: ReadonlyArray<MidMove>, wishes: ReadonlyArray<MidMove>) {
+  const signature = moves.length || wishes.length ? `${moves.map(midSignature).join('|')}#${wishes.map(midSignature).join('|')}` : '';
+  const before = midYear.get(seed);
+  if ((before?.signature ?? '') === signature) return;
+  // Julho da temporada N muda o mundo da N+1 em diante; o desejo da virada N, o da N.
+  const known = new Set([...(before?.moves ?? []).map((move) => `m${midSignature(move)}`), ...(before?.wishes ?? []).map((move) => `w${midSignature(move)}`)]);
+  const next = new Set([...moves.map((move) => `m${midSignature(move)}`), ...wishes.map((move) => `w${midSignature(move)}`)]);
+  const touched = [
+    ...[...(before?.moves ?? []), ...moves].map((move) => ({ id: `m${midSignature(move)}`, since: move.season + 1 })),
+    ...[...(before?.wishes ?? []), ...wishes].map((move) => ({ id: `w${midSignature(move)}`, since: move.season }))
+  ].filter(({ id }) => !known.has(id) || !next.has(id)).map(({ since }) => since);
+  if (signature) midYear.set(seed, { signature, moves, wishes });
+  else midYear.delete(seed);
+  forgetWorld(seed, Math.min(...touched));
+}
 
 /** Trocar a trava descarta os mundos e elencos guardados dessa seed, a partir da temporada que mudou. */
 function forgetWorld(seed: string, since = 1) {
@@ -818,7 +855,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
   }
   const real = usesRealScene(seed, season);
   const scene = sceneFor(seed, season);
-  const before = sceneWorld(seed, season - 1);
+  const before = lateWorld(seed, season - 1);
   // Save antigo entrando na cena de agora: o mundo que ele jogou até aqui segue, com os times e os jogadores reais novos.
   const previous = real && !usesRealScene(seed, season - 1) ? adoptRealScene(seed, season, before) : before;
   const rosters = new Map([...previous.rosters].map(([id, roster]) => [id, [...roster]]));
@@ -944,7 +981,7 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     freeAgents = benchMarket(turn, seed, rosters, benches, freeAgents, benchMoves, v2);
   }
   // 5) A janela de transferências: as trocas que faltam para cada time mudar perto de 2 titulares no ano.
-  if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, squadHolds.get(seed)?.bySeason[season] ?? null);
+  if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, squadHolds.get(seed)?.bySeason[season] ?? null, (midYear.get(seed)?.wishes ?? []).filter((wish) => wish.season === season));
   const previousOverall = new Map([...previous.dev].map(([memberId, entry]) => [memberId, entry.overall]));
   // 6) Contratos: quem segue no mesmo time mantém o dele; quem chegou (ou renovou) assina um novo nesta temporada.
   const contracts = signContracts(seed, season, rosters, previous.contracts, false);
@@ -1364,7 +1401,7 @@ function changesFor(chances: number[], roll: number): number {
  * e, do Tier B para cima, só entra gente real. No seu time (`mine`) a sua posição não conta e quem chega é real sempre
  * que há um.
  */
-function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], mine: SquadHold | null) {
+function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters: Map<string, SceneRosterMember[]>, transfers: SceneTransfer[], mine: SquadHold | null, wishes: ReadonlyArray<MidMove> = []) {
   const { season, scene } = turn;
   const rng = createSeededRng(`${seed}:janela:${season}`);
   const mineId = mine ? scene.get(mine.orgId)?.id ?? null : null;
@@ -1375,10 +1412,7 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
   const cameFrom = new Map(previous.transfers.flatMap((move) => [[move.nick.toLowerCase(), move.fromId], [move.swappedNick.toLowerCase(), move.toId]] as Array<[string, string]>));
   const left = new Map<string, number>();
   const settled = new Set<SceneRosterMember>();
-  interface Seat { org: SceneOrg; member: SceneRosterMember; power: number }
   const market = new Map<string, Seat[]>();
-  const around = new Map<string, Seat[]>();
-  const seatKey = (level: number, role: string | null) => `${level}:${role ?? ''}`;
   for (const org of scene.orgs) {
     const roster = rosters.get(org.id) ?? [];
     const was = new Set((previous.rosters.get(org.id) ?? []).map((member) => memberKey(member)));
@@ -1393,7 +1427,21 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
       if (list) list.push(seat);
       else market.set(key, [seat]);
     });
-    left.set(org.id, changesFor(org.id === mineId ? WINDOW_CHANGES_YOURS : WINDOW_CHANGES, rng()) - changed);
+    // O que o time já trocou em julho entra na conta do ano.
+    const july = previous.transfers.filter((move) => move.month !== undefined && (move.fromId === org.id || move.toId === org.id)).length;
+    left.set(org.id, changesFor(org.id === mineId ? WINDOW_CHANGES_YOURS : WINDOW_CHANGES, rng()) - changed - july);
+  }
+  const swapFor = swapFinder({ turn, rosters, rng, market, settled, cameFrom, levelIn, open: (orgId) => (left.get(orgId) ?? 0) > 0 });
+  // O boato certo do fim do ano sai primeiro, se os dois ainda estão onde estavam e a troca respeita as regras.
+  for (const wish of wishes) {
+    const from = wish.fromId ? scene.get(wish.fromId) : undefined;
+    const to = scene.get(wish.toId);
+    if (!from || !to) continue;
+    const pair = swapPair(turn, rosters, settled, from, wish.nick, to, wish.with);
+    if (!pair) continue;
+    for (const id of [from.id, to.id]) left.set(id, (left.get(id) ?? 0) - 1);
+    settled.add(pair.player).add(pair.partner);
+    transfers.push({ season, nick: memberNick(pair.player), fromId: from.id, fromName: from.name, toId: to.id, toName: to.name, swappedNick: memberNick(pair.partner) });
   }
   // O seu time escolhe primeiro (sempre acha com quem trocar); depois, de cima para baixo, em ordem sorteada.
   const order = scene.orgs.map((org) => ({ org, roll: rng() })).sort((a, b) => Number(b.org.id === mineId) - Number(a.org.id === mineId) || a.org.level - b.org.level || a.roll - b.roll);
@@ -1418,16 +1466,38 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
       transfers.push({ season, nick: memberNick(member), fromId: org.id, fromName: org.name, toId: deal.org.id, toName: deal.org.name, swappedNick: memberNick(deal.member) });
     }
   }
+}
 
-  /** Os titulares da função no nível e nos vizinhos (a lista é a mesma a virada inteira). */
-  function nearby(level: number, role: string | null): Seat[] {
+/** Um titular no mercado da janela, com a força dele no time de agora. */
+interface Seat { org: SceneOrg; member: SceneRosterMember; power: number }
+const seatKey = (level: number, role: string | null) => `${level}:${role ?? ''}`;
+
+interface SwapRules {
+  turn: Turn;
+  rosters: Map<string, SceneRosterMember[]>;
+  rng: () => number;
+  /** Quem pode mudar, por nível e função. */
+  market: Map<string, Seat[]>;
+  /** Quem já mudou, ou não muda. */
+  settled: Set<SceneRosterMember>;
+  /** De onde cada um saiu na última janela: ele não volta direto. */
+  cameFrom: Map<string, string>;
+  levelIn(org: SceneOrg): number;
+  /** Esse time ainda pode trocar alguém? */
+  open(orgId: string): boolean;
+}
+
+/** Acha com quem trocar um titular: na mesma função, entre times do mesmo nível ou vizinhos, com força parecida. */
+function swapFinder({ turn, rosters, rng, market, settled, cameFrom, levelIn, open }: SwapRules) {
+  const around = new Map<string, Seat[]>();
+  /** Os titulares da função no nível e nos vizinhos (a lista é a mesma a janela inteira). */
+  const nearby = (level: number, role: string | null): Seat[] => {
     const key = seatKey(level, role);
     let list = around.get(key);
     if (!list) around.set(key, (list = [level - 1, level, level + 1].flatMap((at) => market.get(seatKey(at, role)) ?? [])));
     return list;
-  }
-
-  function swapFor(member: SceneRosterMember, org: SceneOrg, yours: boolean): Seat | null {
+  };
+  return (member: SceneRosterMember, org: SceneOrg, yours: boolean): Seat | null => {
     const power = strength(member, org);
     const role = mainRole(member);
     const roster = rosters.get(org.id)!;
@@ -1440,7 +1510,7 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
     let bestRank = Infinity;
     for (let index = 0; index < near.length && bestRank > 0; index += 1) {
       const seat = near[(start + index) % near.length];
-      if (seat.org.id === org.id || settled.has(seat.member) || (!yours && (left.get(seat.org.id) ?? 0) <= 0)) continue;
+      if (seat.org.id === org.id || settled.has(seat.member) || (!yours && !open(seat.org.id))) continue;
       const gap = seat.power - power;
       const size = Math.abs(gap);
       if (size > WINDOW_GAPS[1] || (levelIn(seat.org) > level && gap < 0) || (levelIn(seat.org) < level && gap > 0)) continue;
@@ -1455,13 +1525,202 @@ function transferWindow(turn: Turn, seed: string, previous: WorldSeason, rosters
       bestRank = rank;
     }
     return best;
-  }
+  };
 }
+
+/** Troca dois titulares pelo nick, se os dois ainda estão nesses times e a troca respeita as regras. */
+function swapPair(turn: Turn, rosters: Map<string, SceneRosterMember[]>, settled: Set<SceneRosterMember>, from: SceneOrg, nick: string, to: SceneOrg, other: string): { player: SceneRosterMember; partner: SceneRosterMember } | null {
+  const fromRoster = rosters.get(from.id) ?? [];
+  const toRoster = rosters.get(to.id) ?? [];
+  const player = fromRoster.find((member) => sameNick(member, nick));
+  const partner = toRoster.find((member) => sameNick(member, other));
+  if (!player || !partner || settled.has(player) || settled.has(partner) || !turn.allows(player, to) || !turn.allows(partner, from)) return null;
+  if (toRoster.some((member) => sameNick(member, nick)) || fromRoster.some((member) => sameNick(member, other))) return null;
+  const fromAfter = swapIn(fromRoster, player, partner);
+  const toAfter = swapIn(toRoster, partner, player);
+  if (!turn.keeps(from.id, fromRoster, fromAfter) || !turn.keeps(to.id, toRoster, toAfter)) return null;
+  rosters.set(from.id, fromAfter);
+  rosters.set(to.id, toAfter);
+  return { player, partner };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// O meio do ano: a janela de julho e o elenco depois dela.
+
+/** As regras de uma temporada que já começou (a mesma régua da virada). */
+function turnOf(seed: string, season: number): Turn {
+  const real = usesRealScene(seed, season);
+  const scene = sceneFor(seed, season);
+  const realOnly = realOnlyIn(seed, season);
+  const bornBelow = bornBelowIn(seed, season);
+  const year = yearOfSeason(season);
+  return {
+    season, year, scene, real, realOnly, bornBelow,
+    keeps: (orgId, was, now) => keepsIdentity(orgId, was, now, scene.identity(orgId)),
+    allows: (member, org) => !isInvented(member) || (!realOnly(org) && !(real && bornBelow(org) && year - (memberBornFor(member) ?? year) <= DEBUT_AGE)),
+    retireLeft: 0,
+    donors: new Map()
+  };
+}
+
+export interface MidYearPlan {
+  /** Os times que podem trocar, na ordem em que escolhem (o time dominado primeiro). */
+  orgs: ReadonlyArray<{ orgId: string; chance: number }>;
+  /** Trocas que saem primeiro, se ainda valem (os boatos certos). */
+  wishes: ReadonlyArray<MidMove>;
+  limit: number;
+  mine: SquadHold | null;
+  /** Quem parou na última virada e quer voltar. */
+  comeback?: string | null;
+}
+
+/** O mercado aberto numa temporada em andamento: quem chegou na virada, as suas vagas e quem você trouxe não mudam. */
+function openMarket(seed: string, season: number, month: number, mine: SquadHold | null, rng: () => number, open: (orgId: string) => boolean) {
+  const turn = turnOf(seed, season);
+  const world = worldWhen(seed, season, month);
+  const rosters = new Map(world.rosters);
+  const mineId = mine ? turn.scene.get(mine.orgId)?.id ?? null : null;
+  const stays = new Set(mine?.stays ?? []);
+  const levelIn = (org: SceneOrg) => (org.id === mineId ? mine!.level ?? org.level : org.level);
+  const cameFrom = new Map(world.transfers.flatMap((move) => [[move.nick.toLowerCase(), move.fromId], [move.swappedNick.toLowerCase(), move.toId]] as Array<[string, string]>));
+  const settled = new Set<SceneRosterMember>();
+  const market = new Map<string, Seat[]>();
+  for (const org of turn.scene.orgs) (rosters.get(org.id) ?? []).forEach((member, slot) => {
+    const nick = member.nick.toLowerCase();
+    if (cameFrom.has(nick) || member.careerMade || stays.has(nick) || (org.id === mineId && mine!.slots.includes(slot))) { settled.add(member); return; }
+    const key = seatKey(levelIn(org), mainRole(member));
+    market.set(key, [...(market.get(key) ?? []), { org, member, power: strength(member, org) }]);
+  });
+  return { turn, rosters, mineId, settled, find: swapFinder({ turn, rosters, rng, market, settled, cameFrom, levelIn, open }) };
+}
+
+/** A janela de julho: as trocas desta temporada, na ordem em que saem. Só sorteia: quem grava é o diário. */
+export function midYearWindow(seed: string, season: number, plan: MidYearPlan): MidMove[] {
+  const rng = createSeededRng(`${seed}:julho:${season}`);
+  const busy = new Set<string>();
+  const { turn, rosters, mineId, settled, find } = openMarket(seed, season, MID_YEAR_MONTH, plan.mine, rng, (orgId) => !busy.has(orgId));
+  const moves: MidMove[] = [];
+  const close = (from: SceneOrg, player: SceneRosterMember, to: SceneOrg, partner: SceneRosterMember) => {
+    settled.add(player).add(partner);
+    busy.add(from.id).add(to.id);
+    moves.push({ season, nick: memberNick(player), fromId: from.id, toId: to.id, with: memberNick(partner) });
+  };
+  for (const wish of plan.wishes) {
+    const from = wish.fromId ? turn.scene.get(wish.fromId) : undefined;
+    const to = turn.scene.get(wish.toId);
+    if (!from || !to || busy.has(from.id) || busy.has(to.id)) continue;
+    const pair = swapPair(turn, rosters, settled, from, wish.nick, to, wish.with);
+    if (pair) close(from, pair.player, to, pair.partner);
+  }
+  // Quem parou na virada e volta: para um time da lista, no lugar do mais fraco da função.
+  if (plan.comeback) {
+    const back = comebackMember(seed, season, plan.comeback);
+    const role = back && mainRole(back);
+    for (const { orgId } of back ? plan.orgs : []) {
+      const org = turn.scene.get(orgId);
+      const roster = org && rosters.get(org.id);
+      if (!org || !roster || org.id === mineId || busy.has(org.id) || roster.some((member) => sameNick(member, plan.comeback!))) continue;
+      const weakest = roster.filter((member) => mainRole(member) === role && !settled.has(member)).sort((a, b) => strength(a, org) - strength(b, org))[0];
+      if (!weakest || strength(weakest, org) >= back!.overall! || strength(weakest, org) < back!.overall! - 10 || !turn.keeps(org.id, roster, swapIn(roster, weakest, back!))) continue;
+      busy.add(org.id);
+      moves.push({ season, nick: memberNick(back!), fromId: null, toId: org.id, with: memberNick(weakest) });
+      break;
+    }
+  }
+  for (const { orgId, chance } of plan.orgs) {
+    const roll = rng();
+    const org = turn.scene.get(orgId);
+    if (moves.length >= plan.limit || !org || busy.has(org.id) || roll >= chance) continue;
+    // Sai antes quem rende menos, com um pouco de sorte no meio.
+    const leaving = (rosters.get(org.id) ?? []).filter((member) => !settled.has(member))
+      .map((member) => ({ member, order: strength(member, org) + rng() * 8 })).sort((a, b) => a.order - b.order);
+    for (const { member } of leaving) {
+      const deal = find(member, org, org.id === mineId);
+      if (!deal) continue;
+      rosters.set(org.id, swapIn(rosters.get(org.id)!, member, deal.member));
+      rosters.set(deal.org.id, swapIn(rosters.get(deal.org.id)!, deal.member, member));
+      close(org, member, deal.org, deal.member);
+      break;
+    }
+  }
+  return moves;
+}
+
+/** Para onde um titular iria hoje (o boato nasce daqui: troca possível, nunca inventada). null: ninguém serve. */
+export function possibleMove(seed: string, season: number, month: number, orgId: string, nick: string, mine: SquadHold | null, salt: string): MidMove | null {
+  const { turn, rosters, mineId, settled, find } = openMarket(seed, season, month, mine, createSeededRng(`${seed}:destino:${salt}`), () => true);
+  const org = turn.scene.get(orgId);
+  const member = org && (rosters.get(org.id) ?? []).find((entry) => sameNick(entry, nick));
+  if (!org || !member || settled.has(member) || org.id === mineId) return null;
+  const deal = find(member, org, false);
+  return deal && deal.org.id !== mineId ? { season, nick: memberNick(member), fromId: org.id, toId: deal.org.id, with: memberNick(deal.member) } : null;
+}
+
+const lateWorlds = new WeakMap<WorldSeason, { signature: string; world: WorldSeason }>();
+/** O mundo da temporada depois de julho (sem troca registrada, é o mesmo da virada). */
+function lateWorld(seed: string, season: number): WorldSeason {
+  const world = sceneWorld(seed, season);
+  const moves = (midYear.get(seed)?.moves ?? []).filter((move) => move.season === season);
+  if (!moves.length) return world;
+  const signature = moves.map(midSignature).join('|');
+  const cached = lateWorlds.get(world);
+  if (cached?.signature === signature) return cached.world;
+  const scene = sceneFor(seed, season);
+  const rosters = new Map(world.rosters);
+  const contracts = new Map(world.contracts);
+  const dev = new Map(world.dev);
+  const transfers = [...world.transfers];
+  const freeAgents = [...world.freeAgents];
+  const sign = (member: SceneRosterMember, orgId: string) => contracts.set(memberKey(member), { orgId, until: season + 1 });
+  for (const move of moves) {
+    const to = scene.get(move.toId);
+    const toRoster = to && rosters.get(to.id);
+    const partner = toRoster?.find((member) => sameNick(member, move.with));
+    if (!to || !toRoster || !partner) continue;
+    if (move.fromId === null) {
+      const back = comebackMember(seed, season, move.nick);
+      if (!back) continue;
+      rosters.set(to.id, swapIn(toRoster, partner, back));
+      dev.set(memberKey(back), { overall: back.overall!, potential: back.overall!, rate: 1 });
+      sign(back, to.id);
+      if (!isInvented(partner)) freeAgents.push({ member: partner, since: season, level: to.level });
+      continue;
+    }
+    const from = scene.get(move.fromId);
+    const fromRoster = from && rosters.get(from.id);
+    const player = fromRoster?.find((member) => sameNick(member, move.nick));
+    if (!from || !fromRoster || !player) continue;
+    rosters.set(from.id, swapIn(fromRoster, player, partner));
+    rosters.set(to.id, swapIn(toRoster, partner, player));
+    sign(player, to.id);
+    sign(partner, from.id);
+    transfers.push({ season, month: MID_YEAR_MONTH, nick: memberNick(player), fromId: from.id, fromName: from.name, toId: to.id, toName: to.name, swappedNick: memberNick(partner) });
+  }
+  const late = { ...world, rosters, contracts, dev, transfers, freeAgents };
+  lateWorlds.set(world, { signature, world: late });
+  return late;
+}
+
+/** Quanto quem ficou meio ano parado volta abaixo de quando parou. */
+const COMEBACK_RUST = 2;
+/** Quem parou na última virada, como voltaria agora; null se ele não estava em time nenhum. */
+export function comebackMember(seed: string, season: number, nick: string): SceneRosterMember | null {
+  if (season < 2) return null;
+  for (const [orgId, roster] of lateWorld(seed, season - 1).rosters) {
+    const member = roster.find((entry) => sameNick(entry, nick));
+    const org = member && sceneFor(seed, season - 1).get(orgId);
+    if (member && org) return { ...member, overall: strength(member, org) - COMEBACK_RUST };
+  }
+  return null;
+}
+
+/** O mundo da temporada no mês: até julho o da virada, depois o da janela; sem mês, o de agora (o fim, se já passou). */
+const worldWhen = (seed: string, season: number, month?: number): WorldSeason => (month !== undefined && month <= MID_YEAR_MONTH ? sceneWorld(seed, season) : lateWorld(seed, season));
 
 /** Quem cedeu a vaga para você não fica parado: assina com um time do mesmo nível (ou um abaixo) que joga na
  *  mesma função, trocando com o mais fraco dela. O trocado vira o reserva do seu time (e volta a jogar quando você
  *  sai). A página registra as vagas da carreira; sem registro (simulação, testes) o mundo é só o da seed. */
-export interface SeatMove { season: number; nick: string; fromId: string; fromName: string; toId: string; toName: string; standIn: string }
+export interface SeatMove { season: number; nick: string; fromId: string; fromName: string; toId: string; toName: string; standIn: string; /** Depois da janela de julho. */ late?: boolean }
 
 const seatRegistry = new Map<string, { seats: string; members: string; moves: SeatMove[]; careerMembers: CareerMember[] }>();
 const overlaid = new Map<string, Map<number, Map<string, SceneRosterMember[]>>>();
@@ -1469,9 +1728,10 @@ const overlaid = new Map<string, Map<number, Map<string, SceneRosterMember[]>>>(
 const placed = new Map<string, Map<number, Map<string, SceneRosterMember[]>>>();
 const sameNick = (member: SceneRosterMember, nick: string) => memberNick(member).toLowerCase() === nick.toLowerCase();
 
-function seatMove(seed: string, seat: { orgId: string; nick: string; season?: number }): SeatMove | null {
+function seatMove(seed: string, seat: { orgId: string; nick: string; season?: number; late?: boolean }): SeatMove | null {
   const season = Math.max(1, seat.season ?? 1);
-  const world = sceneWorld(seed, season);
+  // Vaga tomada depois de julho: o elenco é o de depois da janela.
+  const world = seat.late ? lateWorld(seed, season) : sceneWorld(seed, season);
   const scene = sceneFor(seed, season);
   const realOnly = realOnlyIn(seed, season);
   const from = scene.get(seat.orgId);
@@ -1495,15 +1755,15 @@ function seatMove(seed: string, seat: { orgId: string; nick: string; season?: nu
     });
     if (!options.length) continue;
     const { org, weakest } = options[Math.floor(rng() * options.length)];
-    return { season, nick: memberNick(leaving), fromId: from.id, fromName: from.name, toId: org.id, toName: org.name, standIn: memberNick(weakest) };
+    return { season, nick: memberNick(leaving), fromId: from.id, fromName: from.name, toId: org.id, toName: org.name, standIn: memberNick(weakest), ...(seat.late ? { late: true } : {}) };
   }
   return null;
 }
 
 /** Registra as vagas que a carreira tomou e os membros criados nela (a página chama a cada mudança; repetir é de
  *  graça). Sem registro (simulação, testes) o mundo é só o da seed. */
-export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string; nick: string; season?: number }>, careerMembers: ReadonlyArray<CareerMember> = []) {
-  const seatSignature = seats.map((seat) => `${seat.orgId}:${seat.nick}:${seat.season ?? 1}`).join('|');
+export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string; nick: string; season?: number; late?: boolean }>, careerMembers: ReadonlyArray<CareerMember> = []) {
+  const seatSignature = seats.map((seat) => `${seat.orgId}:${seat.nick}:${seat.season ?? 1}${seat.late ? ':late' : ''}`).join('|');
   const memberSignature = careerMembers.map((member) => `${member.orgId}:${member.slot}:${member.since}:${member.nick}:${member.role}:${member.overall}`).join('|');
   const current = seatRegistry.get(seed);
   if (current?.seats === seatSignature && current.members === memberSignature) return;
@@ -1525,19 +1785,21 @@ export const seatMovesOf = (seed: string): SeatMove[] => seatRegistry.get(seed)?
 
 /** Os elencos da temporada com as trocas das suas vagas por cima (quem saiu está no time novo), sem os membros da
  *  carreira: a base do seu time (que lê os membros do save) e da força dos times. */
-const agedSeatRostersOf = (seed: string, season: number) => withVeteranGap(season, seatRostersOf(seed, season));
+const agedSeatRostersOf = (seed: string, season: number, month?: number) => withVeteranGap(season, seatRostersOf(seed, season, month));
+/** A fase do ano na chave dos elencos guardados: antes ou depois de julho. */
+const phaseKey = (season: number, month?: number) => season * 2 + (month !== undefined && month <= MID_YEAR_MONTH ? 0 : 1);
 
 /** Os elencos que o mundo mostra: as trocas das suas vagas e os membros criados na sua carreira nas posições deles. */
-function rostersOf(seed: string, season: number): Map<string, SceneRosterMember[]> {
-  const aged = agedSeatRostersOf(seed, season);
+function rostersOf(seed: string, season: number, month?: number): Map<string, SceneRosterMember[]> {
+  const aged = agedSeatRostersOf(seed, season, month);
   const members = seatRegistry.get(seed)?.careerMembers ?? [];
   if (!members.length) return aged;
   const bySeason = placed.get(seed) ?? new Map<number, Map<string, SceneRosterMember[]>>();
   placed.set(seed, bySeason);
-  const cached = bySeason.get(season);
+  const cached = bySeason.get(phaseKey(season, month));
   if (cached) return cached;
   const rosters = placeCareerMembers(aged, members, season);
-  bySeason.set(season, rosters);
+  bySeason.set(phaseKey(season, month), rosters);
   return rosters;
 }
 
@@ -1563,8 +1825,8 @@ export function placeCareerMembers(rosters: Map<string, SceneRosterMember[]>, me
 const rosterKey = (seed: string, season: number, orgId: string): string => sceneOrgIn(seed, season, orgId)?.id ?? orgId;
 
 /** O elenco do mundo do time na temporada (com as trocas das vagas, sem os membros da carreira). */
-export function worldRosterIn(seed: string, season: number, orgId: string): SceneRosterMember[] {
-  return agedSeatRostersOf(seed, season).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
+export function worldRosterIn(seed: string, season: number, orgId: string, month?: number): SceneRosterMember[] {
+  return agedSeatRostersOf(seed, season, month).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
 }
 
 /** A posição (índice no elenco) de um jogador do mundo no time, procurando da temporada `season` para trás: as trocas
@@ -1580,24 +1842,27 @@ export function slotOfNick(seed: string, season: number, orgId: string, nick: st
 /** A posição, no mundo sem as trocas das suas vagas, de quem cedeu o lugar a você quando você chegou. */
 export function seatSlotOf(seed: string, seat: { orgId: string; nick: string; season?: number }): number {
   const since = Math.max(1, seat.season ?? 1);
-  const at = (sceneWorld(seed, since).rosters.get(rosterKey(seed, since, seat.orgId)) ?? []).findIndex((member) => sameNick(member, seat.nick));
+  const slotIn = (world: WorldSeason) => (world.rosters.get(rosterKey(seed, since, seat.orgId)) ?? []).findIndex((member) => sameNick(member, seat.nick));
+  const early = slotIn(sceneWorld(seed, since));
+  const at = early >= 0 ? early : slotIn(lateWorld(seed, since));
   return at >= 0 ? at : slotOfNick(seed, since, seat.orgId, seat.nick);
 }
 
 /** O time do mundo em que o jogador está na temporada (sem os membros da carreira); null se em nenhum. */
-export function worldOrgOfNick(seed: string, season: number, nick: string): string | null {
-  for (const [orgId, roster] of agedSeatRostersOf(seed, season)) if (roster.some((member) => sameNick(member, nick))) return orgId;
+export function worldOrgOfNick(seed: string, season: number, nick: string, month?: number): string | null {
+  for (const [orgId, roster] of agedSeatRostersOf(seed, season, month)) if (roster.some((member) => sameNick(member, nick))) return orgId;
   return null;
 }
 
 /** Os elencos da temporada com as trocas das suas vagas (sem o desgaste de leitura). */
-function seatRostersOf(seed: string, season: number): Map<string, SceneRosterMember[]> {
-  const base = sceneWorld(seed, season).rosters;
-  const moves = seatMovesOf(seed).filter((move) => move.season <= season);
+function seatRostersOf(seed: string, season: number, month?: number): Map<string, SceneRosterMember[]> {
+  const base = worldWhen(seed, season, month).rosters;
+  const early = month !== undefined && month <= MID_YEAR_MONTH;
+  const moves = seatMovesOf(seed).filter((move) => move.season < season || (move.season === season && !(early && move.late)));
   if (!moves.length) return base;
   const bySeason = overlaid.get(seed) ?? new Map<number, Map<string, SceneRosterMember[]>>();
   overlaid.set(seed, bySeason);
-  const cached = bySeason.get(season);
+  const cached = bySeason.get(phaseKey(season, month));
   if (cached) return cached;
   const rosters = new Map(base);
   const scene = sceneFor(seed, season);
@@ -1624,19 +1889,19 @@ function seatRostersOf(seed: string, season: number): Map<string, SceneRosterMem
     rosters.set(fromId, fromAfter);
     rosters.set(toId, toAfter);
   }
-  bySeason.set(season, rosters);
+  bySeason.set(phaseKey(season, month), rosters);
   return rosters;
 }
 
-/** O elenco do time na temporada N da carreira. */
-export function rosterIn(seed: string, season: number, orgId: string): SceneRosterMember[] {
-  return rostersOf(seed, season).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
+/** O elenco do time na temporada N da carreira (no mês, se ele vier: em julho os times trocam). */
+export function rosterIn(seed: string, season: number, orgId: string, month?: number): SceneRosterMember[] {
+  return rostersOf(seed, season, month).get(rosterKey(seed, season, orgId)) ?? sceneOrgById.get(orgId)?.roster ?? [];
 }
 
 /** Todos os elencos da temporada (com as trocas das suas vagas): para a busca de jogador. */
-export const worldRosters = (seed: string, season: number) => rostersOf(seed, season);
+export const worldRosters = (seed: string, season: number, month?: number) => rostersOf(seed, season, month);
 export const worldHistory = (seed: string, season: number) => {
-  const world = sceneWorld(seed, season);
+  const world = lateWorld(seed, season);
   return { transfers: world.transfers, retirements: world.retirements, debuts: world.debuts, benchMoves: world.benchMoves };
 };
 
@@ -1644,10 +1909,10 @@ export const worldHistory = (seed: string, season: number) => {
 export const benchIn = (seed: string, season: number, orgId: string): BenchEntry[] => sceneWorld(seed, season).benches.get(rosterKey(seed, season, orgId)) ?? [];
 
 /** O contrato do jogador do mundo na temporada (até quando e com que time), ou null se ele não é titular. */
-export const npcContractIn = (seed: string, season: number, member: SceneRosterMember): NpcContract | null => sceneWorld(seed, season).contracts.get(memberKey(member)) ?? null;
+export const npcContractIn = (seed: string, season: number, member: SceneRosterMember): NpcContract | null => lateWorld(seed, season).contracts.get(memberKey(member)) ?? null;
 
 /** Quem está sem time na temporada (dispensados à espera de proposta). */
-export const freeAgentsIn = (seed: string, season: number): BenchEntry[] => sceneWorld(seed, season).freeAgents;
+export const freeAgentsIn = (seed: string, season: number): BenchEntry[] => lateWorld(seed, season).freeAgents;
 
 /** Média dos 5 melhores do elenco (a força que entra em quadra). */
 export function topFive(roster: SceneRosterMember[], org: SceneOrg): number | null {
@@ -1660,21 +1925,21 @@ export function topFive(roster: SceneRosterMember[], org: SceneOrg): number | nu
  * mudou em relação ao de 2026. Quem envelheceu ou perdeu estrela cai no ranking; quem contratou bem ou viu a base
  * crescer sobe. Na temporada 1 é exatamente a da coleta.
  */
-export function orgPowerIn(seed: string, season: number, orgId: string): number | undefined {
+export function orgPowerIn(seed: string, season: number, orgId: string, month?: number): number | undefined {
   const org = sceneOrgIn(seed, season, orgId);
   if (!org || org.power === undefined || season <= 1) return org?.power;
   const start = topFive(org.roster, org);
-  const now = topFive(worldRosterIn(seed, season, org.id), org);
+  const now = topFive(worldRosterIn(seed, season, org.id, month), org);
   if (start === null || now === null) return org.power;
   return Math.round((org.power + (now - start)) * 10) / 10;
 }
 
 /** O time como ele está na temporada N (mesmo time, elenco atualizado pelas trocas e força pelo elenco de hoje). */
-export function orgIn(seed: string, season: number, orgId: string): SceneOrg | undefined {
+export function orgIn(seed: string, season: number, orgId: string, month?: number): SceneOrg | undefined {
   const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
-  const power = orgPowerIn(seed, season, org.id);
-  return { ...org, roster: rosterIn(seed, season, org.id), season, ...(power !== undefined ? { power } : {}) };
+  const power = orgPowerIn(seed, season, org.id, month);
+  return { ...org, roster: rosterIn(seed, season, org.id, month), season, ...(power !== undefined ? { power } : {}) };
 }
 
 /**
@@ -1682,10 +1947,10 @@ export function orgIn(seed: string, season: number, orgId: string): SceneOrg | u
  * as trocas das suas vagas. Assim o campeão de um campeonato do mundo depende só da seed e dos seus resultados, nunca
  * da ordem em que as vagas foram registradas na página.
  */
-export function worldOrgIn(seed: string, season: number, orgId: string): SceneOrg | undefined {
+export function worldOrgIn(seed: string, season: number, orgId: string, month?: number): SceneOrg | undefined {
   const org = sceneOrgIn(seed, season, orgId);
   if (!org) return undefined;
-  const roster = withVeteranGap(season, sceneWorld(seed, season).rosters).get(org.id) ?? org.roster;
+  const roster = withVeteranGap(season, worldWhen(seed, season, month).rosters).get(org.id) ?? org.roster;
   const start = topFive(org.roster, org);
   const now = topFive(roster, org);
   const power = org.power === undefined || season <= 1 || start === null || now === null ? org.power : Math.round((org.power + (now - start)) * 10) / 10;
@@ -1695,7 +1960,7 @@ export function worldOrgIn(seed: string, season: number, orgId: string): SceneOr
 /** As trocas mais chamativas da temporada: times de tier mais alto primeiro. `levelOf` é o nível que a tela mostra
  *  (a página passa o nível de hoje, de tiers.ts); sem ele, o nível base do catálogo. */
 export function headlineTransfers(seed: string, season: number, limit = 6, levelOf: (orgId: string) => number = (id) => sceneOrgById.get(id)?.level ?? 9): SceneTransfer[] {
-  return [...sceneWorld(seed, season).transfers]
+  return sceneWorld(seed, season).transfers.slice()
     .sort((a, b) => Math.min(levelOf(a.fromId), levelOf(a.toId)) - Math.min(levelOf(b.fromId), levelOf(b.toId)))
     .slice(0, limit);
 }

@@ -4,6 +4,7 @@
 // sorteadas pelo seed da janela) e vale UMA escolha, a mesma vaga do treino. Os efeitos são reais: atributos
 // entram no bônus de treino (mesmo teto), moral puxa o Mental, forma vale no próximo campeonato, seguidores
 // contam a fama e "elenco" mexe na relação com os 4 parceiros.
+import { wakeUp, yourSlump } from './living';
 import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
@@ -687,6 +688,9 @@ export function coachTalk(state: PlayerCareerState, me: Player = myPlayerOf(stat
   let line: string;
   let tips = current.tips;
   let next: PlayerCareerState = state;
+  // Depois do título você relaxou (living.ts): a conversa é sobre isso, e encerra a queda.
+  const slump = yourSlump(state) !== null;
+  if (slump) next = wakeUp(state);
   if (current.count === 0) {
     tips = sorted.slice(0, 2);
     line = `Seu ponto fraco é ${ATTR_LABEL[tips[0]]} (${value(tips[0])}). Treina ${ATTR_LABEL[tips[0]]} e ${ATTR_LABEL[tips[1]]} nesta temporada.`;
@@ -706,6 +710,7 @@ export function coachTalk(state: PlayerCareerState, me: Player = myPlayerOf(stat
     line = `Seu forte é ${ATTR_LABEL[best]} (${value(best)}). O time vai jogar mais por você nisso.`;
     if ((state.form ?? 0) < 1) next = { ...next, form: Math.min(3, (state.form ?? 0) + 1) };
   }
+  if (slump) line = `O título já passou. Volta a dormir cedo e a treinar com a gente. ${line}`;
   const count = current.count + 1;
   // A dica (o que treinar) vale só a semana em que ele falou; o limite de conversas é da temporada.
   return { state: { ...next, coachTalk: { window, count, tips, tipWindow: current.count === 0 ? trainingWindowOf(state) ?? '' : current.tipWindow ?? '' } }, line, tips, talksLeft: COACH_TALKS_PER_WINDOW - count };
