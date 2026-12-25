@@ -125,6 +125,9 @@ function pick<T>(rng: () => number, items: T[], weight: (item: T) => number): T 
 /** Alguma coisa já aconteceu com ele há pouco: a mesma pessoa não vira notícia todo mês. */
 const recently = (ctx: Month, nick: string, months = 5) => ctx.log.some((entry) => entry.n?.toLowerCase() === nick.toLowerCase() && ctx.at - entryAt(entry) < months);
 
+/** O negócio de julho que mexeu com ele depois do mês `since` (o elenco registrado só muda quando o mês fecha). */
+const movedSince = (ctx: Month, nick: string, since: number) => ctx.log.find((entry) => (entry.k === 'troca' || entry.k === 'retorno') && entryAt(entry) >= since && [entry.n, entry.w].includes(nick));
+
 // ---------------------------------------------------------------------------------------------------------------
 // Resultado contra o esperado.
 
@@ -352,7 +355,7 @@ function chance(ctx: Month) {
     if (!orgId) return;
     const roster = rosterIn(state.seed, season, orgId).filter((member) => !member.careerMade);
     const member = pick(rng, roster, (entry) => (stars.has(memberNick(entry).toLowerCase()) ? 2 : 1));
-    if (!member || memberNick(member).toLowerCase() === state.nick.toLowerCase() || recently(ctx, memberNick(member))) continue;
+    if (!member || memberNick(member).toLowerCase() === state.nick.toLowerCase() || recently(ctx, memberNick(member)) || movedSince(ctx, memberNick(member), ctx.at)) continue;
     const kind = pick(rng, isInvented(member) ? INVENTED_CHANCES : REAL_CHANCES, ([, weight]) => weight)![0];
     // No seu time ninguém some da escalação por sorteio: só a fase de cada um mexe.
     if (ABSENCES.has(kind) && orgId === mine) continue;
@@ -387,7 +390,9 @@ function julyWindow(ctx: Month, pressure: Map<string, number>) {
   }) : [];
   const wishes = ctx.log.filter((entry) => entry.k === 'boato' && entry.b === 'troca' && entry.y === 1 && entry.s === season && entry.m < MID_YEAR_MONTH)
     .map((entry) => ({ season, nick: entry.n!, fromId: entry.o!, toId: entry.t!, with: entry.w! }));
-  const moves = midYearWindow(state.seed, season, { orgs, wishes, limit: JULY_LIMIT, mine: holdNow(state), comeback: back.length ? back[between(rng, 0, back.length - 1)].nick : null });
+  // Quem ainda está fora em agosto não entra em negócio: volta primeiro, no time dele.
+  const out = new Set([...readLiving(ctx.log, ctx.at + 1).players].filter(([, entry]) => ABSENCES.has(entry.k)).map(([nick]) => nick));
+  const moves = midYearWindow(state.seed, season, { orgs, wishes, out, limit: JULY_LIMIT, mine: holdNow(state), comeback: back.length ? back[between(rng, 0, back.length - 1)].nick : null });
   for (const move of moves) ctx.add(move.fromId === null ? { k: 'retorno', n: move.nick, t: move.toId, w: move.with } : { k: 'troca', o: move.fromId, n: move.nick, t: move.toId, w: move.with });
 }
 
@@ -404,7 +409,7 @@ function benchRumours(ctx: Month) {
   const rng = ctx.rng('boato-banco');
   for (const entry of ctx.log.filter((item) => item.k === 'boato' && item.b === 'banco' && item.y === 1 && ctx.at - entryAt(item) === 1)) {
     const member = rosterIn(ctx.state.seed, ctx.season, entry.o!).find((other) => memberNick(other) === entry.n);
-    if (member && !ctx.log.some((other) => other.n === entry.n && ABSENCES.has(other.k) && (other.u ?? 0) > ctx.at)) strike(ctx, 'banco', entry.o!, member, rng);
+    if (member && !movedSince(ctx, entry.n!, entryAt(entry)) && !ctx.log.some((other) => other.n === entry.n && ABSENCES.has(other.k) && (other.u ?? 0) > ctx.at)) strike(ctx, 'banco', entry.o!, member, rng);
   }
 }
 
@@ -419,7 +424,10 @@ function settleRumours(ctx: Month) {
         || rosterIn(ctx.state.seed, ctx.season, entry.t!).some((member) => memberNick(member) === entry.n)
       : entry.b === 'coach' ? later.some((other) => other.k === 'coach' && other.o === entry.o)
       : later.some((other) => other.k === 'banco' && other.n === entry.n);
-    ctx.add({ k: 'fim', b: entry.b, o: entry.o, n: entry.n, ...(entry.t ? { t: entry.t } : {}), y: happened ? 1 : 0 });
+    // O boato de banco de quem mudou de time em julho acaba ali: guarda para onde a pessoa foi.
+    const move = entry.b === 'banco' && !happened ? movedSince(ctx, entry.n!, entryAt(entry)) : undefined;
+    const to = move ? (move.n === entry.n ? move.t : move.o) : entry.t;
+    ctx.add({ k: 'fim', b: entry.b, o: entry.o, n: entry.n, ...(to ? { t: to } : {}), ...(move ? { f: 'saiu' } : {}), y: happened ? 1 : 0 });
   }
 }
 
@@ -445,7 +453,7 @@ function coachRumour(ctx: Month, rng: () => number): boolean {
 
 function benchRumour(ctx: Month, rng: () => number): boolean {
   if (ctx.month >= 11) return false;
-  const bad = [...readLiving(ctx.log, ctx.at + 1).players.values()].filter((entry) => SLUMPS.has(entry.k) && entry.o !== ctx.mine && ctx.rank(entry.o!) <= LIVING_RANK
+  const bad = [...readLiving(ctx.log, ctx.at + 1).players.values()].filter((entry) => SLUMPS.has(entry.k) && entry.o !== ctx.mine && ctx.rank(entry.o!) <= LIVING_RANK && !movedSince(ctx, entry.n!, entryAt(entry))
     && !ctx.log.some((other) => other.k === 'boato' && other.n === entry.n && ctx.at - entryAt(other) < 8));
   for (const entry of bad) {
     const member = rosterIn(ctx.state.seed, ctx.season, entry.o!).find((other) => memberNick(other) === entry.n);

@@ -11,7 +11,7 @@ import { simulateSceneEvent } from '../src/lib/game/playerCareer/live';
 import { careerNews, newsOfYear } from '../src/lib/game/playerCareer/news';
 import { playerRanking } from '../src/lib/game/playerCareer/playerRanking';
 import { ensureSquad, registerCareerWorld } from '../src/lib/game/playerCareer/squad';
-import { isInvented, orgIn, rosterIn, worldHistory, worldRosters } from '../src/lib/game/playerCareer/world';
+import { isInvented, midYearWindow, orgIn, rosterIn, worldHistory, worldRosters } from '../src/lib/game/playerCareer/world';
 
 const SEED = 'mundo-vivo';
 const born = (seed: string, extra: Partial<PlayerCareerState> = {}): PlayerCareerState => ({
@@ -127,6 +127,23 @@ describe('mundo vivo (living.ts)', () => {
       expect(rosterIn(SEED, 1, swap.t!, 7).map(memberNick)).toContain(swap.w);
       expect(rosterIn(SEED, 1, swap.t!, 8).map(memberNick)).toContain(swap.n);
       expect(rosterIn(SEED, 1, swap.o!, 8).map(memberNick)).toContain(swap.w);
+    }
+  });
+
+  it('quem está fora em agosto não é trocado em julho, e quem trocou não some no mesmo mês pelo time antigo', () => {
+    registerCareerWorld({ ...first.open, diary: { upTo: 0, log: [] } });
+    const plan = { orgs: sceneOrgs.filter((org) => org.level <= 1).map((org) => ({ orgId: org.id, chance: 1 })), wishes: [], limit: 13, mine: null };
+    const free = midYearWindow(SEED, 1, plan);
+    expect(free.length).toBeGreaterThan(3);
+    const out = new Set(free.flatMap((move) => [move.nick, move.with]).map((nick) => nick.toLowerCase()));
+    const held = midYearWindow(SEED, 1, { ...plan, out });
+    expect(held.length).toBeGreaterThan(0);
+    for (const move of held) expect([move.nick, move.with].some((nick) => out.has(nick.toLowerCase())), move.nick).toBe(false);
+    registerCareerWorld(second.closed);
+    for (const move of second.closed.diary!.log.filter((entry) => entry.k === 'troca' || entry.k === 'retorno')) {
+      const july = diaryAt(move.s, 7);
+      const away = second.closed.diary!.log.filter((entry) => ABSENCES.has(entry.k) && [move.n, move.w].includes(entry.n) && entryAt(entry) <= july && entry.u! > july);
+      expect(away, move.n).toEqual([]);
     }
   });
 

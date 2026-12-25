@@ -1568,6 +1568,8 @@ export interface MidYearPlan {
   orgs: ReadonlyArray<{ orgId: string; chance: number }>;
   /** Trocas que saem primeiro, se ainda valem (os boatos certos). */
   wishes: ReadonlyArray<MidMove>;
+  /** Nicks (minúsculos) que não entram em negócio: quem ainda está fora. */
+  out?: ReadonlySet<string>;
   limit: number;
   mine: SquadHold | null;
   /** Quem parou na última virada e quer voltar. */
@@ -1599,6 +1601,7 @@ export function midYearWindow(seed: string, season: number, plan: MidYearPlan): 
   const rng = createSeededRng(`${seed}:julho:${season}`);
   const busy = new Set<string>();
   const { turn, rosters, mineId, settled, find } = openMarket(seed, season, MID_YEAR_MONTH, plan.mine, rng, (orgId) => !busy.has(orgId));
+  if (plan.out?.size) for (const roster of rosters.values()) for (const member of roster) if (plan.out.has(memberNick(member).toLowerCase())) settled.add(member);
   const moves: MidMove[] = [];
   const close = (from: SceneOrg, player: SceneRosterMember, to: SceneOrg, partner: SceneRosterMember) => {
     settled.add(player).add(partner);

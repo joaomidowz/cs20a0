@@ -37,9 +37,9 @@ export interface DiaryEntry {
   b?: RumourKind;
   /** No boato, se ele é verdade; no desfecho, se foi confirmado. */
   y?: 0 | 1;
-  /** Coach novo: a idade, e se é ex-jogador ('ex'), estava sem time ('livre') ou é nome novo ('novo'). */
+  /** Coach novo: a idade, e se é ex-jogador ('ex'), estava sem time ('livre') ou é nome novo ('novo'). No desfecho do boato de banco, 'saiu': mudou de time antes. */
   a?: number;
-  f?: 'ex' | 'livre' | 'novo';
+  f?: 'ex' | 'livre' | 'novo' | 'saiu';
 }
 export interface WorldDiary {
   /** Até que mês o mundo já foi anotado (diaryAt). */

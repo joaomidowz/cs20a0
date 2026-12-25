@@ -2941,7 +2941,7 @@
           {/each}
         </div>
         {#if oppStatus.length}
-          <ul class="opp-status" aria-label="Como o time está agora">{#each oppStatus as line (line.nick)}<li class:risk={line.tone === 'risk'}><b>{line.nick}</b> {line.text}</li>{/each}</ul>
+          <ul class="opp-status" aria-label="Como o time está agora">{#each oppStatus as line (line.nick)}<li class:worse={line.tone === 'risk'}><b>{line.nick}</b> {line.text}</li>{/each}</ul>
         {/if}
         <section class="opp-bench" aria-labelledby="opp-bench-title">
           <h3 class="opp-bench-title" id="opp-bench-title">Banco</h3>
@@ -3971,7 +3971,7 @@
   .scout-recruit-note { margin: 0; color: var(--muted); font-size: .74rem; }
   .opp-status { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--muted); font: 500 14px/1.45 var(--body); }
   .opp-status b { color: var(--accent); }
-  .opp-status .risk b { color: var(--accent-2); }
+  .opp-status .worse b { color: var(--accent-2); }
   .opp-bench { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
   .opp-bench-title { margin: 0; color: var(--muted); font-size: .66rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
   .opp-bench ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

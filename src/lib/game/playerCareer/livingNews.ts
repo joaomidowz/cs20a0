@@ -115,6 +115,7 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameOf: 
         if (entry.b === 'voce') return entry.y ? add(`A proposta da ${nameOf(entry.t!)} chegou`, 'O boato era verdade. A resposta é sua na janela do fim do ano.', 80, { ...market, tag: CERTO, orgId: entry.t! }) : add(`A proposta da ${nameOf(entry.t!)} não veio`, 'O boato não passou de boato.', 55, { ...market, tag: ERRADO, orgId: entry.t! });
         if (entry.y) return entry.b === 'troca' && entry.m === 1 ? add(`${entry.n} é da ${nameOf(entry.t!)}`, `O boato era verdade: a saída da ${org} aconteceu na virada do ano.`, 50, { ...market, tag: CERTO, orgId: entry.t!, teams: [orgId, entry.t!], numbers: [['Saiu de', org], ['Chegou na', nameOf(entry.t!)]] }) : undefined;
         if (entry.b === 'troca') return add(`${entry.n} não vai para a ${nameOf(entry.t!)}`, 'A janela passou e o negócio não saiu.', 30, { ...market, tag: ERRADO });
+        if (entry.f === 'saiu') return add(`${entry.n} sai da ${org} antes do banco`, entry.t ? `A troca com a ${nameOf(entry.t)} em julho encerrou o assunto.` : 'A vaga ficou com quem voltou a jogar em julho.', 26, { ...market, tag: ERRADO });
         return add(`${entry.n} segue na ${org}`, entry.b === 'coach' ? 'A troca de coach não aconteceu.' : 'A vaga de titular continua com o mesmo dono.', 26, { ...market, tag: ERRADO, ...(entry.b === 'coach' ? { nick: undefined } : {}) });
       }
     }
