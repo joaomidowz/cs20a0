@@ -22,6 +22,12 @@ export interface ClutchAlternative {
   factors?: Array<{ value: number; text: string }>;
   /** O IGL mandou todo mundo guardar a arma. */
   saveAll?: boolean;
+  /** Só nas situações de tática (midround/tactics.ts): encaixe fixo da opção, o quanto o domínio da jogada muda o acerto
+   *  e a hora, a jogada que ela chama e o fato que aparece embaixo do nome. */
+  offset?: number;
+  boost?: { impact: number; timing: number };
+  tactic?: { kind: 'call' | 'prefer'; id: string };
+  note?: string;
 }
 
 export interface ClutchSituation {

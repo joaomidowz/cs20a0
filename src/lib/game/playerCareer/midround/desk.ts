@@ -7,12 +7,13 @@ import { createSeededRng, getWinProbability, type SeededRng } from '../../simula
 import type { ClutchIntent, Language, MapSide, Player, Roster, RoundDetail, RoundKill, TeamEconomy, TeamSide, Weapon } from '../../types';
 import { starFactor, type ClutchSituation, type RoundContext } from '../decisions';
 import type { PlayerRole } from '../engine';
-import { COACH_TIP, FOLLOW_BAD, FOLLOW_GOOD, HABIT_SEEN, MAX_ROUND_PUSH, MOMENTS_BIG_MATCH, MOMENTS_PER_MAP, NEW_SITUATIONS, PICK_STOPS } from '../tuning';
+import { COACH_TIP, FOLLOW_BAD, FOLLOW_GOOD, HABIT_SEEN, MAX_ROUND_PUSH, MOMENTS_BIG_MATCH, MOMENTS_PER_MAP, NEW_SITUATIONS, PICK_STOPS, TACTICS_ROUND } from '../tuning';
 import { chanceNow } from './chance';
 import { coachTipFor, type CoachTip } from './coachTalk';
 import type { MomentFacts, MomentKind } from './facts';
 import { adversitiesFor, generate, partsOf, PICKS } from './generator';
 import { knownFacts, type Known } from './known';
+import { callSituation, halfTalk, tacticFits, tacticSituation, type TacticBook } from './tactics';
 import { decisiveFor, pointsToWin, runAfter, runEdge, type MomentumRun } from './momentum';
 import { pauseThisHalf } from './pause';
 import { duelEdge, judgeCall, plainProfile, weighOptions, type CallProfile, type CallVerdict, type OptionView } from './odds';
@@ -75,6 +76,8 @@ export interface MomentContext {
   big?: boolean;
   /** As suas jogadas passadas, uma por linha: rival|mapa|jogada. */
   habits?: readonly string[];
+  /** O caderno de táticas do time. Sem ele, ninguém chama jogada. */
+  tactics?: TacticBook;
 }
 
 /** A linha que a carreira guarda da sua jogada (null nas situações antigas). */
@@ -124,6 +127,13 @@ export class CareerDesk implements RoundRules {
   private readonly bigTargets: number[];
   /** A escolha decisiva deste mapa já apareceu. */
   private decided = false;
+  /** A jogada chamada neste round, a preferida do half, o que cada uma já fez no mapa e se o coach trocou no intervalo. */
+  private called: { round: number; id: string } | null = null;
+  private prefer: string | null = null;
+  private coachSwap = false;
+  private readonly tacticLog: Array<{ id: string; won: boolean }> = [];
+  private book: TacticBook | null = null;
+  private captain = false;
 
   constructor(readonly seed: string, readonly mine: TeamSide, readonly meId: string | null, private readonly rosters: Record<TeamSide, Roster>) {
     this.rng = createSeededRng(`${seed}:wallet`);
@@ -204,6 +214,12 @@ export class CareerDesk implements RoundRules {
     const { winner, number } = detail;
     const gap = state.teams[other(winner)].team.power - state.teams[winner].team.power;
     this.run = runAfter(this.run, state.rounds.slice(0, -1), winner, gap, createSeededRng(`${this.seed}:run:${number}`)());
+    if (this.called?.round === number) {
+      const won = winner === this.mine;
+      this.tacticLog.push({ id: this.called.id, won });
+      this.book?.used(this.called.id, won, this.seed, number);
+    }
+    this.called = null;
     if (this.lastCall?.round !== number) this.follow = 0;
     this.plant = null;
   }
@@ -214,14 +230,17 @@ export class CareerDesk implements RoundRules {
   advance(state: MapState, options: { context: MomentContext | null; comeback: number; autoPause: boolean }): DeskMoment | null {
     if (state.finished) return null;
     const { context } = options;
+    if (context) { this.book = context.tactics ?? null; this.captain = context.role === 'igl'; }
     if (this.pending && context) return this.pending;
     if (this.pending) this.skip(state);
     if (!state.draft) {
       this.prepare(state, options.comeback, options.autoPause);
+      if (context) this.turnHalf(state, context);
       this.pending = context ? this.beforeRound(state, context) : null;
       if (this.pending) return this.pending;
       state.draft = openRound(state);
     }
+    if (context) this.callTactic(state, context);
     this.pending = context ? this.duringRound(state, context) : null;
     return this.pending;
   }
@@ -365,6 +384,11 @@ export class CareerDesk implements RoundRules {
     if (!this.meId || this.answered === index) return false;
     if (index >= REGULATION) return this.used < limit + 1 + Math.floor((index - REGULATION) / 6);
     if (this.used >= limit) return false;
+    // O IGL que está ficando atrás guarda uma escolha para a conversa do intervalo.
+    if (this.book && this.captain && index < HALF && this.used === limit - 2) {
+      const { us, them } = this.context(state);
+      if (them - us >= TACTICS_ROUND.behind - 1) return false;
+    }
     const decisive = decisiveFor(state.rounds, this.mine);
     if (this.used === limit - 1) return decisive === 'match-point' || (decisive !== null && index >= 16);
     // Depois da pausa o coach acabou de falar: é uma boa hora para a escolha livre (uma por half).
@@ -388,11 +412,18 @@ export class CareerDesk implements RoundRules {
     const weight = (play: ClutchSituation) => playWeight(play.id) * (seen.has(play.id) ? 0.02 : 1);
     let cursor = createSeededRng(`${seed}:situation`)() * plays.reduce((sum, play) => sum + weight(play), 0);
     const picked = plays.find((play) => { cursor -= weight(play); return cursor <= 0; }) ?? plays[plays.length - 1];
-    const { draft } = state;
     const me = this.profileOf(context);
     const old = picked ? forRole(picked, context.role) : null;
-    const { situation, options } = this.newSituation(state, context, facts, me, seed, old !== null && !picking, picking)
+    const ready = this.newSituation(state, context, facts, me, seed, old !== null && !picking, picking)
       ?? { situation: { ...old!, text: withRealHp(old!.text, facts.scene) }, options: this.optionsOf(old!, context, facts) };
+    return this.momentWith(state, context, ready, facts, cut, free);
+  }
+
+  /** O momento pronto para a tela, com a situação já escolhida. */
+  private momentWith(state: MapState, context: MomentContext, { situation, options }: { situation: ClutchSituation; options: OptionView[] }, facts: MomentFacts, cut: RoundCut | null, free: boolean): DeskMoment {
+    const seed = `${this.seed}:R${state.rounds.length + 1}`;
+    const { draft } = state;
+    const me = this.profileOf(context);
     const index = state.rounds.length;
     const stakes = decisiveFor(state.rounds, this.mine);
     const purse = context.role === 'igl' && isMoneyCall(situation.id) ? this.purse() : null;
@@ -477,6 +508,93 @@ export class CareerDesk implements RoundRules {
     return { fit: middle ? 0.16 : -0.02, reasons: [middle ? { text: 'Dá para brigar sem quebrar o próximo round', good: true } : { text: 'Fica no meio: nem arma boa, nem economia', good: false }] };
   }
 
+  private sideOf(state: MapState): MapSide { return (this.mine === 'a') === ((getCurrentSideA(state) ?? 'ct') === 'ct') ? 'ct' : 't'; }
+
+  /** Em parte dos rounds de compra o time chama uma jogada do caderno. O IGL pode já ter escolhido a deste round. */
+  private callTactic(state: MapState, { tactics }: MomentContext): void {
+    const number = state.rounds.length + 1;
+    if (!tactics || !state.mapId || !state.draft || this.called?.round === number || state.draft.economy[this.mine].buy === 'eco') return;
+    const rng = createSeededRng(`${this.seed}:tactic:${number}`);
+    if (rng() >= TACTICS_ROUND.called && !(this.coachSwap && startsHalf(number - 1))) return;
+    const view = tactics.call(state.mapId, this.sideOf(state), `${this.seed}:${number}`, this.prefer && (this.coachSwap || rng() < TACTICS_ROUND.prefer) ? this.prefer : undefined);
+    if (view) this.called = { round: number, id: view.tactic.id };
+  }
+
+  /** O half virou: a preferida é outra (o lado mudou). Bem atrás no placar, o coach troca a jogada principal; se o IGL é
+   *  você, quem decide é você. */
+  private turnHalf(state: MapState, { tactics, role }: MomentContext): void {
+    const index = state.rounds.length;
+    if (!startsHalf(index) || this.halfAt === index) return;
+    this.halfAt = index;
+    this.prefer = null;
+    this.coachSwap = false;
+    if (!tactics || !state.mapId || index !== HALF || role === 'igl') return;
+    const { us, them } = this.context(state);
+    if (them - us < TACTICS_ROUND.behind) return;
+    const first = tactics.call(state.mapId, this.sideOf(state), '', undefined);
+    const next = tactics.views(state.mapId, this.sideOf(state)).filter((view) => view.tactic.id !== first?.tactic.id && !view.burned).sort((left, right) => right.points - left.points)[0];
+    if (next) { this.prefer = next.tactic.id; this.coachSwap = true; }
+  }
+  private halfAt = -1;
+
+  /** Uma situação de tática pronta vira o momento, com o mesmo resto das outras. */
+  private tacticMoment(state: MapState, context: MomentContext, situation: ClutchSituation, facts: MomentFacts, cut: RoundCut | null): DeskMoment {
+    return this.momentWith(state, context, { situation, options: this.optionsOf(situation, context, facts) }, facts, cut, false);
+  }
+
+  /** O IGL antes do round: a conversa do intervalo, quando está atrás, ou a jogada que o time vai fazer. */
+  private captainCall(state: MapState, context: MomentContext, facts: MomentFacts): DeskMoment | null {
+    const { tactics, language = 'pt-BR' } = context;
+    const index = state.rounds.length;
+    const limit = context.big ? MOMENTS_BIG_MATCH : MOMENTS_PER_MAP;
+    if (!tactics || !state.mapId || this.used >= limit || index >= REGULATION) return null;
+    const views = tactics.views(state.mapId, facts.side);
+    const seed = `${this.seed}:R${index + 1}`;
+    const roll = createSeededRng(`${seed}:captain`)();
+    // A última escolha do mapa fica guardada para o round decisivo.
+    const spare = this.used < limit - 1;
+    if (index === HALF && spare && facts.score.them - facts.score.us >= TACTICS_ROUND.behind) {
+      const talk = halfTalk({ views, facts, language, seed, me: this.profileOf(context), prefer: this.prefer });
+      if (talk) return this.tacticMoment(state, context, talk, facts, null);
+    }
+    const open = spare && (startsHalf(index) || facts.afterTimeout) && roll < TACTICS_ROUND.iglOpen;
+    const stakes = this.canStop(state, context.big) && facts.decisive && roll < TACTICS_ROUND.iglDecisive;
+    if (!open && !stakes) return null;
+    const call = callSituation({ views, facts, language, seed, log: this.tacticLog });
+    return call ? this.tacticMoment(state, context, call, facts, null) : null;
+  }
+
+  /** O time chamou uma jogada: o round para na hora da sua parte. */
+  private tacticStop(state: MapState, context: MomentContext, cuts: RoundCut[]): DeskMoment | null {
+    const { tactics, language = 'pt-BR' } = context;
+    const number = state.rounds.length + 1;
+    const seed = `${this.seed}:R${number}`;
+    if (!tactics || !state.mapId || !state.draft || this.called?.round !== number) return null;
+    const rng = createSeededRng(`${seed}:tactic?`);
+    if (rng() >= TACTICS_ROUND.stop && !this.coachSwap) return null;
+    const side = this.sideOf(state);
+    const view = tactics.call(state.mapId, side, '', this.called.id);
+    if (!view) return null;
+    const spots = cuts.map((cut) => ({ cut, facts: this.factsAt(state, state.draft ?? null, cut), at: rng() })).filter((entry) => tacticFits(entry.facts)).sort((left, right) => left.at - right.at);
+    const me = this.profileOf(context);
+    for (const { cut, facts } of spots) {
+      let best: { situation: ClutchSituation; options: OptionView[]; gap: number } | null = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const situation = tacticSituation({
+          role: context.role, view, views: tactics.views(state.mapId, side), facts, scene: facts.scene!, language, seed, used: context.usedSituationIds, me,
+          theirs: this.theirs(), swapped: this.coachSwap, knows: tactics.knows(state.teams[other(this.mine)].team.id)
+        }, attempt);
+        if (!situation) break;
+        const options = this.optionsOf(situation, context, facts);
+        const fits = options.map((option) => option.fit).sort((left, right) => right - left);
+        if (!best || fits[0] - fits[1] < best.gap) best = { situation, options, gap: fits[0] - fits[1] };
+        if (best.gap <= 0.3) break;
+      }
+      if (best) { this.coachSwap = false; return this.momentWith(state, context, best, facts, cut, false); }
+    }
+    return null;
+  }
+
   /** Antes do round: a pergunta de dinheiro do IGL ou uma escolha de compra e plano. */
   private beforeRound(state: MapState, context: MomentContext): DeskMoment | null {
     const index = state.rounds.length;
@@ -488,6 +606,8 @@ export class CareerDesk implements RoundRules {
       const money = plays.filter((play) => isMoneyCall(play.id));
       if (money.length) return this.momentOf(state, context, money, facts, null, true);
     }
+    const call = captain ? this.captainCall(state, context, facts) : null;
+    if (call) return call;
     if (!this.canStop(state, context.big)) return null;
     const plain = captain ? plays.filter((play) => !isMoneyCall(play.id)) : plays;
     if (!plain.length) return null;
@@ -503,6 +623,8 @@ export class CareerDesk implements RoundRules {
     const noise = createSeededRng(`${this.seed}:R${state.rounds.length + 1}:cut`);
     let best: { score: number; cut: RoundCut; facts: MomentFacts; plays: ClutchSituation[] } | null = null;
     const cuts = this.cutsOf(draft);
+    const tactic = this.tacticStop(state, context, cuts);
+    if (tactic) return tactic;
     // De vez em quando o round para logo no começo: onde pickar?
     const opening = this.factsAt(state, draft, cuts[0]);
     if (opening.scene && adversitiesFor(context.role, opening, opening.scene).some((id) => PICKS.includes(id))
@@ -566,6 +688,9 @@ export class CareerDesk implements RoundRules {
     const safe = effect?.kind === 'save-all' ? ours.map((player) => player.id)
       : effect?.kind === 'save-guns' ? ours.filter((player) => isRifle(hands.get(player.id)?.gun ?? null)).map((player) => player.id)
         : cut && intent === 'save' && facts.alive ? [this.meId!] : [];
+    const { tactic } = situation.alternatives[choice];
+    if (tactic?.kind === 'call') this.called = { round: number, id: tactic.id };
+    if (tactic) this.prefer = tactic.id;
     const verdict = judgeCall({
       options, choice, me, facts, seed: moment.seed, money: moment.free || (context.role === 'igl' && isMoneyCall(situation.id)),
       rival: state.teams[other(mine)].team.power - state.teams[mine].team.power, givesUp: safe.length >= ours.length,

@@ -63,6 +63,8 @@ export interface OptionView {
   /** O que pesa a favor e contra agora: no máximo um de cada. A tela só conta depois da escolha. */
   reasons: Reason[];
   fit: number;
+  /** Jogada do caderno: o domínio do time faz o acerto pesar mais e a hora sair melhor. */
+  boost?: { impact: number; timing: number };
 }
 
 interface Factor { value: number; good: string; bad?: string }
@@ -201,7 +203,7 @@ export function weighOptions(situation: ClutchSituation, me: CallProfile, facts:
       ...(plus ? [{ text: plus.good, good: true, strong: plus.value >= STRONG }] : []),
       ...(minus ? [{ text: minus.bad!, good: false, strong: minus.value <= -STRONG }] : [])
     ];
-    return { type, reasons, fit: weight + scene + noise };
+    return { type, reasons, fit: weight + scene + noise + (alternative.offset ?? 0), ...(alternative.boost ? { boost: alternative.boost } : {}) };
   });
 }
 
@@ -273,17 +275,17 @@ export interface JudgeInput {
 export function judgeCall({ options, choice, me, facts, rival, seed, money, givesUp, timed = false, weight = 1 }: JudgeInput): CallVerdict {
   const order = ranking(options);
   const rank = order.indexOf(choice);
-  const { type, fit } = options[choice];
+  const { type, fit, boost = { impact: 1, timing: 0 } } = options[choice];
   const gap = options[order[0]].fit - fit;
   const quality: ReadQuality = rank === 0 || gap < TIE ? 'good' : gap >= (rank === order.length - 1 ? FAR.last : FAR.middle) ? 'bad' : 'ok';
   const before = facts.chance;
   const replied = createSeededRng(`${seed}:reply`)() < replyChance(rival);
-  const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < timingChance(type, me, facts) ? 'on' : 'off';
+  const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < timingChance(type, me, facts) + boost.timing ? 'on' : 'off';
   let after = before;
   if (type === 'save' && facts.kind !== 'buy') after = before * (givesUp ? (clockFavour(facts) > 0.5 ? 0.6 : 0.04) : SAVE_KEEPS);
   else if (!money && type !== 'save') {
     const room = 4 * before * (1 - before);
-    const base = quality === 'good' ? Math.min(MAX_GOOD_IMPACT, levelImpact(levelFor(type, me, facts)) * roleImpact(type, me, facts)) : quality === 'ok' ? CHOICE_OK : CHOICE_BAD;
+    const base = quality === 'good' ? Math.min(MAX_GOOD_IMPACT, levelImpact(levelFor(type, me, facts)) * roleImpact(type, me, facts) * boost.impact) : quality === 'ok' ? CHOICE_OK : CHOICE_BAD;
     // O encaixe conta por si: a mesma jogada em time rende mais com entrosamento, mesmo sem ser a melhor das três.
     const planned = base + CHOICE_FIT * clamp(fit, -1, 1);
     // Fora da hora, o ganho some e o time ainda paga pelo passo em falso.

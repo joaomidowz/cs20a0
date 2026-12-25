@@ -14,6 +14,8 @@
   export let myTeamId: string | null = null;
   /** Familiarity (0-100) of the viewer's lineup per map, when known. */
   export let familiarity: Partial<Record<MapId, number>> = {};
+  /** Um fato curto por mapa, no lugar de "Disponível" (na carreira: quantas jogadas o time sabe). */
+  export let notes: Partial<Record<MapId, string>> = {};
   export let countdown = '';
   export let language: Language = 'pt-BR';
   export let onAction: (mapId: MapId) => void = () => {};
@@ -21,7 +23,7 @@
   $: t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   $: myTurn = Boolean(myTeamId && turnTeamId === myTeamId);
   $: stepByMap = new Map(steps.map((step) => [step.mapId, step]));
-  $: ordered = [...MAP_POOL].filter((mapId) => stepByMap.has(mapId) || available.includes(mapId));
+  $: ordered = [...new Set([...MAP_POOL, ...available, ...steps.map((step) => step.mapId)])].filter((mapId) => stepByMap.has(mapId) || available.includes(mapId));
   $: isMine = (teamId: string | null) => Boolean(teamId && teamId === myTeamId);
 
   // Passo novo do veto (inclusive do oponente) ganha som: pick sobe, ban desce. A hidratação inicial fica muda.
@@ -64,7 +66,7 @@
       >
         {#if mapImageSrc(mapId)}<i class="map-art" style={`background-image:url(${mapImageSrc(mapId)})`} aria-hidden="true"></i>{/if}
         <strong>{getMapName(mapId)}</strong>
-        <span>{step ? (step.action === 'ban' ? t('vetoBanned') : step.action === 'pick' ? `${t('vetoPicked')} · ${teamNames[step.teamId ?? ''] ?? ''}` : t('vetoDecider')) : t('vetoAvailable')}</span>
+        <span>{step ? (step.action === 'ban' ? t('vetoBanned') : step.action === 'pick' ? `${t('vetoPicked')} · ${teamNames[step.teamId ?? ''] ?? ''}` : t('vetoDecider')) : notes[mapId] ?? t('vetoAvailable')}</span>
         {#if familiarity[mapId] !== undefined}<i class="familiarity"><em style={`width:${familiarity[mapId]}%`}></em></i>{/if}
       </button>
     {/each}

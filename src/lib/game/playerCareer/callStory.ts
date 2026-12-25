@@ -23,7 +23,7 @@ export interface CallStory {
   told?: StoryPlace[];
 }
 
-const RISKS = new Set(['arrisca', 'repick', 'pick']);
+const RISKS = new Set(['arrisca', 'repick', 'pick', 'sozinho', 'atras']);
 const WORTH: Record<StoryKind, number> = { lance: 3, risco: 1, erro: 2 };
 
 export interface StoryCall {

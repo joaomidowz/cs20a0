@@ -3,15 +3,16 @@
 // quanto o time domina cada uma, quantas vezes usou e ganhou, qual está manjada e o quanto você estudou a sua parte.
 // O domínio é do time e a sua parte é sua: coach ou parceiro novo derruba o domínio, nunca o que você estudou.
 // Trocar uma tática é refazer a jogada: a versão nova volta a "nova", com o placar zerado, e os rivais não conhecem.
-// Nada daqui mexe no round ainda: quem for ligar lê `tacticCall` e grava com `registerTacticUse`.
+// O round lê e grava por `tacticBookOf` (midround/desk.ts e midround/tactics.ts).
 import { createSeededRng } from '../simulation';
-import type { MapId } from '../types';
+import type { MapId, MapSide } from '../types';
 import { playedCount, type PlayerCareerState, type PlayerRole } from './engine';
 import { rivalStudyOf } from './form';
 import { lifeOf } from './life';
+import { tacticChoice, type TacticBook } from './midround/tactics';
 import { careerMonth, careerPool } from './mapRotation';
 import { TACTICS, type Localized, type Tactic, type TacticSide } from './playbookData';
-import { careerCoachOf, matesOf, trainingWindowOf } from './squad';
+import { careerCoachOf, matesOf, relationshipOf, trainingWindowOf } from './squad';
 
 export type { Localized, Tactic, TacticSide } from './playbookData';
 export type TacticLevel = 'nova' | 'treinada' | 'decorada';
@@ -23,7 +24,7 @@ export interface TacticRecord {
   uses?: number;
   wins?: number;
   /** Usos seguidos no mesmo mapa jogado: a chave da partida e quantos. */
-  run?: { key: string; n: number };
+  run?: { key: string; n: number; /** Último round contado: mapa jogado de novo depois de fechar a página não conta dobrado. */ r?: number };
   /** Manjada desde este campeonato (contagem da carreira). */
   hot?: number;
   /** Quantas vezes a jogada foi refeita neste time. */
@@ -177,12 +178,14 @@ export const markBurned = (state: PlayerCareerState, id: string): PlayerCareerSt
 
 /** O time usou a tática num round. `match` identifica o mapa jogado (série e número do mapa): é nele que os usos
  *  seguidos contam para ficar manjada. */
-export function registerTacticUse(state: PlayerCareerState, id: string, won: boolean, match: string): PlayerCareerState {
+export function registerTacticUse(state: PlayerCareerState, id: string, won: boolean, match: string, round?: number): PlayerCareerState {
   if (!tacticById(id)) return state;
+  const seen = playbookOf(state).tactics[id]?.run;
+  if (round !== undefined && seen?.key === match && (seen.r ?? 0) >= round) return state;
   let n = 0;
   const book = edit(playbookOf(state), id, (record) => {
     n = record.run?.key === match ? record.run.n + 1 : 1;
-    return { ...record, p: cap(record.p + USE_POINTS), uses: (record.uses ?? 0) + 1, wins: (record.wins ?? 0) + (won ? 1 : 0), run: { key: match, n } };
+    return { ...record, p: cap(record.p + USE_POINTS), uses: (record.uses ?? 0) + 1, wins: (record.wins ?? 0) + (won ? 1 : 0), run: { key: match, n, ...(round !== undefined ? { r: round } : {}) } };
   });
   const next = withBook(state, book);
   return n >= BURN_USES ? markBurned(next, id) : next;
@@ -312,6 +315,37 @@ export function tacticCall(state: PlayerCareerState, map: MapId, side: TacticSid
     if (roll < 0) return item.view;
   }
   return weighted.at(-1)!.view;
+}
+
+/** Quantas vezes sair da call nas últimas escolhas até o time cansar. */
+const SOLO_LIMIT = 3;
+const SOLO_WINDOW = 12;
+
+/** O que fica depois de uma escolha de tática. Sair da call e ganhar rende moral com o coach; perder custa mais. Sair
+ *  sempre cansa os parceiros. `line` é o recado da tela: o que mudou, sem fala. */
+export function afterTacticChoice(state: PlayerCareerState, situationId: string, choice: number, won: boolean): { state: PlayerCareerState; line: string | null } {
+  if (tacticChoice(situationId, choice) !== 'saiu') return { state, line: null };
+  const life = lifeOf(state);
+  const coach = careerCoachOf(state) && state.role !== 'igl';
+  let next = coach ? { ...state, life: { ...life, coachTrust: Math.max(0, Math.min(100, life.coachTrust + (won ? 1 : -2))) } } : state;
+  // As escolhas já guardadas (a de agora entra depois).
+  const solo = (state.calls?.habits ?? []).slice(-SOLO_WINDOW).filter((line) => /\|(sozinho|atras)$/.test(line)).length + 1;
+  const tired = solo >= SOLO_LIMIT && !won;
+  if (tired) next = { ...next, relationships: { ...next.relationships, ...Object.fromEntries(matesOf(state).map((mate) => [mate.player.id, Math.max(0, relationshipOf(state, mate.player.id) - 1)])) } };
+  const line = tired ? 'Você tem saído muito da call, e o time sentiu.' : !coach ? null : won ? 'O coach gostou da iniciativa.' : 'O coach cobrou a saída da call.';
+  return { state: next, line };
+}
+
+const sideOf = (side: MapSide): TacticSide => (side === 't' ? 'tr' : 'ct');
+
+/** O caderno para a mesa do mapa (midround/desk.ts): lê sempre a carreira de agora e grava cada uso. */
+export function tacticBookOf(read: () => PlayerCareerState, write: (next: PlayerCareerState) => void): TacticBook {
+  return {
+    views: (map, side) => tacticsOf(map, sideOf(side)).map((tactic) => tacticView(read(), tactic)),
+    call: (map, side, salt, id) => tacticCall(read(), map, sideOf(side), read().role, { ...(salt ? { salt } : {}), ...(id ? { tacticId: id } : {}) }),
+    used: (id, won, match, round) => write(registerTacticUse(read(), id, won, match, round)),
+    knows: (rivalId) => knownFrom(read(), rivalId).length > 0
+  };
 }
 
 /** Quanto falta para o próximo nível, em frase curta (o recado da semana, que é só em português). */

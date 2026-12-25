@@ -158,6 +158,10 @@ export const MOMENTS_BIG_MATCH = 5;
 export const NEW_SITUATIONS = 0.5;
 /** Em quantas das escolhas o round para no começo para você dizer onde pickar (de AWP, mais). */
 export const PICK_STOPS = { awp: 0.4, others: 0.05 };
+/** Táticas (midround/tactics.ts). Em quantos rounds de compra o time chama uma jogada do caderno; em quantos desses o round
+ *  para na sua parte; quanto a preferida do half é repetida; quando o IGL escolhe a jogada (começo de half e pausa, ou round
+ *  decisivo); e a partir de quantos rounds atrás o intervalo tem conversa. */
+export const TACTICS_ROUND = { called: 0.4, stop: 0.85, prefer: 0.5, iglOpen: 0.5, iglDecisive: 0.3, behind: 3 } as const;
 /** Quantas vezes o rival precisa ver a mesma jogada sua, no mesmo mapa, para já esperar por ela. */
 export const HABIT_SEEN = 3;
 /** Guardar a sua arma com parceiros vivos: quanto da chance do round sobra para eles. */

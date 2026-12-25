@@ -8,6 +8,7 @@
 // (nick/país/nascimento) vem da coleta real e nunca é inventada.
 import {
   advanceCampaignMajor,
+  applyCampaignVeto,
   autoDecideCampaign,
   campaignPlayedSeries,
   createCampaignMajor, restoreCampaignSeries,
@@ -26,11 +27,12 @@ import type { PlayEffect } from './midround/plays';
 import { pauseAfterFor, pauseHabitOf } from './midround/pause';
 import { callProfileOf } from './midround/profile';
 import { gunName, verdictLine, whatHappened } from './midround/story';
+import type { TacticBook } from './midround/tactics';
 import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
 import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
-import type { ClutchIntent, HistoricalTeam, Language, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
+import type { MapId, ClutchIntent, HistoricalTeam, Language, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
@@ -518,6 +520,10 @@ export interface SceneClutchContext {
   /** A língua das situações novas, e as suas jogadas passadas (o rival lembra das repetidas). */
   language?: Language;
   habits?: readonly string[];
+  /** O caderno de táticas do time (playbook.ts). */
+  tactics?: TacticBook;
+  /** Você é o IGL e quer fazer o veto: o campeonato espera o seu ban ou pick. */
+  veto?: boolean;
 }
 
 /** O round parou para você: a situação da sua função, os fatos na tela e o que pesa em cada opção. */
@@ -532,7 +538,24 @@ export interface SceneStepResult {
   campaign: CampaignMajorState;
   /** Escolha sua pendente (o time NÃO decide por você). */
   clutch: SceneClutchMoment | null;
+  /** É a sua vez no veto. */
+  veto?: boolean;
 }
+
+export interface SceneVeto { available: MapId[]; steps: NonNullable<SeriesResult['veto']>; action: 'ban' | 'pick' }
+
+/** O veto da sua série esperando você (null quando não é a vez do seu time, ou você está no banco). */
+export function sceneVetoOf(campaign: CampaignMajorState): SceneVeto | null {
+  const pending = pendingCampaignDecision(campaign);
+  const live = currentCampaignSeries(campaign);
+  if (!live || pending?.kind !== 'veto' || pending.teamId !== campaign.userTeamId) return null;
+  const side = live.config.teamA.id === campaign.userTeamId ? 'a' : 'b';
+  if (!live.config.rosters?.[side]?.players.some((player) => player.id.endsWith(':me'))) return null;
+  return { available: [...pending.available], steps: [...(live.veto?.steps ?? [])], action: pending.action };
+}
+
+/** O seu ban ou pick. O rival responde na mesma hora. */
+export const playSceneVeto = (campaign: CampaignMajorState, veto: SceneVeto, mapId: MapId): CampaignMajorState => applyCampaignVeto(campaign, veto.action, mapId);
 
 /** A mesa do mapa que está rolando na sua série (midround/desk.ts): criada antes do primeiro round de cada mapa. */
 export function deskOf(campaign: CampaignMajorState): { desk: CareerDesk; map: MapState; live: LiveSeriesState } | null {
@@ -565,6 +588,7 @@ export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchCo
   for (let guard = 0; guard < 40; guard += 1) {
     const pending = pendingCampaignDecision(next);
     if (!pending) break;
+    if (ctx?.veto && sceneVetoOf(next)) return { campaign: next, clutch: null, veto: true };
     next = autoDecideCampaign(next);
   }
   const live = currentCampaignSeries(next);
@@ -573,7 +597,7 @@ export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchCo
     if (table) {
       const { desk, map } = table;
       const moment = desk.advance(map, {
-        context: ctx ? { role: ctx.role, usedSituationIds: ctx.usedSituationIds, big: isBigMatch(next, live), ...(ctx.language ? { language: ctx.language } : {}), ...(ctx.habits ? { habits: ctx.habits } : {}), ...(ctx.profile ? { me: ctx.profile } : {}) } : null,
+        context: ctx ? { role: ctx.role, usedSituationIds: ctx.usedSituationIds, big: isBigMatch(next, live), ...(ctx.language ? { language: ctx.language } : {}), ...(ctx.habits ? { habits: ctx.habits } : {}), ...(ctx.tactics ? { tactics: ctx.tactics } : {}), ...(ctx.profile ? { me: ctx.profile } : {}) } : null,
         comeback: ctx ? comebackLiftFor(live, desk.mine) : 0,
         // Quem não é o IGL (ou está simulando) tem um IGL que pede timeout na hora dele.
         autoPause: !ctx || ctx.role !== 'igl' || Boolean(ctx.autoTimeout)

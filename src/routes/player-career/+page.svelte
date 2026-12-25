@@ -40,7 +40,8 @@
   import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubPlaybook from '$lib/components/career/HubPlaybook.svelte';
-  import { syncPlaybook } from '$lib/game/playerCareer/playbook';
+  import { afterTacticChoice, playbookOf, levelOfPoints, syncPlaybook, tacticBookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
+  import VetoBoard from '$lib/components/live/VetoBoard.svelte';
   import HubTabs, { type CoachView, type FactRow } from '$lib/components/career/HubTabs.svelte';
   import HubWeek from '$lib/components/career/HubWeek.svelte';
   import HubCoach from '$lib/components/career/HubCoach.svelte';
@@ -83,7 +84,7 @@
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute
   } from '$lib/game/playerCareer/engine';
-  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf } from '$lib/game/playerCareer/live';
+  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
@@ -91,7 +92,7 @@
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
   import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
   import { MAP_TRAIN_CAP, mapProfile } from '$lib/game/playerCareer/careerMaps';
-  import type { MapId } from '$lib/game/types';
+  import type { Language, MapId } from '$lib/game/types';
   import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival } from '$lib/game/playerCareer/rivals';
   import { castPlayer, coachCastLine, coachOverLine, comebackLabel, comebackOf, comebackWeight, mapFacts, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
   import { eventGains, settleEvent } from '$lib/game/playerCareer/eventClose';
@@ -985,12 +986,17 @@
     running = true;
     // A call automática acabou de jogar um round: ele aparece inteiro antes do próximo.
     if (wait) await sleep(wait);
-    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $language, profile: callProfileOf(career, liveArc) };
+    const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $language, tactics: tacticBookOf(() => career!, (next) => (career = next)), veto: career.role === 'igl' && callMode !== 'none', profile: callProfileOf(career, liveArc) };
     while (live && !eventDone(live, liveSetup) && token === runToken) {
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
       const step = stepSceneEvent(live, ctx);
       live = step.campaign;
+      if (step.veto) {
+        vetoNow = sceneVetoOf(live);
+        running = false;
+        return;
+      }
       if (step.clutch) {
         clutch = step.clutch;
         persistLive();
@@ -1010,6 +1016,22 @@
     persistLive();
     running = false;
     if (live && liveSetup.swissOnly && eventDone(live, liveSetup)) advanceStage();
+  }
+
+  /** O veto do IGL: o ban ou o pick entra, e o campeonato segue até a próxima vez dele. */
+  let vetoNow: SceneVeto | null = null;
+  function pickVeto(mapId: MapId) {
+    if (!live || !vetoNow || running) return;
+    live = playSceneVeto(live, vetoNow, mapId);
+    vetoNow = sceneVetoOf(live);
+    if (!vetoNow) void run(900);
+  }
+  $: if (!live && vetoNow) vetoNow = null;
+  /** Quantas jogadas o time sabe em cada mapa, para o quadro do veto. */
+  const VETO_NOTE = { 'pt-BR': (n: number) => (n === 1 ? '1 jogada treinada' : `${n} jogadas treinadas`), en: (n: number) => (n === 1 ? '1 practiced play' : `${n} practiced plays`), es: (n: number) => (n === 1 ? '1 jugada entrenada' : `${n} jugadas entrenadas`) };
+  function vetoNotesOf(state: PlayerCareerState, maps: MapId[], lang: Language): Partial<Record<MapId, string>> {
+    const book = playbookOf(state);
+    return Object.fromEntries(maps.map((map) => [map, VETO_NOTE[lang](tacticsOf(map).filter((tactic) => levelOfPoints(book.tactics[tactic.id]?.p ?? 0) !== 'nova').length)]));
   }
 
   /** Stage 1/2 do Major acabou: 3 vitórias leva ao próximo stage; 3 derrotas encerra o Major. */
@@ -1052,6 +1074,9 @@
     if (said) career = markLineUsed(career, said.key);
     const alternative = clutch.situation.alternatives[choice].text;
     const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice) : null, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
+    const after = afterTacticChoice(career, clutch.situation.id, choice, outcome.won);
+    career = after.state;
+    if (after.line) told.happened = [...told.happened, after.line];
     career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id, habit: habitOf(clutch.rivalId, clutch.mapId, clutch.situation.id, choice), ...(auto ? {} : { style: clutch.situation.alternatives[choice].profile }) }) };
     const story = storyOf({
       key: `${career.seasonNumber}:${liveIndex}`, situationId: clutch.situation.id, choice, facts: clutch.facts, won: outcome.won, quality: outcome.quality, deciding,
@@ -2383,6 +2408,13 @@
           {#if !livePhone}<button class="outcome-btn" on:click={continueAfterCall}>Continuar</button>{/if}
         </section>
       {/if}{/snippet}
+      {#snippet vetoPanel()}{#if vetoNow && career && live && liveUserSeries}
+        {@const pool = [...vetoNow.available, ...vetoNow.steps.map((step) => step.mapId)]}
+        <VetoBoard available={vetoNow.available} steps={vetoNow.steps} turnTeamId={live.userTeamId} myTeamId={live.userTeamId} action={vetoNow.action} language={$language}
+          teamNames={{ [liveUserSeries.config.teamA.id]: liveUserSeries.config.teamA.name, [liveUserSeries.config.teamB.id]: liveUserSeries.config.teamB.name }}
+          familiarity={Object.fromEntries(mapProfile(career.orgId, career.year, pool, career.mapTraining ?? {}).map((rating) => [rating.mapId, rating.score]))}
+          notes={vetoNotesOf(career, pool, $language)} onAction={pickVeto} />
+      {/if}{/snippet}
       {#snippet callPanel()}{#if clutch && board}
           {@const facts = clutch.facts}
           <section class="clutch" class:inside={Boolean(clutch.cut)} class:talk={Boolean(clutch.coach && coachView)} use:scrollToPanel aria-label="Sua escolha neste round">
@@ -2423,6 +2455,7 @@
                 <button class="call" on:click={() => pick(index as 0 | 1 | 2)}>
                   <span class="risk risk-{clutch.options[index].type}">{PLAY_TYPE[clutch.options[index].type]}</span>
                   <b>{alternative.text}</b>
+                  {#if alternative.note}<small class="call-note">{alternative.note}</small>{/if}
                 </button>
               {/each}
             </div>
@@ -2462,13 +2495,13 @@
               timed
               open={openRound}
               board={castBoard}
-              decisionOpen={Boolean((clutch && board) || callOutcome)}
+              decisionOpen={Boolean((clutch && board) || callOutcome || vetoNow)}
               feedOff={Boolean(callOutcome)}
               line={castLine}
               onTeam={(side) => openOpponent(side === 'us' ? career?.orgId ?? '' : castTeams?.them.crest ?? '')}
               onRoundResolved={onViewerRoundResolved}
             >
-              {#snippet decision()}{#if clutch && board}{@render callPanel()}{:else}{@render callResult()}{/if}{/snippet}
+              {#snippet decision()}{#if vetoNow}{@render vetoPanel()}{:else if clutch && board}{@render callPanel()}{:else}{@render callResult()}{/if}{/snippet}
               {#snippet controls()}
                 {@render callModePick('cast-auto')}
                 {#if castLine?.who}<button type="button" class="link-btn cast-tips" on:click={toggleTips}>Desligar dicas</button>{/if}
@@ -2499,11 +2532,13 @@
               phaseLabel={`${career.calendar?.[liveIndex]?.name ?? 'Campeonato'} · MD${viewerSeries.bestOf}`}
               labels={VIEWER_LABELS}
               onRoundResolved={onViewerRoundResolved}
-              decisionOpen={Boolean((clutch && board) || (callOutcome && !outcomeOutside))}
+              decisionOpen={Boolean((clutch && board) || (callOutcome && !outcomeOutside) || vetoNow)}
               language="pt-BR"
             >
               <svelte:fragment slot="decision">
-                {#if clutch && board}
+                {#if vetoNow}
+                  {@render vetoPanel()}
+                {:else if clutch && board}
                   {@render callPanel()}
                 {:else if callOutcome && !outcomeOutside}
                   {@render callResult()}
@@ -2569,7 +2604,7 @@
             {#if !ending}
               <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
               <!-- Um lugar só para Pausar e Continuar: na decisão ele fica apagado, os vizinhos não andam. -->
-              {#if !running && !clutch && !callOutcome && !resolving && !over}
+              {#if !running && !clutch && !callOutcome && !resolving && !over && !vetoNow}
                 <button class="cta inline live-go" on:click={() => void run()}>{lastCall ? 'Continuar' : 'Jogar'}</button>
               {:else}
                 <button class="secondary-btn live-go" disabled={!running} on:click={pauseRun}>Pausar</button>
@@ -2591,7 +2626,7 @@
           </div>
           <!-- Uma linha de altura marcada para tudo o que é recado: nada empurra a partida. -->
           <p class="fone-now" class:good={!ending && castLine?.tone === 'good'} class:lost={!ending && castLine?.tone === 'bad'} role="status">
-            {#if !over && !running && !clutch && !callOutcome && !resolving}<span class="said">Partida parada. Toque no play para seguir.</span>
+            {#if !over && !running && !clutch && !callOutcome && !resolving && !vetoNow}<span class="said">Partida parada. Toque no play para seguir.</span>
             {:else if castLine && !ending}<span class="said">{#if castLine.who}<b>{castLine.who}:</b>{' '}{/if}{castLine.text}</span>
             {:else if stepNow}<span><b>{stepNow.label}</b> {stepNow.opponent ? `vs ${stepNow.opponent}` : ''}</span><span class:good={stepNow.status === 'won'} class:bad={stepNow.status === 'lost'}>{stepNow.status === 'won' ? `Venceu ${stepNow.score}` : stepNow.status === 'lost' ? `Perdeu ${stepNow.score}` : `Agora ${stepNow.score}`}</span>
             {/if}
@@ -2609,7 +2644,7 @@
             {:else}
               <!-- Parada, o lugar da velocidade é o de quantas escolhas são suas. -->
               {#if !running && !resolving && !over}{@render callModePick()}{:else}<SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />{/if}
-              {#if !running && !resolving && !over}
+              {#if !running && !resolving && !over && !vetoNow}
                 <button class="cta fone-go" aria-label={lastCall ? 'Continuar' : 'Jogar'} on:click={() => void run()}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg></button>
               {:else}
                 <button class="secondary-btn fone-go" aria-label="Pausar" disabled={!running} on:click={pauseRun}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg></button>
@@ -4301,6 +4336,7 @@
   .call:hover { border-color: var(--accent); transform: translateY(-3px); }
   .call:active { transform: translateY(0); }
   .call b { font: 800 26px/.98 var(--display); text-transform: uppercase; }
+  .call-note { grid-column: -2 / -1; color: var(--muted); font-size: 13px; line-height: 1.25; }
   .risk { justify-self: start; padding: 5px 9px; font: 800 12px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
   .risk-safe { background: color-mix(in srgb, var(--ct) 18%, var(--surface)); color: var(--ct); }
   .risk-read { background: color-mix(in srgb, var(--t) 18%, var(--surface)); color: var(--t); }

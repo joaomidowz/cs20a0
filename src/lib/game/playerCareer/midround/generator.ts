@@ -12,7 +12,7 @@ import type { PlayType } from './odds';
 import { peeksFor, placeText, type Place } from './places';
 import type { Nade, Scene } from './scene';
 
-const LANG: Record<Language, 0 | 1 | 2> = { 'pt-BR': 0, en: 1, es: 2 };
+export const LANG: Record<Language, 0 | 1 | 2> = { 'pt-BR': 0, en: 1, es: 2 };
 const PROFILE: Record<PlayType, ClutchProfile> = { team: 'team', read: 'read', duel: 'gamble', safe: 'solid', save: 'solid' };
 const NADE: Record<Nade, Say> = { S: ['smoke', 'smoke', 'smoke'], F: ['flash', 'flash', 'flash'], M: ['molotov', 'molly', 'molo'] };
 const NADE_THE: Record<Nade, Say> = { S: ['a smoke', 'the smoke', 'la smoke'], F: ['a flash', 'the flash', 'la flash'], M: ['a molotov', 'the molly', 'la molo'] };
@@ -65,7 +65,7 @@ const listOf = (nades: readonly Nade[], lang: 0 | 1 | 2): string => {
 };
 
 /** Preenche a frase. Null quando falta um pedaço (sem outra posição por perto, por exemplo). */
-function fill(template: string, context: MoveContext, language: Language, gun: string, nade: Nade | null): string | null {
+export function fill(template: string, context: MoveContext, language: Language, gun: string, nade: Nade | null, extra: Record<string, string> = {}): string | null {
   const { f, s } = context;
   const lang = LANG[language];
   const places: Record<string, Place | null> = { p: s.place, q: s.near, e: s.facing };
@@ -75,7 +75,7 @@ function fill(template: string, context: MoveContext, language: Language, gun: s
     if (slot === 'n') { if (nade) return form === 'o' ? NADE_THE[nade][lang] : NADE[nade][lang]; missing = true; return ''; }
     if (slot === 'mine') { if (s.mine.length) return listOf(s.mine, lang); missing = true; return ''; }
     const values: Record<string, string | number> = {
-      site: s.site, other: s.site === 'A' ? 'B' : 'A', u: f.us, v: f.them, l: f.left, r: f.score.us + f.score.them + 1, hp: s.hp, k: f.myKills, gun,
+      site: s.site, other: s.site === 'A' ? 'B' : 'A', u: f.us, v: f.them, l: f.left, r: f.score.us + f.score.them + 1, hp: s.hp, k: f.myKills, gun, ...extra,
       kit: KIT[f.defuser ? 'me' : s.mateKit ? 'mate' : 'none'][lang]
     };
     return String(values[slot]);
