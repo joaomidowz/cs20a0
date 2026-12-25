@@ -467,7 +467,8 @@
     .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .skills button { padding: 0 12px; font-size: 14px; }
     /* Uma atividade por linha: o nome respira e o ganho cabe inteiro. */
-    .cards, .cards.three { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .cards.three { grid-template-columns: minmax(0, 1fr); }
     .wcard { gap: 6px; padding: 12px; }
     .wcard > b { font-size: 19px; }
     .chips i { font-size: 13px; }
