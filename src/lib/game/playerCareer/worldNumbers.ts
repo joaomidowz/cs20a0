@@ -7,10 +7,10 @@ import { emptyStats, statOf, sumStats, type PackedStats, type StatKey } from './
 
 export interface PlayerTotals { nick: string; orgId: string; rating: number; s: PackedStats }
 
-/** A soma de cada jogador na temporada até o mês, pelo nick. O time é o do último campeonato. */
-export function seasonTotals(state: PlayerCareerState, season: number, month = 12): PlayerTotals[] {
+/** A soma de cada jogador na temporada até o mês (ou só entre dois meses), pelo nick. O time é o do último campeonato. */
+export function seasonTotals(state: PlayerCareerState, season: number, month = 12, from = 1): PlayerTotals[] {
   const totals = new Map<string, PlayerTotals & { weight: number }>();
-  for (const result of worldResultsUntil(state, season, month)) for (const line of result.lines ?? []) {
+  for (const result of worldResultsUntil(state, season, month)) for (const line of result.month >= from ? result.lines ?? [] : []) {
     if (!line.s) continue;
     const key = line.nick.toLowerCase();
     const entry = totals.get(key) ?? { nick: line.nick, orgId: line.orgId, rating: 0, s: emptyStats(), weight: 0 };
@@ -51,9 +51,9 @@ export const LEADER_KEYS = Object.keys(LEADERS) as LeaderKey[];
 
 /** Só entra quem jogou pelo menos esta parte dos rounds de quem mais jogou: um campeonato bom não lidera o ano. */
 export const LEADER_SHARE = 0.35;
-export const regulars = (totals: PlayerTotals[]): PlayerTotals[] => {
+export const regulars = (totals: PlayerTotals[], share = LEADER_SHARE): PlayerTotals[] => {
   const most = Math.max(0, ...totals.map((entry) => statOf(entry.s, 'rounds')));
-  return totals.filter((entry) => statOf(entry.s, 'rounds') >= most * LEADER_SHARE);
+  return totals.filter((entry) => statOf(entry.s, 'rounds') >= most * share);
 };
 export function leadersOf(totals: PlayerTotals[], key: LeaderKey, limit = 5): Array<PlayerTotals & { value: number }> {
   const { value } = LEADERS[key];

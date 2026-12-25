@@ -2,6 +2,7 @@
 // O diário do mundo no save da carreira. O cache do circuito guarda 2 temporadas e pode ser apagado; aqui fica, para
 // sempre, o que o mundo precisa lembrar: um resumo por ano. A parte 3 (mercado vivo) acrescenta os fatos do mês aqui.
 // O que foi anotado nunca é recalculado.
+import { monthAwardsOf, yearAwardsOf, type AwardKey } from './monthAwards';
 import { worldResultsUntil } from './circuit';
 import type { PlayerCareerState } from './engine';
 import { statOf } from './eventStats';
@@ -21,6 +22,9 @@ export interface WorldYear {
   tops: string[];
   leaders: YearLeader[];
   records: YearRecord[];
+  /** Quem levou cada prêmio do ano (monthAwards.ts) e os prêmios do mês que foram seus: [prêmio, primeiro mês]. */
+  awards?: Array<{ key: AwardKey; nick: string; orgId: string }>;
+  mine?: Array<[AwardKey, number]>;
 }
 
 /** O Tier A vai até a 60ª posição; 80 guarda uma folga para a zona de queda. */
@@ -48,7 +52,9 @@ export function worldYearOf(state: PlayerCareerState, season = state.seasonNumbe
     ranking: rankOrderAt(state, { season, month: 12 }).slice(0, RANKING_KEPT),
     tops: Array.from({ length: 12 }, (_, index) => rankOrderAt(state, { season, month: index + 1 })[0]),
     leaders: LEADER_KEYS.flatMap((key) => leadersOf(totals, key, 1).map((entry) => ({ key, nick: entry.nick, orgId: entry.orgId, value: round2(entry.value) }))),
-    records: recordsOf(state, season)
+    records: recordsOf(state, season),
+    awards: (yearAwardsOf(state, season)?.awards ?? []).map(({ key, nominees: [{ nick, orgId }] }) => ({ key, nick, orgId })),
+    mine: monthAwardsOf(state, season).flatMap((window) => window.awards.filter((award) => award.nominees[0].you).map((award): [AwardKey, number] => [award.key, window.from]))
   };
 }
 
