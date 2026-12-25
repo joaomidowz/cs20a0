@@ -3,11 +3,11 @@
 // o motor aplica, e a meta de acesso tem de bater com orgLevelChange.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, headlinesOf, majorRecapOf, newsOf, rankNeighbours, shortEvent } from '../src/lib/components/career/hubView';
+import { calendarWindow, climbGoal, countryPt, placePt, fieldStrength, indicatorsOf, majorRecapOf, rankNeighbours, shortEvent } from '../src/lib/components/career/hubView';
 import { orgLevelChange, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { fatiguePenalty, moraleBump } from '../src/lib/game/playerCareer/squad';
 import type { RankedTeam } from '../src/lib/game/playerCareer/ranking';
-import type { WorldEventRow, WorldEventsView, WorldMoveGroup } from '../src/lib/game/playerCareer/worldView';
+import type { WorldEventsView } from '../src/lib/game/playerCareer/worldView';
 
 const input = { form: 0, mental: 68, mentalPhase: 0, fatigue: 0, morale: 60, moraleShift: 0 };
 const pick = (key: string, patch: Partial<typeof input> & { knock?: string } = {}) => indicatorsOf({ ...input, ...patch }).find((item) => item.key === key)!;
@@ -106,35 +106,7 @@ describe('meta para subir de tier', () => {
   it('conta títulos e finais já feitos', () => expect(climbGoal(4, season(1, 1, 4), 10)).toMatchObject({ titles: 1, finals: 2, played: 4 }));
 });
 
-describe('notícias do mundo', () => {
-  const row = (patch: Partial<WorldEventRow>): WorldEventRow => ({ key: 'k', name: 'IEM Cracóvia', tier: 'S', tierLabel: 'Tier S', month: 2, monthLabel: 'Fev', status: 'done', field: '', mine: null, myPlacement: null, champion: null, runnerUp: null, mvp: null, evps: [], ...patch });
-  const view = (done: WorldEventRow[], upcoming: WorldEventRow[] = []): WorldEventsView => ({ season: 1, year: 2026, month: 2, done, upcoming, computing: 0 });
-  const champion = { orgId: 'furia', name: 'FURIA', mine: false };
-  it('campeão com MVP, e nada de quem ainda está calculando', () => {
-    const lines = newsOf(view([row({ champion, mvp: { nick: 'molodoy', team: 'FURIA', orgId: 'furia', rating: 1.32, you: false } }), row({ key: 'c', status: 'computing' })]), []);
-    expect(lines).toHaveLength(1);
-    expect(lines[0].detail).toBe('Campeão do IEM Cracóvia. MVP molodoy, 1.32');
-  });
-  it('o mercado entra sem empurrar os resultados para fora, e respeita o limite', () => {
-    const moves: WorldMoveGroup[] = [{ kind: 'troca', label: 'Trocas', lines: ['a', 'b', 'c'].map((nick) => ({ key: nick, nick, orgId: null, orgName: 'X', detail: 'X → Y', note: '', rank: 1 })) }];
-    const lines = newsOf(view(['1', '2', '3', '4', '5', '6'].map((key) => row({ key, champion }))), moves, 5);
-    expect(lines).toHaveLength(5);
-    expect(lines.filter((line) => line.tag === 'Mercado')).toHaveLength(2);
-  });
-  it('sem resultado ainda, mostra o que vem aí', () => {
-    expect(newsOf(view([], [row({ status: 'upcoming' })]), [])[0].detail).toBe('Tier S, ainda vai rolar');
-  });
-});
-
-describe('manchetes e resumo do Major', () => {
-  const line = (nick: string, patch = {}) => ({ key: nick, nick, orgId: null, orgName: 'X', detail: '', note: '', rank: 1, ...patch });
-  it('só o que tem manchete, o mais pesado primeiro, um por nick', () => {
-    const moves: WorldMoveGroup[] = [
-      { kind: 'troca', label: '', lines: [line('comum'), line('donk', { headline: 'donk troca Spirit por Vitality', weight: 137 })] },
-      { kind: 'banco', label: '', lines: [line('rival', { headline: 'rival fica sem time', weight: 280 }), line('donk', { key: 'donk2', headline: 'outra', weight: 90 })] }
-    ];
-    expect(headlinesOf(moves).map((item) => item.title)).toEqual(['rival fica sem time', 'donk troca Spirit por Vitality']);
-  });
+describe('resumo do Major', () => {
   const major = { key: 'm', name: 'IEM Cologne Major', tier: 'Major', tierLabel: 'Major', month: 6, monthLabel: 'Jun', status: 'done', field: '', mine: null, myPlacement: null, champion: { orgId: 'furia', name: 'FURIA', mine: false }, runnerUp: null, mvp: null, evps: [] } as WorldEventRow;
   const seen = (month: number, row = major): WorldEventsView => ({ season: 1, year: 2026, month, done: [row], upcoming: [], computing: 0 });
   it('sai por 2 meses, com o mapa da troca, e espera o campeão', () => {

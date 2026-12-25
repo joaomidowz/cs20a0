@@ -61,7 +61,7 @@ describe('botão Mundo e cartas da página', () => {
     expect(page).toContain("import CareerWorld from '$lib/components/CareerWorld.svelte';");
     expect(page).toContain('<div class="rail-tools">');
     expect(page).toContain('class="rail-world"');
-    expect(page).toContain('<CareerWorld state={career} onTeam={worldTeam} />');
+    expect(page).toContain('<CareerWorld state={career} onTeam={worldTeam} start={worldTab} newsKey={worldNews} />');
     expect(page).toContain('else if (worldOpen) closeWorld();');
   });
 

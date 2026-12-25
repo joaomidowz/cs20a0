@@ -599,7 +599,12 @@
     if (!detailsPlayer && !opponentOrgId && !confirming && !statsOpen && eventSheet === null) document.body.classList.remove('modal-open');
   }
 
-  function openWorld() {
+  /** A tela Mundo, na aba pedida; da Central, já na notícia tocada. */
+  let worldTab: 'noticias' | 'ranking' = 'ranking';
+  let worldNews: string | null = null;
+  function openWorld(tab: 'noticias' | 'ranking' = 'ranking', news: string | null = null) {
+    worldTab = tab;
+    worldNews = news;
     menuOpen = false;
     worldOpen = true;
     document.body.classList.add('modal-open');
@@ -2145,7 +2150,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
             <span>{oneScreen && viewWidth < 1500 ? 'Buscar' : 'Buscar jogador ou time'}</span>
           </button>
-          <button class="rail-world" on:click={openWorld} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
+          <button class="rail-world" on:click={() => openWorld()} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
             <span>Mundo</span>
           </button>
@@ -2243,7 +2248,7 @@
       {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
-      {#snippet world()}{#if career}<HubNews state={career} onWorld={openWorld} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
+      {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
 
       {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
         <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
@@ -2582,7 +2587,7 @@
               <button type="button" aria-pressed={sideView === 'mundo'} on:click={() => (deskSide = 'mundo')}>Notícias</button>
             </nav>
             {#if sideView === 'rivais'}{@render rivals()}{:else if sideView === 'ranking'}{@render ranks()}{:else}{@render world()}{/if}
-            <button type="button" class="cx-btn" on:click={openWorld}>Abrir o Mundo inteiro</button>
+            <button type="button" class="cx-btn" on:click={() => openWorld()}>Abrir o Mundo inteiro</button>
             {#if help.tips && sideView === 'rivais' && rivalList.length}<p class="phone-tip"><b>Dica</b> {RIVAL_TIP}</p>{/if}
           {/if}
         </div>
@@ -3106,7 +3111,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <CareerWorld state={career} onTeam={worldTeam} />
+        <CareerWorld state={career} onTeam={worldTeam} start={worldTab} newsKey={worldNews} />
       </div>
     </div>
   {/if}

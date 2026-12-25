@@ -178,39 +178,6 @@ export function climbGoal(level: number, results: readonly TournamentResult[], t
   };
 }
 
-export interface NewsLine { key: string; tag: string; title: string; detail: string; orgId: string | null; orgName: string; mine: boolean }
-
-/** O mundo em poucas linhas: os últimos campeões, as trocas da temporada e o que vem aí, sem spoiler (worldView.ts). */
-export function newsOf(events: WorldEventsView, moves: readonly WorldMoveGroup[], limit = 5, shown: ReadonlySet<string> = new Set()): NewsLine[] {
-  const champions = events.done.flatMap((row): NewsLine[] => (row.champion && row.mine !== 'event'
-    ? [{
-        key: `campeao:${row.key}`, tag: row.monthLabel, title: row.champion.name,
-        detail: `Campeão do ${row.name}${row.mvp ? `. MVP ${row.mvp.nick}, ${row.mvp.rating.toFixed(2)}` : ''}`,
-        orgId: row.champion.orgId, orgName: row.champion.name, mine: row.champion.mine
-      }]
-    : [])).filter((line) => !shown.has(line.key));
-  const lines = (kind: WorldMoveGroup['kind']) => (moves.find((group) => group.kind === kind)?.lines ?? []).filter((line) => !shown.has(line.key));
-  const market = [...lines('troca').slice(0, 2), ...lines('aposentadoria').slice(0, 1), ...lines('estreia').slice(0, 1)]
-    .map((line): NewsLine => ({ key: line.key, tag: 'Mercado', title: line.nick, detail: line.detail, orgId: line.orgId, orgName: line.orgName, mine: false }));
-  const next = events.upcoming.filter((row) => row.mine !== 'event')
-    .map((row): NewsLine => ({ key: `vem:${row.key}`, tag: row.monthLabel, title: row.name, detail: `${row.tierLabel}, ainda vai rolar`, orgId: null, orgName: '', mine: false }));
-  // Resultado primeiro; o mercado e o que vem aí completam as linhas.
-  const head = champions.slice(0, market.length ? Math.max(2, limit - market.length) : limit);
-  return [...head, ...market, ...next].slice(0, limit);
-}
-
-export interface HeadlineLine { key: string; title: string; detail: string; orgId: string | null; orgName: string }
-
-/** As manchetes de elenco da temporada: Tier S, craque, rival seu ou o seu time (worldView.ts). Um nick, uma manchete. */
-export function headlinesOf(moves: readonly WorldMoveGroup[], limit = 3): HeadlineLine[] {
-  const seen = new Set<string>();
-  return moves.flatMap((group) => group.lines).filter((line) => line.headline)
-    .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || a.rank - b.rank)
-    .filter((line) => !seen.has(line.nick) && Boolean(seen.add(line.nick)))
-    .slice(0, limit)
-    .map((line) => ({ key: line.key, title: line.headline!, detail: line.note, orgId: line.orgId, orgName: line.orgName }));
-}
-
 export interface MajorRecap { key: string; name: string; champion: NonNullable<WorldEventRow['champion']>; runnerUp: string | null; mvp: string | null; mine: string | null; maps: string | null }
 
 /** O resumo do último Major, por até 2 meses: campeão, vice, MVP, a sua campanha e o mapa que entrou e saiu.
