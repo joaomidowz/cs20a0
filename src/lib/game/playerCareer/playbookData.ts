@@ -55,9 +55,9 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
   },
   nuke: {
     T: place('TR | T | TR', 8, 52), CT: place('Base CT | CT | CT', 92, 50), A: same('A', 58, 50), B: same('B', 64, 14),
-    miolo: place('Miolo | Hut | Hut', 42, 44), metal: place('Metal | Squeaky | Squeaky', 44, 58), telhado: place('Telhado TR | T Roof | T Roof', 26, 62), radio: place('Rádio | Radio | Radio', 28, 32),
+    miolo: place('Miolo | Hut | Hut', 42, 44), metal: place('Porta simples | Squeaky | Squeaky', 44, 58), telhado: place('Telhado TR | T Roof | T Roof', 26, 62), radio: place('Rádio | Radio | Radio', 28, 32),
     cat: place('Cat | Rafters | Rafters', 70, 40), pardal: place('Pardal | Heaven | Heaven', 74, 54), rampa: place('Rampa | Ramp | Rampa', 42, 22), fora: place('Fora | Outside | Outside', 48, 80),
-    vermelho: place('Vermelho | T Red | T Red', 30, 86), galpao: place('Galpão | Garage | Garage', 72, 72), segredo: place('Segredo | Secret | Secret', 66, 92), duto: place('Duto | Vent | Vent', 58, 32), portabaixo: place('Double Doors | Double Doors | Double Doors', 80, 20)
+    vermelho: place('Vermelho | T Red | T Red', 30, 86), galpao: place('Galpão | Garage | Garage', 72, 72), segredo: place('Secret | Secret | Secret', 66, 92), duto: place('Duto | Vent | Vent', 58, 32), portabaixo: place('Double Doors | Double Doors | Double Doors', 80, 20), breaking: place('Breaking Bad | Decon | Decon', 54, 20)
   },
   cache: {
     T: place('TR | T | TR', 92, 44), CT: place('Base CT | CT | CT', 8, 46), A: same('A', 28, 22), B: same('B', 28, 80),
@@ -367,11 +367,11 @@ export const TACTICS: readonly Tactic[] = [
   // Nuke
   tactic('nuke-tr-muro-fora', 'Muro lá fora | Outside wall | Muro en outside', 'T>vermelho>fora>segredo*4, T>radio', 'S:fora S:galpao S:segredo F:galpao', [
     'Três smokes fecham o muro lá fora | Three smokes build the outside wall | Tres smokes cierran el muro en outside',
-    'Quatro cruzam do vermelho para o segredo | Four cross from T red to secret | Cuatro cruzan de T red a secret',
-    'Descer pelo segredo até o B | Go down secret to B | Bajar por secret hasta B',
+    'Quatro cruzam do vermelho para o secret | Four cross from T red to secret | Cuatro cruzan de T red a secret',
+    'Descer pelo secret até o B | Go down secret to B | Bajar por secret hasta B',
     'Um fica no rádio para prender a rampa | One stays in radio to pin ramp | Uno queda en radio para clavar rampa'
   ], {
-    entry: 'Cruzar primeiro e abrir o segredo | Cross first and open secret | Cruzar primero y abrir secret',
+    entry: 'Cruzar primeiro e abrir o secret | Cross first and open secret | Cruzar primero y abrir secret',
     support: 'Fechar o muro sem buraco do lado do galpão | Build the wall with no gap on the garage side | Cerrar el muro sin huecos del lado de garage',
     rifler: 'Cruzar em segundo e olhar o galpão | Cross second and watch garage | Cruzar segundo y mirar garage',
     awper: 'Cravar o galpão do telhado TR | Hold garage from T roof | Holdear garage desde T roof',
@@ -379,13 +379,13 @@ export const TACTICS: readonly Tactic[] = [
     igl: 'Ver se o muro fechou antes de mandar cruzar | Check the wall is closed before calling the cross | Ver que cierre el muro antes de mandar a cruzar'
   }),
   tactic('nuke-tr-exec-a', 'Exec A | A execute | Exec de A', 'T>miolo>A*3, T>metal>A*2', 'S:pardal F:A M:cat F:metal', [
-    'Dividir o time entre o miolo e o metal | Split the team between hut and squeaky | Dividir el equipo entre hut y squeaky',
+    'Dividir o time entre o miolo e a porta simples | Split the team between hut and squeaky | Dividir el equipo entre hut y squeaky',
     'Smoke no pardal e molotov no cat | Smoke heaven and molotov rafters | Smoke en heaven y molo en rafters',
     'Flash por cima e as duas portas abrem juntas | Flash over and both doors open together | Flash por encima y las dos puertas abren juntas'
   ], {
     entry: 'Sair do miolo na flash e olhar o cat | Swing out of hut off the flash and check rafters | Salir de hut con la flash y mirar rafters',
     support: 'Smokar o pardal e bangar o bomb | Smoke heaven and flash the site | Smokear heaven y flashear el site',
-    rifler: 'Sair do metal no mesmo tempo e tradar | Come out of squeaky on time and trade | Salir de squeaky a tiempo y tradear',
+    rifler: 'Sair da porta simples no mesmo tempo e tradar | Come out of squeaky on time and trade | Salir de squeaky a tiempo y tradear',
     awper: 'Cravar o pardal até a smoke cair | Hold heaven until the smoke lands | Holdear heaven hasta que caiga la smoke',
     lurker: 'Ficar perto da rampa e pegar quem sobe | Stay near ramp and catch whoever comes up | Quedarse cerca de rampa y agarrar al que suba',
     igl: 'Abrir as duas portas no mesmo segundo | Open both doors on the same second | Abrir las dos puertas en el mismo segundo'
@@ -403,7 +403,7 @@ export const TACTICS: readonly Tactic[] = [
     igl: 'Smokar o double doors e chamar o plant | Smoke double doors and call the plant | Smokear double doors y dar la call del plant'
   }),
   tactic('nuke-tr-barulho-a', 'Barulho no A | A noise, ramp down | Ruido en A', 'T>miolo*2, T>radio>rampa>B*3', 'F:A M:miolo F:rampa S:rampa', [
-    'Dois fazem barulho no miolo e no metal | Two make noise at hut and squeaky | Dos hacen ruido en hut y squeaky',
+    'Dois fazem barulho no miolo e na porta simples | Two make noise at hut and squeaky | Dos hacen ruido en hut y squeaky',
     'Flash e molotov para parecer a exec do A | Flash and molotov to sell the A execute | Flash y molo para vender la exec de A',
     'Três esperam no rádio e descem pela rampa | Three wait in radio and go down ramp | Tres esperan en radio y bajan por rampa'
   ], {
@@ -424,7 +424,7 @@ export const TACTICS: readonly Tactic[] = [
     rifler: 'Segurar a rampa e pedir ajuda cedo | Hold ramp and call for help early | Holdear rampa y pedir ayuda temprano',
     awper: 'Cravar fora e avisar quem cruzou | Hold outside and call who crossed | Holdear outside y avisar quién cruzó',
     lurker: 'Jogar no pardal e descer só no retake | Play heaven and drop only on the retake | Jugar en heaven y bajar solo en el retake',
-    igl: 'Dividir a rotação entre a rampa e o segredo | Split the rotation between ramp and secret | Dividir la rotación entre rampa y secret'
+    igl: 'Dividir a rotação entre a rampa e o secret | Split the rotation between ramp and secret | Dividir la rotación entre rampa y secret'
   }),
   tactic('nuke-ct-fora-agressivo', 'Fora agressivo | Aggressive outside | Outside agresivo', 'galpao>fora*2, cat, pardal, rampa', 'F:fora S:vermelho M:vermelho', [
     'AWP e um rifle abrem lá fora no começo | The AWP and one rifle open outside early | La AWP y un rifle abren outside al inicio',
@@ -444,9 +444,9 @@ export const TACTICS: readonly Tactic[] = [
     'Se descerem, o time entra no baixo junto | If they go down, the team enters B together | Si bajan, el equipo entra a B junto'
   ], {
     entry: 'Brigar quem abrir o miolo | Fight whoever opens hut | Pelear al que abra hut',
-    support: 'Molotovar o miolo e bangar o metal | Molly hut and flash squeaky | Molotovear hut y flashear squeaky',
+    support: 'Molotovar o miolo e bangar a porta simples | Molly hut and flash squeaky | Molotovear hut y flashear squeaky',
     rifler: 'Cruzar com o cat dentro do A | Crossfire with rafters inside A | Cruzar con rafters dentro de A',
-    awper: 'Cravar o metal do pardal | Hold squeaky from heaven | Holdear squeaky desde heaven',
+    awper: 'Ficar no pardal e cravar a porta simples | Hold squeaky from heaven | Holdear squeaky desde heaven',
     lurker: 'Smokar a rampa e ficar vivo no double doors | Smoke ramp and stay alive at double doors | Smokear rampa y quedar vivo en double doors',
     igl: 'Descer pelo duto e pela porta ao mesmo tempo | Go down vent and doors at the same time | Bajar por vent y por la puerta al mismo tiempo'
   }),

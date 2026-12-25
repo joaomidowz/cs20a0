@@ -65,7 +65,7 @@ carro do B|m|B car|at|B car|cp|B
 porta do B|f|B doors|at|B doors|cr|B
 buraco do B|m|B window|at|B window|cr|B`,
   nuke: `miolo|m|hut|in|hut|tp|A
-metal|m|squeaky|at|squeaky|tp|A
+porta simples|f|squeaky|at|squeaky|tp|A
 telhado TR|m|T roof|on|T roof|t|AM
 rádio|m|radio|in|radio|t|BM
 cat|m|rafters|on|rafters|cpr|A
@@ -74,9 +74,10 @@ rampa|f|ramp|on|rampa|tcpr|B
 fora|m|outside||outside|tc|M
 vermelho|m|T red|at|T red|tc|M
 galpão|m|garage|in|garage|cr|AM
-segredo|m|secret|in|secret|tp|B
+secret|m|secret|in|secret|tp|B
 duto|m|vent|in|vent|cpr|AB
-double doors|m|double doors|at|double doors|cpr|B`,
+double doors|m|double doors|at|double doors|cpr|B
+breaking bad|m|decon|in|decon|cpr|B`,
   cache: `galpão|m|A main|in|A main|tp|A
 azul|f|squeaky|at|squeaky|tp|A
 empilhadeira|f|forklift|at|forklift|cp|A
@@ -174,7 +175,7 @@ const PEEKS: Partial<Record<MapId, { t: string; ct: string; awp: string }>> = {
   mirage: { t: 'meio|palácio|tapete do B', ct: 'janelão|ligação|palácio', awp: 'meio|tripla' },
   inferno: { t: 'banana|meio|tapete', ct: 'banana|tapete|arco', awp: 'banana|meio|biblioteca' },
   dust2: { t: 'fundo|porta do meio|varanda', ct: 'fundo|porta do meio|escuro de cima', awp: 'fundo|porta do meio' },
-  nuke: { t: 'fora|rampa|metal', ct: 'fora|rampa|telhado TR', awp: 'fora|rampa' },
+  nuke: { t: 'fora|rampa|porta simples', ct: 'fora|rampa|telhado TR', awp: 'fora|rampa' },
   cache: { t: 'meio|galpão|miolo', ct: 'meio|galpão|3D', awp: 'meio|galpão' },
   ancient: { t: 'meio|donut|rampa do B', ct: 'meio|caverna|donut', awp: 'meio|rampa do B' },
   anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' },
