@@ -46,6 +46,22 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '52486e5': {
+      title: 'Carreira: palpites do Major, comparação de jogadores e torcida',
+      summary: 'Escolha os 4 semifinalistas e o campeão do Major e ganhe medalha de ouro, prata ou bronze. Compare dois jogadores, veja a evolução do seu rating, guarde o autógrafo de cada Major e jogue com a torcida a favor em casa.'
+    },
+    'e1098b4': {
+      title: 'Carreira: entrevistas',
+      summary: 'O repórter pergunta antes ou depois do campeonato e você escolhe o tom. A resposta mexe com torcida, elenco, coach e rivalidade, promessa é cobrada e a sua frase vira manchete.'
+    },
+    '9e2d524': {
+      title: 'Carreira: prêmios do mês e corrida do Major',
+      summary: 'Melhores do mês e do ano por função, com indicados, e o Top 20 revelado do 20º ao 1º. O ranking mostra quem entraria hoje no Major e quantos pontos faltam para você, e há o retrospecto contra cada time.'
+    },
+    '08fdfe7': {
+      title: 'Carreira: notícias, números e marcos',
+      summary: 'O Mundo ganhou notícias do que aconteceu na sua carreira, seus números completos, 7 notas do seu estilo de jogo e os líderes do mundo. Marcos de mapas, kills e clutches ficam na sala de troféus.'
+    },
     '3c4b0bb': {
       title: 'Links promocionais: coins para os primeiros a entrar',
       summary: 'Fique de olho nos stories: cada link promocional dá um bônus de coins para as primeiras contas que entrarem por ele, com as vagas mostradas na hora. O bônus soma às boas-vindas e cai na carteira assim que o login termina.'

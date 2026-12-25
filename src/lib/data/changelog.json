@@ -1,8 +1,36 @@
 {
   "version": "4.3",
-  "total": 432,
-  "generatedAt": "2026-10-07",
+  "total": 436,
+  "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "52486e5",
+      "title": "Carreira: palpites do Major, comparação de jogadores e torcida",
+      "summary": "Escolha os 4 semifinalistas e o campeão do Major e ganhe medalha de ouro, prata ou bronze. Compare dois jogadores, veja a evolução do seu rating, guarde o autógrafo de cada Major e jogue com a torcida a favor em casa."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "e1098b4",
+      "title": "Carreira: entrevistas",
+      "summary": "O repórter pergunta antes ou depois do campeonato e você escolhe o tom. A resposta mexe com torcida, elenco, coach e rivalidade, promessa é cobrada e a sua frase vira manchete."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "9e2d524",
+      "title": "Carreira: prêmios do mês e corrida do Major",
+      "summary": "Melhores do mês e do ano por função, com indicados, e o Top 20 revelado do 20º ao 1º. O ranking mostra quem entraria hoje no Major e quantos pontos faltam para você, e há o retrospecto contra cada time."
+    },
+    {
+      "version": "4.3",
+      "date": "2026-12-25",
+      "hash": "08fdfe7",
+      "title": "Carreira: notícias, números e marcos",
+      "summary": "O Mundo ganhou notícias do que aconteceu na sua carreira, seus números completos, 7 notas do seu estilo de jogo e os líderes do mundo. Marcos de mapas, kills e clutches ficam na sala de troféus."
+    },
     {
       "version": "4.2",
       "date": "2026-10-07",
@@ -814,34 +842,6 @@
       "hash": "ce52c6f",
       "title": "Nova marca visual e modo app",
       "summary": "Ícone, favicon e imagem de compartilhamento renovados com a marca CS, e o jogo agora pode ser instalado como aplicativo na tela inicial do celular; links compartilhados mostram o banner novo."
-    },
-    {
-      "version": "3.0",
-      "date": "2026-09-22",
-      "hash": "7436da9",
-      "title": "Unifica seletores das caixas de funcao e era",
-      "summary": ""
-    },
-    {
-      "version": "3.0",
-      "date": "2026-09-22",
-      "hash": "7e22d7c",
-      "title": "Organiza loja e destaca raridade no seletor de times",
-      "summary": ""
-    },
-    {
-      "version": "3.0",
-      "date": "2026-09-22",
-      "hash": "1b37af5",
-      "title": "Precifica caixas de time por raridade",
-      "summary": ""
-    },
-    {
-      "version": "3.0",
-      "date": "2026-09-21",
-      "hash": "81a5cdd",
-      "title": "Adiciona caixas tematicas e vitrine de trocas",
-      "summary": ""
     }
   ]
 }
