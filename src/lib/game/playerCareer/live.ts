@@ -32,7 +32,7 @@ import { comebackOf, comebackWeight } from './broadcast';
 import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
 import type { ClutchIntent, HistoricalTeam, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
-import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
+import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
 import { calculateHistoricalTeamPower, createSeededRng } from '../simulation';
 import { sceneFor } from './startScene';
@@ -723,7 +723,7 @@ export function awardsSoFar(campaign: CampaignMajorState) {
   return computeMajorAwards(result.rounds, result.championId);
 }
 
-export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines']; facts?: EventFacts; me?: PackedStats }
+export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines']; facts?: EventFacts; me?: PackedStats; big?: TournamentResult['big'] }
 
 /**
  * Prêmios do evento pelo kill feed de TODAS as séries (o motor joga o campo inteiro): campeão, MVP (o mesmo
@@ -792,8 +792,22 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
     ...(placements.length ? { placements } : {}),
     ...(topPlayers.length ? { topPlayers } : {}),
     ...(lines.length ? { lines, facts: eventFactsOf(series, orgOfTeam) } : {}),
-    ...(mine ? { me: packed(mine) } : {})
+    ...(mine ? { me: packed(mine), big: bigGamesOf(state, campaign, series, me) } : {})
   };
+}
+
+/** O seu rating no mata-mata e contra o top 5 do ranking, na mesma régua do campeonato inteiro. */
+function bigGamesOf(state: PlayerCareerState, campaign: CampaignMajorState, series: SeriesResult[], me: string): NonNullable<TournamentResult['big']> {
+  const baseline = fieldRatingBaseline(series);
+  const top = new Set(rankOrderAt(state, circuitClock(state)).filter((orgId) => orgId !== state.orgId).slice(0, 5));
+  const yours = series.filter((item) => isUserTeam(campaign, item.teamA.id) || isUserTeam(campaign, item.teamB.id));
+  const line = (games: SeriesResult[]): [number, number] | undefined => {
+    const mine = aggregatePlayerLines(games, { baseline }).find((entry) => entry.playerId === me);
+    return mine?.rounds ? [mine.rounds, Math.round(mine.rating * 100) / 100] : undefined;
+  };
+  const playoff = line(yours.filter((item) => item.phase === 'quarterfinal' || item.phase === 'semifinal' || item.phase === 'final'));
+  const top5 = line(yours.filter((item) => top.has(item.teamA.id) || top.has(item.teamB.id)));
+  return { all: line(yours) ?? [0, 0], ...(playoff ? { playoff } : {}), ...(top5 ? { top5 } : {}) };
 }
 
 /** Colocação do motor → posição (1, 2, 3-4, 5-8, 9-16, 17-24, 25-32). */

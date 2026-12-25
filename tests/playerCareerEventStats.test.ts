@@ -110,6 +110,9 @@ describe('gravado no mundo e no seu campeonato', () => {
     const { result } = simulateSceneEvent(state, index);
     expect(statOf(result.me, 'rounds')).toBeGreaterThan(0);
     expect(result.lines!.find((line) => line.nick === state.nick)!.s).toEqual(result.me);
+    // O rating de jogo grande usa a mesma régua e nunca soma mais rounds do que o campeonato inteiro.
+    expect(result.big!.all).toEqual([statOf(result.me, 'rounds'), result.lines!.find((line) => line.nick === state.nick)!.rating]);
+    for (const part of [result.big!.playoff, result.big!.top5]) if (part) expect(part[0]).toBeLessThanOrEqual(result.big!.all[0]);
     expect(recordEventResult(state, index, result).calendar!.find((entry) => entry.index === index)!.result!.me).toEqual(result.me);
   });
 });

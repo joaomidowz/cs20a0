@@ -139,6 +139,8 @@ export interface TournamentResult {
   facts?: EventFacts;
   /** A sua linha completa no campeonato: fica para sempre no histórico (marcos e números da carreira). */
   me?: PackedStats;
+  /** Jogo grande: [rounds, rating] seus no campeonato inteiro, no mata-mata e contra o top 5 (headToHead.ts). */
+  big?: { all: [number, number]; playoff?: [number, number]; top5?: [number, number] };
 }
 
 /** A linha de um jogador no campeonato, na mesma régua de rating do MVP (Rating 3.0 contra o campeonato inteiro). */
