@@ -63,7 +63,7 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
     T: place('TR | T | TR', 92, 44), CT: place('Base CT | CT | CT', 8, 46), A: same('A', 28, 22), B: same('B', 28, 80),
     galpao: place('Galpão | A Main | A Main', 56, 10), porta: place('Porta | Squeaky | Squeaky', 54, 26), empilhadeira: place('Empilhadeira | Forklift | Forklift', 38, 12), fundoa: place('Fundo do A | Quad | Quad', 16, 12),
     carro: place('Carro | Truck | Truck', 16, 32), meio: place('Meio | Mid | Medio', 54, 48), garagem: place('Garagem | Garage | Garage', 72, 48), rampa: place('Rampa | Highway | Highway', 38, 38), ligacao: place('Ligação | Connector | Connector', 32, 52),
-    duto: place('Duto | Vents | Vents', 46, 64), miolo: place('Miolo | B Main | B Main', 58, 84), tresd: place('3D | Checkers | Checkers', 44, 90), ceu: place('Céu | Heaven | Heaven', 16, 66), baixo: place('Baixo | Hell | Hell', 12, 80)
+    duto: place('Duto | Vents | Vents', 46, 64), miolo: place('Miolo | B Main | B Main', 58, 84), tresd: place('3D | Checkers | Checkers', 44, 90), ceu: place('Céu | Heaven | Heaven', 16, 66), baixo: place('Debaixo do céu | Hell | Hell', 12, 80)
   },
   ancient: {
     T: place('TR | T | TR', 48, 94), CT: place('Base CT | CT | CT', 50, 8), A: same('A', 22, 26), B: same('B', 78, 32),
@@ -486,7 +486,7 @@ export const TACTICS: readonly Tactic[] = [
   ], {
     entry: 'Sair do miolo na flash e limpar o 3D | Swing out of B main off the flash and clear checkers | Salir de B main con la flash y limpiar checkers',
     support: 'Smokar o céu e depois a base CT | Smoke heaven, then CT | Smokear heaven y después CT',
-    rifler: 'Sair em segundo e olhar o baixo | Go out second and check hell | Salir segundo y mirar hell',
+    rifler: 'Sair em segundo e olhar debaixo do céu | Go out second and check hell | Salir segundo y mirar hell',
     awper: 'Cravar o céu quando a smoke acabar | Hold heaven when the smoke fades | Holdear heaven cuando se vaya la smoke',
     lurker: 'Fazer barulho no meio para prender a ligação | Make noise mid to pin connector | Hacer ruido en medio para clavar connector',
     igl: 'Soltar a call quando as smokes fecharem | Call the go once the smokes bloom | Dar la call cuando cierren las smokes'
@@ -499,7 +499,7 @@ export const TACTICS: readonly Tactic[] = [
   ], {
     entry: 'Sair do miolo quando o duto abrir | Go out of B main when vents opens | Salir de B main cuando abra vents',
     support: 'Smokar a rampa e depois o céu | Smoke highway, then heaven | Smokear highway y después heaven',
-    rifler: 'Entrar pelo duto e limpar o baixo | Go through vents and clear hell | Entrar por vents y limpiar hell',
+    rifler: 'Entrar pelo duto e limpar debaixo do céu | Go through vents and clear hell | Entrar por vents y limpiar hell',
     awper: 'Pegar o meio da garagem e segurar a rampa | Take mid from garage and hold highway | Tomar medio desde garage y holdear highway',
     lurker: 'Ir com o duto e pegar quem vem da ligação | Go with vents and catch whoever comes from connector | Ir con vents y agarrar al que venga de connector',
     igl: 'Ler se o meio caiu e escolher entre B e A | Read if mid is yours and pick B or A | Leer si medio es de ustedes y elegir B o A'

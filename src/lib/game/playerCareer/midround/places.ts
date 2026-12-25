@@ -90,7 +90,7 @@ duto|m|vents|in|vents|tcr|BM
 miolo|m|B main|in|B main|tp|B
 3D|m|checkers|in|checkers|tcr|B
 céu do B|m|heaven|in|heaven|cr|B
-hell do B|m|hell|in|hell|cr|B`,
+debaixo do céu|m|hell|in|hell|cr|B`,
   ancient: `A main|m|A main|in|A main|tp|A
 donut|m|donut|in|donut|tcpr|AM
 big box|m|big box|at|big box|cp|A
@@ -157,6 +157,8 @@ export function placeText(place: Place, lang: Language, form?: string): string {
   if (lang === 'en') return form === 'em' && place.at ? `${place.at} ${place.en}` : place.en;
   if (lang === 'es') return form === 'em' ? `en ${place.es}` : form === 'de' ? `de ${place.es}` : form === 'por' ? `por ${place.es}` : place.es;
   const { pt, feminine } = place;
+  // "Debaixo do céu" (Cache) também não: nunca "no debaixo do céu".
+  if (pt === 'debaixo do céu') return form === 'por' ? `por ${pt}` : pt;
   // "Fora" (Nuke) não leva artigo: "lá fora", nunca "no fora".
   if (pt === 'fora' && form) return form === 'de' ? 'lá de fora' : form === 'por' ? 'por fora' : 'lá fora';
   const s = place.plural ? 's' : '';

@@ -74,10 +74,12 @@ describe('as posições', () => {
 
 describe('os nomes que o dono escolheu', () => {
   it('em português: céu, e não heaven; na Nuke, fora sem artigo', () => {
-    for (const places of Object.values(PLACES)) for (const place of places!) expect(place.pt).not.toMatch(/heaven/i);
+    for (const places of Object.values(PLACES)) for (const place of places!) expect(place.pt).not.toMatch(/heaven|hell/i);
     const outside = PLACES.nuke!.find((place) => place.pt === 'fora')!;
     expect(['em', 'de', 'por', 'o'].map((form) => placeText(outside, 'pt-BR', form))).toEqual(['lá fora', 'lá de fora', 'por fora', 'lá fora']);
     expect(placeText(outside, 'en', 'em')).toBe('outside');
+    const under = PLACES.cache!.find((place) => place.en === 'hell')!;
+    expect(['em', 'de', 'por', 'o'].map((form) => placeText(under, 'pt-BR', form))).toEqual(['debaixo do céu', 'debaixo do céu', 'por debaixo do céu', 'debaixo do céu']);
   });
 });
 
