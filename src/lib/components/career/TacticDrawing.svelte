@@ -15,9 +15,10 @@
   /** Granadas na mesma posição ficam lado a lado. */
   $: nades = tactic.nades.map((nade, index) => ({ ...nade, place: places[nade.at], slot: tactic.nades.slice(0, index).filter((other) => other.at === nade.at).length }));
 
-  /** De uma posição à outra em ângulo reto. Cada rota sai um pouco deslocada, para não ficar uma em cima da outra. */
+  /** De uma posição à outra em ângulo reto. A segunda rota sai um pouco deslocada, para não ficar
+   *  em cima da primeira; quem segura fica na posição certa. */
   function elbows(path: MapPlace[], index: number): Point[] {
-    const shift = index * 1.8 - (tactic.routes.length > 1 ? 0.9 : 0);
+    const shift = path.length > 1 && index ? 1.8 * index : 0;
     const at = path.map((place): Point => [place.x + shift, place.y + shift]);
     return at.flatMap((point, step): Point[] => {
       const before = at[step - 1];

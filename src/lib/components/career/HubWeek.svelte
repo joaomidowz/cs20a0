@@ -279,7 +279,7 @@
   .desk .map-go { grid-template-rows: auto minmax(0, 1fr); gap: 3px; width: auto; }
   .desk .map-go label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .desk .map-go select { min-height: 24px; padding: 0 2px; font-size: 12px; }
-  .desk .map-go .go { min-height: 26px; }
+  .desk .map-go .go { min-height: 26px; padding: 0 4px; font-size: 12px; }
 
   .coach { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 500 14px/1.45 var(--body); }
   .coach b { color: var(--accent-2); }

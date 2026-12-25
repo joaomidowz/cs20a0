@@ -2,6 +2,7 @@
   // A aba Táticas da ficha: os mapas da rotação, as 4 jogadas de TR e as 3 de CT de cada um, e a ficha da jogada
   // escolhida (desenho, passos, a sua parte, domínio e o placar dela). A regra mora em playbook.ts.
   import './hub.css';
+  import { tick } from 'svelte';
   import type { PlayerCareerState, PlayerRole } from '$lib/game/playerCareer/engine';
   import { playedCount } from '$lib/game/playerCareer/engine';
   import { careerPool } from '$lib/game/playerCareer/mapRotation';
@@ -25,17 +26,17 @@
       study: 'Estudar a sua parte', studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
       swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
       empty: 'Ainda não há táticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} assumiu` : 'Coach novo'}: jogadas refeitas neste mapa`, parceiro: 'Parceiro novo no time: o domínio caiu um pouco.', time: 'Time novo, caderno novo.' },
-      rivals: 'Pelas demos, eles mais fazem', known: 'Você conhece do tempo no time', closed: 'Abre na próxima semana de treino', scheme: 'Esquema fora de escala',
+      rivals: 'pelas demos', known: 'Você conhece do tempo no time', closed: 'Abre na próxima semana de treino', scheme: 'Esquema fora de escala',
       roles: { entry: 'Entry', support: 'Suporte', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
     },
     en: {
-      maps: 'Map', tr: 'T', ct: 'CT', levels: { nova: 'New', treinada: 'Practiced', decorada: 'Mastered' }, burned: 'Read',
+      maps: 'Map', tr: 'T', ct: 'CT', levels: { nova: 'New', treinada: 'Practiced', decorada: 'Mastered' }, burned: 'Scouted',
       burnedWhy: 'Rivals already know this play. It cools off after 2 events.', never: 'Not used yet', used: (uses: number, wins: number) => `Used ${uses} ${uses === 1 ? 'time' : 'times'}, won ${wins}`,
       mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       study: 'Study your part', studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
       swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
       empty: 'No tactics written for this map yet.', news: { coach: (name: string) => `${name ? `${name} took over` : 'New coach'}: plays reworked on this map`, parceiro: 'New teammate: the team lost a bit of practice.', time: 'New team, new playbook.' },
-      rivals: 'From the demos, they mostly run', known: 'You know from your time there', closed: 'Opens in the next training week', scheme: 'Sketch, not to scale',
+      rivals: 'from the demos', known: 'You know from your time there', closed: 'Opens in the next training week', scheme: 'Sketch, not to scale',
       roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
     },
     es: {
@@ -45,7 +46,7 @@
       study: 'Estudiar tu parte', studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
       swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
       empty: 'Todavía no hay tácticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} asumió` : 'Coach nuevo'}: jugadas rehechas en este mapa`, parceiro: 'Compañero nuevo: el dominio bajó un poco.', time: 'Equipo nuevo, cuaderno nuevo.' },
-      rivals: 'Según las demos, lo que más hacen', known: 'Lo conoces de tu paso por el equipo', closed: 'Abre en la próxima semana de entrenamiento', scheme: 'Esquema fuera de escala',
+      rivals: 'según las demos', known: 'Lo conoces de tu paso por el equipo', closed: 'Abre en la próxima semana de entrenamiento', scheme: 'Esquema fuera de escala',
       roles: { entry: 'Entry', support: 'Support', rifler: 'Rifler', awper: 'AWPer', lurker: 'Lurker', igl: 'IGL' }
     }
   };
@@ -80,6 +81,13 @@
     openId = null;
     answer = null;
   }
+  let sheet: HTMLElement;
+  /** Abre a ficha; no celular ela fica embaixo da lista, então a tela vai até ela. */
+  async function openPlay(id: string) {
+    openId = id;
+    await tick();
+    if (sheet && sheet.getBoundingClientRect().top > window.innerHeight * 0.6) sheet.scrollIntoView({ block: 'start' });
+  }
   function swap(id: string) {
     const result = swapTactic(career, id);
     if (result.result === 'fechada') return;
@@ -94,7 +102,7 @@
   </div>
 
   {#if newsLine}<p class="note"><b>{newsLine}</b></p>{/if}
-  {#each favorites as rival (rival.name)}<p class="note">{t.rivals}: <b>{rival.name}</b>, {rival.plays.map((tactic) => `${t[tactic.side]} ${tactic.name[language]}`).join(', ')}.</p>{/each}
+  {#each favorites as rival (rival.name)}<p class="note"><b>{rival.name}</b>, {t.rivals}: {rival.plays.map((tactic) => `${t[tactic.side]} ${tactic.name[language]}`).join(', ')}.</p>{/each}
   {#each remembered as rival (rival.name)}<p class="note">{t.known} <b>{rival.name}</b>: {rival.plays.map((tactic) => tactic.name[language]).join(', ')}.</p>{/each}
 
   {#if !views.length}
@@ -107,7 +115,7 @@
             <h3>{t[side]}</h3>
             <ul>
               {#each views.filter((view) => view.tactic.side === side) as view (view.tactic.id)}
-                <li><button type="button" class="play" aria-pressed={open?.tactic.id === view.tactic.id} on:click={() => (openId = view.tactic.id)}>
+                <li><button type="button" class="play" aria-pressed={open?.tactic.id === view.tactic.id} on:click={() => openPlay(view.tactic.id)}>
                   <b>{view.tactic.name[language]}</b>
                   <span class="lvl">{#if view.burned}<em>{t.burned}</em>{/if}{t.levels[view.level]}<i class="pips" aria-hidden="true">{#each [1, 2, 3] as step (step)}<i class:on={step <= PIPS[view.level]}></i>{/each}</i></span>
                 </button></li>
@@ -118,7 +126,7 @@
       </div>
 
       {#if open}
-        <article class="sheet" aria-label={open.tactic.name[language]}>
+        <article class="sheet" bind:this={sheet} aria-label={open.tactic.name[language]}>
           <header>
             <h3>{open.tactic.name[language]}</h3>
             <p>{t[open.tactic.side]}, {t.levels[open.level].toLowerCase()}. {open.uses ? t.used(open.uses, open.wins) : t.never}.</p>

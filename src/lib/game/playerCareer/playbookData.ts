@@ -50,7 +50,7 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
   dust2: {
     T: place('TR | T | TR', 38, 92), CT: place('Base CT | CT | CT', 60, 22), A: same('A', 82, 14), B: same('B', 16, 14),
     fundo: place('Fundo | A Long | A Long', 90, 54), carrofundo: place('Carro do fundo | A Car | A Car', 94, 34), rampa: place('Rampa do A | A Ramp | Rampa de A', 80, 28), elevador: place('Elevador | Elevator | Elevator', 72, 10),
-    varanda: place('Varanda | A Short | A Short', 66, 42), meio: place('Meio | Mid | Medio', 46, 54), portameio: place('Porta do meio | Mid Doors | Mid Doors', 46, 34), escurobaixo: place('Escuro baixo | Lower Tunnels | Lower Tunnels', 32, 56),
+    varanda: place('Varanda | A Short | A Short', 66, 42), meio: place('Meio | Mid | Medio', 46, 54), portameio: place('Porta do meio | Mid Doors | Mid Doors', 46, 34), escurobaixo: place('Escuro baixo | Lower Tunnels | Lower Tunnels', 28, 64),
     escurocima: place('Escuro de cima | Upper Tunnels | Upper Tunnels', 16, 46), altar: place('Altar | B Plat | B Plat', 8, 24), carrob: place('Carro do B | B Car | B Car', 24, 28), portab: place('Porta do B | B Doors | B Doors', 34, 20), buraco: place('Buraco do B | B Window | B Window', 32, 8)
   },
   nuke: {
@@ -73,8 +73,8 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
   },
   anubis: {
     T: place('TR | T | TR', 54, 94), CT: place('Base CT | CT | CT', 58, 8), A: same('A', 82, 34), B: same('B', 22, 34),
-    amain: same('A Main', 90, 62), canal: same('Canal', 72, 66), heaven: same('Heaven', 74, 18), plat: same('Plat', 92, 24), tunel: place('Túnel | Tunnel | Tunnel', 64, 26), meio: place('Meio | Mid | Medio', 50, 48),
-    ponte: place('Ponte | Bridge | Puente', 52, 64), portasmeio: place('Portas do meio | Mid Doors | Mid Doors', 50, 34), conectora: place('Conector do A | A Connector | A Connector', 66, 48), conectorb: place('Conector do B | B Connector | B Connector', 36, 46),
+    amain: same('A Main', 90, 62), canal: same('Canal', 72, 66), heaven: same('Heaven', 74, 18), plat: same('Plat', 92, 24), tunel: place('Túnel | Tunnel | Tunnel', 64, 26), meio: place('Meio | Mid | Medio', 54, 50),
+    ponte: place('Ponte | Bridge | Puente', 52, 64), portasmeio: place('Portas do meio | Mid Doors | Mid Doors', 50, 34), conectora: place('Conector do A | A Connector | A Connector', 66, 48), conectorb: place('Conector do B | B Connector | B Connector', 34, 42),
     ruinas: place('Ruínas | Ruins | Ruins', 34, 74), blong: same('B Long', 8, 50), bmain: same('B Main', 22, 60), pilar: place('Pilar | Pillar | Pillar', 12, 26), fundob: place('Fundo do B | Back Site | Back Site', 24, 16), palacio: place('Palácio | Palace | Palace', 40, 20)
   }
 };
