@@ -13,6 +13,7 @@ import { coachTipFor, type CoachTip } from './coachTalk';
 import type { MomentFacts, MomentKind } from './facts';
 import { adversitiesFor, generate, partsOf, PICKS } from './generator';
 import { knownFacts, type Known } from './known';
+import { say, saySituation } from './lang';
 import { callSituation, halfTalk, tacticFits, tacticSituation, type TacticBook } from './tactics';
 import { decisiveFor, pointsToWin, runAfter, runEdge, type MomentumRun } from './momentum';
 import { pauseThisHalf } from './pause';
@@ -413,7 +414,7 @@ export class CareerDesk implements RoundRules {
     let cursor = createSeededRng(`${seed}:situation`)() * plays.reduce((sum, play) => sum + weight(play), 0);
     const picked = plays.find((play) => { cursor -= weight(play); return cursor <= 0; }) ?? plays[plays.length - 1];
     const me = this.profileOf(context);
-    const old = picked ? forRole(picked, context.role) : null;
+    const old = picked ? saySituation(forRole(picked, context.role), context.language) : null;
     const ready = this.newSituation(state, context, facts, me, seed, old !== null && !picking, picking)
       ?? { situation: { ...old!, text: withRealHp(old!.text, facts.scene) }, options: this.optionsOf(old!, context, facts) };
     return this.momentWith(state, context, ready, facts, cut, free);
@@ -429,9 +430,9 @@ export class CareerDesk implements RoundRules {
     const purse = context.role === 'igl' && isMoneyCall(situation.id) ? this.purse() : null;
     const pause = situation.alternatives.some((_, choice) => effectIn(situation, choice as 0 | 1 | 2, context.role)?.kind === 'timeout');
     return {
-      situation, facts, options, cut, free, seed, context, rivalId: state.teams[other(this.mine)].team.id, mapId: state.mapId,
+      situation, facts, options: options.map((option) => ({ ...option, reasons: option.reasons.map((reason) => ({ ...reason, text: say(reason.text, context.language) })) })), cut, free, seed, context, rivalId: state.teams[other(this.mine)].team.id, mapId: state.mapId,
       deciding: !free && !this.decided && (index >= REGULATION || stakes === 'match-point' || (stakes !== null && index >= 16)),
-      known: knownFacts(me, facts, this.theirs(), purse, pause), coach: this.tipFor(state, me, options, seed),
+      known: knownFacts(me, facts, this.theirs(), purse, pause, context.language), coach: this.tipFor(state, me, options, seed),
       kills: draft && cut ? draft.kills.slice(0, cut.index) : [], plantedByName: cut?.planted ? draft?.bomb?.plantedByName ?? null : null,
       economy: draft && cut ? draft.economy : null,
       sideA: getCurrentSideA(state) ?? 'ct', roundNumber: state.rounds.length + 1

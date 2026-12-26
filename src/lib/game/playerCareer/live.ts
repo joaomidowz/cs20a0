@@ -540,6 +540,8 @@ export interface SceneClutchContext {
 
 /** O round parou para você: a situação da sua função, os fatos na tela e o que pesa em cada opção. */
 export interface SceneClutchMoment extends Omit<DeskMoment, 'context' | 'seed'> {
+  /** A língua em que o resultado é contado (sem ela, português). */
+  language?: Language;
   series: LiveSeriesState;
   mapIndex: number;
   /** Seed do sorteio/resolve: mesma carreira, mesmo round, mesma consequência. */
@@ -615,7 +617,8 @@ export function stepSceneEvent(campaign: CampaignMajorState, ctx?: SceneClutchCo
         autoPause: !ctx || ctx.role !== 'igl' || Boolean(ctx.autoTimeout)
       });
       if (moment) {
-        const { context: _, seed, ...view } = moment;
+        const { context: { language }, seed, ...rest } = moment;
+        const view = language ? { ...rest, language } : rest;
         return { campaign: next, clutch: { ...view, series: live, mapIndex: live.current?.index ?? 0, drawSeed: seed } };
       }
     }
@@ -706,7 +709,8 @@ export function playClutchRound(campaign: CampaignMajorState, moment: SceneClutc
   const happened = detail ? whatHappened({
     meId: desk.meId ?? '', mine: desk.mine, detail, seen: moment.kills.length, intent, effect, flipped, answered: verdict.answered, brokeRun,
     inside: moment.cut !== null, wasAlive: moment.facts.alive,
-    next: sameHalf ? { money: Math.round(map.teams[desk.mine].money), gun: hand?.gun ? gunName(hand.model ?? hand.gun) : null } : null
+    next: sameHalf ? { money: Math.round(map.teams[desk.mine].money), gun: hand?.gun ? gunName(hand.model ?? hand.gun) : null } : null,
+    language: moment.language
   }) : [];
   return {
     campaign: stepped,
@@ -717,7 +721,7 @@ export function playClutchRound(campaign: CampaignMajorState, moment: SceneClutc
     planted: mine(detail?.bomb?.plantedById),
     defused: mine(detail?.bomb?.defusedById),
     assisted: Boolean(detail?.kills.some((kill) => mine(kill.flashAssistId))),
-    verdict: verdictLine(verdict.quality, moment.options[play.choice], { text: moment.situation.alternatives[best].text, view: moment.options[best] }, verdict.timing), happened, detail
+    verdict: verdictLine(verdict.quality, moment.options[play.choice], { text: moment.situation.alternatives[best].text, view: moment.options[best] }, verdict.timing, moment.language), happened, detail
   };
 }
 

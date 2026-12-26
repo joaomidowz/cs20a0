@@ -69,6 +69,7 @@
   import { clockText } from '$lib/game/playerCareer/midround/clock';
   import { coachOutcome, coachReadsLabel } from '$lib/game/playerCareer/midround/coachTalk';
   import { PLAY_LABEL as PLAY_TYPE } from '$lib/game/playerCareer/midround/odds';
+  import { loadCallTexts, pickSay, say, sayMoney } from '$lib/game/playerCareer/midround/lang';
   import { betterStory, storyOf } from '$lib/game/playerCareer/callStory';
   import { habitOf } from '$lib/game/playerCareer/midround/desk';
   import { isGenerated } from '$lib/game/playerCareer/midround/generator';
@@ -148,6 +149,9 @@
   /** Os tiers de time, um por linha, com a descrição (o "O que é cada tier" embaixo da pirâmide). */
   const TIER_GUIDE = (Object.keys(TEAM_TIER_LABEL) as TeamTier[]).map((tier) => ({ tier, label: TEAM_TIER_LABEL[tier], about: TEAM_TIER_ABOUT[tier] }));
   /** O seu estilo nas escolhas automáticas: o tipo da última que você fez. */
+  /** As escolhas de round saem na língua de quem joga: L(português, inglês, espanhol). */
+  $: void loadCallTexts($game.language).catch(() => {});
+  $: L = (pt: string, en: string, es: string) => pickSay($game.language, pt, en, es);
   const STYLE: Record<ClutchProfile, string> = { solid: 'segura', read: 'na leitura', gamble: 'no duelo', team: 'em time' };
   const MONTH_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   type PlayMode = NonNullable<PlayerCareerState['playMode']>;
@@ -1107,10 +1111,10 @@
     }, `${liveIndex}:${clutch.mapIndex}:${clutch.roundNumber}`) : null;
     if (said) career = markLineUsed(career, said.key);
     const alternative = clutch.situation.alternatives[choice].text;
-    const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice) : null, happened: outcome.happened, quote: said ? { who: said.who, text: said.text } : undefined };
+    const told = { text: alternative, won: outcome.won, quality: outcome.quality, verdict: outcome.verdict, coach: outcome.coach && coachView ? coachOutcome(coachView.name, outcome.coach, choice, $game.language) : null, happened: outcome.happened, quote: said ? { who: said.who, text: say(said.text, $game.language) } : undefined };
     const after = afterTacticChoice(career, clutch.situation.id, choice, outcome.won);
     career = after.state;
-    if (after.line) told.happened = [...told.happened, after.line];
+    if (after.line) told.happened = [...told.happened, say(after.line, $game.language)];
     career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id, habit: habitOf(clutch.rivalId, clutch.mapId, clutch.situation.id, choice), ...(auto ? {} : { style: clutch.situation.alternatives[choice].profile }) }) };
     const story = storyOf({
       key: `${career.seasonNumber}:${liveIndex}`, situationId: clutch.situation.id, choice, facts: clutch.facts, won: outcome.won, quality: outcome.quality, deciding,
@@ -1346,14 +1350,14 @@
       mySide,
       mapName: state.mapId ? MAP_NAMES[state.mapId] : `Mapa ${state.mapNumber}`,
       stakes: overtime
-        ? 'prorrogação, cada round pesa o dobro'
+        ? L('prorrogação, cada round pesa o dobro', 'overtime, every round counts double', 'overtime, cada ronda pesa el doble')
         : myScore === 12 && theirScore === 12
-          ? 'quem ganhar leva o mapa'
+          ? L('quem ganhar leva o mapa', 'the winner takes the map', 'quien gane se lleva el mapa')
           : myScore === 12
-            ? 'ganhar fecha o mapa'
+            ? L('ganhar fecha o mapa', 'a win closes the map', 'ganar cierra el mapa')
             : theirScore === 12
-              ? 'perder entrega o mapa'
-              : 'round que vira o mapa'
+              ? L('perder entrega o mapa', 'a loss gives the map away', 'perder entrega el mapa')
+              : L('round que vira o mapa', 'a round that can turn the map', 'ronda que da vuelta el mapa')
     };
   }
 
@@ -1649,8 +1653,8 @@
   }
   /** Um recado por vez, do que acabou de acontecer para o que é só leitura do jogo. */
   function castLineOf(mine: TeamSide, series: SeriesResult, mapIndex: number, round: number, money: typeof castBoard, call: typeof lastCall, rolling: boolean, banner: string | null): { who: string | null; text: string; tone?: 'good' | 'bad' } | null {
-    if (rolling) return { who: null, text: 'O round segue com a sua escolha.' };
-    if (!money && call?.at && call.at.map === mapIndex && round - call.at.round <= 3) return { who: null, text: `Sua escolha: ${call.text}. Round ${call.won ? 'ganho' : 'perdido'}, ${CHOICE_LABEL[call.quality].toLowerCase()}.`, tone: call.won ? 'good' : 'bad' };
+    if (rolling) return { who: null, text: L('O round segue com a sua escolha.', 'The round goes on with your choice.', 'La ronda sigue con tu elección.') };
+    if (!money && call?.at && call.at.map === mapIndex && round - call.at.round <= 3) return { who: null, text: `${L('Sua escolha', 'Your choice', 'Tu elección')}: ${call.text}. ${call.won ? L('Round ganho', 'Round won', 'Ronda ganada') : L('Round perdido', 'Round lost', 'Ronda perdida')}, ${say(CHOICE_LABEL[call.quality], $game.language).toLowerCase()}.`, tone: call.won ? 'good' : 'bad' };
     const paused = money ? null : pauseLineOf(mine, series, mapIndex, round);
     if (paused) return paused;
     if (!money && banner && (live?.engine.rounds.length ?? 0) <= 1 && round <= 6) return { who: null, text: banner, tone: 'good' };
@@ -2446,15 +2450,15 @@
         {/if}
       {/snippet}
       {#snippet callResult()}{#if callOutcome}
-        <section class="outcome" class:lost={!callOutcome.won} use:scrollToPanel aria-label="Resultado da sua escolha">
-          <span class="eyebrow">Sua escolha · {callOutcome.text}</span>
-          <p class="outcome-line">{callOutcome.won ? 'Round ganho' : 'Round perdido'}</p>
+        <section class="outcome" class:lost={!callOutcome.won} use:scrollToPanel aria-label={L('Resultado da sua escolha', 'Result of your choice', 'Resultado de tu elección')}>
+          <span class="eyebrow">{L('Sua escolha', 'Your choice', 'Tu elección')} · {callOutcome.text}</span>
+          <p class="outcome-line">{callOutcome.won ? L('Round ganho', 'Round won', 'Ronda ganada') : L('Round perdido', 'Round lost', 'Ronda perdida')}</p>
           <div class="tale">
-            <p class="read-line read-{callOutcome.quality}"><b>{CHOICE_LABEL[callOutcome.quality]}</b><span>{callOutcome.verdict}{#if callOutcome.coach}{` ${callOutcome.coach}`}{/if}</span></p>
-            {#if callOutcome.happened.length}<p class="read-line"><b>No round</b><span>{callOutcome.happened.join(' ')}</span></p>{/if}
+            <p class="read-line read-{callOutcome.quality}"><b>{say(CHOICE_LABEL[callOutcome.quality], $game.language)}</b><span>{callOutcome.verdict}{#if callOutcome.coach}{` ${callOutcome.coach}`}{/if}</span></p>
+            {#if callOutcome.happened.length}<p class="read-line"><b>{L('No round', 'In the round', 'En la ronda')}</b><span>{callOutcome.happened.join(' ')}</span></p>{/if}
           </div>
           {#if callOutcome.quote}<p class="outcome-quote"><b>{callOutcome.quote.who}:</b> “{callOutcome.quote.text}”</p>{/if}
-          {#if !livePhone}<button class="outcome-btn" on:click={continueAfterCall}>Continuar</button>{/if}
+          {#if !livePhone}<button class="outcome-btn" on:click={continueAfterCall}>{L('Continuar', 'Continue', 'Continuar')}</button>{/if}
         </section>
       {/if}{/snippet}
       {#snippet vetoPanel()}{#if vetoNow && career && live && liveUserSeries}
@@ -2466,43 +2470,43 @@
       {/if}{/snippet}
       {#snippet callPanel()}{#if clutch && board}
           {@const facts = clutch.facts}
-          <section class="clutch" class:inside={Boolean(clutch.cut)} class:talk={Boolean(clutch.coach && coachView)} use:scrollToPanel aria-label="Sua escolha neste round">
+          <section class="clutch" class:inside={Boolean(clutch.cut)} class:talk={Boolean(clutch.coach && coachView)} use:scrollToPanel aria-label={L('Sua escolha neste round', 'Your choice this round', 'Tu elección en esta ronda')}>
             {#if !liveFixed}
-            <div class="board" aria-label="Situação do round">
-              <span class="side-cell left"><b class="side side-{board.left.side}">{sideLabel(board.left.side)}</b><span class="money">{money(board.left.money)}</span></span>
+            <div class="board" aria-label={L('Situação do round', 'Round situation', 'Situación de la ronda')}>
+              <span class="side-cell left"><b class="side side-{board.left.side}">{sideLabel(board.left.side)}</b><span class="money">{sayMoney(board.left.money, $game.language)}</span></span>
               <span class="label">R{clutch.roundNumber} · {board.mapName} · {board.stakes}</span>
-              <span class="side-cell right"><span class="money">{money(board.right.money)}</span><b class="side side-{board.right.side}">{sideLabel(board.right.side)}</b></span>
+              <span class="side-cell right"><span class="money">{sayMoney(board.right.money, $game.language)}</span><b class="side side-{board.right.side}">{sideLabel(board.right.side)}</b></span>
             </div>
             {/if}
             <div class="clutch-q">
-              <p class="eyebrow">{clutch.free ? 'Call do IGL' : 'Sua escolha'}{#if board.pressing}{` · ${board.stakes}`}{/if}</p>
+              <p class="eyebrow">{clutch.free ? L('Call do IGL', 'IGL call', 'Call del IGL') : L('Sua escolha', 'Your choice', 'Tu elección')}{#if board.pressing}{` · ${board.stakes}`}{/if}</p>
               <h2 class="display">{clutch.situation.text}</h2>
               <p class="clutch-now">
                 {#if clutch.cut}
-                  <b class:planted={facts.planted}>{facts.planted ? `C4 explode em ${clockText(facts.left)}` : `${clockText(facts.left)} no relógio`}</b>
-                  <span>{facts.us} contra {facts.them}</span>
-                  {#if facts.alive}<span>{gunName(facts.gunModel)}{facts.armor ? '' : ', sem colete'}</span>{:else}<span class="down">Você caiu, o time espera a sua call</span>{/if}
+                  <b class:planted={facts.planted}>{facts.planted ? `${L('C4 explode em', 'C4 explodes in', 'La C4 explota en')} ${clockText(facts.left)}` : `${clockText(facts.left)} ${L('no relógio', 'on the clock', 'en el reloj')}`}</b>
+                  <span>{facts.us} {L('contra', 'against', 'contra')} {facts.them}</span>
+                  {#if facts.alive}<span>{gunName(facts.gunModel)}{facts.armor ? '' : L(', sem colete', ', no armor', ', sin chaleco')}</span>{:else}<span class="down">{L('Você caiu, o time espera a sua call', 'You are down, the team waits for your call', 'Caíste, el equipo espera tu call')}</span>{/if}
                 {:else}
-                  <b>Antes do round</b>
-                  {#if facts.gun && facts.gunPrice >= 1000}<span>{gunName(facts.gunModel)} na mão</span>{/if}
+                  <b>{L('Antes do round', 'Before the round', 'Antes de la ronda')}</b>
+                  {#if facts.gun && facts.gunPrice >= 1000}<span>{gunName(facts.gunModel)} {L('na mão', 'in hand', 'en la mano')}</span>{/if}
                 {/if}
-                {#if !(livePhone && clutch.cut)}<span>Você tem {money(facts.money)}</span>{/if}
+                {#if !(livePhone && clutch.cut)}<span>{L('Você tem', 'You have', 'Tienes')} {sayMoney(facts.money, $game.language)}</span>{/if}
                 {#if clutch.cut && facts.scene && facts.alive}
                   {#if isGenerated(clutch.situation.id) && facts.scene.place && !clutch.situation.text.includes(placeText(facts.scene.place, $game.language, 'em'))}<span>{placeText(facts.scene.place, $game.language, 'em')}</span>{/if}
-                  <span>{facts.scene.hp} de vida</span>
-                  <span>{facts.scene.mine.length ? nadeLine(facts.scene.mine) : 'sem granada'}</span>
+                  <span>{facts.scene.hp} {L('de vida', 'HP', 'de vida')}</span>
+                  <span>{facts.scene.mine.length ? nadeLine(facts.scene.mine) : L('sem granada', 'no nades', 'sin granadas')}</span>
                 {/if}
               </p>
               {#if (!liveFixed || livePhone) && clutch.kills.length}
                 <p class="clutch-kills">{#each livePhone ? clutch.kills.slice(-2) : clutch.kills as kill}<span class:up={kill.killerSide === clutchSide}>{kill.killerName} <i aria-hidden="true">›</i> {kill.victimName}</span>{/each}</p>
               {/if}
-              <dl class="known" aria-label="O que você sabe agora">{#each clutch.known as fact (fact.label)}<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}</dl>
-              {#if clutch.coach && coachView}<p class="clutch-coach"><b>{coachView.name}, na pausa:</b> “{clutch.situation.alternatives[clutch.coach.choice].text}”</p>{/if}
+              <dl class="known" aria-label={L('O que você sabe agora', 'What you know now', 'Lo que sabes ahora')}>{#each clutch.known as fact (fact.label)}<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}</dl>
+              {#if clutch.coach && coachView}<p class="clutch-coach"><b>{coachView.name}{L(', na pausa', ', in the timeout', ', en la pausa')}:</b> “{clutch.situation.alternatives[clutch.coach.choice].text}”</p>{/if}
             </div>
             <div class="calls" class:two={clutch.situation.alternatives.length === 2}>
               {#each clutch.situation.alternatives as alternative, index}
                 <button class="call" on:click={() => pick(index as 0 | 1 | 2)}>
-                  <span class="risk risk-{clutch.options[index].type}">{PLAY_TYPE[clutch.options[index].type]}</span>
+                  <span class="risk risk-{clutch.options[index].type}">{say(PLAY_TYPE[clutch.options[index].type], $game.language)}</span>
                   <b>{alternative.text}</b>
                   {#if alternative.note}<small class="call-note">{alternative.note}</small>{/if}
                 </button>
@@ -2513,7 +2517,7 @@
               {#if !liveFixed}
                 {@render callModePick()}
               {/if}
-              <button class="link-btn" on:click={skipClutch}>Pular e deixar o time decidir</button>
+              <button class="link-btn" on:click={skipClutch}>{L('Pular e deixar o time decidir', 'Skip and let the team decide', 'Saltar y dejar que decida el equipo')}</button>
             </div>
             {/if}
           </section>
@@ -2523,8 +2527,8 @@
       {/if}{/snippet}
       {#snippet callModePick(look = '')}
         <label class="auto {look}" title="As que você não decide saem sozinhas, no seu estilo: {STYLE[autoProfile]}">
-          <span>Você decide</span>
-          <select value={callMode} on:change={setCallMode}>{#each CALL_MODES as mode (mode.value)}<option value={mode.value}>{mode.label}</option>{/each}</select>
+          <span>{L('Você decide', 'You decide', 'Tú decides')}</span>
+          <select value={callMode} on:change={setCallMode}>{#each CALL_MODES as mode (mode.value)}<option value={mode.value}>{say(mode.label, $game.language)}</option>{/each}</select>
         </label>
       {/snippet}
       {#snippet cast()}
@@ -2691,7 +2695,7 @@
               <button class="cta" on:click={continueAfterCall}>Continuar</button>
             {:else if clutch}
               {@render callModePick()}
-              <button class="secondary-btn fone-skip" on:click={skipClutch}>Deixar o time decidir</button>
+              <button class="secondary-btn fone-skip" on:click={skipClutch}>{L('Deixar o time decidir', 'Let the team decide', 'Que decida el equipo')}</button>
             {:else}
               <!-- Parada, o lugar da velocidade é o de quantas escolhas são suas. -->
               {#if !running && !resolving && !over}{@render callModePick()}{:else}<SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />{/if}
@@ -2788,7 +2792,7 @@
           {:else if resolving}
             <p class="last-call resolving" role="status">O round segue com a sua escolha…</p>
           {:else if lastCall && !callOutcome && !clutch}
-            <p class="last-call chip-note" class:won={lastCall.won}>Sua escolha: {lastCall.text} · round {lastCall.won ? 'ganho' : 'perdido'} · {CHOICE_LABEL[lastCall.quality].toLowerCase()}{lastCall.auto ? ` · saiu sozinha, no seu estilo (${STYLE[autoProfile]})` : ''}</p>
+            <p class="last-call chip-note" class:won={lastCall.won}>{L('Sua escolha', 'Your choice', 'Tu elección')}: {lastCall.text} · {lastCall.won ? L('round ganho', 'round won', 'ronda ganada') : L('round perdido', 'round lost', 'ronda perdida')} · {say(CHOICE_LABEL[lastCall.quality], $game.language).toLowerCase()}{lastCall.auto ? L(` · saiu sozinha, no seu estilo (${STYLE[autoProfile]})`, ' · played on its own, in your style', ' · salió sola, en tu estilo') : ''}</p>
           {/if}
 
         {:else}

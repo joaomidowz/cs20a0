@@ -2,17 +2,22 @@
 // O que a tela mostra antes da escolha: só fatos (as suas habilidades, o entrosamento, o nível deles, o dinheiro). Nada diz
 // qual opção é a melhor: juntar as peças é o jogo.
 import type { MomentFacts } from './facts';
+import type { Language } from '../../types';
+import { say, sayMoney } from './lang';
 import type { CallProfile } from './odds';
 
 export interface Known { label: string; value: string }
 
-const money = (value: number) => `US$ ${(Math.round(value / 50) * 50).toLocaleString('pt-BR')}`;
 const level = (value: number) => String(Math.round(value));
 
 export interface KnownMoney { ours: number; theirs: number; /** O que cada um do time terá se perder este round. */ next: number }
 
 /** Pergunta de dinheiro do IGL: só carteira (por jogador). Nas outras: você, o time e eles. */
-export function knownFacts(me: CallProfile, facts: MomentFacts, theirs: number, purse: KnownMoney | null, pause: boolean): Known[] {
+export function knownFacts(me: CallProfile, facts: MomentFacts, theirs: number, purse: KnownMoney | null, pause: boolean, language: Language = 'pt-BR'): Known[] {
+  return factsOf(me, facts, theirs, purse, pause, (value) => sayMoney(Math.round(value / 50) * 50, language)).map(({ label, value }) => ({ label: say(label, language), value: say(value, language) }));
+}
+
+function factsOf(me: CallProfile, facts: MomentFacts, theirs: number, purse: KnownMoney | null, pause: boolean, money: (value: number) => string): Known[] {
   if (purse) {
     return [
       { label: 'Seu time', value: money(purse.ours) },
