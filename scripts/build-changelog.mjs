@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'c519561': {
+      title: 'Carreira: escolhas de round em inglês e espanhol',
+      summary: 'Quem joga em inglês ou espanhol agora lê as situações do round, as opções e o resultado na própria língua. Antes, parte delas aparecia em português.'
+    },
     '7bb62aa': {
       title: 'Carreira: as três escolhas do round cabem no celular',
       summary: 'No meio do round a terceira opção ficava cortada embaixo da tela do celular. Agora as três aparecem juntas, sem rolar.'

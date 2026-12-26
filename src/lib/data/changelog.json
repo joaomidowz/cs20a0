@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 454,
+  "total": 455,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-25",
+      "hash": "c519561",
+      "title": "Carreira: escolhas de round em inglês e espanhol",
+      "summary": "Quem joga em inglês ou espanhol agora lê as situações do round, as opções e o resultado na própria língua. Antes, parte delas aparecia em português."
+    },
     {
       "version": "4.5",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "f3d708d",
       "title": "Pontuação da Season nova: toda partida conta e dominação paga",
       "summary": "Acabou o limite de 10 melhores por dia: agora toda partida ranqueada pontua (da 11ª do dia em diante vale metade). Campeão pontua mais (12), sair no suíço antes das quartas custa pontos, e mapa de 13 a 0 e série vencida sem perder mapa dão bônus."
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "b71da27",
-      "title": "Dropdown de presença com duas linhas, em fila e em jogo",
-      "summary": "Ele achou estranho o 'no lobby' e a 'na final' separada: o dropdown agora lê como o jogador pensa — 'N em fila' (fila de matchmaking + salas esperando, o lobby do server) e 'N em jogo' (qualquer sala viva, final incluída), via presenceRo…"
     }
   ]
 }
