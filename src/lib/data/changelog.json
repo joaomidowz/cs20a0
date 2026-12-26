@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 456,
+  "total": 457,
   "generatedAt": "2026-12-26",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-26",
+      "hash": "a58f3f2",
+      "title": "Carreira: visual novo no celular",
+      "summary": "As cinco abas foram redesenhadas: cartaz do campeonato com a força de cada time, treino com o número de cada habilidade e elenco com foto e relação. Toda ação agora é botão, no celular e no computador."
+    },
     {
       "version": "4.5",
       "date": "2026-12-26",
@@ -835,13 +842,6 @@
       "hash": "dbbccf9",
       "title": "Boost de Farm: 10 majors por dia sem ficar online",
       "summary": "Uma vez por dia, ative o boost na página do online e o servidor joga 10 majors com seu time salvo na hora — dá para fechar o jogo. Coins pela metade (como o solo) e missões de solo contam, mas NÃO vale ponto de temporada. Quer mais? Ative 20 majors por 3.000 coins."
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "e1c79a8",
-      "title": "Changelog da pontuação da temporada",
-      "summary": ""
     }
   ]
 }

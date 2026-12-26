@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'a58f3f2': {
+      title: 'Carreira: visual novo no celular',
+      summary: 'As cinco abas foram redesenhadas: cartaz do campeonato com a força de cada time, treino com o número de cada habilidade e elenco com foto e relação. Toda ação agora é botão, no celular e no computador.'
+    },
     'f860e68': {
       title: 'Carreira: chave nova e logos dos campeonatos',
       summary: 'A chave do campeonato ficou legível no celular, com nome e logo de cada time. Os campeonatos ganharam logo e mais 81 times também. Logos brancas que sumiam no fundo claro agora aparecem.'
