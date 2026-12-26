@@ -80,7 +80,7 @@ describe('Central do jogador no celular', () => {
   it('no meio do round os fatos ficam em uma linha, para as três escolhas caberem na tela', () => {
     const page = source(PAGE);
     expect(page).toMatch(/\.in-match \.clutch\.inside \.known \{ display: grid; grid-auto-flow: column;/);
-    expect(page).toContain('{#if !(livePhone && clutch.cut)}<span>Você tem');
+    expect(page).toContain('{#if !(livePhone && clutch.cut)}<span>{L(\'Você tem\'');
   });
 
   it('fim e começo de temporada usam a mesma moldura: uma tela no computador, abas no celular', () => {
@@ -219,7 +219,7 @@ describe('round decisivo cabe na tela do celular', () => {
     const start = page.indexOf('{#snippet callPanel()}');
     const panel = page.slice(start, page.indexOf('{/snippet}', start));
     expect(panel).toContain('{#each clutch.known as fact (fact.label)}');
-    expect(panel).toContain('{PLAY_TYPE[clutch.options[index].type]}');
+    expect(panel).toContain('{say(PLAY_TYPE[clutch.options[index].type], $game.language)}');
     expect(panel).not.toMatch(/reasons|\.fit|<svg|coach\.right/);
     // O coach só aparece quando falou na pausa.
     expect(panel).toContain('{#if clutch.coach && coachView}');
