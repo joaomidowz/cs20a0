@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'ee76b92': {
+      title: 'Carreira: propostas com imagem e ícones de jogador',
+      summary: 'As propostas mostram escudo, elenco com você dentro, região e língua da call. Quem não tem foto ganhou ícone no lugar das letras. O fim de campeonato ficou mais limpo no celular, e cada escolha fora do treino puxa mais o hexágono.'
+    },
     'a58f3f2': {
       title: 'Carreira: visual novo no celular',
       summary: 'As cinco abas foram redesenhadas: cartaz do campeonato com a força de cada time, treino com o número de cada habilidade e elenco com foto e relação. Toda ação agora é botão, no celular e no computador.'

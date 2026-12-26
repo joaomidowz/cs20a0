@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 457,
+  "total": 458,
   "generatedAt": "2026-12-26",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-26",
+      "hash": "ee76b92",
+      "title": "Carreira: propostas com imagem e ícones de jogador",
+      "summary": "As propostas mostram escudo, elenco com você dentro, região e língua da call. Quem não tem foto ganhou ícone no lugar das letras. O fim de campeonato ficou mais limpo no celular, e cada escolha fora do treino puxa mais o hexágono."
+    },
     {
       "version": "4.5",
       "date": "2026-12-26",
@@ -835,13 +842,6 @@
       "hash": "9337723",
       "title": "Changelog do boost de farm",
       "summary": ""
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "dbbccf9",
-      "title": "Boost de Farm: 10 majors por dia sem ficar online",
-      "summary": "Uma vez por dia, ative o boost na página do online e o servidor joga 10 majors com seu time salvo na hora — dá para fechar o jogo. Coins pela metade (como o solo) e missões de solo contam, mas NÃO vale ponto de temporada. Quer mais? Ative 20 majors por 3.000 coins."
     }
   ]
 }
