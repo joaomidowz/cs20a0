@@ -2,6 +2,7 @@
 // A ajuda da Carreira: a dica do coach, a dica do treino e o que o jogador já viu ou desligou. Cada número aqui sai da
 // regra do motor (squad.ts, agenda.ts); o teste careerHelp.test.ts confere um contra o outro.
 import { TIRED_AT } from '$lib/game/playerCareer/agenda';
+import { STANCE_PICKS } from '$lib/game/playerCareer/stance';
 import { fatiguePenalty, synergyBump } from '$lib/game/playerCareer/squad';
 
 export interface HelpPrefs {
@@ -52,7 +53,8 @@ export const GENERAL_TIPS = [
   'Quem te tira de uma semi ou final pode virar seu rival.',
   'Com pressa? Em Como jogar a temporada dá para escolher Só as finais.',
   'Repetir a mesma atividade em semanas seguidas rende menos. Varie.',
-  'Fora do treino você faz uma escolha por semana. Ela não gasta bloco nem cansa.',
+  `Fora do treino você faz até ${STANCE_PICKS} escolhas por semana. Elas não gastam bloco nem cansam.`,
+  'Toque num time do ranking para ver o elenco dele.',
   'Com 2 semis seguidas, ou melhor, o +1 do treino pede menos semanas.'
 ] as const;
 

@@ -104,8 +104,9 @@
   {#if hole}<span class="hole" aria-hidden="true" style={`top: ${hole.top}px; left: ${hole.left}px; width: ${hole.width}px; height: ${hole.height}px`}></span>{/if}
   <section class="panel" tabindex="-1" bind:this={panel} style={place}>
     <p class="count"><span>Passo {at + 1} de {steps.length}</span><button type="button" class="skip" on:click={onClose}>{last ? 'Fechar' : 'Pular tutorial'}</button></p>
-    <h2 id="tour-title">{step.title}</h2>
+    {#key step.key}<h2 id="tour-title">{step.title}</h2>{/key}
     <p class="text" aria-live="polite">{step.text}</p>
+    <ol class="track" aria-hidden="true">{#each steps as item, index (item.key)}<li class:on={index <= at}></li>{/each}</ol>
     <button type="button" class="cx-cta" on:click={next}>{last ? 'Começar' : 'Próximo'}</button>
   </section>
 </div>
@@ -121,8 +122,13 @@
   .skip { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   h2 { margin: 0; font: 900 32px/1 var(--display); text-transform: uppercase; }
   .text { margin: 0; font: 500 16px/1.45 var(--body); }
+  .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .track li { height: 4px; background: var(--line); }
+  .track li.on { background: var(--accent); }
   @media (hover: hover) and (pointer: fine) { .skip:hover { color: var(--text); } }
   @media (prefers-reduced-motion: no-preference) {
+    h2 { animation: step-in 200ms cubic-bezier(.23, 1, .32, 1); }
+    @keyframes step-in { from { opacity: 0; transform: translateX(10px); } }
     .hole { transition: top 220ms cubic-bezier(.23, 1, .32, 1), left 220ms cubic-bezier(.23, 1, .32, 1), width 220ms cubic-bezier(.23, 1, .32, 1), height 220ms cubic-bezier(.23, 1, .32, 1); }
   }
 </style>

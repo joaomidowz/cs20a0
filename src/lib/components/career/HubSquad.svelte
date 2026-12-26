@@ -41,7 +41,7 @@
   const bumpText = (bump: number) => (bump ? `, ${bump > 0 ? '+' : '−'}${Math.abs(bump)} em quadra` : '');
 </script>
 
-<section class="squad cx-panel" class:desk class:phone aria-label="Elenco">
+<section class="squad cx-panel" class:desk class:phone data-tour="time" aria-label="Elenco">
   <header class="cx-head">
     <h2 class="cx-title">{teamName}</h2>
     {#if call}<p class="cx-sub" class:cx-bad={call.warn} title={call.title}>{call.text}</p>{/if}

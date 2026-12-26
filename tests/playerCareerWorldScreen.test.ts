@@ -34,11 +34,11 @@ describe('símbolos de títulos e MVPs', () => {
 });
 
 describe('tela Mundo', () => {
-  it('seis abas em grade de duas colunas no celular e seis no desktop, sem rolagem lateral', () => {
+  it('seis abas em grade de três colunas no celular e seis no desktop, sem rolagem lateral', () => {
     const world = source('src/lib/components/CareerWorld.svelte');
     expect(world).toContain('role="tablist"');
     for (const label of ['Notícias', 'Números', 'Prêmios', 'Ranking', 'Trocas', 'Campeonatos', 'Times', 'Jogadores', 'Corrida do Major']) expect(world).toContain(`label: '${label}'`);
-    expect(world).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+    expect(world).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
     expect(world).toContain('grid-template-columns: repeat(6, minmax(0, 1fr))');
     expect(world).not.toContain('overflow-x');
     expect(world).not.toMatch(DASH);
@@ -61,7 +61,7 @@ describe('botão Mundo e cartas da página', () => {
     expect(page).toContain("import CareerWorld from '$lib/components/CareerWorld.svelte';");
     expect(page).toContain('<div class="rail-tools">');
     expect(page).toContain('class="rail-world"');
-    expect(page).toMatch(/<CareerWorld state=\{career\} onTeam=\{worldTeam\} onPick=\{.*savePick\(career, semis, champion\).*\} start=\{worldTab\} newsKey=\{worldNews\} \/>/);
+    expect(page).toMatch(/<CareerWorld state=\{career\} onTeam=\{worldTeam\} onPick=\{.*savePick\(career, semis, champion\).*\} start=\{worldTab\} startBoard=\{worldBoard\} newsKey=\{worldNews\} \/>/);
     expect(page).toContain('else if (worldOpen) closeWorld();');
   });
 

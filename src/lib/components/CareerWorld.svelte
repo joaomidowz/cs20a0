@@ -43,6 +43,8 @@
   export let onPick: (semis: string[], champion: string) => void = () => {};
   /** A aba e a notícia que já abrem (um toque na Central). */
   export let start: WorldTab = 'noticias';
+  /** Qual ranking já vem aberto na aba Ranking. */
+  export let startBoard: Board = 'times';
   export let newsKey: string | null = null;
 
   const TABS = [
@@ -81,7 +83,7 @@
     await settle();
     scroller()?.scrollTo({ top: movesAt });
   }
-  let board: Board = 'times';
+  let board: Board = startBoard;
   let showAll = false;
   let tick = 0;
   let events: WorldEventsView | null = null;
@@ -276,7 +278,7 @@
 <style>
   .world { display: grid; gap: 12px; min-width: 0; }
   /* Celular: 2 colunas, nada corta nem rola de lado. Fica presa no topo do modal ao rolar a lista. */
-  .world-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding-block: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .world-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-block: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
   .world-tabs button { min-width: 0; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 800 12px/1.15 var(--body); letter-spacing: .06em; text-align: center; text-transform: uppercase; overflow-wrap: anywhere; cursor: pointer; transition: border-color .14s ease, color .14s ease; }
   .world-tabs button:hover { color: var(--text); }
   .world-tabs button.on { border-color: var(--accent); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
@@ -350,6 +352,13 @@
 
   @media (min-width: 560px) {
     .world-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+  /* Celular: as seções em duas linhas e os rankings em uma, para a lista aparecer sem rolar. */
+  @media (max-width: 559px) {
+    .world-tabs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .world-tabs button { padding: 6px 4px; font-size: 11.5px; letter-spacing: 0; }
+    .boards { display: grid; grid-template-columns: auto auto auto auto; }
+    .boards button { min-width: 0; padding: 0 4px; font-size: 13px; line-height: 1.15; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ev-loading i::after { width: 100%; opacity: .4; animation: none; }

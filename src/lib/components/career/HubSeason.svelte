@@ -35,7 +35,7 @@
   const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 </script>
 
-<section class="season cx-panel" aria-label="Temporada">
+<section class="season cx-panel" data-tour="ano" aria-label="Temporada">
   {#if entries.length}
     <ol style={`--n: ${entries.length}`}>
       {#each entries as entry, index (entry.index)}

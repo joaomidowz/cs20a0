@@ -30,7 +30,7 @@
   $: shown = entries.slice(slice.from, slice.to);
 </script>
 
-<section class="cal cx-panel" aria-label="Calendário da temporada">
+<section class="cal cx-panel" data-tour="ano" aria-label="Calendário da temporada">
   <header class="cx-head"><h2 class="cx-title">{title}</h2><p class="cx-sub">{count}</p></header>
   <ol>
     {#each shown as entry, offset (entry.index)}

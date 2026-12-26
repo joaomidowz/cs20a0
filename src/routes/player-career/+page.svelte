@@ -658,10 +658,19 @@
   }
 
   /** A tela Mundo, na aba pedida; da Central, já na notícia tocada. */
-  let worldTab: 'noticias' | 'ranking' = 'ranking';
+  type WorldTab = 'noticias' | 'numeros' | 'premios' | 'ranking' | 'trocas' | 'campeonatos';
+  type WorldBoard = 'times' | 'jogadores' | 'major' | 'palpites';
+  let worldTab: WorldTab = 'ranking';
+  let worldBoard: WorldBoard = 'times';
+  /** Os atalhos da coluna e da aba Mundo: cada parte a um toque, sem passar pela tela inteira. */
+  const WORLD_LINKS: Array<{ label: string; tab: WorldTab; board?: WorldBoard }> = [
+    { label: 'Corrida do Major', tab: 'ranking', board: 'major' }, { label: 'Top jogadores', tab: 'ranking', board: 'jogadores' },
+    { label: 'Campeonatos', tab: 'campeonatos' }, { label: 'Trocas', tab: 'trocas' }, { label: 'Prêmios', tab: 'premios' }, { label: 'Números', tab: 'numeros' }
+  ];
   let worldNews: string | null = null;
-  function openWorld(tab: 'noticias' | 'ranking' = 'ranking', news: string | null = null) {
+  function openWorld(tab: WorldTab = 'ranking', news: string | null = null, board: WorldBoard = 'times') {
     worldTab = tab;
+    worldBoard = board;
     worldNews = news;
     menuOpen = false;
     worldOpen = true;
@@ -1790,9 +1799,12 @@
   $: tourSteps = career ? [
     { key: 'carta', target: 'carta', title: 'Este é você', text: `O número grande é a sua força. ${desk || phone ? 'Em Ficha completa ficam' : 'Na ficha, mais abaixo, ficam'} contrato, coach, imagem e vida.` },
     ...(coachView ? [{ key: 'coach', target: 'coach', title: 'Este é o seu coach', text: 'Dá para conversar 3 vezes por temporada. Na primeira, você recebe as 2 habilidades que mais precisa treinar.', before: () => (deskMid = 'time') }] : []),
-    ...(currentEntry ? [{ key: 'treino', target: phone ? 'aba-treino' : 'treino', title: 'Treine antes de jogar', text: `Entre um campeonato e outro você tem ${weekBlocks(career)} blocos. Treinar cansa, então deixe um para descansar quando precisar.`, before: () => (deskMid = 'treino') }] : []),
-    ...(canPickGoal(career) ? [{ key: 'metas', target: 'metas', title: 'Escolha a sua meta', text: 'Vale até o fim do ano. Se bater, você ganha moral e fãs. Se não bater, perde um pouco de moral.' }] : []),
-    { key: 'jogar', target: 'jogar', title: 'Agora é jogar', text: 'Você decide os rounds importantes. Se estiver com pressa, dá para só simular.' }
+    ...(currentEntry ? [{ key: 'treino', target: phone ? 'aba-treino' : 'treino', title: 'Treine antes de jogar', text: `Entre um campeonato e outro você tem ${weekBlocks(career)} blocos. Treinar cansa, então deixe um para descansar quando precisar.`, before: () => { deskMid = 'treino'; phoneView = 'treino'; } }] : []),
+    ...(canPickGoal(career) ? [{ key: 'metas', target: 'metas', title: 'Escolha a sua meta', text: 'Vale até o fim do ano. Se bater, você ganha moral e fãs. Se não bater, perde um pouco de moral.', before: () => { phoneView = 'inicio'; } }] : []),
+    { key: 'time', target: phone ? 'aba-time' : 'time', title: 'Este é o seu time', text: 'Converse com os parceiros: quanto melhor a relação, mais eles rendem do seu lado. A sua língua também conta.', before: () => { deskMid = 'time'; phoneView = 'time'; } },
+    ...(career.calendar ? [{ key: 'ano', target: phone ? 'aba-ano' : 'ano', title: 'O ano inteiro', text: 'Aqui ficam os campeonatos da temporada. Dá para jogar todos, 1 a cada 2 ou só as finais.', before: () => { phoneView = 'ano'; } }] : []),
+    { key: 'mundo', target: phone ? 'aba-mundo' : 'mundo', title: 'O mundo não para', text: 'Os outros times também jogam, trocam jogador, acabam e nascem. Veja notícias, ranking, rivais e a corrida do Major.', before: () => { phoneView = 'mundo'; } },
+    { key: 'jogar', target: 'jogar', title: 'Agora é jogar', text: 'Você decide os rounds importantes. Se estiver com pressa, dá para só simular.', before: () => { deskMid = 'treino'; phoneView = 'inicio'; } }
   ] satisfies TourStep[] : [];
   const PACE_NOTE: Record<PlayMode, string> = { all: 'Você joga todos os campeonatos.', every2: 'Você joga um e simula o seguinte.', finals: 'Simula até a final e você joga a decisão.' };
   $: turnProspects = career ? sceneProspects.map((kid) => ({
@@ -2359,6 +2371,11 @@
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
       {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
+      {#snippet worldLinks()}
+        <div class="world-links" role="group" aria-label="Abrir uma parte do Mundo">
+          {#each WORLD_LINKS as link (link.label)}<button type="button" class="cx-btn" on:click={() => openWorld(link.tab, null, link.board)}>{link.label}</button>{/each}
+        </div>
+      {/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
 
@@ -2610,7 +2627,7 @@
             {#if !career.calendar && !deskTabs}{@render file()}{/if}
             {/if}
           </div>
-          <aside class="desk-side" aria-label="Rivais, ranking e mundo">
+          <aside class="desk-side" aria-label="Rivais, ranking e mundo" data-tour="mundo">
             {#if deskTabs}
               <nav class="desk-tabs" aria-label="Rivais, ranking ou mundo">
                 <button type="button" aria-pressed={sideView === 'rivais'} on:click={() => (deskSide = 'rivais')}>Rivais</button>
@@ -2621,6 +2638,7 @@
             {#if !deskTabs || sideView === 'rivais'}{@render rivals()}{/if}
             {#if !deskTabs || sideView === 'ranking'}{@render ranks()}{/if}
             {#if !deskTabs || sideView === 'mundo'}{@render world()}{/if}
+            {#if viewHeight >= 700}{@render worldLinks()}{/if}
           </aside>
         </div>
 
@@ -2714,7 +2732,7 @@
               <button type="button" aria-pressed={sideView === 'mundo'} on:click={() => (deskSide = 'mundo')}>Notícias</button>
             </nav>
             {#if sideView === 'rivais'}{@render rivals()}{:else if sideView === 'ranking'}{@render ranks()}{:else}{@render world()}{/if}
-            <button type="button" class="cx-btn" on:click={() => openWorld()}>Abrir o Mundo inteiro</button>
+            {@render worldLinks()}
             {#if help.tips && sideView === 'rivais' && rivalList.length}<p class="phone-tip"><b>Dica</b> {RIVAL_TIP}</p>{/if}
           {/if}
         </div>
@@ -3243,7 +3261,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <CareerWorld state={career} onTeam={worldTeam} onPick={(semis, champion) => { if (career) career = savePick(career, semis, champion); }} start={worldTab} newsKey={worldNews} />
+        <CareerWorld state={career} onTeam={worldTeam} onPick={(semis, champion) => { if (career) career = savePick(career, semis, champion); }} start={worldTab} startBoard={worldBoard} newsKey={worldNews} />
       </div>
     </div>
   {/if}
@@ -3452,7 +3470,7 @@
     </div>
   {/if}
 
-  {#if career && !live && (career.pendingTalk || talkResult) && !career.pendingHappening && !happeningResult && !career.pendingRival && !rivalResult && !career.pendingMove}
+  {#if career && !live && !tourDue && !tourOpen && (career.pendingTalk || talkResult) && !career.pendingHappening && !happeningResult && !career.pendingRival && !rivalResult && !career.pendingMove}
     {@const talk = career.pendingTalk}
     <div class="modal-backdrop" role="presentation">
       <div class="modal wide happening talk" role="alertdialog" aria-modal="true" aria-labelledby="talk-title" use:focusInside>
@@ -3873,7 +3891,9 @@
   /* A coluna da direita não manda na altura da página: ela acompanha as outras e o mundo rola por dentro. */
   .desk-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 420px; contain: size; }
   .desk-side > :global(.cx-panel) { flex: none; }
-  .desk-side > :global(.cx-panel:last-child) { flex: 1 1 0; }
+  .world-links { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .tabbed .world-links { margin-top: 8px; }
+  .desk-side > :global(.cx-panel:last-of-type) { flex: 1 1 0; }
   .desk-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--line); border-bottom: 0; background: var(--surface); }
   .desk-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 6px; border: 0; border-bottom: 3px solid var(--line); background: none; color: var(--muted); font: 800 19px/1 var(--display); text-transform: uppercase; cursor: pointer; }
   .desk-tabs button[aria-pressed='true'] { border-bottom-color: var(--accent); color: var(--text); }
@@ -4485,6 +4505,10 @@
   /* Folha do celular: sobe de baixo, onde o dedo já está. */
   .modal-backdrop.sheet { place-items: end stretch; padding: 0; }
   .sheet .modal { width: 100%; max-height: 88dvh; box-sizing: border-box; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); border-width: 3px 0 0; border-top-color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet .modal { animation: sheet-in 260ms cubic-bezier(.32, .72, 0, 1); }
+    @keyframes sheet-in { from { transform: translateY(100%); } }
+  }
   .modal.confirm { width: min(460px, 100%); gap: 12px; padding: 24px; }
   .modal.confirm h2 { font-size: 36px; overflow-wrap: anywhere; }
   .modal.confirm p { margin: 0; color: var(--muted); line-height: 1.5; }

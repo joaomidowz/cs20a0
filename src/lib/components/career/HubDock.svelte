@@ -68,7 +68,9 @@
   nav button { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 58px; padding: 4px 2px; border: 0; background: none; box-shadow: none; color: var(--muted); font: 600 12px/1.2 var(--body); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   nav button[aria-current='page'] { box-shadow: inset 0 3px 0 var(--accent); color: var(--accent); font-weight: 700; }
   nav button:focus-visible { outline-offset: -3px; }
-  .icon { position: relative; display: block; height: 22px; }
+  .icon { position: relative; display: block; height: 22px; transition: transform 120ms cubic-bezier(.23, 1, .32, 1); }
+  nav button:active .icon { transform: scale(.9); }
+  @media (prefers-reduced-motion: reduce) { .icon { transition: none; } nav button:active .icon { transform: none; } }
   .icon i { position: absolute; top: -3px; left: 15px; display: grid; place-items: center; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 3px; background: var(--accent); color: #0c0f04; font: 800 12px/1 var(--body); font-style: normal; }
   :global(:root[data-theme='light']) .icon i { color: #fff; }
   @media (max-width: 359px) { .main { font-size: 20px; } .play .cx-btn { padding: 0 12px; } .side { min-width: 104px; } }

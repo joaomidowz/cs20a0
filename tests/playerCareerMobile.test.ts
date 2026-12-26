@@ -69,9 +69,11 @@ describe('Central do jogador no celular', () => {
     expect(tour).toContain("{last ? 'Fechar' : 'Pular tutorial'}");
     expect(tour).toContain("if (event.key === 'Escape')");
     // Cada passo aponta para um pedaço que existe na tela.
-    const targets = [...page.matchAll(/target: (?:phone \? 'aba-treino' : )?'([a-z]+)', title:/g)].map((match) => match[1]);
-    expect(targets).toEqual(['carta', 'coach', 'treino', 'metas', 'jogar']);
-    const parts = ['HubPlayer', 'HubCoach', 'HubWeek', 'HubGoals', 'HubNext', 'HubDock'].map((name) => hub(`${name}.svelte`)).join('\n');
+    const targets = [...page.matchAll(/target: (?:phone \? 'aba-[a-z]+' : )?'([a-z]+)', title:/g)].map((match) => match[1]);
+    expect(targets).toEqual(['carta', 'coach', 'treino', 'metas', 'time', 'ano', 'mundo', 'jogar']);
+    const parts = ['HubPlayer', 'HubCoach', 'HubWeek', 'HubGoals', 'HubNext', 'HubDock', 'HubSquad', 'HubSeason', 'HubCalendar'].map((name) => hub(`${name}.svelte`)).join('\n') + page;
+    // Ele vem antes da conversa do começo do ano.
+    expect(page).toContain('!tourDue && !tourOpen && (career.pendingTalk');
     for (const target of targets) expect(parts).toContain(`data-tour="${target}"`);
   });
 
