@@ -426,7 +426,7 @@ export function answerInterview(state: PlayerCareerState, tone: InterviewTone, l
     next = { ...next, reputation };
   }
   // O que você fala também forma o seu perfil, um passo pequeno por entrevista.
-  next = pullTrait(next, TONE_TRAIT[tone], 4, 0);
+  next = pullTrait(next, TONE_TRAIT[tone], 6, 0);
   if (effects.heat && interview.rival) next = heatRivalry(next, interview.rival, effects.heat);
   const target = interview.moment === 'pre' ? state.calendar?.[interview.eventIndex] : state.calendar?.find((entry) => entry.status === 'UPCOMING' && entryKind(entry) !== 'qualifier');
   const promise: PressPromise | null = answer.promise && target

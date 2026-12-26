@@ -3,6 +3,7 @@
   // cima, o mapa com o feed (arma e cada detalhe da kill) no meio, o coach, os rounds e os mapas embaixo. O seu time fica
   // sempre na esquerda. Tamanho marcado: nada muda de lugar entre round, call, resultado e fim do mapa.
   // A Carreira usa direto; os outros modos passam pelo SeriesViewer, que cuida do andamento.
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import { onDestroy, type Snippet } from 'svelte';
   import RoundDetailSheet from '$lib/components/RoundDetailSheet.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
@@ -262,7 +263,6 @@
     return `${copy.round} ${cell.number}: ${whose}${cell.ending ? `, ${ENDING[cell.ending].toLowerCase()}` : ''}${cell.call ? `, ${copy.yourCall}` : ''}`;
   };
 
-  const initials = (nick: string) => nick.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   let broken: Record<string, boolean> = {};
 
   onDestroy(stopFeed);
@@ -274,7 +274,7 @@
       {@const stat = lines.get(player.id)}
       <li class:me={player.me} class:dead={stat?.dead}>
         <span class="face" aria-hidden="true">
-          {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b>{initials(player.nick)}</b>{/if}
+          {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b><PlayerIcon nick={player.nick} /></b>{/if}
         </span>
         <span class="tag" style={`--len: ${Math.max(6, player.nick.length)}`}>
           <b class="nick">{player.nick}</b>
@@ -398,7 +398,7 @@
   .foe li { flex-direction: row-reverse; }
   .face { position: relative; flex: none; width: clamp(64px, 32%, 104px); overflow: hidden; background: #2b373f; }
   .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  .face b { position: absolute; inset: 0; display: grid; place-items: center; color: #aebbc3; font: 900 44px/1 var(--display); }
+  .face b { position: absolute; inset: 0; display: block; color: #a3b1ba; }
   .me .face { background: #235b67; }
   .me .face b { color: #8ff2ff; }
   .tag { display: grid; flex: 1 1 0; align-content: center; gap: clamp(2px, .7vh, 7px); min-width: 0; padding: 0 12px; }
@@ -556,7 +556,7 @@
     .line { display: none; }
     .roster { grid-area: 4 / 1; grid-template-rows: repeat(5, 25px); gap: 3px; }
     .roster.foe { grid-area: 4 / 2; }
-    .face { width: 25px; } .face b { font-size: 14px; }
+    .face { width: 25px; }
     .tag { display: flex; align-items: center; gap: 6px; padding: 0 7px; } .foe .tag { flex-direction: row-reverse; }
     .nick { flex: 1 1 0; min-width: 0; font-size: 15.5px; }
     .kd b { font-size: 16px; } .kd small, .now-kills em { display: none; }

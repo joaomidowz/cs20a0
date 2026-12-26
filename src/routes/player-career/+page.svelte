@@ -32,6 +32,7 @@
   import { myPhoto } from '$lib/components/career/myPhoto';
   import HubNews from '$lib/components/career/HubNews.svelte';
   import HubOffers, { type OfferCard } from '$lib/components/career/HubOffers.svelte';
+  import OfferBanner, { type OfferLook } from '$lib/components/career/OfferBanner.svelte';
   import HubYear from '$lib/components/career/HubYear.svelte';
   import { yearReviewOf, type YearNote } from '$lib/game/playerCareer/yearReview';
   import CareerStart from '$lib/components/career/CareerStart.svelte';
@@ -93,9 +94,9 @@
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
-  import { academyParentOf, orgLanguage, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
+  import { academyParentOf, memberNick, orgLanguage, resolvedRoster, sceneCountries, sceneOrgById, sceneOrgs } from '$lib/game/playerCareer/data';
   import { randomNick } from '$lib/game/playerCareer/extraTeams';
-  import { LANGUAGE_LABEL, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
+  import { LANGUAGE_LABEL, flagOf, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
   import { MAP_TRAIN_CAP, mapProfile } from '$lib/game/playerCareer/careerMaps';
   import type { Language, MapId } from '$lib/game/types';
   import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival } from '$lib/game/playerCareer/rivals';
@@ -1893,17 +1894,68 @@
   /** Cada proposta como carta, e as saídas que não são proposta: ficar no contrato ou recomeçar na lan house. */
   /** Até onde o nível do time leva o seu overall (growth.ts TEAM_CEILING). No Tier S não há limite. */
   const leadsTo = (state: PlayerCareerState, level: number) => (TEAM_CEILING[level] ? [{ label: 'Leva você até', value: `${TEAM_CEILING[level]} de overall`, warn: state.overall >= TEAM_CEILING[level] }] : []);
-  function offerCards(state: PlayerCareerState): OfferCard[] {
+  /** O que uma proposta mostra em imagem: região, língua da call e o quinteto com você no lugar de `out`. */
+  function offerLook(state: PlayerCareerState, orgId: string, orgName: string, out: string | null, own: string | null): OfferLook {
+    const org = orgId === 'lan-house' ? null : orgIn(state.seed, state.seasonNumber, orgId) ?? sceneOrgById.get(orgId) ?? null;
+    if (!org) return { orgId: null, orgName, flag: null, country: null, region: null, call: null, squad: [] };
+    const language = orgLanguage(org);
+    const fluency = myFluency(state, language);
+    const mates = org.roster.filter((member) => memberNick(member) !== out).slice(0, 4)
+      .map((member) => ({ member, nick: memberNick(member) }))
+      .map(({ member, nick }) => { const photo = careerPhotoFor({ baseId: member.catalogBaseId, nickname: nick }); return { nick, photo: photo ? licensedImageSrc(photo) : null, you: false }; });
+    const mine = ownPhotoFor(state.nick);
+    const self = { nick: state.nick, photo: own ?? (mine ? licensedImageSrc(mine) : null), you: true };
+    // Bandeira só com três ou mais do mesmo país (o país da organização na base é o de um jogador); misto mostra a região.
+    const count = new Map<string, number>();
+    for (const member of resolvedRoster(org)) if (member.country) count.set(member.country, (count.get(member.country) ?? 0) + 1);
+    const home = [...count].find(([, many]) => many >= 3)?.[0] ?? null;
+    return {
+      orgId, orgName, flag: flagOf(home), country: home ? countryPt(home) : null, region: REGION_LABEL[org.region ?? 'eu'] ?? null,
+      call: { label: LANGUAGE_LABEL[language], note: `Call, ${speaks(fluency).replace(/^seu nível é/, 'nível')}`, bad: languagePenalty(fluency) > 0 },
+      squad: [...mates.slice(0, 2), self, ...mates.slice(2)]
+    };
+  }
+  /** O seu time de agora: quem saiu foi o dono da vaga que você tomou nele. */
+  const homeLook = (state: PlayerCareerState, own: string | null) => offerLook(state, state.orgId, orgOf(state.orgId).name, [...state.seatsTaken].reverse().find((seat) => seat.orgId === state.orgId)?.nick ?? null, own);
+
+  /** Proposta no meio da temporada (ou corte): as mesmas cartas do fim do ano. */
+  function moveCards(state: PlayerCareerState, move: NonNullable<PlayerCareerState['pendingMove']>, own: string | null): OfferCard[] {
+    const level = currentLevelOf(state, state.orgId);
+    const mine = orgOf(state.orgId).name;
+    const cards: OfferCard[] = move.offers.map((offer) => {
+      const target = orgIn(state.seed, state.seasonNumber, offer.orgId);
+      const seat = target ? seatToTake(target, state.role) : null;
+      return {
+        key: offer.orgId, orgId: offer.orgId, orgName: offer.orgName, main: offer.orgLevel < level, title: offer.orgName,
+        look: offerLook(state, offer.orgId, offer.orgName, seat?.nick ?? null, own),
+        label: offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
+        facts: [
+          { label: 'Vaga de', value: seat?.nick ?? 'a definir' },
+          ...(offer.project ? [{ label: 'Projeto', value: `aprender com o ${offer.project.mentor}, vaga segura até ${yearOfSeason(state, offer.project.until)}, treino rende até +${TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano` }] : []),
+          ...(TEAM_CEILING[offer.orgLevel] ? [{ label: 'Leva você até', value: `${TEAM_CEILING[offer.orgLevel]} de overall`, warn: state.overall >= TEAM_CEILING[offer.orgLevel] }] : []),
+          ...(offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${seasonsLabel(offer.years)})` }] : []),
+          ...(offer.buyoutUsd ? [{ label: 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : [])
+        ],
+        salary: `US$ ${offer.salaryUsd.toLocaleString('pt-BR')}`, verb: 'Assinar', run: () => takeMove(offer.orgId)
+      };
+    });
+    const lan: OfferCard = { key: 'lan', orgId: null, orgName: 'Lan House', main: false, label: move.kind === 'cut' ? 'Recomeçar' : 'Ficar livre', title: 'Voltar para a Lan House', look: offerLook(state, 'lan-house', 'Lan House', null, own), facts: [{ label: 'Como é', value: 'terminar a temporada no grind' }], salary: null, verb: 'Voltar', run: () => takeMove('lan-house') };
+    if (move.kind === 'cut') return [...cards, lan];
+    const stayCard = { key: 'ficar', orgId: state.orgId, orgName: mine, main: false, look: homeLook(state, own), salary: null, run: refuseMove };
+    if (move.kind === 'folded') return [...cards, { ...stayCard, label: 'Seguir junto', title: 'Ficar com o elenco', facts: [{ label: 'Salário', value: 'nenhum até alguém comprar os cinco' }, { label: 'Ganha', value: `elenco +${TOGETHER_BOND}, moral +5` }], verb: 'Ficar' }, lan];
+    return [...cards, { ...stayCard, label: move.kind === 'request' ? 'Desistir' : 'Recusar', title: `Ficar no ${mine}`, facts: [{ label: 'O que muda', value: move.kind === 'request' ? 'o clima segue pesado por um tempo' : 'o elenco gosta: moral +4' }], verb: 'Ficar' }];
+  }
+
+  function offerCards(state: PlayerCareerState, own: string | null): OfferCard[] {
     const level = currentLevelOf(state, state.orgId);
     const mine = orgOf(state.orgId).name;
     const cards: OfferCard[] = (state.pendingOffers ?? []).map((offer) => {
       const target = orgIn(state.seed, state.seasonNumber, offer.orgId);
       const seat = target ? seatToTake(target, state.role) : null;
-      const language = target ? orgLanguage(target) : null;
-      const fluency = language ? myFluency(state, language) : 0;
       const stays = offer.kind === 'renewal' || offer.kind === 'promotion' || offer.kind === 'return';
       return {
         key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale',
+        look: offer.kind === 'renewal' ? homeLook(state, own) : offerLook(state, offer.orgId, offer.orgName, seat?.nick ?? null, own),
         label: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'sale' ? 'Vendido' : offer.kind === 'promotion' ? 'Promoção da base' : offer.kind === 'loan' ? 'Empréstimo de 1 temporada' : offer.kind === 'return' ? 'Fim do empréstimo'
           : offer.project ? `Aprender com o ${offer.project.mentor}` : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
         title: offer.kind === 'renewal' ? `Ficar no ${offer.orgName}` : offer.kind === 'promotion' ? `Subir para o ${offer.orgName}` : offer.kind === 'return' ? `Voltar para a ${offer.orgName}` : offer.orgName,
@@ -1912,7 +1964,6 @@
           ...(offer.project ? [{ label: 'Projeto', value: `vaga segura até ${yearOfSeason(state, offer.project.until)}, treino rende até +${TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano` }] : []),
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
-          ...(language ? [{ label: 'Call', value: `${LANGUAGE_LABEL[language]}, ${speaks(fluency).replace(/^(seu nível é|você é) /, '')}`, warn: languagePenalty(fluency) > 0 }] : []),
           { label: 'Campeonatos', value: `${eventsFor(offer.orgId, state)} no ano` },
           ...leadsTo(state, offer.orgLevel)
         ],
@@ -1920,8 +1971,8 @@
       };
     });
     if (state.sold) return cards;
-    if (state.released) cards.push({ key: 'lan', orgId: null, orgName: 'Lan House', main: false, label: 'Recomeçar', title: 'Voltar para a Lan House', facts: [{ label: 'Como é', value: 'jogar por fora até um time chamar' }], salary: null, verb: 'Voltar', run: toLanHouse });
-    else if (!state.pendingOffers?.some((offer) => offer.kind === 'renewal' || offer.kind === 'return')) cards.unshift({ key: 'ficar', orgId: state.orgId, orgName: mine, main: true, label: state.contract ? 'Seu contrato' : 'Renovar', title: `Ficar no ${mine}`, facts: [{ label: 'Contrato', value: state.contract ? `até ${yearOfSeason(state, state.contract.until)}` : 'mantém elenco e relação' }, { label: 'Campeonatos', value: `${eventsFor(state.orgId, state)} no ano` }, ...leadsTo(state, level)], salary: null, verb: 'Ficar', run: stay });
+    if (state.released) cards.push({ key: 'lan', orgId: null, orgName: 'Lan House', main: false, label: 'Recomeçar', title: 'Voltar para a Lan House', look: offerLook(state, 'lan-house', 'Lan House', null, own), facts: [{ label: 'Como é', value: 'jogar por fora até um time chamar' }], salary: null, verb: 'Voltar', run: toLanHouse });
+    else if (!state.pendingOffers?.some((offer) => offer.kind === 'renewal' || offer.kind === 'return')) cards.unshift({ key: 'ficar', orgId: state.orgId, orgName: mine, main: true, look: homeLook(state, own), label: state.contract ? 'Seu contrato' : 'Renovar', title: `Ficar no ${mine}`, facts: [{ label: 'Contrato', value: state.contract ? `até ${yearOfSeason(state, state.contract.until)}` : 'mantém elenco e relação' }, { label: 'Campeonatos', value: `${eventsFor(state.orgId, state)} no ano` }, ...leadsTo(state, level)], salary: null, verb: 'Ficar', run: stay });
     return cards;
   }
   $: offerSub = career ? `Hoje: ${orgOf(career.orgId).name}, ${teamTierTitle(currentLevel)}${career.contract && !career.released && !career.sold ? (career.contract.until >= career.seasonNumber ? `. Contrato até ${yearOfSeason(career, career.contract.until)}` : '. O contrato acabou') : ''}` : '';
@@ -2119,16 +2170,11 @@
       <div class="cards" style={`--options: ${Math.min(5, career.pendingDraw.length)}`}>
         {#each career.pendingDraw as option, index (option.orgId)}
           <button type="button" class="card deal" class:lan={option.kind === 'lan-house'} style={`--deal:${index * 60}ms`} on:click={() => sign(option.orgId)}>
-            <span class="card-top">
-              {#if option.kind === 'real'}<TeamBadge id={option.orgId} name={option.name} size="lg" />{/if}
-              <span class="card-level">{option.academyOf ? `Base do ${option.academyOf}` : teamTierLabel(option.level)}{#if option.country}<small>{countryPt(option.country)}</small>{/if}</span>
-            </span>
-            <b>{option.name}</b>
+            <OfferBanner look={offerLook(career, option.kind === 'real' ? option.orgId : 'lan-house', option.name, option.seat?.nick ?? null, $myPhoto)} label={option.academyOf ? `Base do ${option.academyOf}` : teamTierLabel(option.level)} title={option.name} />
             <span class="seat">
               {#if option.seat}Vaga de <b>{option.seat.nick}</b>{option.seat.viaRole ? ', na sua função' : ''}{:else}Sem contrato: grind por fora{/if}
             </span>
             {#if option.academyOf}<span class="seat">Sobe para o {option.academyOf} quando estiver pronto</span>{/if}
-            {#if option.rosterPreview.length}<small class="with">Com {option.rosterPreview.filter((name) => name !== option.seat?.nick).join(', ')}</small>{/if}
             <span class="num">{option.density} campeonatos por temporada</span>
             <span class="card-cta">{option.kind === 'real' ? 'Assinar' : 'Começar aqui'}</span>
           </button>
@@ -2271,32 +2317,7 @@
     </section>
   {:else}
     <div class="central">
-      <header class="topline">
-        {#if oneScreen}<a class="home" href="/" aria-label="Início do cs13a0"><img src="/brand/cs13a0-wordmark.png" alt="" /></a>{/if}
-        <div class="who">
-          {#if career.orgId !== 'lan-house'}<TeamBadge id={career.orgId} name={orgOf(career.orgId).name} size="lg" />{/if}
-          <div>
-            <h1 class="display nick">{career.nick}</h1>
-            <p class="sub" title={`${agePhase(career.age).label}: ${agePhase(career.age).detail}`}>{ARCHETYPES[career.archetype].label}, {career.age} anos<span class="from">, {countryPt(career.country)}</span></p>
-          </div>
-        </div>
-        {#if oneScreen}
-          <dl class="purse">
-            {#each deskFacts as fact (fact.key)}
-              <div title={fact.title}><dt>{fact.label}</dt><dd>{#if fact.run}<button type="button" on:click={fact.run}>{fact.value}</button>{:else}{fact.value}{/if}</dd></div>
-            {/each}
-          </dl>
-        {/if}
-        {#if phoneBar}<p class="cash" title="O que você já juntou"><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></p>{/if}
-        <div class="rail-tools">
-          <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-            <span>{oneScreen && viewWidth < 1500 ? 'Buscar' : 'Buscar jogador ou time'}</span>
-          </button>
-          <button class="rail-world" on:click={() => openWorld()} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
-            <span>Mundo</span>
-          </button>
+      {#snippet careerMenu()}
           <div class="menu">
             <button class="icon-btn" aria-label="Opções da carreira" aria-expanded={menuOpen} aria-haspopup="menu" on:click={() => (menuOpen = !menuOpen)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>
@@ -2323,8 +2344,38 @@
               </div>
             {/if}
           </div>
+      {/snippet}
+      {#if !livePhone}
+      <header class="topline">
+        {#if oneScreen}<a class="home" href="/" aria-label="Início do cs13a0"><img src="/brand/cs13a0-wordmark.png" alt="" /></a>{/if}
+        <div class="who">
+          {#if career.orgId !== 'lan-house'}<TeamBadge id={career.orgId} name={orgOf(career.orgId).name} size="lg" />{/if}
+          <div>
+            <h1 class="display nick">{career.nick}</h1>
+            <p class="sub" title={`${agePhase(career.age).label}: ${agePhase(career.age).detail}`}>{ARCHETYPES[career.archetype].label}, {career.age} anos<span class="from">, {countryPt(career.country)}</span></p>
+          </div>
+        </div>
+        {#if oneScreen}
+          <dl class="purse">
+            {#each deskFacts as fact (fact.key)}
+              <div title={fact.title}><dt>{fact.label}</dt><dd>{#if fact.run}<button type="button" on:click={fact.run}>{fact.value}</button>{:else}{fact.value}{/if}</dd></div>
+            {/each}
+          </dl>
+        {/if}
+        {#if phoneBar}<p class="cash" title="O que você já juntou"><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></p>{/if}
+        <div class="rail-tools">
+          <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <span>{oneScreen && viewWidth < 1500 ? 'Buscar' : 'Buscar jogador ou time'}</span>
+          </button>
+          <button class="rail-world" on:click={() => openWorld()} title="Ranking de times, top jogadores, trocas e campeonatos do mundo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18" /></svg>
+            <span>Mundo</span>
+          </button>
+          {@render careerMenu()}
         </div>
       </header>
+      {/if}
 
       {#if eventError}
         <div class="alert" role="alert">
@@ -2402,7 +2453,7 @@
       {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
         <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
       {/if}{/snippet}
-      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career)} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
+      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
       {#snippet year()}
           {#if career?.calendar}
             <HubCalendar size={phone ? 99 : wide ? 12 : 7} paceNote={phone ? PACE_NOTE[playMode] : ''} paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => entryFacts(entry)[0]} nameOf={eventName} placeOf={entryPlace} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} />
@@ -2538,8 +2589,8 @@
             {/if}
           </section>
       {/if}{/snippet}
-      {#snippet timeoutBtn(look = 'link-btn')}{#if timeoutNow}
-        <button type="button" class="{look} timeout-btn" disabled={timeoutNow !== 'ready' || Boolean(over)} title="Um por half. Vale antes do próximo round: ajuda o time e corta o embalo deles." on:click={askTimeout}>{timeoutNow === 'ready' ? 'Pedir timeout' : timeoutNow === 'asked' ? 'Timeout pedido' : 'Timeout já usado'}</button>
+      {#snippet timeoutBtn(look = 'link-btn', short = false)}{#if timeoutNow}
+        <button type="button" class="{look} timeout-btn" disabled={timeoutNow !== 'ready' || Boolean(over)} title="Um por half. Vale antes do próximo round: ajuda o time e corta o embalo deles." on:click={askTimeout}>{short ? (timeoutNow === 'ready' ? 'Timeout' : timeoutNow === 'asked' ? 'Pedido' : 'Já usado') : timeoutNow === 'ready' ? 'Pedir timeout' : timeoutNow === 'asked' ? 'Timeout pedido' : 'Timeout já usado'}</button>
       {/if}{/snippet}
       {#snippet callModePick(look = '')}
         <label class="auto {look}" title="As que você não decide saem sozinhas, no seu estilo: {STYLE[autoProfile]}">
@@ -2688,20 +2739,27 @@
         </div>
         {@render deskDialogs()}
       {:else if livePhone && live}
-        <div class="fone-live">
+        <div class="fone-live" class:ended={Boolean(ending)}>
+          <!-- Uma barra só: o campeonato no lugar do nick e da caixa, que na partida não servem para nada. -->
           <div class="fone-bar">
-            <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
-            <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
-            {@render timeoutBtn()}
-            {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>Chave</button>{/if}
+            <EventLogo name={career.calendar?.[liveIndex]?.name ?? ''} />
+            <div class="fone-event">
+              <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>Ao vivo{/if}{#if liveStageNow} · {STAGE_NAME[liveStageNow]}{/if}</span>
+              <strong>{career.calendar?.[liveIndex]?.name}</strong>
+            </div>
+            {@render timeoutBtn('link-btn', true)}
+            {#if live.run.tournament && !(ending && over?.alt)}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>Chave</button>{/if}
+            {@render careerMenu()}
           </div>
           <!-- Uma linha de altura marcada para tudo o que é recado: nada empurra a partida. -->
+          {#if !ending}
           <p class="fone-now" class:good={!ending && castLine?.tone === 'good'} class:lost={!ending && castLine?.tone === 'bad'} role="status">
             {#if !over && !running && !clutch && !callOutcome && !resolving && !vetoNow}<span class="said">Partida parada. Toque no play para seguir.</span>
             {:else if castLine && !ending}<span class="said">{#if castLine.who}<b>{castLine.who}:</b>{' '}{/if}{castLine.text}</span>
             {:else if stepNow}<span><b>{stepNow.label}</b> {stepNow.opponent ? `vs ${stepNow.opponent}` : ''}</span><span class:good={stepNow.status === 'won'} class:bad={stepNow.status === 'lost'}>{stepNow.status === 'won' ? `Venceu ${stepNow.score}` : stepNow.status === 'lost' ? `Perdeu ${stepNow.score}` : `Agora ${stepNow.score}`}</span>
             {/if}
           </p>
+          {/if}
           <div class="live-mid">{@render cast()}</div>
           <div class="fone-foot">
             {#if ending && over?.cta}
@@ -3637,48 +3695,7 @@
         <p class="eyebrow">{move.kind === 'cut' ? 'Mercado · corte' : move.kind === 'folded' ? 'Mercado · o seu time acabou' : move.kind === 'request' ? 'Mercado · você pediu para sair' : 'Mercado · proposta no meio da temporada'}</p>
         <h2 class="display" id="move-title">{move.kind === 'cut' ? `O ${orgOf(career.orgId).name} te cortou` : move.kind === 'folded' ? 'Seu time ficou sem organização' : move.kind === 'request' ? (move.offers.length ? 'Quem quer você' : 'Ninguém fez proposta') : `${move.offers[0]?.orgName ?? 'Um time de cima'} quer você agora`}</h2>
         <p class="move-reason" id="move-reason">{move.reason}{move.kind === 'cut' ? ' Escolha para onde ir. A temporada continua no time novo.' : move.kind === 'folded' ? (move.offers.length ? ' Se assinar com outro time, você joga o resto da temporada lá.' : ' Nenhum outro time fez proposta agora.') : move.offers.length ? ' Se aceitar, você joga o resto da temporada lá.' : ''}</p>
-        <div class="offers">
-          {#each move.offers as offer}
-            {@const target = orgIn(career.seed, career.seasonNumber, offer.orgId)}
-            {@const seat = target ? seatToTake(target, career.role) : null}
-            <button class="offer" data-autofocus on:click={() => takeMove(offer.orgId)}>
-              <span class="label" class:up={offer.orgLevel < currentLevel}>{offer.orgLevel < currentLevel ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === currentLevel ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`}</span>
-              <b class="display">{offer.orgName}</b>
-              <span class="ln">Vaga de <b>{seat?.nick ?? 'a definir'}</b></span>
-              {#if offer.project}<span class="ln">Aprender com o <b>{offer.project.mentor}</b>: vaga segura até {yearOfSeason(career, offer.project.until)}, treino rende até +{TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano</span>{/if}
-                  {#if target}{@const offerLanguage = orgLanguage(target)}{@const offerFluency = myFluency(career, offerLanguage)}<span class="ln">Call em <b class:warn-text={languagePenalty(offerFluency) > 0}>{LANGUAGE_LABEL[offerLanguage]}</b> · {speaks(offerFluency)}</span>{/if}
-              {#if TEAM_CEILING[offer.orgLevel]}<span class="ln">Leva você até <b class:warn-text={career.overall >= TEAM_CEILING[offer.orgLevel]}>{TEAM_CEILING[offer.orgLevel]}</b> de overall</span>{/if}
-              {#if offer.years}<span class="ln">Contrato <b>{seasonsLabel(offer.years)}</b> · até {yearOfSeason(career, career.seasonNumber + offer.years - 1)}</span>{/if}
-              {#if offer.buyoutUsd}<span class="ln">Paga a sua multa de <b>US$ {moneyLabel(offer.buyoutUsd)}</b></span>{/if}
-              <span class="ln">Salário <b class="accent">US$ {offer.salaryUsd.toLocaleString('pt-BR')}/mês</b></span>
-            </button>
-          {/each}
-          {#if move.kind === 'cut'}
-            <button class="offer stay" on:click={() => takeMove('lan-house')}>
-              <span class="label">Recomeçar</span>
-              <b class="display">Voltar para a Lan House</b>
-              <span class="ln">Terminar a temporada no grind</span>
-            </button>
-          {:else if move.kind === 'folded'}
-            <button class="offer" on:click={refuseMove}>
-              <span class="label">Seguir junto</span>
-              <b class="display">Ficar com o elenco</b>
-              <span class="ln">Sem salário até alguém comprar os cinco</span>
-              <span class="ln">Elenco <b class="accent">+{TOGETHER_BOND}</b> · moral <b class="accent">+5</b></span>
-            </button>
-            <button class="offer stay" on:click={() => takeMove('lan-house')}>
-              <span class="label">Ficar livre</span>
-              <b class="display">Voltar para a Lan House</b>
-              <span class="ln">Terminar a temporada no grind</span>
-            </button>
-          {:else}
-            <button class="offer stay" on:click={refuseMove}>
-              <span class="label">{move.kind === 'request' ? 'Desistir' : 'Recusar'}</span>
-              <b class="display">Ficar no {orgOf(career.orgId).name}</b>
-              <span class="ln">{move.kind === 'request' ? 'O clima segue pesado por um tempo' : 'O elenco gosta: moral +4'}</span>
-            </button>
-          {/if}
-        </div>
+        <HubOffers bare phone={viewWidth < 760} title="" offers={moveCards(career, move, $myPhoto)} />
       </div>
     </div>
   {/if}
@@ -3756,19 +3773,16 @@
   .draw { display: grid; gap: 12px; }
   .hint { margin: 0; font-size: 15px; line-height: 1.45; }
   .cards { display: grid; grid-template-columns: repeat(var(--options), minmax(0, 1fr)); gap: 12px; }
-  .card { display: grid; grid-template-rows: auto auto auto 1fr auto; align-content: start; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px/1.45 var(--body); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px/1.45 var(--body); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
   .card:active { transform: scale(.985); }
-  .card-top { display: flex; align-items: center; gap: 12px; min-height: 48px; }
-  .card-level { display: grid; gap: 2px; min-width: 0; font: 700 14px/1.3 var(--body); }
-  .card-level small { font-weight: 500; }
-  .card > b { font: 900 30px/.95 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .card .seat b { color: var(--text); }
   .card .seat, .card small, .card .num { color: var(--muted); font-size: 14px; }
-  .card .with { align-self: start; }
-  .card .num { align-self: end; padding-top: 10px; border-top: 1px solid var(--line); }
-  .card-cta { display: grid; place-items: center; min-height: 48px; background: var(--accent); color: #0c0f04; font: 900 19px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
+  .card .num { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+  .card-cta { display: grid; flex: none; place-items: center; min-height: 48px; background: var(--accent); color: #0c0f04; font: 900 19px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
   :global(:root[data-theme='light']) .card-cta, :global(:root[data-theme='light']) .cta { color: #fff; }
   .card.lan { border-style: dashed; }
+  /* Nome em uma ou duas linhas: o topo tem a mesma altura, e elenco, região e botão ficam alinhados de carta em carta. */
+  @media (min-width: 760px) { .card :global(.bill) { min-height: 94px; } }
   .card.lan .card-cta { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 55%, var(--line)); color: var(--text); }
   .deal { animation: deal-in 280ms cubic-bezier(.23, 1, .32, 1) backwards; animation-delay: var(--deal, 0ms); }
   @keyframes deal-in { from { opacity: 0; transform: translateY(10px); } }
@@ -3851,7 +3865,7 @@
     .rail-search span, .rail-world span { display: none; }
     .rail-search, .rail-world { width: 44px; padding: 0; }
     .cards { grid-template-columns: minmax(0, 1fr); }
-    .card { grid-template-rows: none; gap: 7px; padding: 12px; }
+    .card { gap: 7px; padding: 12px; }
   }
 
   /* Celular, entre campeonatos: uma barra fina em cima, a aba no meio e o pé com o botão de jogar (HubDock). A página
@@ -4037,12 +4051,15 @@
   /* A mesma partida no celular em pé: barra, recado, jogo e controles somam a altura da tela. */
   .page.phone.in-match { padding: 0; }
   .phone.in-match .central { display: flex; flex-direction: column; gap: 6px; height: 100dvh; }
-  .phone.in-match .topline { flex: none; }
-  .fone-live { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px 34px minmax(0, 1fr) 50px; gap: 6px; min-height: 0; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
-  .fone-bar { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
+  .fone-live { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px 34px minmax(0, 1fr) 50px; gap: 6px; min-height: 0; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+  .fone-bar { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 -8px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
   .fone-bar > * { flex: none; }
-  .fone-bar strong { flex: 1 1 0; min-width: 0; overflow: hidden; font: 800 19px/1.15 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .fone-bar .link-btn { min-height: 40px; margin-block: -4px; padding: 0 12px; font-size: 12px; }
+  .fone-bar :global(.event-logo) { --s: 38px; margin-right: 3px; }
+  .fone-event { display: grid; flex: 1 1 0 !important; gap: 3px; min-width: 0; }
+  .fone-event .live-badge { overflow: hidden; gap: 5px; font-size: 11px; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; }
+  .fone-bar strong { display: -webkit-box; overflow: hidden; font: 800 16px/1 var(--display); text-transform: uppercase; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .fone-bar .link-btn { min-height: 42px; padding: 0 10px; font-size: 12.5px; }
+  .fone-bar .icon-btn { width: 42px; height: 42px; }
   .fone-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin: 0; padding: 0 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 600 13px/1.15 var(--body); }
   .fone-now b { color: var(--text); font-weight: 700; }
   .fone-now > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4051,6 +4068,8 @@
   .fone-now > span + span { flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
   .fone-now.good, .fone-now > .good { color: var(--accent); }
   .fone-now > .bad { color: var(--danger); }
+  /* No fim, o resultado já é o cartaz: sai a linha de recado e o lugar vai para o time. */
+  .fone-live.ended { grid-template-rows: 54px minmax(0, 1fr) 50px; }
   .fone-foot { display: flex; gap: 6px; min-width: 0; }
   .fone-foot > button { height: 50px; min-height: 50px; margin: 0; padding: 0; }
   .fone-foot > .cta:not(.fone-go) { flex: 1 1 auto; font-size: 20px; }
@@ -4063,8 +4082,7 @@
   .fone-foot :global(.segmented-control button) { min-width: 0; min-height: 0; height: 100%; padding: 0; font-size: 12.5px; letter-spacing: 0; text-transform: none; }
   /* Celular baixo (barra do navegador aberta): a partida fica com o lugar da barra do jogador. */
   @media (max-width: 679px) and (max-height: 599px) {
-    .phone.in-match .topline { display: none; }
-    .fone-live { grid-template-rows: 32px 28px minmax(0, 1fr) 48px; gap: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+    .fone-live { grid-template-rows: 48px 28px minmax(0, 1fr) 48px; gap: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
     .fone-foot > button, .fone-foot :global(.segmented-control) { height: 48px; min-height: 48px; }
   }
   @media (max-width: 679px) {
@@ -4076,7 +4094,7 @@
     .in-match .clutch .known, .in-match .clutch.inside .known { display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 0; }
     .in-match .clutch .known div, .in-match .clutch.inside .known div, .in-match .clutch.inside .known div:first-child { min-width: 0; padding: 0 3px; border: 0; text-align: center; }
     .in-match .clutch .known dt { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
-    .in-match .clutch.inside .clutch-q h2 { font-size: clamp(18px, 6cqh, 24px); }
+    .in-match .clutch.inside .clutch-q h2 { font-size: clamp(18px, 6cqh, 24px); line-height: 1.04; }
     .in-match .clutch-now { gap: 1px 10px; margin-top: 3px; }
     .in-match .known, .in-match .clutch-coach { margin-top: 6px; }
     /* Com a fala do coach, os últimos abates saem (o placar já mostra) para as 3 opções caberem sem rolar. */
@@ -4104,7 +4122,6 @@
   .menu-pop button:last-child { border-bottom: 0; }
   .menu-pop button:hover { background: var(--surface-2); }
   .menu-pop button.danger { color: var(--danger); }
-  .offer.renewal { border-color: var(--accent); }
   .auto-off { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent); }
   .inline-off { min-height: 0; margin-left: 6px; padding: 0; font-size: 11px; }
   .clutch-now { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -4419,16 +4436,6 @@
     .fire-frame.hot::before, .fire-frame.champion::before, .opp-map.best, .fire-banner { animation: none; }
   }
   .warn-text { color: var(--accent-2); }
-  .offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
-  .offer { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 16px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .16s ease, transform .16s ease; }
-  .offer:hover { border-color: var(--accent); transform: translateY(-3px); }
-  .offer .label { margin: 0; }
-  .offer .label.up { color: var(--accent); }
-  .offer > b { font-size: 28px; overflow-wrap: break-word; }
-  .offer .ln { color: var(--muted); font-size: 14px; }
-  .offer .ln b { color: var(--text); }
-  .offer .ln b.accent { color: var(--accent); }
-  .offer.stay { border-style: dashed; }
 
   /* Ao vivo */
   .live-strip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
@@ -4724,8 +4731,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .delta-to, .clutch, .modal, .modal-backdrop { animation: none; }
-    .cta, .offer, .call { transition: none; }
-    .cta:hover:not(:disabled), .offer:hover, .call:hover, .call:active, .in-match .call:active { transform: none; }
+    .cta, .call { transition: none; }
+    .cta:hover:not(:disabled), .call:hover, .call:active, .in-match .call:active { transform: none; }
   }
 
   /* Altura fixa: trocar de aba não faz o modal pular no meio da tela. */

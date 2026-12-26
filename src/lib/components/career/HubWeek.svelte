@@ -10,7 +10,7 @@
   import type { PlayerCareerState, TrainedAttribute } from '$lib/game/playerCareer/engine';
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import { assignedTactic, levelOfPoints, playbookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
-  import { STANCE_PICKS, TRAIT_LABEL, drawStance, profileOf, stanceChips, stancesPicked, traitsOf } from '$lib/game/playerCareer/stance';
+  import { STANCE_PICKS, TRAIT_LABEL, TRAIT_STEP, drawStance, profileOf, stanceChips, stancesPicked, traitsOf } from '$lib/game/playerCareer/stance';
   import HubShape from './HubShape.svelte';
   import type { MapId } from '$lib/game/types';
 
@@ -176,7 +176,7 @@
       {#each choices as card (card.id)}
         {@const done = chosen.includes(card.id)}
         <button type="button" class="wcard" class:done disabled={done || chosen.length >= STANCE_PICKS} title={card.title} on:click={() => onStance(card.id)}>
-          <span class="wtop"><span>Mais {TRAIT_LABEL[card.trait].toLowerCase()}</span>{#if done}<span class="wstate ok">Feito</span>{/if}</span>
+          <span class="wtop"><span>{TRAIT_LABEL[card.trait]} <b class="pull">+{TRAIT_STEP}</b></span>{#if done}<span class="wstate ok">Feito</span>{/if}</span>
           <b>{card.title}</b>
           <span class="chips">{#each stanceChips(card) as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>
         </button>
@@ -300,6 +300,7 @@
   .wcard.done:disabled { opacity: 1; }
   .wcard.done { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
   .wtop { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 600 12px/1.3 var(--body); }
+  .wtop .pull { margin-left: 3px; color: var(--accent); font-weight: 700; }
   .wtop em { margin-left: 6px; color: var(--accent-2); font-style: normal; }
   .cost { display: inline-flex; flex: none; gap: 2px; }
   .cost i { width: 9px; height: 9px; background: var(--accent); }

@@ -94,8 +94,8 @@ export const STANCE_CARDS: StanceCard[] = [
 export const STANCE_BY_ID = new Map(STANCE_CARDS.map((card) => [card.id, card]));
 
 const clamp = (value: number, min = 0, max = 100) => Math.max(min, Math.min(max, value));
-/** Uma escolha soma 12 no lado dela, tira 6 do oposto e 2 dos outros. */
-export const TRAIT_STEP = 12;
+/** Uma escolha soma 20 no lado dela, tira 10 do oposto e 2 dos outros: a segunda do mesmo lado já põe ele no perfil. */
+export const TRAIT_STEP = 20;
 export const traitsOf = (state: PlayerCareerState): Record<Trait, number> => Object.fromEntries(TRAITS.map((trait) => [trait, state.traits?.[trait] ?? 0])) as Record<Trait, number>;
 
 /** Puxa um lado do hexágono. A entrevista também usa, com um passo menor e sem esfriar os outros. */

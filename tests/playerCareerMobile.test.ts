@@ -87,7 +87,9 @@ describe('Central do jogador no celular', () => {
     const page = source(PAGE);
     expect(page).toMatch(/\$: desk = Boolean\(viewWidth >= 1240 && viewHeight >= 580 && career\?\.status === 'ACTIVE' && !live && !career\.pendingDraw\?\.length\);/);
     expect(page).toMatch(/\$: phone = Boolean\([^;]*!live && !career\.pendingDraw\?\.length\);/);
-    expect(page.match(/<HubOffers /g)).toHaveLength(1);
+    // Uma no fim da temporada e outra, só com as cartas, na janela da proposta no meio do ano.
+    expect(page.match(/<HubOffers /g)).toHaveLength(2);
+    expect(page.match(/<HubOffers bare /g)).toHaveLength(1);
     expect(page.match(/<HubYear /g)).toHaveLength(1);
     expect(page).not.toMatch(/season-close|offers-panel|season-summary/);
     expect(hub('HubYear.svelte')).toContain('contain: size;');
@@ -176,7 +178,8 @@ describe('nick longo, modais e grades em 320px', () => {
 
   it('grades com coluna mínima nunca passam da largura da tela', () => {
     const page = source(PAGE);
-    for (const column of ['minmax(min(220px, 100%), 1fr)', 'minmax(min(210px, 100%), 1fr)', 'minmax(min(100%, 210px), 1fr)']) expect(page).toContain(column);
+    for (const column of ['minmax(min(220px, 100%), 1fr)', 'minmax(min(210px, 100%), 1fr)']) expect(page).toContain(column);
+    for (const column of ['minmax(min(100%, 200px), 1fr)', 'minmax(min(100%, 250px), 1fr)']) expect(hub('HubOffers.svelte')).toContain(column);
     expect(hub('HubTabs.svelte')).toContain('minmax(min(100%, 200px), 1fr)');
     expect(page).not.toMatch(/minmax\((?:260|220|210)px, 1fr\)/);
   });

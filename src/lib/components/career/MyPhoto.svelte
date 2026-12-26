@@ -1,5 +1,6 @@
 <script lang="ts">
   // A sua foto na ficha: colocar, trocar e tirar. Só neste aparelho (myPhoto.ts).
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import './hub.css';
   import type { Language } from '$lib/game/types';
   import { clearMyPhoto, MAX_FILE_MB, myPhoto, setMyPhoto, type PhotoError } from './myPhoto';
@@ -32,7 +33,7 @@
 </script>
 
 <div class="my-photo">
-  <span class="frame" aria-hidden="true">{#if $myPhoto}<img src={$myPhoto} alt="" />{:else}{nick.slice(0, 2).toUpperCase()}{/if}</span>
+  <span class="frame" aria-hidden="true">{#if $myPhoto}<img src={$myPhoto} alt="" />{:else}<PlayerIcon {nick} />{/if}</span>
   <div class="side">
     <div class="acts">
       <input bind:this={input} type="file" accept="image/*" hidden on:change={pick} />

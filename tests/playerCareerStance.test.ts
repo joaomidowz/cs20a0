@@ -98,7 +98,7 @@ describe('a mesa da semana', () => {
 });
 
 describe('o hexágono e o perfil', () => {
-  it('uma escolha soma 12, tira 6 do oposto e 2 dos outros, entre 0 e 100', () => {
+  it('uma escolha soma 20, tira 10 do oposto e 2 dos outros, entre 0 e 100', () => {
     const state = withTraits(seasonAt('perfil-passo'), { estudioso: 95, festeiro: 4, arrogante: 30, parceiro: 1 });
     expect(traitsOf(pullTrait(state, 'estudioso'))).toEqual({ estudioso: 100, arrogante: 28, influencer: 0, festeiro: 0, parceiro: 0, caseiro: 0 });
   });
@@ -110,6 +110,15 @@ describe('o hexágono e o perfil', () => {
     expect(label({ caseiro: 25 })).toBe('Caseiro');
     expect(label({ arrogante: 50, estudioso: 40 })).toBe('Arrogante estudioso');
     expect(label({ influencer: 70, arrogante: 60, festeiro: 50 })).toBe('Influencer arrogante');
+  });
+  it('a segunda escolha do mesmo lado já põe ele no perfil, e a quarta deixa forte', () => {
+    let state = seasonAt('perfil-ritmo');
+    state = pullTrait(state, 'parceiro');
+    expect(profileOf(state).label).toBe('Sem perfil ainda');
+    state = pullTrait(state, 'parceiro');
+    expect(profileOf(state).label).toBe('Parceiro');
+    state = pullTrait(pullTrait(state, 'parceiro'), 'parceiro');
+    expect(traitsOf(state).parceiro).toBe(80);
   });
   it('dá para ser arrogante e estudioso ao mesmo tempo, alternando as escolhas', () => {
     let state = seasonAt('perfil-dois');

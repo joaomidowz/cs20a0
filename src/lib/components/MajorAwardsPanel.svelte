@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import TeamBadge from './TeamBadge.svelte';
   import { translate, translatePlacement, translateTeamName } from '$lib/game/i18n';
   import type { Language, MajorAwards, MajorPlayerAward, MajorTeamAward } from '$lib/game/types';
@@ -14,7 +15,6 @@
   export let onTeam: ((teamId: string) => void) | null = null;
 
   $: t = (key: Parameters<typeof translate>[1]) => translate(language, key);
-  const initials = (name: string) => (name || '?').slice(0, 2).toUpperCase();
   const isUser = (teamId: string) => userTeamId !== null && teamId === userTeamId;
   const teamName = (award: { teamName?: string; name?: string }, lang: Language) => translateTeamName(lang, award.teamName ?? award.name ?? '', userTeamName);
   const multiKills = (award: MajorPlayerAward) => `${award.multiKills.ace} / ${award.multiKills.quad} / ${award.multiKills.triple}`;
@@ -34,7 +34,7 @@
       <article class="award-card mvp-card reveal" class:so-far={soFar} class:is-user={isUser(mvp.teamId)}>
         <span class="award-eyebrow">{soFar ? 'Melhor jogador' : t('majorMvp')}</span>
         <div class="award-player">
-          <div class="avatar large">{initials(mvp.name)}</div>
+          <div class="avatar large"><PlayerIcon nick={mvp.name} /></div>
           <div class="award-identity">
             <h2>{mvp.name}</h2>
             {#if onTeam}

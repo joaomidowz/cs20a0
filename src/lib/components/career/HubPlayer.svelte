@@ -117,7 +117,8 @@
   .phone :global(.size-hub .foot) { padding: 6px 12px; }
   .phone :global(.size-hub .face) { gap: 8px 12px; padding: 10px 12px; }
   .phone :global(.size-hub .ovr) { font-size: 58px; }
-  .phone :global(.size-hub .mono) { display: none; }
+  /* Sem foto: o ícone inteiro no alto, ao lado da raridade, sem ir para trás dos números. */
+  .phone :global(.size-hub .photo.drawn) { top: 6px; right: 76px; width: 74px; height: 74px; opacity: .9; -webkit-mask-image: none; mask-image: none; }
   .phone :global(.size-hub .meta .dot) { margin-right: 4px; }
   .phone :global(.size-hub .meta .call) { margin-left: 6px; }
   .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -143,7 +144,6 @@
   @media (max-height: 1079px) {
     .desk :global(.size-hub .face) { gap: 7px; padding: 10px 12px 8px; }
     .desk :global(.size-hub .ovr) { font-size: 56px; }
-    .desk :global(.size-hub .mono) { top: 34px; font-size: 104px; }
     .desk :global(.size-hub .nick) { font-size: clamp(20px, calc((100cqi - 34px) / var(--len) / .47), 30px); }
     .desk :global(.size-hub .stat) { gap: 1px; padding: 4px 2px; }
     .desk :global(.size-hub .stat .v) { font-size: 20px; }

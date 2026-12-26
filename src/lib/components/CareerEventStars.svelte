@@ -1,6 +1,7 @@
 <script lang="ts">
   // Os destaques de um campeonato da Carreira: o MVP grande, com foto (quando registrada) e escudo do time, e os 4 EVPs
   // em cartas menores embaixo. Serve ao resumo do seu campeonato e ao pódio dos campeonatos do mundo.
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import TeamBadge from './TeamBadge.svelte';
   import { myPhoto } from './career/myPhoto';
   import { careerPhotoFor, licensedImageSrc, ownPhotoFor } from '$lib/game/visuals/licensed';
@@ -26,7 +27,7 @@
       {@const photo = photoOf(mvp)}
       <div class="star-mvp" class:you={mvp.you}>
         <span class="face big">
-          {#if photo && !broken[mvp.nick]}<img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [mvp?.nick ?? '']: true })} />{:else}<span class="mono" aria-hidden="true">{mvp.nick.slice(0, 2).toUpperCase()}</span>{/if}
+          {#if photo && !broken[mvp.nick]}<img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [mvp?.nick ?? '']: true })} />{:else}<span class="mono" aria-hidden="true"><PlayerIcon nick={mvp.nick} /></span>{/if}
         </span>
         <span class="who">
           <span class="award-tag">MVP</span>
@@ -42,7 +43,7 @@
           {@const photo = photoOf(star)}
           <li class:you={star.you}>
             <span class="face">
-              {#if photo && !broken[star.nick]}<img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [star.nick]: true })} />{:else}<span class="mono" aria-hidden="true">{star.nick.slice(0, 2).toUpperCase()}</span>{/if}
+              {#if photo && !broken[star.nick]}<img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [star.nick]: true })} />{:else}<span class="mono" aria-hidden="true"><PlayerIcon nick={star.nick} /></span>{/if}
             </span>
             <span class="who">
               <span class="award-tag evp">EVP</span>
@@ -63,8 +64,8 @@
   .face { position: relative; display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
   .face.big { width: 64px; height: 64px; border-color: var(--gold, #d9a441); }
   .face img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .mono { color: var(--muted); font: 900 15px/1 var(--display); letter-spacing: .02em; }
-  .face.big .mono { color: var(--gold, #d9a441); font-size: 24px; }
+  .mono { width: 100%; height: 100%; color: #8b979f; }
+  .face.big .mono { color: var(--gold, #d9a441); }
   .who { display: grid; gap: 3px; min-width: 0; }
   .award-tag { justify-self: start; padding: 3px 6px; background: var(--gold, #d9a441); color: #17130a; font: 800 10px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
   .award-tag.evp { background: transparent; border: 1px solid color-mix(in srgb, var(--gold, #d9a441) 60%, var(--line)); color: var(--gold, #d9a441); padding: 2px 5px; }

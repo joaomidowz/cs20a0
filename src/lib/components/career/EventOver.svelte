@@ -1,6 +1,7 @@
 <script lang="ts">
   // O fim do campeonato na Carreira: o time em pôster (você no meio, a medalha em quem foi MVP), o placar da última
   // série jogador por jogador, os mapas, o que você leva e uma frase do coach. Mesma tela para título e para derrota.
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import './hub.css';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { getMapName } from '$lib/game/maps';
@@ -31,7 +32,6 @@
   export let cta: Action | null = null;
 
   const decimal = (value: number) => value.toFixed(2).replace('.', ',');
-  const initials = (nick: string) => nick.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   let broken: Record<string, boolean> = {};
 
   $: ratingOf = new Map(us.stats.map((stat) => [stat.id, stat.rating]));
@@ -47,7 +47,7 @@
 </script>
 
 {#snippet face(player: { id: string; nick: string; photo: string | null })}
-  {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b class="mono">{initials(player.nick)}</b>{/if}
+  {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b class="mono"><PlayerIcon nick={player.nick} /></b>{/if}
 {/snippet}
 
 {#snippet board(side: Side, foe: boolean)}
@@ -144,8 +144,8 @@
   figure.me { height: 91%; border-color: #8ff2ff; background: linear-gradient(180deg, #235b67, #11262c); }
   figure.mvp { border: 3px solid #d9a441; border-bottom: 0; }
   figure > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  figure > .mono { position: absolute; inset: 0 0 44px; display: grid; place-items: center; color: #6d7d88; font: 900 62cqw/.8 var(--display); }
-  figure.me > .mono { color: #57a5b3; }
+  figure > .mono { position: absolute; inset: 8px 0 30px; color: #8b9aa5; }
+  figure.me > .mono { color: #7fd6e3; }
   .medal { --w: clamp(34px, 34cqw, 60px); position: absolute; top: 0; right: 6%; width: var(--w); height: calc(var(--w) * 1.25); background: url('/career/trophies/mvp.webp') 0 0 / calc(var(--w) * 24) 100% no-repeat; }
   figcaption { position: absolute; inset: auto 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px clamp(6px, 6cqw, 12px); background: rgb(11 15 18 / .9); }
   figcaption b { min-width: 0; max-width: 100%; overflow: hidden; font: 900 min(26px, calc((100cqw - 76px) / var(--len) / .47))/1.05 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
@@ -176,7 +176,7 @@
   tbody th small { color: var(--accent); font: 700 12px/1 var(--body); }
   .mini { position: relative; flex: none; width: clamp(18px, 2.7vh, 28px); height: clamp(18px, 2.7vh, 28px); overflow: hidden; background: #2b373f; font-style: normal; }
   .mini :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  .mini :global(.mono) { display: grid; place-items: center; height: 100%; color: #cfd8dd; font: 900 11.5px/1 var(--display); letter-spacing: -.02em; }
+  .mini :global(.mono) { display: block; height: 100%; color: #a9b6be; }
   .mini.own { background: #235b67; } .mini.own :global(.mono) { color: #8ff2ff; }
   tr.me > * { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
   .soft { color: var(--muted); }
@@ -215,11 +215,12 @@
     .bill { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 10px 0; }
     .said { gap: 8px; }
     .cup-line { gap: 10px; } .cup { --w: 74px; }
-    .kicker { font-size: 17px; } .bill h2 { font-size: 27px; }
+    /* O nome do campeonato já está na barra de cima (livePhone): aqui a manchete é o resultado. */
+    .kicker { font-size: clamp(27px, 8.4vw, 34px); line-height: .95; text-wrap: balance; } .bill h2 { display: none; }
     .result { gap: 8px; } .result > b { font-size: 38px; } .result i { font-size: 20px; } .result :global(.team-badge) { width: 30px; height: 30px; } .result span:last-child { font-size: 12.5px; line-height: 1.3; }
-    .team { height: clamp(88px, 17vh, 148px); gap: 4px; }
+    .team { height: clamp(96px, 20vh, 176px); gap: 4px; }
     figcaption { flex-direction: row; justify-content: center; padding: 4px 3px; } figcaption .note { display: none; } figcaption b { font-size: min(15px, calc((100cqw - 8px) / var(--len) / .57)); }
-    figure > .mono { inset: 0 0 22px; }
+    figure > .mono { inset: 6px 0 22px; }
     .rows { display: flex; flex-direction: column; gap: 6px; }
     .take { order: -1; flex: none; } .gains { flex: none; }
     .gains .cx-head, .played .cx-head, .sheet .cx-head { display: none; }
@@ -234,7 +235,7 @@
   }
   /* Celular baixo: fica o que você leva e os pôsteres crescem; o placar da série está em Tabela e chave. */
   @media (max-width: 679px) and (max-height: 695px) {
-    .bill { gap: 5px; padding-top: 6px; } .said { gap: 5px; } .cup { --w: 58px; } .bill h2 { font-size: 24px; } .kicker { font-size: 15px; } .result > b { font-size: 32px; } .result span:last-child { font-size: 12px; line-height: 1.2; }
+    .bill { gap: 5px; padding-top: 6px; } .said { gap: 5px; } .cup { --w: 58px; } .kicker { font-size: 25px; } .result > b { font-size: 32px; } .result span:last-child { font-size: 12px; line-height: 1.2; }
     .over { grid-template-rows: minmax(auto, 1fr) auto; } .bill { grid-template-rows: auto minmax(76px, 1fr); } .team { height: auto; } .sheet { display: none; }
   }
   @media (max-width: 679px) and (max-height: 779px) {

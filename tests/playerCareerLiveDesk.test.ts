@@ -29,6 +29,14 @@ describe('a partida em uma tela', () => {
     expect(page).toContain('.phone.in-match .central { display: flex; flex-direction: column; gap: 6px; height: 100dvh; }');
   });
 
+  it('no celular a partida tem uma barra só, com a logo do campeonato, e o fim não repete o que ela diz', () => {
+    expect(page.match(/\{@render careerMenu\(\)\}/g)).toHaveLength(2);
+    expect(page).toMatch(/\{#if !livePhone\}\s*<header class="topline">/);
+    const bar = between(page, '<div class="fone-bar">', '<div class="fone-foot">');
+    for (const part of ['<EventLogo', 'timeoutBtn(', 'overviewOpen = true', 'careerMenu()', '{#if !ending}']) expect(bar).toContain(part);
+    expect(page).toContain('.fone-live.ended { grid-template-rows: 54px minmax(0, 1fr) 50px; }');
+  });
+
   it('os dois elencos têm a mesma largura: o mapa fica no centro da janela', () => {
     const columns = [...cast.matchAll(/grid-template-columns: (clamp\([^)]*\)|\d+px) minmax\(0, 1fr\) (clamp\([^)]*\)|\d+px)/g)];
     expect(columns.length).toBeGreaterThan(0);

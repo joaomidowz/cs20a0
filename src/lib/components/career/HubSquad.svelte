@@ -114,7 +114,8 @@
   .desk :global(.size-lineup .ovr) { font-size: clamp(44px, 6.4dvh, 72px); }
   .desk :global(.size-lineup .nick) { font-size: clamp(18px, calc((100cqi - 26px) / var(--len) / .47), 34px); line-height: 1.05; }
   .desk :global(.size-lineup .photo) { width: 74%; height: 100%; opacity: .92; -webkit-mask-image: linear-gradient(to left, #000 52%, transparent 98%), linear-gradient(to bottom, #000 58%, rgb(0 0 0 / 30%) 86%, transparent 100%); mask-image: linear-gradient(to left, #000 52%, transparent 98%), linear-gradient(to bottom, #000 58%, rgb(0 0 0 / 30%) 86%, transparent 100%); }
-  .desk :global(.size-lineup .mono) { font-size: 120px; }
+  /* Sem foto: o ícone inteiro entre o overall e o nick, nunca atrás dos números. */
+  .desk :global(.size-lineup .photo.drawn) { top: 12%; width: 100%; height: 50%; opacity: .8; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%); mask-image: linear-gradient(to bottom, #000 60%, transparent 100%); }
   .desk :global(.size-lineup .rar) { background: color-mix(in srgb, var(--surface) 82%, transparent); }
   .desk :global(.size-lineup .stat) { background: color-mix(in srgb, var(--bg) 80%, transparent); }
   /* O idioma está na ficha: aqui ficam a bandeira, a idade e a etiqueta da call. */

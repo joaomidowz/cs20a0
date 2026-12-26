@@ -68,7 +68,7 @@
   .sides > * > span:not(.team-badge) { flex: 1; }
   .rival svg { flex: none; color: var(--muted); }
   .sides small { color: var(--muted); font: 600 12px/1.2 var(--body); }
-  .sides b { font: 700 14px/1.2 var(--body); overflow-wrap: anywhere; }
+  .sides b { font: 800 18px/1.02 var(--display); overflow-wrap: break-word; }
   .mine small { color: var(--accent); }
   .rival { padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 

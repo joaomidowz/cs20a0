@@ -1,9 +1,13 @@
 <script lang="ts" context="module">
+  import type { OfferLook } from './OfferBanner.svelte';
+
   export interface OfferCard {
     key: string;
     /** Escudo; null na lan house. */
     orgId: string | null;
     orgName: string;
+    /** Escudo, elenco com você, região e língua da call. */
+    look: OfferLook;
     /** "Renovar", "Mesmo nível", "Sobe para Tier S". */
     label: string;
     title: string;
@@ -21,30 +25,32 @@
   // As propostas do fim de temporada: uma carta por time, os mesmos dados na mesma ordem para dar para comparar. No celular
   // cada proposta é uma linha com o escudo, o que muda e o salário.
   import './hub.css';
-  import TeamBadge from '$lib/components/TeamBadge.svelte';
+  import OfferBanner from './OfferBanner.svelte';
 
   export let title: string;
   export let sub = '';
   export let offers: OfferCard[] = [];
-  export let onRetire: () => void;
+  export let onRetire: () => void = () => {};
+  /** Só as cartas, dentro de uma janela (proposta no meio da temporada). */
+  export let bare = false;
   export let desk = false;
   export let phone = false;
 </script>
 
-<section class="offers cx-panel" class:desk class:phone id="propostas" tabindex="-1" aria-label="Janela de mercado">
-  {#if !phone}<header class="cx-head"><h2 class="cx-title">{title}</h2><p class="cx-sub">{sub}</p></header>{/if}
+<section class="offers" class:cx-panel={!bare} class:bare class:desk class:phone id={bare ? undefined : 'propostas'} tabindex="-1" aria-label="Janela de mercado">
+  {#if !phone && !bare}<header class="cx-head"><h2 class="cx-title">{title}</h2><p class="cx-sub">{sub}</p></header>{/if}
   <ul style={`--n: ${Math.min(5, Math.max(3, offers.length))}`}>
-    {#each offers as offer (offer.key)}
+    {#each offers as offer, index (offer.key)}
       <li>
-        <button type="button" class:main={offer.main} on:click={offer.run}>
-          <span class="top"><TeamBadge orgId={offer.orgId} name={offer.orgName} size="md" /><span class="who"><small>{offer.label}</small><b>{offer.title}</b></span></span>
+        <button type="button" class:main={offer.main} data-autofocus={bare && index === 0 ? '' : undefined} on:click={offer.run}>
+          <OfferBanner look={offer.look} label={offer.label} title={offer.title} up={offer.main} />
           <span class="facts">{#each offer.facts as fact (fact.label)}<span><i>{fact.label}</i><b class:cx-bad={fact.warn}>{fact.value}</b></span>{/each}</span>
           <span class="end">{#if offer.salary}<span class="pay"><b>{offer.salary}</b><i>por mês</i></span>{/if}<span class="verb">{offer.verb}</span></span>
         </button>
       </li>
     {/each}
   </ul>
-  <footer><span>Quer parar por aqui? A carreira fecha com o que você construiu.</span><button type="button" class="cx-link quit" on:click={onRetire}>Pendurar o mouse</button></footer>
+  {#if !bare}<footer><span>Quer parar por aqui? A carreira fecha com o que você construiu.</span><button type="button" class="cx-link quit" on:click={onRetire}>Pendurar o mouse</button></footer>{/if}
 </section>
 
 <style>
@@ -53,12 +59,6 @@
   li { display: grid; min-width: 0; }
   li button { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-width: 0; padding: 12px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
   li button.main { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
-  .top { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 10px; }
-  .top :global(.team-badge) { width: 38px; height: 38px; }
-  .who { display: grid; gap: 3px; min-width: 0; }
-  small { color: var(--muted); font: 600 13px/1.2 var(--body); }
-  .main small { color: var(--accent); }
-  .who b { font: 900 25px/1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .facts { display: grid; align-content: start; gap: 6px; }
   .facts > span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
   i { color: var(--muted); font: 500 13px/1.3 var(--body); font-style: normal; }
@@ -75,7 +75,9 @@
 
   .desk { grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; align-content: stretch; }
   .desk ul { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .bare ul { padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
   .phone ul { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+  .bare.phone ul { padding: 0; }
   .phone li button { gap: 8px; padding: 10px; }
   .phone .facts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .phone .facts > span { justify-content: flex-start; gap: 5px; }
@@ -86,8 +88,6 @@
 
   @media (min-width: 761px) and (max-width: 1699px) {
     .desk li button { padding: 10px; }
-    .desk .top { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    .desk .who b { font-size: 21px; }
     .desk .facts > span { flex-wrap: wrap; justify-content: flex-start; gap: 0 6px; }
     .desk .facts b { font-size: 13px; text-align: left; }
     .desk .pay b { font-size: 19px; }
@@ -99,10 +99,7 @@
     .desk { contain: size; min-height: 260px; }
     .desk ul { overflow-y: auto; }
     .desk .cx-head { display: none; }
-    .desk .top { grid-template-columns: 28px minmax(0, 1fr); }
-    .desk .top :global(.team-badge) { width: 28px; height: 28px; }
     .desk li button { gap: 8px; }
-    .desk .who b { font-size: 19px; }
   }
   @media (hover: hover) and (pointer: fine) { li button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); } }
   @media (prefers-reduced-motion: reduce) { li button { transition: none; } }

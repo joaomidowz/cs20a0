@@ -1,6 +1,7 @@
 <script lang="ts">
   // Os números do campeonato na Carreira: você em destaque, com tudo do kill feed separado por assunto (duelo, time,
   // momentos), e os parceiros em cartas menores com foto e só o essencial (rating, K-D, ADR, KAST).
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import type { Player, PlayerRunStats } from '$lib/game/types';
   import { myPhoto } from './career/myPhoto';
   import { careerPhotoFor, licensedImageSrc } from '$lib/game/visuals/licensed';
@@ -35,7 +36,7 @@
   {@const me = byId.get(mine.playerId)}
   <article class="er-me" class:best={bestId === mine.playerId}>
     <div class="er-me-id">
-      <span class="er-mono" aria-hidden="true">{(me?.nickname ?? '?').slice(0, 2).toUpperCase()}</span>
+      <span class="er-mono" aria-hidden="true"><PlayerIcon nick={me?.nickname} /></span>
       <div class="er-me-name">
         <span class="er-eyebrow">Você · {roleLabel(mine.assignedRole)}</span>
         <b>{me?.nickname ?? 'Você'}</b>
@@ -90,7 +91,7 @@
           {#if photo && !broken[stat.playerId]}
             <img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [stat.playerId]: true })} />
           {:else}
-            <span class="er-mono small" aria-hidden="true">{nickOf(stat.playerId).slice(0, 2).toUpperCase()}</span>
+            <span class="er-mono small" aria-hidden="true"><PlayerIcon nick={nickOf(stat.playerId)} /></span>
           {/if}
           {#if bestId === stat.playerId}<span class="er-badge gold">MVP</span>{:else if worstId === stat.playerId}<span class="er-badge bad">Pior</span>{/if}
         </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A carta da Carreira de Jogador: raridade pelo overall (escada do modo online, cards.ts), os 6 atributos
   // sempre à vista e, na sua carta, quanto falta pro próximo degrau. Rodapé livre (slot) pra relação/ações.
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import { CAREER_RARITY_LABEL, careerRarity } from '$lib/game/playerCareer/cards';
   import type { Player } from '$lib/game/types';
   import type { CardInfo } from '$lib/game/playerCareer/scout';
@@ -43,7 +44,6 @@
   $: info = careerRarity(overall);
   $: values = ATTRIBUTES.map((attribute) => ({ ...attribute, value: Number(player[attribute.key] ?? 0), gain: trained?.[attribute.key] ?? 0 }));
   $: best = new Set([...values].sort((a, b) => b.value - a.value).slice(0, 2).map((attribute) => attribute.key));
-  $: initials = (player.nickname ?? '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   // Foto licenciada do jogador real (registro em licensed-images.json).
   // Bandeira que não está no pacote do jogo: some sem quebrar a linha.
   let flagMissing = false;
@@ -65,7 +65,7 @@
     {#if photo}
       <img class="photo" src={photo} alt="" decoding="async" loading="lazy" />
     {:else}
-      <span class="mono" aria-hidden="true">{initials}</span>
+      <span class="photo drawn" aria-hidden="true"><PlayerIcon nick={player.nickname} /></span>
     {/if}
     <span class="top">
       <span class="ovr-block">
@@ -176,16 +176,6 @@
     pointer-events: none;
   }
   .face > * { position: relative; z-index: 1; }
-  .mono {
-    position: absolute;
-    right: -6px;
-    top: 30px;
-    z-index: 0;
-    font: 900 76px/.8 var(--display);
-    letter-spacing: -.02em;
-    color: color-mix(in srgb, var(--r) 14%, transparent);
-    pointer-events: none;
-  }
   /* Rosto à direita, do topo da carta, sumindo para a esquerda, para cima e para baixo: sem faixa escura em cima nem
      embaixo, e os status ficam por cima. */
   .photo {
@@ -205,6 +195,9 @@
     mask-composite: intersect;
   }
   .size-sheet .photo { width: 64%; height: 84%; }
+  /* Sem foto: o ícone do jogador, no tom da raridade. */
+  .drawn { opacity: .8; color: color-mix(in srgb, var(--r) 45%, #8b979f); }
+  .size-hub .drawn { top: 34px; width: 82%; height: 58%; }
   /* min-width: 0: a linha não alarga a carta de 128px do celular; quem não cabe quebra dentro do próprio canto. */
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; min-width: 0; }
   .ovr-block { display: grid; gap: 3px; }
@@ -255,7 +248,6 @@
 
   .size-sheet .face { gap: 12px; padding: 20px; }
   .size-sheet .ovr { font-size: 72px; }
-  .size-sheet .mono { font-size: 150px; top: 50px; }
   .size-sheet .nick { font-size: 40px; }
   .size-sheet .cap { font-size: 14px; }
   .size-sheet .detail { white-space: normal; }
@@ -268,7 +260,6 @@
   @media (min-width: 1500px) and (min-height: 960px) {
     .size-mate .face { gap: 11px; padding: 16px 14px; }
     .size-mate .ovr { font-size: 58px; }
-    .size-mate .mono { font-size: 120px; top: 44px; }
     .size-mate .nick { font-size: 30px; }
     .size-mate .cap { font-size: 13px; }
     .size-mate .stat { padding: 8px 2px; }
@@ -283,7 +274,6 @@
   .size-hub .face { gap: 12px; padding: 16px; }
   .size-hub .ovr { font-size: 88px; }
   .size-hub .pos { font-size: 13px; }
-  .size-hub .mono { top: 56px; font-size: 150px; }
   .size-hub .nick { font-size: clamp(22px, calc((100cqi - 34px) / var(--len) / .47), 38px); }
   .size-hub .cap { font-size: 13px; }
   .size-hub .stats { gap: 4px; }
@@ -301,7 +291,6 @@
     .size-hub .climb { grid-column: 1 / -1; margin-top: 0; }
     .size-hub .ovr { font-size: 64px; }
     .size-hub .nick { font-size: clamp(20px, calc((100cqi - 190px) / var(--len) / .47), 32px); }
-    .size-hub .mono { top: 6px; font-size: 104px; }
     .size-hub .stat { padding: 5px 2px; }
     .size-hub .stat .v { font-size: 20px; }
   }
@@ -318,7 +307,6 @@
     .size-lineup .pos { font-size: 10px; letter-spacing: .02em; }
     /* O nick inteiro cabe na coluna: a letra acompanha o tamanho do nome. */
     .size-lineup .nick { font-size: clamp(11px, calc((100cqi - 16px) / var(--len) / .47), 16px); }
-    .size-lineup .mono { top: 8px; right: -4px; font-size: 46px; }
     .size-lineup .top-side, .size-lineup .meta, .size-lineup .stats { display: none; }
   }
 
@@ -327,7 +315,7 @@
     .size-lineup { grid-template-columns: minmax(0, 1fr) 156px; grid-template-rows: auto auto; }
     .size-lineup .face { grid-template-columns: 58px minmax(0, 1fr); align-items: center; align-content: center; gap: 2px 12px; padding: 10px 12px; }
     .size-lineup .top, .size-lineup .id { margin: 0; }
-    .size-lineup .top-side, .size-lineup .stats, .size-lineup .mono { display: none; }
+    .size-lineup .top-side, .size-lineup .stats { display: none; }
     .size-lineup .ovr { font-size: 36px; }
     .size-lineup .pos { max-width: none; font-size: 11px; letter-spacing: .02em; }
     .size-lineup .nick { font-size: 22px; line-height: 1.1; }
@@ -353,7 +341,6 @@
   .size-tile .cap { font-size: 13px; }
   .size-tile .top-side, .size-tile .stats, .size-tile .meta .lang, .size-tile .meta .dot { display: none; }
   .size-tile .photo { width: 104px; height: 100%; opacity: .95; object-fit: cover; object-position: top center; -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%); mask-image: linear-gradient(to left, #000 62%, transparent 100%); }
-  .size-tile .mono { top: 50%; right: 4px; translate: 0 -50%; font-size: 72px; opacity: .6; }
   .size-tile .foot { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 0; padding: 8px 12px 2px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--r) 30%, var(--line)); }
   .size-tile .notice { position: relative; inset: auto; grid-column: 1 / -1; padding: 10px 44px 10px 12px; border-width: 1px 0 0 3px; box-shadow: none; }
   .size-tile .notice p { display: block; font-size: 14px; line-height: 1.4; }
