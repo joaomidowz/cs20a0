@@ -23,11 +23,13 @@
   $: crest = crestFor(who);
   $: parts = crestParts(crest);
   $: licensed = worn === null ? null : orgLogoFor(who);
+  // Logo que não carregou (rede caiu, arquivo sumiu): volta o escudo do jogo, nunca um quadrado vazio.
+  let failedFile = '';
 </script>
 
 <span class="team-badge {size}" class:highlight aria-hidden="true">
-  {#if licensed}
-    <img class:night={licensed.backdrop === 'dark'} src={licensedImageSrc(licensed)} alt="" decoding="async" />
+  {#if licensed && licensed.file !== failedFile}
+    <img class:night={licensed.backdrop === 'dark'} src={licensedImageSrc(licensed)} alt="" decoding="async" on:error={() => (failedFile = licensed?.file ?? '')} />
   {:else}
     <svg viewBox={parts.viewBox} focusable="false">
       <clipPath id={clipId}><path d={parts.shapePath} /></clipPath>

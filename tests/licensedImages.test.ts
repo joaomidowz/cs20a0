@@ -26,6 +26,11 @@ describe('licensed-images.json', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it('logo é leve: arquivo grande deixa o quadrado vazio enquanto baixa no celular', () => {
+    const heavy = raw.entries.filter((entry) => entry.kind !== 'player' && statSync(join('static', entry.file)).size > 60_000);
+    expect(heavy.map((entry) => entry.file)).toEqual([]);
+  });
+
   for (const [index, entry] of raw.entries.entries()) {
     describe(`entrada ${index} (${entry.kind}:${entry.key})`, () => {
       it('tem tipo, chave, arquivo, atribuição e todos os campos da licença', () => {
