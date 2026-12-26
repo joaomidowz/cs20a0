@@ -77,6 +77,12 @@ describe('Central do jogador no celular', () => {
     for (const target of targets) expect(parts).toContain(`data-tour="${target}"`);
   });
 
+  it('no meio do round os fatos ficam em uma linha, para as três escolhas caberem na tela', () => {
+    const page = source(PAGE);
+    expect(page).toMatch(/\.in-match \.clutch\.inside \.known \{ display: grid; grid-auto-flow: column;/);
+    expect(page).toContain('{#if !(livePhone && clutch.cut)}<span>Você tem');
+  });
+
   it('fim e começo de temporada usam a mesma moldura: uma tela no computador, abas no celular', () => {
     const page = source(PAGE);
     expect(page).toMatch(/\$: desk = Boolean\(viewWidth >= 1240 && viewHeight >= 580 && career\?\.status === 'ACTIVE' && !live && !career\.pendingDraw\?\.length\);/);

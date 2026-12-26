@@ -2486,7 +2486,7 @@
                   <b>Antes do round</b>
                   {#if facts.gun && facts.gunPrice >= 1000}<span>{gunName(facts.gunModel)} na mão</span>{/if}
                 {/if}
-                <span>Você tem {money(facts.money)}</span>
+                {#if !(livePhone && clutch.cut)}<span>Você tem {money(facts.money)}</span>{/if}
                 {#if clutch.cut && facts.scene && facts.alive}
                   {#if isGenerated(clutch.situation.id) && facts.scene.place && !clutch.situation.text.includes(placeText(facts.scene.place, $game.language, 'em'))}<span>{placeText(facts.scene.place, $game.language, 'em')}</span>{/if}
                   <span>{facts.scene.hp} de vida</span>
@@ -4036,7 +4036,10 @@
     .in-match .clutch-q h2 { font-size: clamp(20px, 7.4cqh, 30px); }
     .in-match .clutch { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
     .in-match .clutch.inside .clutch-q { width: 100%; }
-    .in-match .clutch.inside .known div, .in-match .clutch.inside .known div:first-child { padding: 0 5px; }
+    /* Os fatos em uma linha só, mesmo com cinco: o que quebrava empurrava a terceira escolha para fora da tela. */
+    .in-match .clutch .known, .in-match .clutch.inside .known { display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 0; }
+    .in-match .clutch .known div, .in-match .clutch.inside .known div, .in-match .clutch.inside .known div:first-child { min-width: 0; padding: 0 3px; border: 0; text-align: center; }
+    .in-match .clutch .known dt { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
     .in-match .clutch.inside .clutch-q h2 { font-size: clamp(18px, 6cqh, 24px); }
     .in-match .clutch-now { gap: 1px 10px; margin-top: 3px; }
     .in-match .known, .in-match .clutch-coach { margin-top: 6px; }
@@ -4414,7 +4417,7 @@
   .calls.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .call { display: grid; gap: 10px; align-content: start; min-height: 132px; padding: 16px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color .14s ease, transform .14s ease; }
   .call:hover { border-color: var(--accent); transform: translateY(-3px); }
-  .call:active { transform: translateY(0); }
+  .call:active, .in-match .call:active { transform: scale(.98); border-color: var(--accent); }
   .call b { font: 800 26px/.98 var(--display); text-transform: uppercase; }
   .call-note { grid-column: -2 / -1; color: var(--muted); font-size: 13px; line-height: 1.25; }
   .risk { justify-self: start; padding: 5px 9px; font: 800 12px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
@@ -4679,7 +4682,7 @@
   @media (prefers-reduced-motion: reduce) {
     .delta-to, .clutch, .modal, .modal-backdrop { animation: none; }
     .cta, .offer, .call { transition: none; }
-    .cta:hover:not(:disabled), .offer:hover, .call:hover { transform: none; }
+    .cta:hover:not(:disabled), .offer:hover, .call:hover, .call:active, .in-match .call:active { transform: none; }
   }
 
   /* Altura fixa: trocar de aba não faz o modal pular no meio da tela. */
