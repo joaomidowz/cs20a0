@@ -21,49 +21,82 @@
   };
 </script>
 
-<div class="bracket" role="region" aria-label={labels.final}>
-  {#each columns as column (column.phase)}
-    <section class="bracket-column {column.phase}">
-      <header><span>{labels[column.phase]}</span></header>
-      <div class="bracket-matches">
+<!-- Chave de oito. No celular é uma escada: um jogo por linha, quartas à esquerda, semi no meio e final à direita, cada um
+     entre os dois jogos que o alimentam; assim o nome do time cabe inteiro ao lado da logo. Com espaço, três colunas. -->
+<div class="frame">
+  <div class="bracket" role="region" aria-label={labels.final}>
+    {#each columns as column (column.phase)}
+      <section class="bracket-column {column.phase}" aria-label={labels[column.phase]}>
+        <header aria-hidden="true">{labels[column.phase]}</header>
         {#each column.matches as match, index (match.id ?? `${column.phase}-${index}`)}
+          {@const mine = Boolean(userTeamId) && (match.a.id === userTeamId || match.b.id === userTeamId)}
+          {@const through = match.status === 'completed' && ((match.a.id === userTeamId && match.a.winner) || (match.b.id === userTeamId && match.b.winner))}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <article class="bracket-match" class:live={match.status === 'live'} class:tbd={match.status === 'tbd'} class:mine={match.a.id === userTeamId || match.b.id === userTeamId} class:watchable={watchable(match)} role={watchable(match) ? 'button' : undefined} tabindex={watchable(match) ? 0 : undefined} aria-label={watchable(match) ? `${match.a.name ? slotName(match.a.id, match.a.name, userTeamId, userTeamName) : labels.tbd} x ${match.b.name ? slotName(match.b.id, match.b.name, userTeamId, userTeamName) : labels.tbd}` : undefined} on:click={() => watchable(match) && openSeries(match)} on:keydown={(event) => watchable(match) && onSeriesKey(event, match)}>
-            {#each [match.a, match.b] as slot, slotIndex}
+          <article class="bracket-match at-{index}" class:low={index % 2 === 1} class:live={match.status === 'live'} class:tbd={match.status === 'tbd'} class:quiet={match.status === 'completed' || match.status === 'tbd'} class:mine class:through class:watchable={watchable(match)} role={watchable(match) ? 'button' : undefined} tabindex={watchable(match) ? 0 : undefined} aria-label={watchable(match) ? `${match.a.name ? slotName(match.a.id, match.a.name, userTeamId, userTeamName) : labels.tbd} x ${match.b.name ? slotName(match.b.id, match.b.name, userTeamId, userTeamName) : labels.tbd}` : undefined} on:click={() => watchable(match) && openSeries(match)} on:keydown={(event) => watchable(match) && onSeriesKey(event, match)}>
+            <p class="bracket-top"><span class="phase">{labels[column.phase]}</span>{#if match.status === 'live'}<b>{labels.live}</b>{:else if match.status === 'pending'}<span>{labels.pending}</span>{/if}</p>
+            {#each [match.a, match.b] as slot}
               {#if slot.id}
                 <button type="button" class="bracket-slot" class:winner={slot.winner} class:loser={match.status === 'completed' && !slot.winner} class:user={slot.id === userTeamId} class:champion={column.phase === 'final' && slot.id === championId} disabled={slot.id === userTeamId} on:click|stopPropagation={() => slot.id && onTeam(slot.id)}>
-                  <TeamBadge id={slot.id} name={slot.name ?? ''} highlight={slot.id === userTeamId} /><span>{slot.name ? slotName(slot.id, slot.name, userTeamId, userTeamName) : slot.name}</span>{#if slot.score !== null}<b>{slot.score}</b>{/if}
+                  <TeamBadge id={slot.id} name={slot.name ?? ''} /><span>{slot.name ? slotName(slot.id, slot.name, userTeamId, userTeamName) : slot.name}</span>{#if slot.score !== null}<b>{slot.score}</b>{/if}
                 </button>
               {:else}
                 <div class="bracket-slot empty"><i></i><span>{labels.tbd}</span></div>
               {/if}
-              {#if slotIndex === 0}<small>{match.status === 'live' ? labels.live : match.status === 'pending' ? labels.pending : ''}</small>{/if}
             {/each}
           </article>
         {/each}
-      </div>
-    </section>
-  {/each}
+      </section>
+    {/each}
+  </div>
 </div>
 
 <style>
-  .bracket{display:grid;grid-template-columns:repeat(3,minmax(200px,1fr));gap:18px;min-width:0;overflow-x:auto;scrollbar-width:thin;padding-bottom:6px}
-  .bracket-column{display:grid;grid-template-rows:auto 1fr;gap:8px;min-width:200px}
-  .bracket-column>header span{display:block;padding:6px 8px;border:1px solid var(--line);color:var(--muted);font-size:.75rem;font-weight:900;letter-spacing:.03em;text-align:center;text-transform:uppercase}
-  .bracket-column.final>header span{border-color:var(--accent);color:var(--accent)}
-  .bracket-matches{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
-  .bracket-match{position:relative;display:grid;gap:2px;padding:6px;border:1px solid var(--line);background:var(--surface-2)}
-  .bracket-match.mine{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}.bracket-match.live{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.bracket-match.tbd{border-style:dashed}
-  .bracket-match.watchable{cursor:pointer}.bracket-match.watchable:hover,.bracket-match.watchable:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2))}.bracket-match.watchable:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-  .bracket-column:not(.final) .bracket-match::after{content:'';position:absolute;right:-18px;top:50%;width:18px;height:1px;background:var(--line)}
-  .bracket-match small{position:absolute;right:6px;top:-7px;padding:1px 5px;background:var(--surface);color:#ff7676;font-size:.75rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase}.bracket-match small:empty{display:none}
-  .bracket-slot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;min-height:34px;padding:3px 5px;border:0;color:var(--text);background:transparent;font:inherit;text-align:left;cursor:pointer}
-  .bracket-slot:disabled{cursor:default;opacity:1}.bracket-slot:not(:disabled):hover span{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
-  .bracket-slot span{overflow:hidden;font-size:.75rem;font-weight:700;text-overflow:ellipsis;white-space:nowrap}.bracket-slot b{font:900 1rem var(--display)}
-  .bracket-slot.loser span,.bracket-slot.loser b{color:var(--muted)}.bracket-slot.winner b{color:var(--accent)}.bracket-slot.user span{color:var(--accent)}
-  .bracket-slot.champion span{color:var(--accent)}.bracket-slot.champion::after{content:'★';color:var(--accent);font-size:.75rem;animation:starPop 300ms var(--ease-out-strong) both}
-  @keyframes starPop{from{transform:scale(.6);opacity:0}60%{transform:scale(1.25)}}
-  @media (prefers-reduced-motion:reduce){.bracket-slot.champion::after{animation:none}}
-  .bracket-slot.empty i{width:26px;height:26px;border:1px dashed var(--line)}.bracket-slot.empty span{color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;font-size:.75rem}
-  @media(max-width:679px){.bracket{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}.bracket-column{min-width:0;gap:5px}.bracket-column>header span{padding:5px 2px;font-size:.75rem;letter-spacing:.04em}.bracket-matches{gap:5px}.bracket-match{padding:3px 2px}.bracket-column:not(.final) .bracket-match::after{right:-4px;width:4px}.bracket-slot{grid-template-columns:minmax(0,1fr) auto;gap:2px;min-height:27px;padding:1px}.bracket-slot :global(.team-badge){display:none}.bracket-slot span{font-size:.75rem}.bracket-slot b{font-size:.78rem}.bracket-slot.empty i{display:none}.bracket-slot.empty span{font-size:.75rem}}
+  .frame{container-type:inline-size;min-width:0}
+  /* Todo jogo tem a mesma altura: é dela que saem as linhas de ligação. */
+  .bracket{--h:88px;--gap:8px;--step:calc(var(--h) + var(--gap));display:grid;grid-template-columns:repeat(100,minmax(0,1fr));grid-auto-rows:var(--h);gap:var(--gap) 0;min-width:0}
+  .bracket-column{--fall:calc(var(--h) / 2 + var(--gap));display:contents}.bracket-column.semifinal{--fall:calc(var(--h) / 2 + var(--gap) + var(--step))}
+  .bracket-column>header{display:none}
+  .bracket-match{--rail:var(--line);position:relative;display:grid;grid-template-rows:20px 1fr 1fr;box-sizing:border-box;min-width:0;padding:3px 10px 4px;border:1px solid var(--line);background:var(--surface-2)}
+  .quarterfinal .bracket-match{grid-column:1/75}.semifinal .bracket-match{grid-column:13/88}.final .bracket-match{grid-column:26/101}
+  .quarterfinal .at-0{grid-row:1}.semifinal .at-0{grid-row:2}.quarterfinal .at-1{grid-row:3}.final .at-0{grid-row:4}.quarterfinal .at-2{grid-row:5}.semifinal .at-1{grid-row:6}.quarterfinal .at-3{grid-row:7}
+
+  /* Ligação: sai do meio do jogo e desce (ou sobe) até o jogo que ele alimenta. */
+  .bracket-column:not(.final) .bracket-match::after{content:'';position:absolute;top:50%;left:calc(100% + 1px);box-sizing:border-box;width:6cqw;height:var(--fall);border:solid var(--rail);border-width:2px 2px 0 0;pointer-events:none}
+  .bracket-column:not(.final) .bracket-match.low::after{top:auto;bottom:50%;border-width:0 2px 2px 0}
+  .bracket-match.through{--rail:var(--accent)}
+
+  .bracket-match.mine{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface-2))}
+  .bracket-match.live{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+  .bracket-match.tbd{background:none}
+  .bracket-match.watchable{cursor:pointer}.bracket-match.watchable:hover,.bracket-match.watchable:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface-2))}.bracket-match.watchable:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  .bracket-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;color:var(--muted);font:600 12px/1 var(--body);white-space:nowrap}
+  .bracket-top b{color:var(--live,#ff7676);font-weight:800}
+  .bracket-slot{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;min-height:0;padding:0;border:0;color:var(--text);background:transparent;font:inherit;text-align:left;cursor:pointer}
+  .bracket-slot :global(.team-badge){width:24px;height:24px}
+  .bracket-slot:disabled{cursor:default;opacity:1}.bracket-slot:not(:disabled):hover span{text-decoration:underline;text-underline-offset:3px}
+  .bracket-slot:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .bracket-slot>span:not(.team-badge){overflow:hidden;font:700 14px/1.2 var(--body);text-overflow:ellipsis;white-space:nowrap}
+  .bracket-slot b{min-width:12px;font:900 21px/1 var(--display);text-align:right}
+  .bracket-slot.loser{color:var(--muted)}.bracket-slot.loser :global(.team-badge){opacity:.55}
+  .bracket-slot.user{color:var(--accent)}
+  .bracket-slot.champion{color:var(--gold)}
+  .bracket-slot.empty{cursor:default}.bracket-slot.empty i{box-sizing:border-box;width:24px;height:24px;border:1px dashed color-mix(in srgb,var(--muted) 45%,var(--line))}
+  .bracket-slot.empty>span{color:var(--muted);font-weight:500}
+  :global(:root[data-theme='light']) .bracket-top b{color:var(--danger)}
+
+  /* Três colunas: o jogo fica centrado entre os dois que o alimentam. */
+  @container (min-width:640px){
+    .bracket{--h:84px;--col-gap:36px;--gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:calc((var(--h) - var(--gap)) / 2);gap:var(--gap) var(--col-gap)}
+    .bracket-column>header{display:block;grid-row:1;padding-bottom:7px;border-bottom:2px solid var(--line);color:var(--muted);font:800 20px/1 var(--display);text-transform:uppercase}
+    .quarterfinal>header{grid-column:1}.semifinal>header{grid-column:2}.final>header{grid-column:3;border-color:var(--gold);color:var(--gold)}
+    .quarterfinal .bracket-match{grid-column:1}.semifinal .bracket-match{grid-column:2}.final .bracket-match{grid-column:3}
+    .quarterfinal .at-0{grid-row:2/span 2}.quarterfinal .at-1{grid-row:4/span 2}.quarterfinal .at-2{grid-row:6/span 2}.quarterfinal .at-3{grid-row:8/span 2}
+    .semifinal .at-0{grid-row:3/span 2}.semifinal .at-1{grid-row:7/span 2}.final .at-0{grid-row:5/span 2}
+    .bracket-top{justify-content:flex-end}.bracket-top .phase,.quiet .bracket-top{display:none}.bracket-match.quiet{grid-template-rows:1fr 1fr;padding-block:7px}
+    .bracket-column:not(.final) .bracket-match::after{width:calc(var(--col-gap) / 2)}
+    .bracket-column{--fall:calc(var(--step) / 2 + 1px)}.bracket-column.semifinal{--fall:calc(var(--step) + 1px)}
+    .semifinal .bracket-match::before,.final .bracket-match::before{content:'';position:absolute;top:50%;right:calc(100% + 1px);width:calc(var(--col-gap) / 2);height:2px;background:var(--rail-in,var(--line));pointer-events:none}
+    .bracket-match.mine{--rail-in:var(--accent)}
+  }
 </style>

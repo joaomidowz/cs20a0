@@ -2,6 +2,7 @@
   // O calendário da temporada em linhas: o campeonato da vez aceso, o que já foi com a colocação e o rating. Abre com um
   // pedaço em volta do atual; "Ver a temporada toda" mostra o resto.
   import './hub.css';
+  import EventLogo from '$lib/components/EventLogo.svelte';
   import type { CalendarEntry } from '$lib/game/playerCareer/engine';
   import { MONTH_LABEL } from '$lib/game/playerCareer/calendar';
   import { calendarWindow, placePt } from './hubView';
@@ -40,6 +41,7 @@
       <li>
         <button type="button" class="ev" class:now class:played={Boolean(entry.result)} aria-current={now ? 'step' : undefined} on:click={() => onOpen(index)} aria-label={`${entry.name}${place ? `, ${place.label}` : now ? ', o próximo' : ''}: ver detalhes`}>
           <span class="month">{entry.month ? MONTH_LABEL[entry.month - 1] : index + 1}</span>
+          <span class="mark"><EventLogo name={entry.name} size="sm" /></span>
           <span class="name"><b>{nameOf(entry.name)}</b><small class:major={entry.tier === 'Major'}>{tierOf(entry)}{entry.location ? `, ${placePt(entry.location)}` : ''}</small></span>
           {#if place}<span class="place place-{place.key}">{place.label}{#if entry.result && !entry.result.benched && !entry.result.skipped}<small>{entry.result.rating.toFixed(2)}</small>{/if}</span>
           {:else if now}<span class="place next">{paused ? 'Em andamento' : 'Próximo'}</span>{/if}
@@ -62,7 +64,7 @@
   .cal { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
   ol { margin: 0; padding: 0; list-style: none; }
   li + li { border-top: 1px solid var(--line); }
-  .ev { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .ev { display: grid; grid-template-columns: 34px 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
   .month { color: var(--muted); font: 800 17px/1 var(--display); text-transform: uppercase; }
   .name { display: grid; gap: 2px; min-width: 0; }
   .name b { overflow: hidden; font: 700 14px/1.25 var(--body); text-overflow: ellipsis; white-space: nowrap; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TeamBadge from './TeamBadge.svelte';
   import { translate, translatePlacement, translateTeamName } from '$lib/game/i18n';
   import type { Language, MajorAwards, MajorPlayerAward, MajorTeamAward } from '$lib/game/types';
 
@@ -8,6 +9,8 @@
   /** Team of the viewer, highlighted with the accent colour wherever it appears. */
   export let userTeamId: string | null = null;
   export let userTeamName: string | undefined = undefined;
+  /** Campeonato em andamento: ninguém tem colocação nem é o MVP ainda. Troca o rótulo e esconde a colocação. */
+  export let soFar = false;
   export let onTeam: ((teamId: string) => void) | null = null;
 
   $: t = (key: Parameters<typeof translate>[1]) => translate(language, key);
@@ -28,8 +31,8 @@
   {:else}
     {@const mvp = awards.mvp}
     <div class="awards-hero">
-      <article class="award-card mvp-card reveal" class:is-user={isUser(mvp.teamId)}>
-        <span class="award-eyebrow">{t('majorMvp')}</span>
+      <article class="award-card mvp-card reveal" class:so-far={soFar} class:is-user={isUser(mvp.teamId)}>
+        <span class="award-eyebrow">{soFar ? 'Melhor jogador' : t('majorMvp')}</span>
         <div class="award-player">
           <div class="avatar large">{initials(mvp.name)}</div>
           <div class="award-identity">
@@ -39,7 +42,7 @@
             {:else}
               <p>{teamName(mvp, language)}</p>
             {/if}
-            <small>{translatePlacement(language, mvp.placement)}</small>
+            {#if !soFar}<small>{translatePlacement(language, mvp.placement)}</small>{/if}
           </div>
           <div class="award-rating"><small>{ratingLabel}</small><b>{mvp.rating.toFixed(2)}</b></div>
         </div>
@@ -65,7 +68,7 @@
             {:else}
               <h2>{teamName(team, language)}</h2>
             {/if}
-            <small>{translatePlacement(language, team.placement)}</small>
+            {#if !soFar}<small>{translatePlacement(language, team.placement)}</small>{/if}
           </div>
           <div class="award-rating"><small>{ratingLabel}</small><b>{team.rating.toFixed(2)}</b></div>
           <div class="award-numbers two">
@@ -118,17 +121,18 @@
         <span class="award-eyebrow">{t('teamRatings')}</span>
         <div class="team-table-wrap">
           <table>
-            <thead><tr><th>#</th><th class="left">{t('team')}</th><th>{ratingLabel}</th><th>{t('maps')}</th><th class="left">{t('placement')}</th></tr></thead>
+            <thead><tr><th>#</th><th class="left">{t('team')}</th><th>{ratingLabel}</th><th>{t('maps')}</th>{#if !soFar}<th class="left placement">{t('placement')}</th>{/if}</tr></thead>
             <tbody>
               {#each awards.teams as team, index (team.teamId)}
                 <tr class="reveal" class:is-user={isUser(team.teamId)} style={`--lineup-delay:${240 + Math.min(index, 7) * 60}ms`}>
                   <td>{index + 1}</td>
                   <td class="left">
+                    <TeamBadge id={team.teamId} name={teamName(team, language)} />
                     {#if onTeam}<button class="team-link" type="button" on:click={() => openTeam(team.teamId)}>{teamName(team, language)}</button>{:else}{teamName(team, language)}{/if}
                   </td>
                   <td><b>{team.rating.toFixed(2)}</b></td>
                   <td>{teamRecord(team)}</td>
-                  <td class="left placement">{translatePlacement(language, team.placement)}</td>
+                  {#if !soFar}<td class="left placement">{translatePlacement(language, team.placement)}</td>{/if}
                 </tr>
               {/each}
             </tbody>
@@ -151,7 +155,7 @@
   .awards-hero{display:grid;gap:12px}
   .award-card{position:relative;padding:18px;border:1px solid var(--line);background:linear-gradient(155deg,var(--surface-2),var(--surface));overflow:hidden}
   .mvp-card{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));box-shadow:inset 4px 0 var(--accent)}
-  .mvp-card::after{content:'MVP';position:absolute;right:-6px;top:-18px;color:color-mix(in srgb,var(--accent) 12%,transparent);font:900 6.5rem var(--display);letter-spacing:-.05em;pointer-events:none}
+  .mvp-card:not(.so-far)::after{content:'MVP';position:absolute;right:-6px;top:-18px;color:color-mix(in srgb,var(--accent) 12%,transparent);font:900 6.5rem var(--display);letter-spacing:-.05em;pointer-events:none}
   .award-player{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:12px}
   .award-identity{display:grid;gap:2px;min-width:0}
   .award-identity h2,.award-team h2{margin:0;font-size:2.1rem;text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -197,11 +201,22 @@
   td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
   th.left,td.left{text-align:left}
   td.placement{color:var(--muted);font-size:.75rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
-  td b{font-size:.95rem}
+  td b{font-size:.95rem}td :global(.team-badge){width:22px;height:22px;margin-right:8px;vertical-align:middle}
   tr.is-user td{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
   tr.is-user .team-link{color:var(--accent)}
   .is-user.award-card,.is-user.award-mini,li.is-user{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
   li.is-user .who strong,li.is-user>b{color:var(--accent)}
   @media (min-width:680px){.awards-hero{grid-template-columns:1.5fr 1fr}.awards-columns{grid-template-columns:1fr 1.15fr}}
   @media (max-width:679px){.award-player{grid-template-columns:auto 1fr}.award-rating{grid-column:1/-1;justify-items:start}.award-numbers{grid-template-columns:repeat(2,1fr)}.awards-minis{grid-template-columns:1fr}.award-identity h2,.team-link.big{font-size:1.7rem}.mvp-card::after{font-size:4.5rem}}
+  /* Celular: o nome tem a linha inteira e os números descem para baixo dele. A colocação já está na chave. */
+  @media (max-width:559px){
+    .award-list{padding:12px}
+    .award-list li,.award-list li.has-swing{grid-template-columns:26px auto minmax(0,1fr) auto;gap:3px 10px}
+    .award-list .rank{grid-row:1/span 2}.award-list .who{grid-column:2/4;display:flex;align-items:baseline;gap:7px}
+    .award-list .who strong{flex:none;max-width:65%}.award-list .who small{font-weight:600;letter-spacing:0;text-transform:none}
+    .award-list .line{grid-row:2;grid-column:2;display:flex;gap:5px;justify-self:start}.award-list .line+.line{grid-column:3}
+    .award-list .line small{font-weight:600;letter-spacing:0}
+    .award-list li>b{grid-column:4;grid-row:1/span 2}
+    .placement{display:none}th,td{padding-inline:4px}td.left{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
+  }
 </style>

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { LICENSED_IMAGES, licensedImageFor, licensedImageSrc, type LicensedImageEntry } from '../src/lib/game/visuals/licensed';
 
 const FILE = 'src/lib/data/licensed-images.json';
-const KINDS = ['team', 'org', 'player'];
+const KINDS = ['team', 'org', 'player', 'event'];
 const LICENSE_FIELDS = ['holder', 'type', 'scope', 'grantedAt', 'evidence'];
 const FORBIDDEN_HOSTS = ['liquipedia', 'hltv', 'bo3.gg'];
 

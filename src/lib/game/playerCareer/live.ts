@@ -778,7 +778,13 @@ const isUserTeam = (campaign: CampaignMajorState, id: string) => id === 'user' |
 /** Os prêmios do campeonato até agora (MVP e os melhores pelo kill feed de tudo que já foi jogado). */
 export function awardsSoFar(campaign: CampaignMajorState) {
   const result = toResult(campaign.engine);
-  return computeMajorAwards(result.rounds, result.championId);
+  // Com a sua série em andamento, os outros jogos da rodada já saíram do motor, mas na chave ainda estão "A disputar":
+  // eles só entram nos números quando a rodada acaba.
+  const playing = campaign.engine.rounds.flatMap((round) => round.series).find((series) => series.phase !== 'finished' && (isUserTeam(campaign, series.config.teamA.id) || isUserTeam(campaign, series.config.teamB.id)));
+  const rounds = playing
+    ? result.rounds.map((round) => (round.series.some((series) => series.id === playing.config.id) ? { ...round, series: round.series.filter((series) => series.id === playing.config.id) } : round))
+    : result.rounds;
+  return computeMajorAwards(rounds, result.championId);
 }
 
 export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines']; facts?: EventFacts; me?: PackedStats; big?: TournamentResult['big'] }

@@ -27,7 +27,7 @@
 
 <span class="team-badge {size}" class:highlight aria-hidden="true">
   {#if licensed}
-    <img src={licensedImageSrc(licensed)} alt="" decoding="async" />
+    <img class:night={licensed.backdrop === 'dark'} src={licensedImageSrc(licensed)} alt="" decoding="async" />
   {:else}
     <svg viewBox={parts.viewBox} focusable="false">
       <clipPath id={clipId}><path d={parts.shapePath} /></clipPath>
@@ -64,5 +64,7 @@
    * because it always paints its own opaque silhouette.
    */
   .team-badge img{display:block;width:100%;height:100%;object-fit:contain;background:#f4f2ec;border-radius:inherit;padding:12%;box-sizing:border-box}
+  /* Arte branca: a mesma placa, em preto (backdrop: 'dark' no registro). */
+  .team-badge img.night{background:#0b0e10;box-shadow:inset 0 0 0 1px rgb(255 255 255 / 16%)}
   .team-badge.highlight{box-shadow:0 0 0 2px var(--accent)}
 </style>

@@ -24,3 +24,11 @@ Mitigação adotada:
 ## Não fazer
 
 Nunca registrar uma entrada dizendo `type: "permissão escrita"` ou citar uma organização como `holder` de uma licença que ela não concedeu. Esse documento existe exatamente pra manter essa distinção honesta no dado.
+
+## Logos de campeonatos (2026-12-25)
+
+O mesmo uso nominativo vale para a logo do campeonato ao lado do nome dele, na Carreira. Também **não há permissão dos organizadores**. O risco é maior que o das logos de time, porque organizador é empresa que vive da marca do evento; o dono do projeto foi avisado disso e decidiu usar em 2026-12-25.
+
+- A logo aparece só para identificar o campeonato (Central, calendário, ficha e chave). Nunca em troféu, capa, anúncio ou produto.
+- Marca de casa de aposta não entra, nem como patrocínio dentro da arte de outro campeonato.
+- Se o organizador pedir, a logo sai na hora, como a dos times.

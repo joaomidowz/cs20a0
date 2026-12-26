@@ -6,7 +6,7 @@ import { crestKey } from './crest';
  * shown when `src/lib/data/licensed-images.json` carries an entry with a written license, whose evidence lives in
  * `docs/permissions/granted/`. The file is empty today. `tests/licensedImages.test.ts` checks every entry.
  */
-export type LicensedImageKind = 'team' | 'org' | 'player';
+export type LicensedImageKind = 'team' | 'org' | 'player' | 'event';
 
 export interface LicensedImageLicense {
   /** Who granted the license (organization or person). */
@@ -30,6 +30,8 @@ export interface LicensedImageEntry {
   license: LicensedImageLicense;
   /** Credit line shown in `/credits`. */
   attribution: string;
+  /** Arte clara (branca) some na placa clara do escudo: estas ganham a placa escura. */
+  backdrop?: 'dark';
 }
 
 export interface LicensedImagesFile {

@@ -112,7 +112,8 @@ describe('Major overview series cards', () => {
     expect(standings).toContain('in:fly');
     expect(standings).toContain('out:fade');
     expect(standings).toContain('white-space:nowrap');
-    expect(standings).toContain('grid-template-columns:minmax(38px,1fr) 32px 18px 124px');
+    // No celular a linha é logo com nome, V–D e situação (o desempate sai).
+    expect(standings).toContain('grid-template-columns:minmax(0,1fr) 36px auto');
     expect(standings).toContain('prefers-reduced-motion: reduce');
 
     const layout = read('PageLayout.svelte');
@@ -142,5 +143,15 @@ describe('visão geral com três estágios', () => {
     expect(stage1.some((standing) => standing.organizationId === 'user')).toBe(false);
     const stage3 = computeStandings(staged, countCompletedRounds(revealed), 'stage3');
     expect(stage3.some((standing) => standing.organizationId === 'user')).toBe(true);
+  });
+});
+
+describe('chave no celular', () => {
+  it('é uma escada de um jogo por linha, com o status fora de cima do nome, e a tabela só existe com fase suíça', () => {
+    const bracket = readFileSync('src/lib/components/PlayoffBracket.svelte', 'utf8');
+    for (const row of ['.quarterfinal .at-0{grid-row:1}', '.semifinal .at-0{grid-row:2}', '.quarterfinal .at-1{grid-row:3}', '.final .at-0{grid-row:4}', '.semifinal .at-1{grid-row:6}', '.quarterfinal .at-3{grid-row:7}']) expect(bracket).toContain(row);
+    expect(bracket).not.toMatch(/\.team-badge\)\{display:none/);
+    expect(bracket).toContain('class="bracket-top"');
+    expect(readFileSync('src/lib/components/MajorOverview.svelte', 'utf8')).toContain("tournament.rounds.some((round) => round.phase === 'swiss')");
   });
 });

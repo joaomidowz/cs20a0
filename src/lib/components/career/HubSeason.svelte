@@ -3,6 +3,7 @@
   // no painel de baixo: o próximo, com o botão de jogar, ou o que você clicou, com o que já se sabe dele.
   import './hub.css';
   import type { ComponentProps } from 'svelte';
+  import EventLogo from '$lib/components/EventLogo.svelte';
   import type { CalendarEntry } from '$lib/game/playerCareer/engine';
   import { MONTH_LABEL } from '$lib/game/playerCareer/calendar';
   import HubNext from './HubNext.svelte';
@@ -57,7 +58,7 @@
   {#if shown}
     <div class="other">
       <div class="copy">
-        <h2>{nameOf(shown.name)}</h2>
+        <h2><EventLogo name={shown.name} />{nameOf(shown.name)}</h2>
         <p class="facts">{factsOf(shown).join(' · ')}</p>
         {#if shown.result}
           <p><b class="badge place-{place?.key}">{place?.label}</b>{shown.result.benched ? 'Você ficou no banco.' : shown.result.skipped ? 'Você não jogou.' : `${plural(shown.result.seriesWins, 'vitória', 'vitórias')}, ${plural(shown.result.seriesLosses, 'derrota', 'derrotas')}. Seu rating: ${shown.result.rating.toFixed(2)}.`}{#if shown.result.mvp}{' '}{shown.result.mvp.you ? 'Você foi o MVP.' : `MVP ${shown.result.mvp.nick} (${shown.result.mvp.team}).`}{/if}</p>
@@ -107,7 +108,7 @@
 
   .other { display: flex; align-items: center; gap: 10px; min-height: 124px; padding: 8px 18px; }
   .copy { display: grid; flex: 1; gap: 7px; min-width: 0; }
-  h2 { margin: 0; font: 900 clamp(32px, 2.6vw, 52px)/.95 var(--display); text-transform: uppercase; }
+  h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: 900 clamp(32px, 2.6vw, 52px)/.95 var(--display); text-transform: uppercase; }
   .copy p { margin: 0; font: 500 14px/1.4 var(--body); }
   .copy .facts { color: var(--muted); }
   .badge { margin-right: 10px; color: var(--place, var(--text)); font: 900 20px/.8 var(--display); text-transform: uppercase; }

@@ -46,6 +46,8 @@
   $: if (!swissFinal && autoCollapsed) { swissCollapsed = false; autoCollapsed = false; }
   $: bracket = showBracket ? buildBracket(playoffRounds, { liveScores: showLiveScores }) : [];
   $: standings = tournament ? computeStandings(tournament, countCompletedRounds(revealed), activeStage) : [];
+  // Mata-mata puro não tem campanha para comparar: a chave já diz quem está vivo e a tabela só repetiria 0–0.
+  $: showStandings = !tournament || tournament.rounds.some((round) => round.phase === 'swiss');
   $: championId = cursor.complete ? tournament?.championId ?? null : (bracket.find((column) => column.phase === 'final')?.matches[0]?.status === 'completed' ? tournament?.championId ?? null : null);
   $: phaseLabel = (phase: 'quarterfinal' | 'semifinal' | 'final') => (phase === 'final' ? (language === 'en' ? 'Grand final' : language === 'es' ? 'Gran final' : 'Grande final') : t(phase));
 </script>
@@ -64,14 +66,14 @@
     {/if}
     {#if showBracket}
       <section class="panel overview-panel">
-        <span class="eyebrow">{t('overviewBracket')}</span>
+        {#if showStandings}<span class="eyebrow">{t('overviewBracket')}</span>{/if}
         <PlayoffBracket columns={bracket} {userTeamId} {championId} {onTeam} {onSeries} {userTeamName} labels={{ quarterfinal: phaseLabel('quarterfinal'), semifinal: phaseLabel('semifinal'), final: phaseLabel('final'), tbd: t('overviewTbd'), live: t('live'), pending: t('pending') }} />
       </section>
     {/if}
-    <section class="panel overview-panel">
+    {#if showStandings}<section class="panel overview-panel">
       <span class="eyebrow">{t('overviewStandings')}</span>
       <StandingsTable {standings} {userTeamId} {onTeam} {userTeamName} {powerByOrg} labels={{ record: t('overviewRecord'), buchholz: t('overviewBuchholz'), active: t('overviewActive'), qualified: t('overviewQualified'), eliminated: t('overviewOut'), champion: t('overviewChampion'), runnerUp: t('placementRunnerUp'), third: t('placement3to4'), fifth: t('placement5to8'), playoffs: t('overviewInPlayoffs') }} />
-    </section>
+    </section>{/if}
   </div>
 {/if}
 

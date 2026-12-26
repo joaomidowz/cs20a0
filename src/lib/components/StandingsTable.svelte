@@ -75,11 +75,13 @@
   .standings-row.placement-3to4 .standings-rank,.standings-row.placement-3to4 em{color:#d08a4a}.standings-row.placement-3to4 .standings-team span{color:var(--text)}
   .standings-row.placement-5to8 em{color:var(--muted)}.standings-row.placement-5to8 .standings-team span{color:var(--text)}
   .standings-row.user{background:color-mix(in srgb,var(--accent) 8%,transparent)}.standings-row.user .standings-team span{color:var(--accent)}
-  @media(max-width:420px){
-    .standings-head,.standings-row{grid-template-columns:minmax(38px,1fr) 32px 18px 124px;gap:3px;min-height:30px;padding-inline:3px}
-    .standings-team{display:block;overflow:hidden}.standings-team :global(.team-badge),.standings-rank{display:none}
-    .standings-name{display:block;font-size:.75rem}
-    .standings-row b{font-size:.84rem}.standings-row small{font-size:.75rem}.standings-row em{font-size:.75rem;letter-spacing:0}
+  /* Celular: logo e nome inteiro primeiro. O desempate (BH) sai, a posição e a situação ficam. */
+  @media(max-width:560px){
+    .standings-head,.standings-row{grid-template-columns:minmax(0,1fr) 36px auto;gap:8px;min-height:44px;padding-inline:6px}
+    .standings-head{min-height:26px}.standings-head span:nth-child(3),.standings-row small{display:none}
+    .standings-team{grid-template-columns:auto minmax(0,1fr)}.standings-rank{display:none}
+    .standings-name{font-size:14px}
+    .standings-row b{font-size:18px}.standings-row em{min-width:78px;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
   }
   @media(prefers-reduced-motion:reduce){.standings-row{scroll-behavior:auto}}
 </style>

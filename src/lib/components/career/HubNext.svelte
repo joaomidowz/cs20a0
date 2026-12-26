@@ -4,6 +4,7 @@
   // No celular, quando o botão sai da tela, ele aparece preso embaixo (nunca os dois ao mesmo tempo).
   import './hub.css';
   import { onMount } from 'svelte';
+  import EventLogo from '$lib/components/EventLogo.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import type { FieldStrength } from './hubView';
 
@@ -43,7 +44,7 @@
   <div class="mark" aria-hidden="true"><span>{mark.top}</span><b class:long={mark.big.length > 4}>{mark.big}</b><small>{mark.bottom}</small></div>
 
   <div class="copy">
-    <svelte:element this={heading} class="title">{title}</svelte:element>
+    <svelte:element this={heading} class="title"><EventLogo name={title} />{title}</svelte:element>
     {#if facts.length}<ul class="facts" aria-label="Detalhes">{#each facts as fact}<li>{fact}</li>{/each}</ul>{/if}
     {#if strength}
       <p class="strength">
@@ -83,7 +84,7 @@
   .mark small { color: var(--muted); font: 600 12px/1.2 var(--body); font-variant-numeric: tabular-nums; }
 
   .copy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; }
-  .title { margin: 0; font: 900 clamp(26px, 3vw, 44px)/.95 var(--display); letter-spacing: .003em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+  .title { display: flex; align-items: center; gap: 12px; margin: 0; font: 900 clamp(26px, 3vw, 44px)/.95 var(--display); letter-spacing: .003em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
   /* O ponto fica antes de cada item e é cortado no começo da linha: nunca sobra pendurado quando quebra. */
   .facts { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; overflow: clip; color: var(--muted); font: 500 14px/1.35 var(--body); list-style: none; }
   .facts li { margin: 0 16px 0 -16px; padding-left: 16px; }

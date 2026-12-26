@@ -48,6 +48,7 @@
   import HubWeek from '$lib/components/career/HubWeek.svelte';
   import { applyStance, profileOf, traitsOf } from '$lib/game/playerCareer/stance';
   import HubCoach from '$lib/components/career/HubCoach.svelte';
+  import EventLogo from '$lib/components/EventLogo.svelte';
   import HubDock, { type PhoneView } from '$lib/components/career/HubDock.svelte';
   import HubNextPhone from '$lib/components/career/HubNextPhone.svelte';
   import HubTutorial, { type TourStep } from '$lib/components/career/HubTutorial.svelte';
@@ -1556,6 +1557,8 @@
     const total = map.scoreA + map.scoreB;
     return total >= 24 || (total >= 20 && Math.abs(map.scoreA - map.scoreB) <= 1 && Math.max(map.scoreA, map.scoreB) >= 11);
   })();
+  /** Mata-mata puro só tem a chave; com fase suíça tem tabela também. */
+  $: overviewLabel = liveStage ? 'Visão do Major' : live?.run.tournament?.rounds.some((round) => round.phase === 'swiss') ? 'Tabela e chave' : 'Ver a chave';
   $: liveAwards = overviewOpen && live ? awardsSoFar(live) : null;
   $: liveOver = live ? eventDone(live, liveSetup) && !(liveSetup.swissOnly && advancedFromSwiss(live) && liveStage && NEXT_STAGE[liveStage]) : false;
   $: sheetEntry = career && eventSheet !== null ? career.calendar?.[eventSheet] ?? null : null;
@@ -1984,7 +1987,7 @@
       facts: [eventTierLabel(entry?.tier, currentLevelOf(state, state.orgId)), ...(last ? [`${last.status === 'won' ? 'Venceu' : 'Perdeu'} ${last.score} ${last.status === 'won' ? 'contra' : 'para'} ${last.opponent}`] : [])],
       status: event.finished ? null : 'O resto do campeonato roda sozinho quando você fechar.',
       cta: { label: 'Fechar campeonato', run: closeEvent },
-      alt: event.run.tournament ? { label: liveStage ? 'Visão do Major' : 'Tabela e chave', run: () => { overviewOpen = true; } } : null
+      alt: event.run.tournament ? { label: overviewLabel, run: () => { overviewOpen = true; } } : null
     };
   }
 
@@ -2655,7 +2658,7 @@
             {#if stepNow}<span class="live-step">{stepNow.label}{viewerSeries ? ` MD${viewerSeries.bestOf}` : ''}</span>{/if}
             <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
             {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
-            {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
+            {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{overviewLabel}</button>{/if}
             {#if !ending}
               <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
               <!-- Um lugar só para Pausar e Continuar: na decisão ele fica apagado, os vizinhos não andam. -->
@@ -2758,7 +2761,7 @@
               <span class="live-badge"><i></i>AO VIVO</span>
               <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
               {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
-              {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{liveStage ? 'Visão do Major' : 'Tabela e chave'}</button>{/if}
+              {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{overviewLabel}</button>{/if}
               <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
             </div>
             <div class="run-controls">
@@ -2885,7 +2888,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <h2 class="display event-title" id="event-title">{eventName(sheetEntry.name)}</h2>
+        <h2 class="display event-title" id="event-title"><EventLogo name={sheetEntry.name} />{eventName(sheetEntry.name)}</h2>
         <p class="event-where">
           {[sheetEntry.month ? MONTH_FULL[sheetEntry.month - 1] : null, sheetEntry.location ? placePt(sheetEntry.location) : null, sheetEntry.organizer].filter(Boolean).join(' · ')}
           {#if sheetEntry.note}<span class="event-tag">Retorno</span>{/if}
@@ -3220,17 +3223,21 @@
   {#if overviewOpen && live?.run.tournament && career}
     <div class="modal-backdrop" role="presentation" on:click|self={() => (overviewOpen = false)}>
       <div class="modal wide overview-modal" role="dialog" aria-modal="true" aria-labelledby="overview-title" use:focusInside>
-        <header class="modal-head">
-          <span class="eyebrow" id="overview-title">{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · agora no ${STAGE_NAME[liveStageNow]}` : ''} · visão geral</span>
+        <header class="modal-head overview-top">
+          <EventLogo name={career.calendar?.[liveIndex]?.name} size="lg" />
+          <div>
+            <h2 class="display" id="overview-title">{eventName(career.calendar?.[liveIndex]?.name ?? 'Campeonato')}</h2>
+            <p>{[liveStageNow ? STAGE_NAME[liveStageNow] : null, stepNow?.label, eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)].filter(Boolean).join(' · ')}</p>
+          </div>
           <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (overviewOpen = false)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
         <MajorOverview tournament={live.run.tournament} cursor={{ liveSeriesId: liveUserSeries?.config.id ?? null }} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
-        {#if liveAwards}
+        {#if liveAwards?.mvp}
           <div class="overview-awards">
-            <p class="label">Os melhores até agora · pelo kill feed de tudo o que já foi jogado</p>
-            <MajorAwardsPanel awards={liveAwards} language="pt-BR" userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} />
+            <p class="label">Os melhores até agora</p>
+            <MajorAwardsPanel awards={liveAwards} soFar language="pt-BR" userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} />
           </div>
         {/if}
       </div>
@@ -4316,6 +4323,13 @@
   .happening-choice .tone { display: block; margin-bottom: 4px; color: var(--accent); font: 800 13px/1.2 var(--body); }
   .happening-choice small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
   .overview-modal { width: min(1180px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
+  .overview-top { position: sticky; top: -18px; z-index: 3; justify-content: flex-start; margin: -18px -18px 0; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .overview-top > div { display: grid; flex: 1; gap: 4px; min-width: 0; }
+  .overview-top h2 { margin: 0; font-size: clamp(24px, 3vw, 38px); line-height: .95; text-wrap: balance; }
+  .overview-top p { margin: 0; color: var(--muted); font: 500 14px/1.3 var(--body); }
+  /* A janela já é a moldura: as partes de dentro não ganham outra caixa. */
+  .overview-modal :global(.overview-panel) { padding: 0; border: 0; background: none; box-shadow: none; }
+  .overview-modal :global(.major-overview) { gap: 24px; }
   .overview-awards { display: grid; gap: 8px; margin-top: 14px; }
   /* Mapas do adversário em ordem: o mais forte brilha, os outros vão apagando; o último é o que ele bane. */
   .opp-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
@@ -4541,7 +4555,7 @@
     .event-sheet.two .bracket-match > span { padding-block: 5px; }
     .event-sheet.two .stars-label { margin: 2px 0 8px; }
   }
-  .event-title { margin-bottom: -6px; font-size: clamp(28px, 3vw, 40px); line-height: 1; }
+  .event-title { display: flex; align-items: center; gap: 12px; margin-bottom: -6px; font-size: clamp(28px, 3vw, 40px); line-height: 1; }
   .event-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--muted); font-size: 14px; }
   .event-report { display: grid; gap: 10px; }
   .event-tag { padding: 3px 7px; border: 1px solid var(--accent); color: var(--accent); font: 700 10px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; }
