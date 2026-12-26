@@ -83,7 +83,7 @@
   .desk ul li:nth-child(even) { border-left: 1px solid var(--line); }
   /* A nota que abre uma notícia ocupa a célula inteira: o dedo acerta em qualquer lugar dela. */
   li button { display: grid; align-content: start; gap: 2px; min-height: 44px; margin: -9px -12px; padding: 9px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
-  li button b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  li button b::after { content: '›'; margin-left: 6px; color: var(--accent); }
   li button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .more { margin: 0 12px; }
   @media (hover: hover) and (pointer: fine) { li button:hover b { color: var(--accent); } }

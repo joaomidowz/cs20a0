@@ -176,8 +176,8 @@
   .line b { color: var(--text); }
   .line span { display: block; }
   .inline::after { content: ''; position: absolute; inset: -12px -4px; }
-  .inline { position: relative; display: inline; min-height: 0; font: inherit; font-weight: 700; }
-  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font: 600 13px/1.2 var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .inline { position: relative; display: inline-flex; min-height: 26px; padding: 0 8px; font: inherit; font-weight: 700; }
+  summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); cursor: pointer; }
   .guide { display: grid; gap: 10px; margin: 0; }
   .guide dt { font: 700 14px/1.3 var(--body); }
   .guide dd { margin: 0; color: var(--muted); font: 500 13px/1.45 var(--body); }

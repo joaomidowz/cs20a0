@@ -95,7 +95,7 @@
   .bars { display: flex; flex: none; align-items: flex-end; gap: 2px; height: 22px; }
   .bars i { width: 5px; height: var(--h); background: color-mix(in srgb, var(--muted) 60%, var(--line)); }
   .bars i.mine { background: var(--accent); }
-  .rival { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent); text-underline-offset: 3px; vertical-align: middle; cursor: pointer; }
+  .rival { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 700; vertical-align: middle; cursor: pointer; }
   .rival::after { content: ''; position: absolute; inset: -12px -4px; }
   .rival :global(.team-badge) { width: 18px; height: 18px; }
 
@@ -103,7 +103,6 @@
 
   .act { display: grid; gap: 6px; min-width: 252px; }
   .act .main { white-space: nowrap; }
-  .act .cx-btn { border-color: transparent; background: transparent; color: var(--muted); }
   .warn { margin: 0; color: var(--accent-2); font: 700 13px/1.35 var(--body); }
   .status { grid-column: 1 / -1; margin: 0; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font: 600 14px/1.4 var(--body); }
 
@@ -141,7 +140,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .act .cx-btn:hover { border-color: var(--line); color: var(--text); }
+    .act .cx-btn:hover { border-color: var(--accent); }
     .rival:hover { color: var(--accent); }
   }
 

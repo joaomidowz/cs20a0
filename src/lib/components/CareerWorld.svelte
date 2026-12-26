@@ -319,7 +319,7 @@
   .move { border-bottom: 1px solid var(--line); }
   .move button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .move button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .mv-more { color: var(--accent); font: 700 12px/1.3 var(--body); text-decoration: underline; text-underline-offset: 3px; }
+  .mv-more { padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--accent); font: 700 12px/1.3 var(--body); }
   .move.vaga { padding-left: 8px; border-left: 3px solid var(--accent); }
   .mv-dot { width: 26px; height: 26px; border: 1px dashed var(--line); }
   .mv-copy { display: grid; gap: 2px; min-width: 0; }

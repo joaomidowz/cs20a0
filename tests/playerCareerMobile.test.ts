@@ -277,6 +277,16 @@ describe('semana de treino no celular', () => {
   });
 });
 
+describe('toda ação é botão', () => {
+  it('nenhuma ação da Carreira é só texto sublinhado', () => {
+    const names = ['hub.css', 'HubCoach', 'HubNext', 'HubNextPhone', 'HubPlaybook', 'HubReport', 'HubRivals', 'HubSquad', 'HubTabs', 'HubTutorial', 'HubYear'];
+    for (const name of names) expect(hub(name === 'hub.css' ? name : `${name}.svelte`), name).not.toContain('underline');
+    expect(hub('HubNext.svelte')).not.toContain('border-color: transparent');
+    expect(hub('HubGoals.svelte')).toContain('.pair .go { padding: 9px 14px; border: 1px solid var(--accent);');
+    for (const path of [PAGE, 'src/lib/components/CareerWorld.svelte']) expect(source(path), path).not.toContain('underline');
+  });
+});
+
 describe('abas do celular com informação em cada linha', () => {
   it('o cartaz mostra a chave por força, com o seu time e quem está na frente', () => {
     const next = hub('HubNextPhone.svelte');

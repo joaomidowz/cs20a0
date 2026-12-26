@@ -119,7 +119,7 @@
   .panel { outline: none; position: absolute; display: grid; gap: 10px; box-sizing: border-box; width: min(420px, calc(100vw - 24px)); padding: 14px 16px 16px; border: 1px solid var(--accent); background: var(--surface); box-shadow: 0 18px 44px rgb(0 0 0 / 45%); }
   .count { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
   .count span { color: var(--accent); font: 700 14px/1.2 var(--body); }
-  .skip { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .skip { min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--muted); font: 600 14px/1.2 var(--body); cursor: pointer; }
   h2 { margin: 0; font: 900 32px/1 var(--display); text-transform: uppercase; }
   .text { margin: 0; font: 500 16px/1.45 var(--body); }
   .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }

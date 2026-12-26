@@ -35,7 +35,7 @@
         <p class="mine">{#if team}<TeamBadge orgId={team.orgId} name={team.name} />{/if}<span><small>{strength.rank === 1 ? 'Favoritos' : `${strength.rank}ª força`} de {strength.total}</small><b>{team?.name ?? 'Seu time'}</b></span></p>
         {#if strength.rival}
           {@const rival = strength.rival}
-          <button type="button" class="rival" on:click={() => onRival?.(rival.orgId)}><TeamBadge orgId={rival.orgId} name={rival.name} /><span><small>{strength.rank === 1 ? 'Quem ameaça' : 'Para bater'}</small><b>{rival.name}</b></span></button>
+          <button type="button" class="rival" on:click={() => onRival?.(rival.orgId)}><TeamBadge orgId={rival.orgId} name={rival.name} /><span><small>{strength.rank === 1 ? 'Quem ameaça' : 'Para bater'}</small><b>{rival.name}</b></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
         {/if}
       </div>
     </div>
@@ -62,15 +62,16 @@
   .bars.many { gap: 2px; }
   .bars i { flex: 1; min-width: 0; background: color-mix(in srgb, var(--muted) 34%, var(--surface)); }
   .bars i.mine { background: var(--accent); }
-  .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; }
   .sides > * { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
   .sides span { display: grid; gap: 2px; min-width: 0; }
-  .sides > * > span:last-child { flex: 1; }
+  .sides > * > span:not(.team-badge) { flex: 1; }
+  .rival svg { flex: none; color: var(--muted); }
   .sides small { color: var(--muted); font: 600 12px/1.2 var(--body); }
-  .sides b { overflow: hidden; font: 700 14px/1.25 var(--body); text-overflow: ellipsis; white-space: nowrap; }
+  .sides b { font: 700 14px/1.2 var(--body); overflow-wrap: anywhere; }
   .mine small { color: var(--accent); }
-  .rival { padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
-  .rival b { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); text-underline-offset: 3px; }
+  .rival { padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+
   .cx-bad { color: var(--accent-2); font-weight: 600; }
   .status { color: var(--muted); }
 </style>

@@ -19,7 +19,8 @@
 .cx-btn.leave { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
 .cx-btn.bench { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); color: var(--gold); }
 
-.cx-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 2px; border: 0; background: none; color: var(--accent); font: 700 13px/1.2 var(--body); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+/* Ação de apoio: também é caixa. Na Carreira nenhuma ação é só texto sublinhado. */
+.cx-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--accent); font: 700 13px/1.2 var(--body); text-align: left; cursor: pointer; }
 
 .cx-good { color: var(--accent); }
 .cx-bad { color: var(--accent-2); }
@@ -33,7 +34,7 @@
   .cx-cta:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #fff); }
   .cx-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
   .cx-btn.leave:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); }
-  .cx-link:hover { color: var(--text); }
+  .cx-link:hover { border-color: var(--accent); }
 }
 
 /* Dedo: todo alvo com 44px. */

@@ -3791,7 +3791,7 @@
   .self, .stage, .flank { display: grid; align-content: start; gap: 12px; min-width: 0; }
   .floor.playing .stage, .floor.deciding .stage { gap: 20px; }
 
-  .arc-line { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-self: start; min-height: 32px; align-items: center; padding: 0; border: 0; background: none; color: var(--text); font: 700 13px/1.35 var(--body); text-align: left; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; cursor: pointer; }
+  .arc-line { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-self: start; min-height: 32px; align-items: center; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 700 13px/1.35 var(--body); text-align: left; cursor: pointer; }
   .arc-line .phase-alta { color: var(--accent); }
   .arc-line .phase-baixa, .arc-line .study { color: var(--accent-2); }
   .arc-help { max-width: 70ch; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -3865,7 +3865,7 @@
   .cash { display: flex; flex: none; align-items: baseline; gap: 6px; margin: 0; white-space: nowrap; }
   .cash span { color: var(--muted); font: 500 13px/1.2 var(--body); }
   .cash b { font: 800 19px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .phone .rail-tools .icon-btn { width: 44px; height: 44px; border-color: transparent; background: none; }
+  .phone .rail-tools .icon-btn { width: 44px; height: 44px; }
   .phone .menu-pop { min-width: min(300px, calc(100vw - 24px)); }
   .phone-floor { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; padding: 0 10px; }
   .phone-floor .self { gap: 8px; }
@@ -3907,7 +3907,7 @@
   .purse > div { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   .purse dt { color: var(--muted); font: 500 13px/1.3 var(--body); }
   .purse dd, .purse button { margin: 0; font: 800 22px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .purse button { min-height: 30px; padding: 0 2px; border: 0; background: none; color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+  .purse button { min-height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .desk .rail-search, .desk .rail-world, .desk .rail-tools .icon-btn { min-height: 36px; height: 36px; font-size: 13px; }
   .desk .rail-tools .icon-btn { width: 40px; }
   .menu-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--text); font: 600 14px/1.2 var(--body); }
@@ -3980,7 +3980,7 @@
   .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }
   /* Linha do coach: a escolha automática e o desligar ficam sempre no mesmo canto. */
   .cast-auto { flex: none; min-height: 32px; margin-left: auto; font-size: 13px; white-space: nowrap; }
-  .cast-tips { flex: none; min-height: 32px; padding: 0 4px; font-size: 12px; }
+  .cast-tips { flex: none; min-height: 32px; padding: 0 10px; font-size: 12px; }
   .live-wait { display: grid; align-items: center; justify-items: center; height: 100%; padding: 16px; }
   .live-wait > * { width: 100%; }
   .live-wait > .chip-note { width: auto; }
@@ -4042,7 +4042,7 @@
   .fone-bar { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
   .fone-bar > * { flex: none; }
   .fone-bar strong { flex: 1 1 0; min-width: 0; overflow: hidden; font: 800 19px/1.15 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-  .fone-bar .link-btn { min-height: 44px; margin-block: -6px; padding: 0; font-size: 12px; }
+  .fone-bar .link-btn { min-height: 40px; margin-block: -4px; padding: 0 12px; font-size: 12px; }
   .fone-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin: 0; padding: 0 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 600 13px/1.15 var(--body); }
   .fone-now b { color: var(--text); font-weight: 700; }
   .fone-now > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4167,7 +4167,7 @@
   .scout-history { display: grid; gap: 4px; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.4; list-style: none; }
   .scout-history li { display: grid; grid-template-columns: 42px 1fr; gap: 8px; }
   .scout-history span { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
-  .scout-team { justify-self: start; min-height: 32px; padding: 0; }
+  .scout-team { justify-self: start; min-height: 32px; padding: 0 12px; }
 
   .alert { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
   .alert b { color: var(--danger); }
@@ -4293,7 +4293,7 @@
     /* Uma coluna só: no mata-mata sobra lugar para o nome ao lado da logo. */
     .bracket .name-hidden { position: static; width: auto; height: auto; clip-path: none; }
   }
-  .link-btn { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: 800 12px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .link-btn { min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--accent); font: 700 13px/1.1 var(--body); letter-spacing: 0; cursor: pointer; }
 
   .opp-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .swap-roles { display: grid; gap: 6px; }
@@ -4794,6 +4794,6 @@
     .clutch-coach { margin-top: 7px; padding: 5px 8px; font-size: 13px; line-height: 1.25; }
     .clutch-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .clutch-foot .auto { gap: 8px; font-size: 12px; line-height: 1.25; }
-    .clutch-foot .link-btn { max-width: 10em; padding: 0; font-size: 11px; letter-spacing: .06em; line-height: 1.25; text-align: right; }
+    .clutch-foot .link-btn { max-width: 10em; padding: 0 8px; font-size: 11px; line-height: 1.25; text-align: center; }
   }
 </style>

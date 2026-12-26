@@ -41,7 +41,7 @@
   .desk li b { flex: 1 0 100%; }
   /* Notebook: a aba já diz que são os rivais. */
   @media (max-height: 899px) { .desk .cx-title { display: none; } .desk .cx-head { min-height: 32px; } .desk .cx-head:not(:has(.cx-sub)) { display: none; } }
-  .desk .cx-link { min-height: 20px; color: var(--muted); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+  .desk .cx-link { min-height: 24px; padding: 0 8px; color: var(--text); font-weight: 600; }
   /* No celular a linha inteira do time vira alvo do dedo, sem engordar a lista. */
   @media (max-width: 760px) {
     .desk li { position: relative; min-height: 48px; }

@@ -58,7 +58,7 @@
   .card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-width: 2px; }
   .card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .card header > span { color: var(--accent); font: 800 18px/1 var(--display); text-transform: uppercase; }
-  .off { min-height: 24px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 12px/1.2 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .off { min-height: 24px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--muted); font: 600 12px/1.2 var(--body); cursor: pointer; }
   .who { display: grid; gap: 4px; }
   .who b { overflow: hidden; font: 900 30px/1.02 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
   .who span { color: var(--muted); font: 500 12.5px/1.25 var(--body); }

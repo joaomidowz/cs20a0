@@ -40,7 +40,7 @@
     {#if progress}
       <button type="button" on:click={onOpen}><span>Você: {progress.goal.text.charAt(0).toLowerCase()}{progress.goal.text.slice(1)}</span><b class:cx-good={progress.tone === 'good'}>{progress.line}</b></button>
     {:else if options.length}
-      <button type="button" class="pick" on:click={onOpen}><span>Sua meta do ano</span><b class="cx-good">Escolher</b></button>
+      <button type="button" class="pick" on:click={onOpen}><span>Sua meta do ano</span><b class="go">Escolher</b></button>
     {/if}
   </section>
 {:else if goal || progress || options.length}
@@ -78,6 +78,7 @@
   .pair span { font: 600 14px/1.3 var(--body); }
   .pair b { max-width: 150px; font: 700 14px/1.25 var(--body); text-align: right; }
   .pair .pick { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+  .pair .go { padding: 9px 14px; border: 1px solid var(--accent); color: var(--text); font-size: 13px; }
   .row { display: grid; gap: 2px; padding: 7px 12px; }
   .row + .row, .row + .options { border-top: 1px solid var(--line); }
   p { margin: 0; color: var(--muted); font: 500 13px/1.35 var(--body); }

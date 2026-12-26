@@ -208,7 +208,7 @@
   .mine p { margin: 0; font: 700 16px/1.4 var(--body); }
   .mine small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
   ol { display: grid; gap: 4px; margin: 0; padding-left: 20px; font: 500 14px/1.45 var(--body); }
-  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font: 600 13px/1.2 var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); cursor: pointer; }
   dl { display: grid; gap: 8px; margin: 0; }
   dl div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
   dt { color: var(--muted); font: 700 13px/1.4 var(--body); }

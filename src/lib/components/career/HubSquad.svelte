@@ -136,7 +136,7 @@
   .phone .five { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; }
   .phone .bond-line { font-size: 13px; }
   .phone .bond-line b { font-size: 19px; }
-  .phone .talk { padding: 0; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 4px; }
+  .phone .talk { min-height: 40px; margin-top: 8px; padding: 0; }
   .phone .wide { display: inline; }
   .phone .bond .tight, .phone .talk .wide { display: none; }
   .phone .talk .tight { display: inline; }
