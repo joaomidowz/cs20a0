@@ -53,7 +53,7 @@
   {#if phone}
     <div class="strip cx-panel" role="group" aria-label="Como você chega no próximo jogo">
       {#each indicators as item (item.key)}
-        <button type="button" class={item.tone} aria-expanded={told === item.key} on:click={() => (told = told === item.key ? null : item.key)}><span>{item.label}</span><b>{item.value}</b></button>
+        <button type="button" class={item.tone} aria-expanded={told === item.key} on:click={() => (told = told === item.key ? null : item.key)}><span>{item.label}</span><b>{item.value}</b><i class="cx-bar {item.tone}" class:mid={item.centered} aria-hidden="true"><i style={item.centered ? (item.tone === 'bad' ? `right: 50%; left: auto; width: ${item.fill / 2}%` : `left: 50%; width: ${item.fill / 2}%`) : `width: ${item.fill}%`}></i></i></button>
       {/each}
       {#if explained}<p role="status"><b>{explained.label}: {explained.state.toLowerCase()}.</b> {explained.meaning}</p>{/if}
     </div>
@@ -121,9 +121,11 @@
   .phone :global(.size-hub .meta .dot) { margin-right: 4px; }
   .phone :global(.size-hub .meta .call) { margin-left: 6px; }
   .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .strip button { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 50px; padding: 7px 2px; border: 0; background: none; color: var(--text); cursor: pointer; }
+  .strip button { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 62px; padding: 9px 10px; border: 0; background: none; color: var(--text); cursor: pointer; }
   .strip button + button { border-left: 1px solid var(--line); }
   .strip button[aria-expanded='true'] { background: var(--surface-2); }
+  .strip .cx-bar { width: 100%; height: 4px; }
+  .strip .mid::after { inset: -2px auto -2px 50%; }
   .strip span { color: var(--muted); font: 600 13px/1.2 var(--body); }
   .strip b { font: 900 23px/.95 var(--display); font-variant-numeric: tabular-nums; }
   .strip .good b { color: var(--accent); }

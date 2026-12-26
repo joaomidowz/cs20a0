@@ -116,7 +116,8 @@
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { dropMajorQualifiers, entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
   import { freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
-  import { playerRanking } from '$lib/game/playerCareer/playerRanking';
+  import { playerRanking, playerRankingView } from '$lib/game/playerCareer/playerRanking';
+  import { majorRace } from '$lib/game/playerCareer/races';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
   import { circuitClock } from '$lib/game/playerCareer/circuit';
   import { advanceDiary, worldReady } from '$lib/game/playerCareer/living';
@@ -176,7 +177,7 @@
   const eventName = (name: string) => name.replace(/\s+Revival(?=\s+\d{4}$|$)/i, '');
   const FORMAT_SHORT = (entry: { format?: string } | null | undefined) => (entry?.format === 'major' ? 'Major' : entry?.format === 'swiss16' ? 'Suíça de 16' : 'Mata-mata de 8');
   const SERIES_SHORT = (entry: { format?: string; finalBestOf?: number } | null | undefined) =>
-    entry?.format === 'major' ? '3 stages · final MD5' : entry?.format === 'swiss16' ? `Suíça MD3 · final MD${entry.finalBestOf ?? 5}` : `MD3 · final MD${entry?.finalBestOf ?? 3}`;
+    entry?.format === 'major' ? '3 stages · final MD5' : entry?.format === 'swiss16' ? `Suíça MD3 · final MD${entry.finalBestOf ?? 5}` : (entry?.finalBestOf ?? 3) === 3 ? 'MD3' : `MD3 · final MD${entry?.finalBestOf}`;
   const prizeLabel = (value: number) => (value >= 1000000 ? `US$ ${(value / 1000000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi` : value >= 1000 ? `US$ ${Math.round(value / 1000).toLocaleString('pt-BR')} mil` : `US$ ${value}`);
   /** Função curta pra caber na carta. */
   const ROLE_SHORT: Record<PlayerRole, string> = { awper: 'AWPer', rifler: 'Rifler', entry: 'Entry', igl: 'IGL', lurker: 'Lurker', support: 'Suporte' };
@@ -672,6 +673,18 @@
     { label: 'Corrida do Major', tab: 'ranking', board: 'major' }, { label: 'Top jogadores', tab: 'ranking', board: 'jogadores' },
     { label: 'Campeonatos', tab: 'campeonatos' }, { label: 'Trocas', tab: 'trocas' }, { label: 'Prêmios', tab: 'premios' }, { label: 'Números', tab: 'numeros' }
   ];
+  /** Celular: o que cada parte do Mundo tem agora, na própria linha (só com a aba aberta: o ranking de jogadores custa). */
+  $: worldNow = career && phone && phoneTab === 'mundo' ? worldFacts(career) : null;
+  function worldFacts(state: PlayerCareerState): Record<string, string> {
+    const race = majorRace(state);
+    const players = playerRankingView(state);
+    const mine = race?.mine;
+    return {
+      'Corrida do Major': !race ? 'Quem entraria hoje' : !mine ? `${race.slots} vagas na sua região` : mine.in ? `Vocês entrariam hoje, em ${mine.rank}º na região` : `Vocês em ${mine.rank}º na região, ${race.slots === 1 ? 'entra 1' : `entram ${race.slots}`}`,
+      'Top jogadores': [players.rows[0] ? `${players.rows[0].nick} é o 1º` : '', players.myRank ? `você, ${players.myRank}º` : ''].filter(Boolean).join('; ') || 'Os 20 melhores do momento',
+      Campeonatos: 'Quem ganhou e o que vem aí', Trocas: 'Quem mudou de time, estreou ou parou', 'Prêmios': 'Os melhores do mês e do ano', 'Números': 'A sua carreira em estatísticas'
+    };
+  }
   let worldNews: string | null = null;
   function openWorld(tab: WorldTab = 'ranking', news: string | null = null, board: WorldBoard = 'times') {
     worldTab = tab;
@@ -2376,11 +2389,11 @@
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
-      {#snippet week()}{#if career}<HubWeek {career} {outlook} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
         <div class="world-links" role="group" aria-label="Abrir uma parte do Mundo">
-          {#each WORLD_LINKS as link (link.label)}<button type="button" class="cx-btn" on:click={() => openWorld(link.tab, null, link.board)}>{link.label}</button>{/each}
+          {#each WORLD_LINKS as link (link.label)}<button type="button" class="cx-btn" on:click={() => openWorld(link.tab, null, link.board)}>{#if worldNow}<span><b>{link.label}</b><small>{worldNow[link.label]}</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>{:else}{link.label}{/if}</button>{/each}
         </div>
       {/snippet}
       {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
@@ -2716,12 +2729,12 @@
         <div class="phone-floor">
           {#if phoneTab === 'inicio'}
             {#if top}
-              <HubNextPhone when={currentEntry ? `${top.mark.top} · ${top.mark.big}` : `${top.mark.top} ${top.mark.big}`} title={top.title} facts={deciding ? [offersTitle(career), offerSub] : top.facts} strength={top.strength} warn={top.warn} status={top.status} onRival={openOpponent} onOpen={currentEntry && career.calendar ? () => career?.calendar && currentEntry && openEvent(career.calendar.indexOf(currentEntry)) : null}>{@render arc()}</HubNextPhone>
+              <HubNextPhone team={{ orgId: career.orgId, name: orgOf(career.orgId).name }} when={currentEntry ? `${top.mark.top} · ${top.mark.big}` : `${top.mark.top} ${top.mark.big}`} title={top.title} facts={deciding ? [offersTitle(career), offerSub] : top.facts} strength={top.strength} warn={top.warn} status={top.status} onRival={openOpponent} onOpen={currentEntry && career.calendar ? () => career?.calendar && currentEntry && openEvent(career.calendar.indexOf(currentEntry)) : null}>{@render arc()}</HubNextPhone>
             {/if}
             {@render market()}
             {@render yearSummary()}
             {@render you()}
-            {#if report}<div class="cx-panel"><HubReport {...report} /></div>{/if}
+            {#if report}<div class="cx-panel last-event"><EventLogo name={report.name} /><HubReport {...report} /></div>{/if}
           {:else if phoneTab === 'treino'}
             {@render week()}
           {:else if phoneTab === 'time'}
@@ -3856,6 +3869,18 @@
   .phone .menu-pop { min-width: min(300px, calc(100vw - 24px)); }
   .phone-floor { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; padding: 0 10px; }
   .phone-floor .self { gap: 8px; }
+  /* Como você chega e o que pedem de você: um bloco só. */
+  .phone-floor .self > :global(.pair) { margin-top: -9px; }
+  .phone-floor .world-links { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--line); background: var(--surface); }
+  .phone-floor .world-links .cx-btn { justify-content: space-between; min-height: 58px; padding: 8px 12px; border: 0; background: none; text-align: left; }
+  .phone-floor .world-links .cx-btn + .cx-btn { border-top: 1px solid var(--line); }
+  .world-links span { display: grid; gap: 3px; min-width: 0; }
+  .world-links b { font: 800 18px/1.05 var(--display); text-transform: uppercase; }
+  .world-links small { color: var(--muted); font: 500 13px/1.3 var(--body); }
+  .world-links svg { flex: none; color: var(--muted); }
+  .last-event { display: flex; align-items: flex-start; gap: 12px; padding: 12px; }
+  .last-event > :global(.report) { flex: 1; gap: 4px 14px; padding-top: 0; border-top: 0; }
+  .last-event :global(.report p) { flex-basis: 100%; }
   .phone-floor .desk-tabs { border-bottom: 0; }
   .phone-floor .desk-tabs button { min-height: 48px; }
   .phone-floor .desk-tabs + :global(.cx-panel) { margin-top: -8px; }

@@ -24,8 +24,8 @@
   export let notice: { who: string; text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
   export let onNoticeClose: (() => void) | null = null;
   /** 'sheet' é a versão grande da modal; 'hub' é a sua carta na Central; 'lineup' é o parceiro no quinteto da Central
-   *  (a carta encolhe pela própria largura: estreita, fica overall, função e nick); 'tile' é o parceiro no 2x2 do
-   *  celular, com a foto inteira. */
+   *  (a carta encolhe pela própria largura: estreita, fica overall, função e nick); 'tile' é o parceiro na aba
+   *  Time do celular, uma faixa com a foto. */
   export let size: 'mate' | 'sheet' | 'hub' | 'lineup' | 'tile' = 'mate';
   /** Títulos e MVPs da carreira do jogador: símbolos discretos sob a raridade (somem quando são zero). */
   export let honors: PlayerHonors | null = null;
@@ -341,19 +341,23 @@
     .size-lineup .notice-x { width: 44px; height: 44px; }
   }
 
-  /* Parceiro no 2x2 da aba Time do celular: foto à direita, overall e função em cima, nick embaixo. */
-  .size-tile { container-type: inline-size; }
-  .size-tile .face { grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 134px; padding: 10px; }
-  .size-tile .ovr { font-size: 42px; }
-  .size-tile .pos { max-width: none; font-size: 12px; }
-  .size-tile .id { align-self: end; justify-self: start; max-width: 100%; margin: 0; }
-  .size-tile .nick { font-size: clamp(16px, calc((100cqi - 20px) / var(--len) / .47), 27px); line-height: 1.08; }
-  .size-tile .top-side, .size-tile .meta, .size-tile .stats { display: none; }
-  .size-tile .photo { width: 78%; height: 100%; opacity: .92; -webkit-mask-image: linear-gradient(to left, #000 54%, transparent 98%), linear-gradient(to bottom, #000 62%, rgb(0 0 0 / 34%) 92%, transparent 100%); mask-image: linear-gradient(to left, #000 54%, transparent 98%), linear-gradient(to bottom, #000 62%, rgb(0 0 0 / 34%) 92%, transparent 100%); }
-  .size-tile .mono { top: 14px; font-size: 92px; }
-  .size-tile .foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 4px 2px 10px; }
-  .size-tile .notice p { font-size: 13px; }
-  .size-tile .notice-x { width: 44px; height: 44px; top: -4px; right: -4px; }
+  /* Parceiro na aba Time do celular: uma faixa. Overall e função, nick embaixo, o rosto livre no canto e, à
+     direita, a relação. A fala dele abre embaixo, inteira. */
+  .size-tile { container-type: inline-size; grid-template-columns: minmax(0, 1fr) 124px; grid-template-rows: auto auto; }
+  .size-tile .face { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 5px; min-height: 96px; padding: 9px 12px; }
+  .size-tile .top, .size-tile .id { justify-self: start; max-width: calc(100% - 74px); margin: 0; }
+  .size-tile .ovr-block { display: flex; align-items: baseline; gap: 7px; }
+  .size-tile .ovr { font-size: 36px; }
+  .size-tile .pos { max-width: none; overflow: visible; font-size: 12px; letter-spacing: .02em; }
+  .size-tile .nick { font-size: clamp(15px, calc((100cqi - 226px) / var(--len) / .47), 25px); line-height: 1.05; }
+  .size-tile .cap { font-size: 13px; }
+  .size-tile .top-side, .size-tile .stats, .size-tile .meta .lang, .size-tile .meta .dot { display: none; }
+  .size-tile .photo { width: 104px; height: 100%; opacity: .95; object-fit: cover; object-position: top center; -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%); mask-image: linear-gradient(to left, #000 62%, transparent 100%); }
+  .size-tile .mono { top: 50%; right: 4px; translate: 0 -50%; font-size: 72px; opacity: .6; }
+  .size-tile .foot { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 0; padding: 8px 12px 2px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--r) 30%, var(--line)); }
+  .size-tile .notice { position: relative; inset: auto; grid-column: 1 / -1; padding: 10px 44px 10px 12px; border-width: 1px 0 0 3px; box-shadow: none; }
+  .size-tile .notice p { display: block; font-size: 14px; line-height: 1.4; }
+  .size-tile .notice-x { width: 44px; height: 44px; }
   :global(:root[data-theme='light']) .size-tile .id { margin-left: -5px; padding: 2px 5px; background: color-mix(in srgb, var(--surface) 86%, transparent); }
 
   @keyframes goat-glow { 50% { box-shadow: 0 0 34px rgb(215 239 82 / 30%); } }

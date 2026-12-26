@@ -207,7 +207,7 @@
   .is-user.award-card,.is-user.award-mini,li.is-user{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
   li.is-user .who strong,li.is-user>b{color:var(--accent)}
   @media (min-width:680px){.awards-hero{grid-template-columns:1.5fr 1fr}.awards-columns{grid-template-columns:1fr 1.15fr}}
-  @media (max-width:679px){.award-player{grid-template-columns:auto 1fr}.award-rating{grid-column:1/-1;justify-items:start}.award-numbers{grid-template-columns:repeat(2,1fr)}.awards-minis{grid-template-columns:1fr}.award-identity h2,.team-link.big{font-size:1.7rem}.mvp-card::after{font-size:4.5rem}}
+  @media (max-width:679px){.award-player{grid-template-columns:auto minmax(0,1fr) auto}.award-numbers{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.award-numbers span{padding:8px 6px}.award-numbers small{overflow:hidden;font-size:.6875rem;letter-spacing:0;text-overflow:ellipsis;white-space:nowrap}.award-numbers b{font-size:1rem}.awards-minis{grid-template-columns:1fr}.award-identity h2,.team-link.big{font-size:1.7rem}.mvp-card::after{font-size:4.5rem}}
   /* Celular: o nome tem a linha inteira e os números descem para baixo dele. A colocação já está na chave. */
   @media (max-width:559px){
     .award-list{padding:12px}

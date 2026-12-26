@@ -3,6 +3,7 @@
   // pedaço em volta do atual; "Ver a temporada toda" mostra o resto.
   import './hub.css';
   import EventLogo from '$lib/components/EventLogo.svelte';
+  import { eventLogoFor } from '$lib/game/visuals/eventLogo';
   import type { CalendarEntry } from '$lib/game/playerCareer/engine';
   import { MONTH_LABEL } from '$lib/game/playerCareer/calendar';
   import { calendarWindow, placePt } from './hubView';
@@ -41,7 +42,7 @@
       <li>
         <button type="button" class="ev" class:now class:played={Boolean(entry.result)} aria-current={now ? 'step' : undefined} on:click={() => onOpen(index)} aria-label={`${entry.name}${place ? `, ${place.label}` : now ? ', o próximo' : ''}: ver detalhes`}>
           <span class="month">{entry.month ? MONTH_LABEL[entry.month - 1] : index + 1}</span>
-          <span class="mark"><EventLogo name={entry.name} size="sm" /></span>
+          <span class="mark">{#if eventLogoFor(entry.name)}<EventLogo name={entry.name} size="sm" />{:else}<i aria-hidden="true">{entry.tier === 'Major' ? 'M' : entry.tier}</i>{/if}</span>
           <span class="name"><b>{nameOf(entry.name)}</b><small class:major={entry.tier === 'Major'}>{tierOf(entry)}{entry.location ? `, ${placePt(entry.location)}` : ''}</small></span>
           {#if place}<span class="place place-{place.key}">{place.label}{#if entry.result && !entry.result.benched && !entry.result.skipped}<small>{entry.result.rating.toFixed(2)}</small>{/if}</span>
           {:else if now}<span class="place next">{paused ? 'Em andamento' : 'Próximo'}</span>{/if}
@@ -66,6 +67,8 @@
   li + li { border-top: 1px solid var(--line); }
   .ev { display: grid; grid-template-columns: 34px 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
   .month { color: var(--muted); font: 800 17px/1 var(--display); text-transform: uppercase; }
+  /* Sem logo registrada, a letra do tier guarda o lugar. */
+  .mark i { display: grid; place-items: center; width: var(--mark, 28px); height: var(--mark, 28px); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: 800 16px/1 var(--display); }
   .name { display: grid; gap: 2px; min-width: 0; }
   .name b { overflow: hidden; font: 700 14px/1.25 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .name small { overflow: hidden; color: var(--muted); font: 500 12px/1.3 var(--body); text-overflow: ellipsis; white-space: nowrap; }
@@ -97,5 +100,11 @@
     .pace button:hover { color: var(--text); }
   }
   :global(:root[data-theme='light']) .pace button[aria-pressed='true'] { color: var(--text); }
+  /* Celular: logo maior e o nome inteiro, em até duas linhas. */
+  @media (max-width: 680px) {
+    .ev { --mark: 36px; grid-template-columns: 32px 36px minmax(0, 1fr) auto; min-height: 56px; }
+    .mark :global(.event-logo) { --s: 36px; }
+    .name b { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  }
   @media (max-width: 680px), (pointer: coarse) { .pace button { min-height: 44px; } }
 </style>

@@ -28,7 +28,7 @@
 
   /** Central em uma tela: os botões do elenco sobem para o cabeçalho e as cartas enchem a altura do painel. */
   export let desk = false;
-  /** Celular: os quatro em 2x2, com a foto. */
+  /** Celular: uma faixa por parceiro, com a foto e a relação em barra. */
   export let phone = false;
   /** O coach: quinta carta no computador, uma linha em cima do time no celular. */
   export let coach: CoachView | null = null;
@@ -133,11 +133,10 @@
     @container (min-width: 205px) { .desk :global(.size-lineup .stats) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; } }
   }
 
-  .phone .five { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
-  .phone .bond .cx-bar { display: none; }
-  .phone .bond-line { justify-content: flex-start; font-size: 13px; }
+  .phone .five { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; }
+  .phone .bond-line { font-size: 13px; }
   .phone .bond-line b { font-size: 19px; }
-  .phone .talk { width: auto; padding: 0 12px; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 4px; }
+  .phone .talk { padding: 0; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 4px; }
   .phone .wide { display: inline; }
   .phone .bond .tight, .phone .talk .wide { display: none; }
   .phone .talk .tight { display: inline; }

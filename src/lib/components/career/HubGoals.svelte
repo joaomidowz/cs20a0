@@ -33,12 +33,12 @@
 </script>
 
 {#if phone && (goal || progress || options.length)}
-  <section class="pair cx-panel" class:solo={!goal || !(progress || options.length)} aria-label="Suas metas" data-tour="metas">
+  <section class="pair cx-panel" aria-label="Suas metas" data-tour="metas">
     {#if goal}
-      <button type="button" on:click={onOpen}><span>Meta do clube: rating {target}</span><b class={crisis ? 'cx-bad' : tone}>{crisis ? crisis.short : warning ? `Prazo: ${warning.left} ${warning.left > 1 ? 'campeonatos' : 'campeonato'}` : average !== null ? `Você tem ${average.toFixed(2)}` : 'Ainda sem jogo'}</b></button>
+      <button type="button" on:click={onOpen}><span>Clube pede rating {target}</span><b class={crisis ? 'cx-bad' : tone}>{crisis ? crisis.short : warning ? `Prazo: ${warning.left} ${warning.left > 1 ? 'campeonatos' : 'campeonato'}` : average !== null ? `Você tem ${average.toFixed(2)}` : 'Ainda sem jogo'}</b></button>
     {/if}
     {#if progress}
-      <button type="button" on:click={onOpen}><span>Sua: {progress.goal.text.charAt(0).toLowerCase()}{progress.goal.text.slice(1)}</span><b class:cx-good={progress.tone === 'good'}>{progress.line}</b></button>
+      <button type="button" on:click={onOpen}><span>Você: {progress.goal.text.charAt(0).toLowerCase()}{progress.goal.text.slice(1)}</span><b class:cx-good={progress.tone === 'good'}>{progress.line}</b></button>
     {:else if options.length}
       <button type="button" class="pick" on:click={onOpen}><span>Sua meta do ano</span><b class="cx-good">Escolher</b></button>
     {/if}
@@ -71,12 +71,12 @@
 
 <style>
   .goals { display: grid; align-content: start; }
-  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pair.solo { grid-template-columns: minmax(0, 1fr); }
-  .pair button { display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 52px; padding: 8px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
-  .pair button + button { border-left: 1px solid var(--line); }
-  .pair span { overflow: hidden; color: var(--muted); font: 600 13px/1.25 var(--body); text-overflow: ellipsis; white-space: nowrap; }
-  .pair b { display: -webkit-box; overflow: hidden; font: 700 14px/1.25 var(--body); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  /* Celular: uma linha por meta, o pedido à esquerda e onde você está à direita. Nada cortado. */
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .pair button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: 46px; padding: 8px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .pair button + button { border-top: 1px solid var(--line); }
+  .pair span { font: 600 14px/1.3 var(--body); }
+  .pair b { max-width: 150px; font: 700 14px/1.25 var(--body); text-align: right; }
   .pair .pick { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
   .row { display: grid; gap: 2px; padding: 7px 12px; }
   .row + .row, .row + .options { border-top: 1px solid var(--line); }

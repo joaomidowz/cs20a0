@@ -276,3 +276,28 @@ describe('semana de treino no celular', () => {
     }
   });
 });
+
+describe('abas do celular com informação em cada linha', () => {
+  it('o cartaz mostra a chave por força, com o seu time e quem está na frente', () => {
+    const next = hub('HubNextPhone.svelte');
+    expect(next).toContain('{#each strength.bars as bar}<i class:mine={bar.mine}');
+    expect(next).toContain("{strength.rank === 1 ? 'Quem ameaça' : 'Para bater'}");
+    expect(source(PAGE)).toContain('<HubNextPhone team={{ orgId: career.orgId');
+  });
+
+  it('cada habilidade do treino traz o seu número e as metas não são cortadas', () => {
+    expect(source(PAGE)).toContain('<HubWeek {career} {outlook} levels={myPlayer}');
+    expect(hub('HubWeek.svelte')).toContain('{#if phone && levels}');
+    expect(hub('HubGoals.svelte')).not.toMatch(/\.pair span \{[^}]*nowrap/);
+  });
+
+  it('no time o nick fica embaixo do overall e nunca em cima do rosto', () => {
+    const card = source('src/lib/components/CareerCard.svelte');
+    expect(card).toContain('.size-tile .top, .size-tile .id { justify-self: start; max-width: calc(100% - 74px);');
+    expect(hub('HubSquad.svelte')).toContain('.phone .five { grid-template-columns: minmax(0, 1fr);');
+  });
+
+  it('o ranking de jogadores só é calculado com a aba Mundo aberta', () => {
+    expect(source(PAGE)).toContain("$: worldNow = career && phone && phoneTab === 'mundo' ? worldFacts(career) : null;");
+  });
+});

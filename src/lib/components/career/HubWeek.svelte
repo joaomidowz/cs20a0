@@ -39,6 +39,8 @@
   export let tip: string | null = null;
   /** O que a Central põe no pé do painel (a linha do coach no notebook). */
   export let foot: Snippet | undefined = undefined;
+  /** Celular: o seu número em cada habilidade, no próprio botão. */
+  export let levels: Partial<Record<TrainedAttribute, number | null>> | null = null;
   let part: 'habilidades' | 'atividades' | 'escolhas' | 'mapa' = 'habilidades';
 
   let outside = false;
@@ -135,7 +137,8 @@
       {#each TRAINABLE as attribute}
         <button type="button" aria-pressed={picked.includes(attribute)} class:on={picked.includes(attribute)} class:tip={tips.includes(attribute)} disabled={!open} on:click={() => toggle(attribute)} title={tips.includes(attribute) ? 'O coach indicou treinar' : undefined}>
           <span>{attribute === 'consistency' && !phone ? 'Consist.' : ATTR_LABEL[attribute]}{#if phone && tips.includes(attribute)}<small>o coach pediu</small>{/if}</span>
-          {#if split[attribute]}<b>+{split[attribute]}</b>{/if}
+          {#if phone && levels}{@const level = Math.round(Number(levels[attribute] ?? 0))}<em>{level}{#if split[attribute]}<b>+{split[attribute]}</b>{/if}</em><i class="cx-bar" class:good={picked.includes(attribute)} aria-hidden="true"><i style={`width: ${Math.min(100, level)}%`}></i></i>
+          {:else if split[attribute]}<b>+{split[attribute]}</b>{/if}
         </button>
       {/each}
     </div>
@@ -356,9 +359,12 @@
   .phone .free { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
   .phone .free-head { display: none; }
   .phone .skills { grid-row: auto; gap: 8px; }
-  .phone .skills button { justify-content: center; min-height: clamp(52px, 8.4dvh, 72px); font-size: 16px; }
+  .phone .skills button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 8px 6px; min-height: clamp(60px, 8.6dvh, 74px); padding: 8px 12px; font-size: 15px; text-align: left; }
+  .phone .skills em { display: flex; align-items: baseline; gap: 4px; font: 900 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .phone .skills em b { font-size: 17px; }
+  .phone .skills .cx-bar { grid-column: 1 / -1; height: 4px; }
   .phone .skills button.tip::after { display: none; }
-  .phone .skills button span { overflow: visible; text-align: center; white-space: normal; }
+  .phone .skills button span { overflow: visible; line-height: 1.2; white-space: normal; }
   .phone .skills small { display: block; margin-top: 2px; color: var(--accent); font: 700 13px/1.2 var(--body); }
   .phone .go { min-height: 50px; border-color: var(--accent); font-size: 16px; }
   .phone .go:disabled { border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
