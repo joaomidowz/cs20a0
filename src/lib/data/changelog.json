@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 452,
+  "total": 453,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-25",
+      "hash": "14e8e29",
+      "title": "Carreira: tutorial completo e Mundo mais fácil de achar",
+      "summary": "O tutorial agora explica o seu time, o calendário do ano e o mundo que anda sem você, e vem antes da primeira conversa com o coach. Na aba Mundo, corrida do Major, top jogadores, campeonatos, trocas, prêmios e números abrem com um toque."
+    },
     {
       "version": "4.5",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "7c82a9e",
       "title": "Indicador Online X Players com dropdown jogando/lobby/final",
       "summary": "Novo GET /presence: online = contas com request autenticado nos últimos 5 min (last_seen_at), jogando/lobby/final = conectados por fase da sala no manager (final pega a rodada corrente), fila entra no lobby."
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "bd081ac",
-      "title": "Roleta do upgrader e trocas escondem cartas de TODAS as lineups salvas",
-      "summary": "O servidor recusa apostar/trocar carta escalada em qualquer slot (lineupCardIds consulta lineup_slots inteira), mas o cliente só excluía a lineup ativa: com 3 lineups, as cartas das linhas 2 e 3 apareciam na lista de stake e o giro falha…"
     }
   ]
 }
