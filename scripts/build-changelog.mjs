@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '7bb62aa': {
+      title: 'Carreira: as três escolhas do round cabem no celular',
+      summary: 'No meio do round a terceira opção ficava cortada embaixo da tela do celular. Agora as três aparecem juntas, sem rolar.'
+    },
     '14e8e29': {
       title: 'Carreira: tutorial completo e Mundo mais fácil de achar',
       summary: 'O tutorial agora explica o seu time, o calendário do ano e o mundo que anda sem você, e vem antes da primeira conversa com o coach. Na aba Mundo, corrida do Major, top jogadores, campeonatos, trocas, prêmios e números abrem com um toque.'

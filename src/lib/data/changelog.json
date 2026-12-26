@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 453,
+  "total": 454,
   "generatedAt": "2026-12-25",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-25",
+      "hash": "7bb62aa",
+      "title": "Carreira: as três escolhas do round cabem no celular",
+      "summary": "No meio do round a terceira opção ficava cortada embaixo da tela do celular. Agora as três aparecem juntas, sem rolar."
+    },
     {
       "version": "4.5",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "b71da27",
       "title": "Dropdown de presença com duas linhas, em fila e em jogo",
       "summary": "Ele achou estranho o 'no lobby' e a 'na final' separada: o dropdown agora lê como o jogador pensa — 'N em fila' (fila de matchmaking + salas esperando, o lobby do server) e 'N em jogo' (qualquer sala viva, final incluída), via presenceRo…"
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "7c82a9e",
-      "title": "Indicador Online X Players com dropdown jogando/lobby/final",
-      "summary": "Novo GET /presence: online = contas com request autenticado nos últimos 5 min (last_seen_at), jogando/lobby/final = conectados por fase da sala no manager (final pega a rodada corrente), fila entra no lobby."
     }
   ]
 }
