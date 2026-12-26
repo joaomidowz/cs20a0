@@ -1,8 +1,15 @@
 {
   "version": "4.5",
-  "total": 455,
-  "generatedAt": "2026-12-25",
+  "total": 456,
+  "generatedAt": "2026-12-26",
   "entries": [
+    {
+      "version": "4.5",
+      "date": "2026-12-26",
+      "hash": "f860e68",
+      "title": "Carreira: chave nova e logos dos campeonatos",
+      "summary": "A chave do campeonato ficou legível no celular, com nome e logo de cada time. Os campeonatos ganharam logo e mais 81 times também. Logos brancas que sumiam no fundo claro agora aparecem."
+    },
     {
       "version": "4.5",
       "date": "2026-12-25",
@@ -835,13 +842,6 @@
       "hash": "e1c79a8",
       "title": "Changelog da pontuação da temporada",
       "summary": ""
-    },
-    {
-      "version": "3.2",
-      "date": "2026-09-22",
-      "hash": "f3d708d",
-      "title": "Pontuação da Season nova: toda partida conta e dominação paga",
-      "summary": "Acabou o limite de 10 melhores por dia: agora toda partida ranqueada pontua (da 11ª do dia em diante vale metade). Campeão pontua mais (12), sair no suíço antes das quartas custa pontos, e mapa de 13 a 0 e série vencida sem perder mapa dão bônus."
     }
   ]
 }

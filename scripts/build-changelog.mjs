@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'f860e68': {
+      title: 'Carreira: chave nova e logos dos campeonatos',
+      summary: 'A chave do campeonato ficou legível no celular, com nome e logo de cada time. Os campeonatos ganharam logo e mais 81 times também. Logos brancas que sumiam no fundo claro agora aparecem.'
+    },
     'c519561': {
       title: 'Carreira: escolhas de round em inglês e espanhol',
       summary: 'Quem joga em inglês ou espanhol agora lê as situações do round, as opções e o resultado na própria língua. Antes, parte delas aparecia em português.'
