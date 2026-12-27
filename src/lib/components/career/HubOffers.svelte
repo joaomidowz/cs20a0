@@ -19,7 +19,9 @@
     verb: string;
     run: () => void;
     /** A dupla nesta proposta: o pedido, ou a resposta do time. */
-    duo?: { text: string; ask?: () => void; good?: boolean };
+    duo?: { text: string; brief?: string; ask?: () => void; good?: boolean };
+    /** A contraproposta: o botão, ou a resposta. */
+    talk?: { text: string; brief?: string; ask?: () => void; good?: boolean };
   }
 </script>
 
@@ -31,6 +33,8 @@
 
   export let title: string;
   export let sub = '';
+  /** A comissão do empresário, dita antes de assinar. */
+  export let note = 'Quer parar por aqui? A carreira fecha com o que você construiu.';
   export let offers: OfferCard[] = [];
   export let onRetire: () => void = () => {};
   /** Só as cartas, dentro de uma janela (proposta no meio da temporada). */
@@ -38,7 +42,7 @@
   export let desk = false;
   export let phone = false;
   /** Com dupla em alguma proposta, todas guardam o lugar dela: os botões ficam na mesma linha. */
-  $: pair = offers.some((offer) => offer.duo);
+  $: pair = offers.some((offer) => offer.duo || offer.talk);
 </script>
 
 <section class="offers" class:cx-panel={!bare} class:bare class:desk class:pair class:phone id={bare ? undefined : 'propostas'} tabindex="-1" aria-label="Janela de mercado">
@@ -51,13 +55,18 @@
           <span class="facts">{#each offer.facts as fact (fact.label)}<span><i>{fact.label}</i><b class:cx-bad={fact.warn}>{fact.value}</b></span>{/each}</span>
           <span class="end">{#if offer.salary}<span class="pay"><b>{offer.salary}</b><i>por mês</i></span>{/if}<span class="verb">{offer.verb}</span></span>
         </button>
-        {#if offer.duo?.ask}<button type="button" class="duo ask" on:click={offer.duo.ask}>{offer.duo.text}</button>
-        {:else if offer.duo}<p class="duo" class:cx-good={offer.duo.good} role="status">{offer.duo.text}</p>
+        {#if offer.talk || offer.duo}
+          <div class="extras" class:both={offer.talk && offer.duo}>
+            {#each [offer.talk, offer.duo] as extra, slot (slot)}
+              {#if extra?.ask}<button type="button" class="duo ask" title={extra.text} on:click={extra.ask}>{(desk && extra.brief) || extra.text}</button>
+              {:else if extra}<p class="duo" class:cx-good={extra.good} role="status">{extra.text}</p>{/if}
+            {/each}
+          </div>
         {:else if pair && !phone}<span class="duo none" aria-hidden="true"></span>{/if}
       </li>
     {/each}
   </ul>
-  {#if !bare}<footer><span>Quer parar por aqui? A carreira fecha com o que você construiu.</span><button type="button" class="cx-link quit" on:click={onRetire}>Pendurar o mouse</button></footer>{/if}
+  {#if !bare}<footer><span>{note}</span><button type="button" class="cx-link quit" on:click={onRetire}>Pendurar o mouse</button></footer>{/if}
 </section>
 
 <style>
@@ -65,8 +74,10 @@
   ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; padding: 10px 12px; list-style: none; }
   li { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
   .duo { display: grid; align-items: center; min-height: 44px; margin: 6px 0 0; padding: 4px 12px; border: 1px solid var(--line); background: var(--surface); font: 700 14px/1.25 var(--body); }
+  .extras { display: grid; gap: 6px; min-width: 0; } .extras.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .extras .duo { padding-inline: 8px; text-align: center; }
   .duo.none { visibility: hidden; }
-  li button.duo { gap: 0; grid-template-rows: auto; padding: 4px 12px; text-align: center; }
+  li button.duo { border-color: color-mix(in srgb, var(--muted) 55%, var(--line)); background: var(--surface-2); gap: 0; grid-template-rows: auto; padding: 4px 12px; text-align: center; }
   li button { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-width: 0; padding: 12px; border: 1px solid color-mix(in srgb, var(--muted) 40%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
   li button.main { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); }
   .facts { display: grid; align-content: start; gap: 6px; }
@@ -108,8 +119,10 @@
   @media (min-width: 761px) and (max-height: 829px) {
     .desk.pair { grid-template-rows: minmax(0, 1fr) auto; }
     .desk.pair .cx-head { display: none; }
-    .desk.pair .duo { min-height: 34px; margin-top: 4px; padding-block: 2px; }
-    .desk.pair li button:not(.duo) { gap: 7px; padding: 8px; }
+    .desk.pair .duo { font-size: 13px; line-height: 1.15; min-height: 36px; margin-top: 4px; padding-block: 2px; }
+    .desk.pair li button:not(.duo) { gap: 6px; padding: 7px; }
+    .desk.pair .facts { gap: 3px; } .desk.pair .end { padding-top: 6px; }
+    .desk.pair ul { padding-block: 5px; }
     .desk.pair :global(.tag) { min-height: 36px; padding-block: 2px; }
   }
   /* Janela muito baixa: a aba já diz que são as propostas, o escudo divide a linha com o nome e a lista rola por dentro. */

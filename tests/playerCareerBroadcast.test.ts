@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { castCells, castLines, coachCastLine, coachOverLine, comebackLabel, comebackOf, comebackWeight, ECO_MONEY, mapFacts, mySideOf, streakOf } from '../src/lib/game/playerCareer/broadcast';
 import { clearWorldCache } from '../src/lib/game/playerCareer/circuit';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
+import { payday } from '../src/lib/game/playerCareer/purse';
 import { createPlayerCareer, prizeShare, startSeason, trophyCase, type CalendarEntry, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { eventGains, settleEvent } from '../src/lib/game/playerCareer/eventClose';
 import { advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, majorEntryStage, sceneEventResult, serializeSceneEvent, simulateSceneEvent, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
@@ -132,7 +133,7 @@ describe('o que você leva', () => {
       const closed = settleEvent(state, next.index, result).state;
       const digits = (text = '') => Number(text.replace(/[^\d]/g, ''));
       expect(digits(gains.get('fas')?.value)).toBe(Math.abs((closed.fame ?? 0) - (state.fame ?? 0)));
-      const prize = prizeShare(next, result.placement, state.orgId);
+      const { prize } = payday(state, next, result, prizeShare(next, result.placement, state.orgId));
       if (prize < 10_000) expect(digits(gains.get('premio')?.value)).toBe(prize);
       expect(gains.get('titulos')?.value).toBe(result.placement === 'Campeão' ? `${trophyCase(state).total} → ${trophyCase(closed).total}` : String(trophyCase(closed).total));
       expect(gains.get('mvp')?.value).toBe(result.mvp?.you ? 'Você, o primeiro' : result.mvp?.nick);

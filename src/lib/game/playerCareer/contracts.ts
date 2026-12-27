@@ -23,11 +23,16 @@ export interface CareerContract {
   buyoutUsd: number;
   /** Contratado para aprender com um veterano. */
   project?: CareerProject;
+  /** O que você negociou (money.ts): bônus por título, desconto na multa e a comissão do empresário. */
+  bonusUsd?: number;
+  buyoutCut?: number;
+  agentCut?: number;
   /** A organização acabou no meio desta temporada e você ficou com o elenco: ela só deve estes meses do ano. */
   owed?: { season: number; months: number };
 }
 /** O que o clube paga no fim da temporada. */
-export const yearSalary = (contract: CareerContract, season: number): number => contract.salaryUsd * (contract.owed?.season === season ? contract.owed.months : 12);
+export const yearSalary = (contract: CareerContract, season: number): number =>
+  Math.round(contract.salaryUsd * (1 - (contract.agentCut ?? 0)) * (contract.owed?.season === season ? contract.owed.months : 12));
 
 /** O projeto que vale agora: neste time e nesta temporada. */
 export const projectOf = (state: { contract?: CareerContract | null; orgId: string; seasonNumber: number }): CareerProject | null => {
@@ -68,12 +73,18 @@ export const yearsLeft = (contract: Pick<CareerContract, 'until'>, season: numbe
 /** Multa de rescisão: o valor de mercado, mais caro quanto mais contrato falta. */
 export const buyoutFor = (marketValue: number, years: number) => Math.round((marketValue * (0.75 + 0.25 * Math.max(0, years))) / 1000) * 1000;
 
+/** A multa deste contrato hoje, com o desconto que você negociou. */
+export const buyoutOf = (contract: Pick<CareerContract, 'buyoutCut'>, marketValue: number, years: number) =>
+  Math.round((buyoutFor(marketValue, years) * (1 - (contract.buyoutCut ?? 0))) / 1000) * 1000;
+/** Multa bem menor: time do mesmo nível também paga. */
+export const softBuyout = (contract: Pick<CareerContract, 'buyoutCut'>): boolean => (contract.buyoutCut ?? 0) >= 0.4;
+
 /** O contrato ainda cobre a temporada seguinte à `season`? (No fim da temporada: false = último ano, vira livre.) */
 export const coversNext = (contract: CareerContract | null | undefined, orgId: string, season: number) =>
   Boolean(contract && contract.orgId === orgId && contract.until > season);
 
 /** Contrato novo a partir de `from`, com a duração da proposta. */
-export function contractFrom(offer: { orgId: string; salaryUsd: number; years?: number; project?: CareerProject }, from: number, marketValue: number): CareerContract {
+export function contractFrom(offer: { orgId: string; salaryUsd: number; years?: number; project?: CareerProject; bonusUsd?: number; buyoutCut?: number }, from: number, marketValue: number, agentCut = 0): CareerContract {
   const years = Math.max(1, Math.min(CONTRACT_MAX_YEARS, offer.years ?? 1));
-  return { orgId: offer.orgId, from, until: from + years - 1, salaryUsd: offer.salaryUsd, buyoutUsd: buyoutFor(marketValue, years), ...(offer.project ? { project: offer.project } : {}) };
+  return { orgId: offer.orgId, from, until: from + years - 1, salaryUsd: offer.salaryUsd, buyoutUsd: buyoutOf(offer, marketValue, years), ...(offer.project ? { project: offer.project } : {}), ...(offer.bonusUsd ? { bonusUsd: offer.bonusUsd } : {}), ...(offer.buyoutCut ? { buyoutCut: offer.buyoutCut } : {}), ...(agentCut ? { agentCut } : {}) };
 }

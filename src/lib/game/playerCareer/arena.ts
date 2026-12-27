@@ -67,7 +67,7 @@ export function bestInPause(map: MapState, side: TeamSide): PausePick {
  * O momento de agora: só entre um round e outro, com você jogando. `spent`: este campeonato já teve problema de PC ou
  * pausa técnica. Devolve também o que já foi respondido (`answered`), que volta sozinho depois de recarregar.
  */
-export function momentNow(series: LiveSeriesState, table: { desk: CareerDesk; map: MapState } | null, seed: string, log: ArenaLog | undefined, spent: boolean): { moment: Moment; answered: string | null } | null {
+export function momentNow(series: LiveSeriesState, table: { desk: CareerDesk; map: MapState } | null, seed: string, log: ArenaLog | undefined, spent: boolean, geared = false): { moment: Moment; answered: string | null } | null {
   if (series.phase === 'finished' || !table?.desk.meId || table.map.finished || table.map.draft) return null;
   const { desk, map } = table;
   const index = series.current?.index ?? 0;
@@ -78,6 +78,8 @@ export function momentNow(series: LiveSeriesState, table: { desk: CareerDesk; ma
   if (!plan || played !== plan.round) return null;
   const key = `${plan.kind}:${index}:${plan.round}`;
   if (spent && !log?.picks?.[key]) return null;
+  // Setup novo: mouse e fone são seus e não falham.
+  if (geared && plan.kind === 'pc' && (plan.problem === 'mouse' || plan.problem === 'fone') && !log?.picks?.[key]) return null;
   return find(plan.kind === 'pc' ? { kind: 'pc', key, map: index, round: played, problem: plan.problem } : { kind: 'pause', key, map: index, round: played, best: bestInPause(map, desk.mine) });
 }
 

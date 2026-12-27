@@ -3,6 +3,8 @@
 // servidor. Quem fecha o campeonato e a tela que mostra "o que você leva" usam esta mesma função.
 import { PHENOM, underHype } from './phenom';
 import { entryKind, applyQualifierResult } from './qualifiers';
+import { settleFamily } from './money';
+import { payday } from './purse';
 import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
 import { settleBody } from './health';
 import { tickLife } from './tick';
@@ -52,12 +54,13 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   const chased = underHype(career) && !qualifier && !result.skipped && !result.benched
     ? { ...friends.state, fatigue: Math.min(100, (friends.state.fatigue ?? 0) + PHENOM.fatigue) } : friends.state;
   // O corpo sente o cansaço com que você entrou; o staff ajuda, avisa e pode mandar descansar.
-  const body = settleBody(career, chased, index, result, qualifier);
+  const family = settleFamily(chased, index, result);
+  const body = settleBody(career, family.state, index, result, qualifier);
   const closed = closeRivalries(body.state);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(family.note ? [family.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
 }
 
-export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }
+export interface EventGain { key: 'premio' | 'adesivo' | 'bonus' | 'patrocinio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }
 
 const usd = (value: number) => (value >= 1_000_000 ? `US$ ${(value / 1_000_000).toFixed(1).replace('.', ',')} mi` : value >= 10_000 ? `US$ ${Math.round(value / 1000)} mil` : `US$ ${value.toLocaleString('pt-BR')}`);
 const rating = (value: number) => value.toFixed(2).replace('.', ',');
@@ -69,8 +72,12 @@ export function eventGains(career: PlayerCareerState, index: number, result: Tou
   const add = (key: EventGain['key'], label: string, value: string, tone: EventGain['tone'] = 'plain') => gains.push({ key, label, value, tone });
   if (qualifier) add('vaga', 'Vaga no campeonato', result.placement === 'Classificado' ? 'Conquistada' : 'Não veio', result.placement === 'Classificado' ? 'good' : 'bad');
   else {
-    const prize = result.skipped ? 0 : prizeShare(career.calendar?.[index], result.placement, career.orgId);
-    add('premio', 'Prêmio no seu bolso', usd(prize), prize ? 'good' : 'plain');
+    const entry = career.calendar?.[index];
+    const pay = payday(career, entry, result, result.skipped ? 0 : prizeShare(entry, result.placement, career.orgId));
+    add('premio', pay.club ? 'Seu prêmio, já sem os 20% do clube' : 'Prêmio no seu bolso', usd(pay.prize), pay.prize ? 'good' : 'plain');
+    if (pay.sticker) add('adesivo', 'Sua parte dos adesivos', usd(pay.sticker), 'good');
+    if (pay.bonus) add('bonus', 'Bônus por título', usd(pay.bonus), 'good');
+    if (pay.sponsor) add('patrocinio', 'Patrocínio', usd(pay.sponsor), 'good');
     const titles = [trophyCase(career).total, trophyCase(after).total];
     add('titulos', 'Títulos na carreira', titles[1] > titles[0] ? `${titles[0]} → ${titles[1]}` : String(titles[1]), titles[1] > titles[0] ? 'good' : 'plain');
   }

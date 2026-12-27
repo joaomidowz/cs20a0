@@ -8,6 +8,7 @@
 import { ENGLISH_REQUIRED, LAN_HOUSE, levelIn, offerFrom, seatToTake, starRatingFor, type CareerOffer, type PlayerCareerState, type PlayerRole } from './engine';
 import { guaranteedUntil, keepsIdentity, MENTOR_ORGS, memberNick, memberRoles, mentorIn, orgIdentity, orgLanguage, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
 import { orgIn, topFive, yearOfSeason } from './world';
+import { currentLevelOf } from './tiers';
 import { myFluency, type Language } from './language';
 import { duoOf, friendsAt } from './friends';
 
@@ -132,6 +133,8 @@ export const canCall = (state: PlayerCareerState, org: SceneOrg, level: number):
   return !callTaken(state, org) && seatKeepsIdentity(state, org) && !languageGate(state, org) && (need === null || state.overall >= need);
 };
 
+/** O empresário ambicioso puxa quem está acima do seu time. */
+export const AGENT_PUSH = 1.8;
 /** O peso de uma org no sorteio da janela. */
 export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: boolean): number {
   const language = orgLanguage(org);
@@ -141,7 +144,8 @@ export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: bo
     * (speaks ? 1 : FOREIGN_CALL_WEIGHT)
     * (offeredRecently(state, org.id) ? RECENT_OFFER_WEIGHT : 1)
     * referralWeight(state, org.id)
-    * scoutedWeight(state, org.id);
+    * scoutedWeight(state, org.id)
+    * (state.wallet?.agent?.kind === 'ambicioso' && levelIn(state, org) < currentLevelOf(state, state.orgId) ? AGENT_PUSH : 1);
 }
 
 /**

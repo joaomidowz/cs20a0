@@ -11,6 +11,7 @@ import { lifeOf } from './life';
 import { careerPool } from './mapRotation';
 import { assignedTactic, playbookOf, tacticById, trainTactic } from './playbook';
 import { entryKind } from './qualifiers';
+import { hasSetup } from './money';
 import { linkReady, whenReady } from './tripChoice';
 import { matesOf, relationshipOf, trainingWindowOf, TRAIN_CAP } from './squad';
 import { sceneFor } from './startScene';
@@ -37,7 +38,7 @@ export interface RoutineState {
 export interface RoutineResult { state: PlayerCareerState; line: string; chips: AgendaChip[] }
 
 export const ROUTINE = {
-  day: 3, win: 0.5, test: 0.4, tired: 0.12, homework: 5, trust: 3, early: -6, alone: 4,
+  day: 3, win: 0.5, test: 0.4, tired: 0.12, homework: 5, trust: 3, early: -6, alone: 4, aloneSetup: 2,
   pace: { pesado: 8, normal: 0, leve: -6 },
   /** Confiança do coach para ele topar o ritmo que você sugeriu. */
   listen: 55
@@ -144,7 +145,7 @@ export function pickBlock(state: PlayerCareerState, block: OwnBlock): RoutineRes
   if (block === 'cedo') next = applyEffects(next, { fatigue: ROUTINE.early }, chips);
   else if (block === 'sozinho') {
     const skill = aloneSkill(state);
-    next = applyEffects(next, { fatigue: ROUTINE.alone, ...(skill ? { attrs: { [skill]: 1 } } : {}) }, chips);
+    next = applyEffects(next, { fatigue: hasSetup(state) ? ROUTINE.aloneSetup : ROUTINE.alone, ...(skill ? { attrs: { [skill]: 1 } } : {}) }, chips);
     line = skill ? 'Você ficou mais uma hora no servidor.' : 'Você ficou no servidor, mas o treino já está no teto.';
   } else {
     next = applyEffects(next, { mind: 1 }, chips);

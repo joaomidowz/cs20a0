@@ -8,6 +8,7 @@ import type { BodyState, PlanKind } from './bodyState';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { DEFAULT_LIFE, lifeOf } from './life';
 import { entryKind } from './qualifiers';
+import { comfortOf } from './money';
 import { matesOf, relationshipOf, trainingWindowOf } from './squad';
 import { STAFF, staffMember, staffOf } from './staff';
 
@@ -149,7 +150,7 @@ export function settleBody(before: PlayerCareerState, after: PlayerCareerState, 
     return { state, notes: [`Descanso do staff: cansaço −${BODY.rest + 10} e a vaga continua sua.`] };
   }
   // Staff e tratamento fechado aceleram a volta.
-  const recovery = (staffMember(before, 'preparador') ? STAFF.recovery : 0) + (plusNow(before, 'sono') ? 3 : 0);
+  const recovery = (staffMember(before, 'preparador') ? STAFF.recovery : 0) + (plusNow(before, 'sono') ? 3 : 0) + comfortOf(before);
   if (recovery) state = tire(state, -recovery);
   if (staffMember(before, 'psicologo') || plusNow(before, 'psicologo')) {
     const life = lifeOf(state);

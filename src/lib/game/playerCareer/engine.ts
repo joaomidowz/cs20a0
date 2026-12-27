@@ -26,7 +26,8 @@ import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
 import { pickOffers, PROJECT_OVERALL_MID, projectOffer, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
-import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
+import { AGENT_CUT, moveMoney, payday, type Wallet } from './purse';
+import { buyoutFor, buyoutOf, softBuyout, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import type { DayLog } from './dayEvents';
 import type { Heat } from './push';
@@ -324,6 +325,10 @@ export interface CareerOffer {
   project?: CareerProject;
   /** Você pediu para a dupla ir junto, e a resposta (friends.ts). */
   duo?: OfferDuo;
+  /** A sua contraproposta e a resposta (money.ts), e o que ela mudou. */
+  talk?: import('./money').OfferTalk;
+  bonusUsd?: number;
+  buyoutCut?: number;
 }
 
 /** Corte ou proposta no meio da temporada, esperando a sua decisão. */
@@ -541,6 +546,8 @@ export interface PlayerCareerState {
   reputation?: number;
   /** Caixa em US$: a sua parte das premiações, o salário do contrato e o que os acontecimentos dão ou custam. */
   money?: number;
+  /** Compras, empresário e o extrato (purse.ts). */
+  wallet?: Wallet;
   /** Contrato com o time atual (contracts.ts); null na lan house ou livre. */
   contract?: CareerContract | null;
   /** O seu time aceitou a multa de outro e te vendeu: na janela não dá para ficar nem voltar para a lan house. */
@@ -871,6 +878,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     form: 0,
     fame: meta.luck ? PHENOM.fame : 0,
     fatigue: 0,
+    wallet: { split: true },
     pendingOffers: null,
     circuitFrom: 1,
     status: 'ACTIVE',
@@ -994,10 +1002,11 @@ export function recordEventResult(before: PlayerCareerState, index: number, play
   const calendar = state.calendar.map((candidate) => (candidate.index === index ? { ...candidate, status: 'PLAYED' as const, result } : candidate));
   // Campeonato jogado: a janela de conversas fecha, o treino libera de novo.
   // A forma da semana valia só para este campeonato. A premiação cai no caixa.
-  const prize = result.skipped ? 0 : prizeShare(entry, result.placement, state.orgId);
+  const pay = payday(state, entry, result, result.skipped ? 0 : prizeShare(entry, result.placement, state.orgId));
+  const paid = moveMoney(state, [{ label: `Prêmio: ${result.name}`, usd: pay.prize }, { label: 'Adesivos do Major', usd: pay.sticker }, { label: 'Bônus por título', usd: pay.bonus }, { label: 'Patrocínio', usd: pay.sponsor }]);
   const benchedEvents = result.benched ? Math.max(0, (state.benchedEvents ?? 0) - 1) : state.benchedEvents;
   // Passou o Major que tirou um mapa: o treino nele se perde.
-  return forgetOldMaps({ ...state, calendar, liveEvent: null, talks: {}, form: 0, knock: null, money: (state.money ?? 0) + prize, ...(benchedEvents !== undefined ? { benchedEvents } : {}) });
+  return forgetOldMaps({ ...paid, calendar, liveEvent: null, talks: {}, form: 0, knock: null, ...(benchedEvents !== undefined ? { benchedEvents } : {}) });
 }
 
 /** Fecha a temporada: lesão, aging calibrado e janela de mercado. */
@@ -1189,6 +1198,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     contract: market.contract
   };
   // A meta pessoal fecha com a temporada: a média, o Top 20 e a evolução só dão para saber agora.
+  if (market.salaryPaid) next.wallet = moveMoney(promotedState, [{ label: `Salário de ${state.year}`, usd: market.salaryPaid }]).wallet;
   const closed = closePersonalGoal(state, log);
   if (closed) {
     log.personalGoal = { text: closed.goal.text, met: closed.goal.status === 'cumprida' };
@@ -1224,7 +1234,7 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
   const mine = contract && contract.orgId === org.id ? contract : null;
   // Emprestado: quem paga é a base (o contrato é com ela).
   const loan = state.loan ?? null;
-  const salaryPaid = mine ? yearSalary(mine, state.seasonNumber) : loan && contract && contract.orgId === loan.fromOrgId ? contract.salaryUsd * 12 : 0;
+  const salaryPaid = mine ? yearSalary(mine, state.seasonNumber) : loan && contract && contract.orgId === loan.fromOrgId ? yearSalary({ ...contract, owed: undefined }, state.seasonNumber) : 0;
   const yearOf = (season: number) => state.year + (season - state.seasonNumber);
   if (org.id === LAN_HOUSE.id) return { pendingOffers: offers.length ? offers : null, released: false, sold: false, underContract: false, salaryPaid, contract: null, note: null };
   if (loan && loan.until <= state.seasonNumber) return loanEndWindow(state, org, loan, contract, seasonRating, titles, salaryPaid);
@@ -1238,9 +1248,9 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
   const promotion = academyPromotion(state, org.id, seasonRating, titles);
   if (mine && coversNext(mine, org.id, state.seasonNumber)) {
     const left = yearsLeft(mine, state.seasonNumber + 1);
-    const buyout = buyoutFor(marketValueUsd(state.overall), left);
+    const buyout = buyoutOf(mine, marketValueUsd(state.overall), left);
     // Brilhou: time de cima paga a multa. Só eles; o mesmo nível e os de baixo esperam o contrato acabar.
-    const buyers = offers.filter((offer) => offer.orgLevel < level && offer.orgId !== promotion?.orgId).map((offer) => ({ ...offer, kind: 'buyout' as const, buyoutUsd: buyout }));
+    const buyers = offers.filter((offer) => (offer.orgLevel < level || (softBuyout(mine) && offer.orgLevel === level)) && offer.orgId !== promotion?.orgId && offer.orgId !== org.id).map((offer) => ({ ...offer, kind: 'buyout' as const, buyoutUsd: buyout }));
     const loanOffer = promotion ? null : academyLoan(state, org.id);
     const youth = [...(promotion ? [promotion] : []), ...(loanOffer ? [loanOffer] : [])];
     if (youth.length || buyers.length) {
@@ -1343,7 +1353,7 @@ export function offerFrom(candidate: SceneOrg, state: PlayerCareerState, bump = 
 }
 
 /** Contrato da assinatura: começa em `from` (a temporada em que você joga com o time novo). */
-const signed = (state: PlayerCareerState, offer: CareerOffer, from: number): CareerContract => contractFrom(offer, from, marketValueUsd(state.overall));
+const signed = (state: PlayerCareerState, offer: CareerOffer, from: number): CareerContract => contractFrom(offer, from, marketValueUsd(state.overall), state.wallet?.agent ? AGENT_CUT : 0);
 
 /** Saves de antes dos contratos: o contrato acaba no fim da temporada atual (a primeira virada é como era: mercado aberto). */
 export function ensureContract(state: PlayerCareerState): PlayerCareerState {
@@ -1617,7 +1627,7 @@ function projectCall(state: PlayerCareerState, recent: { average: number; played
 function withBuyout(state: PlayerCareerState, offers: CareerOffer[]): CareerOffer[] {
   const contract = state.contract;
   if (!contract || contract.orgId !== state.orgId) return offers;
-  const buyoutUsd = buyoutFor(marketValueUsd(state.overall), yearsLeft(contract, state.seasonNumber));
+  const buyoutUsd = buyoutOf(contract, marketValueUsd(state.overall), yearsLeft(contract, state.seasonNumber));
   return offers.map((offer) => ({ ...offer, kind: 'buyout' as const, buyoutUsd }));
 }
 

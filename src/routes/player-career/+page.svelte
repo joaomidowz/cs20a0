@@ -99,6 +99,10 @@
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import HubBody from '$lib/components/career/HubBody.svelte';
   import HubRoutine from '$lib/components/career/HubRoutine.svelte';
+  import HubMoney from '$lib/components/career/HubMoney.svelte';
+  import HubBargain from '$lib/components/career/HubBargain.svelte';
+  import { askOffer, canAsk, hasSetup, talkLine, type AskKind } from '$lib/game/playerCareer/money';
+  import { AGENT_CUT, walletOf } from '$lib/game/playerCareer/purse';
   import { homeClock, travelText, travelYear } from '$lib/game/playerCareer/travel';
   import { routineDoors, ROUTINE_TITLE, type RoutineView } from '$lib/game/playerCareer/routine';
   import { moreBelow } from '$lib/components/career/moreBelow';
@@ -898,6 +902,8 @@
     else if (detailsPlayer) closeSheet();
     else if (coachOpen) coachOpen = false;
     else if (routineOpen) routineOpen = null;
+    else if (bargain) bargain = null;
+    else if (moneyOpen) moneyOpen = false;
     else if (bodyOpen) bodyOpen = false;
     else if (bondOpen) bondOpen = false;
     else if (goalsOpen) goalsOpen = false;
@@ -1261,7 +1267,7 @@
     const table = live && deskOf(live);
     if (!career || !series || !table) return false;
     const key = dayKey(liveStage, series.config.id);
-    const found = momentNow(series, table, `${eventSeed}:${series.config.id}`, days[key]?.arena, arenaSpent(Object.values(days)));
+    const found = momentNow(series, table, `${eventSeed}:${series.config.id}`, days[key]?.arena, arenaSpent(Object.values(days)), hasSetup(career));
     if (!found) return false;
     if (found.answered) { applyArena(table, found.moment, found.answered); return false; }
     const against = (series.config.teamA.id === live!.userTeamId ? series.config.teamB : series.config.teamA).id;
@@ -1352,7 +1358,7 @@
   };
   function duoRow(state: PlayerCareerState, offer: { orgId: string; duo?: OfferDuo }): OfferCard['duo'] {
     if (offer.duo) return offer.duo.ok ? { text: `${offer.duo.nick} vai junto`, good: true } : { text: DUO_NO[offer.duo.why ?? 'recusou'](offer.duo.nick) };
-    return canAskDuo(state, offer.orgId) ? { text: `Pedir para ${duoOf(state)!.nick} ir junto`, ask: () => { if (career) career = askDuo(career, offer.orgId); } } : undefined;
+    return canAskDuo(state, offer.orgId) ? { text: `Pedir para ${duoOf(state)!.nick} ir junto`, brief: `Levar ${duoOf(state)!.nick}`, ask: () => { if (career) career = askDuo(career, offer.orgId); } } : undefined;
   }
   const friendFact = (state: PlayerCareerState, orgId: string) => { const nicks = friendsAt(state, orgId); return nicks.length ? [{ label: nicks.length > 1 ? 'Amigos lá' : 'Amigo lá', value: nicks.join(', ') }] : []; };
   let studyOpen = false;
@@ -1871,6 +1877,13 @@
   /** Dia de treino, ritmo da semana e férias (routine.ts). */
   let routineOpen: RoutineView | null = null;
   $: if (live) routineOpen = null;
+  /** Meu dinheiro e a contraproposta (money.ts). */
+  let moneyOpen = false;
+  $: moneyFree = Boolean(career && career.status === 'ACTIVE' && !live && !career.pendingOffers && !career.pendingDraw?.length);
+  $: if (!moneyFree) moneyOpen = false;
+  let bargain: string | null = null;
+  $: bargainOffer = bargain ? career?.pendingOffers?.find((offer) => offer.orgId === bargain && canAsk(offer)) ?? null : null;
+  function askFor(kind: AskKind) { if (career && bargain) career = askOffer(career, bargain, kind); bargain = null; }
   let bodySeen: string | null = null;
   $: mateTired = career ? tiredMate(career) : null;
   $: restAsk = career ? restNow(career) : null;
@@ -2204,7 +2217,7 @@
   $: deskFacts = career ? [
     { key: 'titulos', label: 'Títulos', value: String(trophies.total), title: 'Abrir sala de troféus', run: () => openTrophies() },
     { key: 'valor', label: 'Valor', value: `US$ ${moneyLabel(marketValueUsd(career.overall))}`, title: 'Quanto uma org pagaria pelo seu passe hoje', run: null },
-    { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(career.money ?? 0)}`, title: 'O que você já juntou', run: null },
+    { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(career.money ?? 0)}`, title: 'Abrir meu dinheiro', run: moneyFree ? () => (moneyOpen = true) : null },
     ...(contractLine ? [{ key: 'contrato', label: career.loan ? 'Emprestado' : 'Contrato', value: career.loan ? `até ${yearOfSeason(career, career.loan.until)}` : career.contract ? `até ${yearOfSeason(career, career.contract.until)}` : 'nenhum', title: [contractLine.text, contractLine.detail].filter(Boolean).join('. '), run: null }] : [])
   ] : [];
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
@@ -2324,6 +2337,7 @@
       const stays = offer.kind === 'renewal' || offer.kind === 'promotion' || offer.kind === 'return';
       return {
         key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale', duo: duoRow(state, offer),
+        talk: offer.talk ? { text: offer.bonusUsd ? `Bônus: US$ ${moneyLabel(offer.bonusUsd)}` : talkLine(offer.talk), good: offer.talk.got !== 'nao' } : canAsk(offer) ? { text: 'Negociar', ask: () => (bargain = offer.orgId) } : undefined,
         look: offer.kind === 'renewal' ? homeLook(state, own) : offerLook(state, offer.orgId, offer.orgName, seat?.nick ?? null, own),
         label: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'sale' ? 'Vendido' : offer.kind === 'promotion' ? 'Promoção da base' : offer.kind === 'loan' ? 'Empréstimo de 1 temporada' : offer.kind === 'return' ? 'Fim do empréstimo'
           : offer.project ? `Aprender com o ${offer.project.mentor}` : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
@@ -2733,7 +2747,8 @@
             {/each}
           </dl>
         {/if}
-        {#if phoneBar}<p class="cash" title="O que você já juntou"><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></p>{/if}
+        {#if !oneScreen}{#if moneyFree}<button type="button" class="cash open" title="Abrir meu dinheiro" on:click={() => (moneyOpen = true)}><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></button>
+          {:else if phoneBar}<p class="cash" title="O que você já juntou"><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></p>{/if}{/if}
         <div class="rail-tools">
           <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
@@ -2825,7 +2840,7 @@
       {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
         <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
       {/if}{/snippet}
-      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
+      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} note={walletOf(career).agent ? `Seu empresário fica com ${Math.round(AGENT_CUT * 100)}% do salário do contrato que você assinar.` : undefined} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
       {#snippet year()}
           {#if career?.calendar}
             <HubCalendar size={phone ? 99 : wide ? 12 : 7} paceNote={phone ? PACE_NOTE[playMode] : ''} paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => entryFacts(entry)[0]} nameOf={eventName} placeOf={entryPlace} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} />
@@ -2892,6 +2907,29 @@
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (routineOpen = null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               <HubRoutine {career} view={routineOpen} onChange={(next) => (career = next)} onClose={() => (routineOpen = null)} />
+            </div>
+          </div>
+        {/if}
+
+        {#if moneyOpen}
+          <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (moneyOpen = false)}>
+            <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="money-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="money-title">Meu dinheiro</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (moneyOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              <HubMoney {career} onChange={(next) => (career = next)} />
+            </div>
+          </div>
+        {/if}
+        {#if bargainOffer}
+          <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (bargain = null)}>
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bargain-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="bargain-title">Negociar com {bargainOffer.orgName}</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (bargain = null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              <HubBargain {career} offer={bargainOffer} onAsk={askFor} />
             </div>
           </div>
         {/if}
@@ -4385,6 +4423,7 @@
   .phone .nick { font-size: 27px; }
   .phone .sub, .phone .rail-search, .phone .rail-world { display: none; }
   .cash { display: flex; flex: none; align-items: baseline; gap: 6px; margin: 0; white-space: nowrap; }
+  .cash.open { align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .cash span { color: var(--muted); font: 500 13px/1.2 var(--body); }
   .cash b { font: 800 19px/1 var(--display); font-variant-numeric: tabular-nums; }
   .phone .rail-tools .icon-btn { width: 44px; height: 44px; }
