@@ -23720,6 +23720,19 @@
         "evidence": "fair-use-basis.md"
       },
       "attribution": "Logo do campeonato, uso nominativo sem afiliação · 2026-12"
+    },
+    {
+      "kind": "player",
+      "key": "jl",
+      "file": "licensed/players/jl.webp",
+      "license": {
+        "holder": "N/A — sem permissão concedida pelo jogador",
+        "type": "fair use editorial / figura pública, sem consentimento",
+        "scope": "Identificação visual do jogador no contexto da própria carreira competitiva; não implica endosso nem afiliação",
+        "grantedAt": "2026-12-27",
+        "evidence": "player-photos-fair-use-basis.md"
+      },
+      "attribution": "Foto do jogador em contexto competitivo, uso editorial sem consentimento · retrato da página do jogador enviado pelo dono em 27/12/2026"
     }
   ]
 }

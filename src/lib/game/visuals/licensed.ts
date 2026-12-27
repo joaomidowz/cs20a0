@@ -62,7 +62,9 @@ export function playerPhotoFor(player: { id: string; baseId?: string | null }): 
 
 /** Foto de um jogador real na Carreira: a de 2026 pelo baseId ou pelo nick em minúsculas; sem ela, a geral. */
 export function careerPhotoFor(player: { baseId?: string | null; nickname?: string | null }): LicensedImageEntry | null {
-  const keys = [player.baseId, (player.nickname ?? '').toLowerCase()].filter((key): key is string => !!key);
+  const nick = (player.nickname ?? '').toLowerCase();
+  // "huNter-" está guardado como "hunter": o sinal no fim do nick não entra na chave.
+  const keys = [player.baseId, nick, nick.replace(/[^\p{L}\p{N}]+$/u, '')].filter((key): key is string => !!key);
   for (const key of [...keys.map((base) => `${base}-${CAREER_PHOTO_YEAR}`), ...keys]) {
     const photo = licensedImageFor('player', key);
     if (photo) return photo;

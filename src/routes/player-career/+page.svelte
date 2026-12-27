@@ -32,7 +32,7 @@
   import HubPlayer from '$lib/components/career/HubPlayer.svelte';
   import HubRanking from '$lib/components/career/HubRanking.svelte';
   import HubReport from '$lib/components/career/HubReport.svelte';
-  import MyPhoto from '$lib/components/career/MyPhoto.svelte';
+  import FileHero from '$lib/components/career/FileHero.svelte';
   import { myPhoto } from '$lib/components/career/myPhoto';
   import HubNews from '$lib/components/career/HubNews.svelte';
   import HubOffers, { type OfferCard } from '$lib/components/career/HubOffers.svelte';
@@ -2203,6 +2203,14 @@
   $: indicators = indicatorsOf({ form, mental: myPlayer?.mental ?? 0, mentalPhase, fatigue, morale, moraleShift: moraleBump(career?.morale), knock: career?.knock });
   $: rungs = PYRAMID.map((rung) => ({ ...rung, here: rung.level === currentLevel, been: rung.level !== currentLevel && visitedLevels.has(rung.level) }));
   $: climb = career ? climbGoal(currentLevel, (career.calendar ?? []).flatMap((entry) => (entry.result && entryKind(entry) !== 'qualifier' ? [entry.result] : [])), career.calendar ? career.calendar.length - qualifierCount : eventsFor(career.orgId, career)) : null;
+  $: fileCups = career && fileOpen ? trophyShelf(career).filter((item) => item.kind === 'major' || item.kind === 's').reverse() : [];
+  $: fileStats = career ? [
+    { label: trophies.total === 1 ? 'Título' : 'Títulos', value: String(trophies.total), tone: (trophies.total ? 'gold' : '') as 'gold' | '' },
+    { label: 'MVP', value: String(trophies.mvps), tone: (trophies.mvps ? 'gold' : '') as 'gold' | '' },
+    { label: 'Rating', value: career.history.length ? (career.history.reduce((sum, log) => sum + log.seasonRating, 0) / career.history.length).toFixed(2) : '-', tone: '' as const },
+    { label: 'Fãs', value: moneyLabel(career.fame ?? 0), tone: '' as const }
+  ] : [];
+  $: fanRows = career && (career.fame ?? 0) >= 1000 ? topCountries(career).map((row, _index, all) => ({ country: countryPt(row.country), fans: moneyLabel(row.fans), share: Math.round((row.fans / Math.max(1, all[0].fans)) * 100) })) : [];
   $: careerRows = career ? careerRowsOf(career, trophies) : [];
   $: teamRows = teamRowsOf(teamBond, langFit);
   $: imageRows = career && life ? imageRowsOf(career, life.pressure) : [];
@@ -2869,9 +2877,9 @@
           </div>
         {/if}
       {/snippet}
-      {#snippet file()}
+      {#snippet file(sheet = false)}
         {#if career}
-          <HubTabs career={careerRows} team={teamRows} image={imageRows} shape={career ? { values: traitsOf(career), ...profileOf(career) } : null} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, label: `${log.year}, ${log.orgName}`, rating: log.seasonRating.toFixed(2), swing: `${seasonSwing(log).start} → ${log.overallAfter}` }))} tactics={career.calendar ? playbook : undefined} />
+          <HubTabs career={sheet ? careerRows.filter((row) => row.key !== 'titulos') : careerRows} team={teamRows} image={imageRows} shape={career ? { values: traitsOf(career), ...profileOf(career) } : null} home={lifeRows} coach={coachView} onCoach={talkCoachCard} {rungs} teamName={orgOf(career.orgId).name} teamId={career.orgId} fans={fanRows} contract={contractLine} guide={TIER_GUIDE.map((item) => ({ label: item.label, about: item.about, here: teamTierLabel(currentLevel) === item.label }))} seat={currentSeat ? { nick: currentSeat.nick, went: seatMove?.toName ?? null, open: () => currentSeat && openScout(currentSeat.nick) } : null} seasons={career.history.slice(-4).map((log) => ({ key: log.seasonNumber, year: log.year, org: log.orgName, orgId: log.orgId, rating: log.seasonRating.toFixed(2), from: seasonSwing(log).start, to: log.overallAfter, titles: log.titles })).reverse()} tactics={career.calendar ? playbook : undefined} />
         {/if}
       {/snippet}
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
@@ -2887,8 +2895,8 @@
       {#snippet rivals()}<HubRivals rivals={rivalList} old={career ? oldRivals(career) : []} friends={friendList} canPlay={career ? canPlayTogether(career) : false} onPlay={playWithFriend} onDuo={toggleDuo} line={friendLine} onTeam={openOpponent} desk={desk || phone} />{/snippet}
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
 
-      {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
-        <HubYear year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
+      {#snippet yearSummary(part: 'all' | 'top' | 'notes' = 'all')}{#if career && lastLog && yearSwing && !career.calendar}
+        <HubYear {part} nick={career.nick} photo={nickPhoto(career.nick, true)} team={{ id: lastLog.orgId, name: lastLog.orgName }} rank={lastLog.hltvRank ?? null} year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
       {/if}{/snippet}
       {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} note={walletOf(career).agent ? `Seu empresário fica com ${Math.round(AGENT_CUT * 100)}% do salário do contrato que você assinar.` : undefined} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
       {#snippet year()}
@@ -2902,13 +2910,12 @@
           <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (fileOpen = false)}>
             <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="file-title" use:focusInside>
               <header class="modal-head">
-                <span class="eyebrow" id="file-title">Ficha completa de {career.nick}</span>
+                <span class="eyebrow">Ficha completa</span>
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (fileOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               {#if coachLine}<p class="modal-note" role="status"><b>Coach:</b> {coachLine}</p>{/if}
-              {#if (career.fame ?? 0) >= 1000}<section class="fan-map"><h3>Onde você é mais querido</h3><ol>{#each topCountries(career) as row (row.country)}<li><span>{countryPt(row.country)}</span><b title={`${row.fans.toLocaleString('pt-BR')} fãs`}>{moneyLabel(row.fans)}</b></li>{/each}</ol></section>{/if}
-              <MyPhoto nick={career.nick} language={$game.language} />
-              {@render file()}
+              <FileHero nick={career.nick} photo={nickPhoto(career.nick, true)} overall={career.overall} team={{ id: career.orgId, name: orgOf(career.orgId).name }} role={ROLE_META[career.role].label} age={career.age} country={countryPt(career.country)} flag={flagOf(career.country)} stats={fileStats} cups={fileCups} onRoom={() => openTrophies()} language={$game.language} />
+              {@render file(true)}
             </div>
           </div>
         {/if}
@@ -3308,8 +3315,9 @@
             {#if top}
               <HubNextPhone team={{ orgId: career.orgId, name: orgOf(career.orgId).name }} when={currentEntry ? `${top.mark.top} · ${top.mark.big}` : `${top.mark.top} ${top.mark.big}`} title={top.title} facts={deciding ? [offersTitle(career), offerSub] : top.facts} strength={top.strength} warn={top.warn} status={top.status} onRival={openOpponent} onOpen={currentEntry && career.calendar ? () => career?.calendar && currentEntry && openEvent(career.calendar.indexOf(currentEntry)) : null}>{@render arc()}</HubNextPhone>
             {/if}
+            {@render yearSummary('top')}
             {@render market()}
-            {@render yearSummary()}
+            {@render yearSummary('notes')}
             {@render you()}
             {#if report}<div class="cx-panel last-event"><EventLogo name={report.name} /><HubReport {...report} /></div>{/if}
           {:else if phoneTab === 'treino'}
@@ -5182,8 +5190,6 @@
   .ty-year li b { color: var(--accent); font-size: 11px; letter-spacing: .08em; }
   @media (max-width: 640px) { .ty-year ul { padding-left: 14px; } }
   .farewell { margin: 8px 0 0; color: var(--muted); font: 500 15px/1.4 var(--body); }
-  .fan-map { display: grid; gap: 6px; margin: 0; } .fan-map h3 { margin: 0; color: var(--muted); font: 600 13px/1.3 var(--body); }
-  .fan-map ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; border: 1px solid var(--line); list-style: none; } .fan-map li { display: grid; align-content: space-between; gap: 3px; min-width: 0; padding: 7px 8px; font: 600 12px/1.2 var(--body); } .fan-map li + li { border-left: 1px solid var(--line); } .fan-map b { font: 800 20px/1 var(--display); font-variant-numeric: tabular-nums; }
   .verdict { margin: 12px 0 0; color: var(--accent); font: 600 clamp(17px, 2.4vw, 22px)/1.4 var(--body); }
   .retired-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
   .curve { display: grid; grid-template-rows: auto minmax(120px, 1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--line); background: var(--surface-2); }

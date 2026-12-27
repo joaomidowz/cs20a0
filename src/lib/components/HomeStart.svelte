@@ -4,6 +4,8 @@
   import { onMount, tick } from 'svelte';
   import HeroLive from '$lib/components/HeroLive.svelte';
   import HomeLine from '$lib/components/HomeLine.svelte';
+  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
+  import TeamBadge from '$lib/components/TeamBadge.svelte';
   import ModeShelf from '$lib/components/ModeShelf.svelte';
   import { CURRENT_CATALOG_VERSION, getCatalog } from '$lib/game/catalog';
   import { CAREER_SAVE_KEY, HOME_CHOICES, HOME_MENUS, homeCopy, menuOf, readSavedCareer, type HomeChoice, type HomeMenu, type SavedCareer } from '$lib/game/homeCopy';
@@ -27,6 +29,9 @@
   const years = teams.map((team) => team.year).filter((year): year is number => typeof year === 'number');
   const span = `${Math.min(...years)}–${Math.max(...years)}`;
   const PLACES: Record<HomeMenu, string> = { manager: 'mirage', career: 'inferno', online: 'nuke' };
+
+  /** Quem já sentou na sala de exemplo; as outras vagas ficam abertas. */
+  const SEATED = ['nando', 'pixel', 'lobo', 'vini', 'kaz', 'tuta', 'rafa', 'ghost', 'bento'];
 
   let career: SavedCareer | null = null;
   let now = 0;
@@ -106,7 +111,7 @@
     {#each options as id}<i class:on={options[now] === id} style={`background-image: url(${mapImageSrc(PLACES[id])})`}></i>{/each}
   </div>
 
-  <section class="start" hidden={choice !== null}>
+  <section class="start" class:back={career?.active} hidden={choice !== null}>
     <header>
         <div class="say">
           <h1 class:long={copy.headline.length > 39}>{copy.headline} <em>{copy.headlineEnd}</em></h1>
@@ -120,6 +125,15 @@
       <HeroLive {language} />
     </header>
 
+    {#if career?.active}
+      <a class="resume" href="/player-career">
+        <TeamBadge id={career.orgId} orgId={career.orgId} name={career.orgName} size="md" />
+        <span><b>{career.nick}</b><small>{career.next ? `${copy.next}: ${career.next}` : career.orgName}</small></span>
+        <strong>{career.overall}</strong>
+        <em>{copy.resume}</em>
+      </a>
+    {/if}
+
     <div class="reel" class:held={dragFrom !== null} bind:this={reel} role="group" style={`--drag: ${drag}px`} on:pointerdown={press} on:pointermove={slide} on:pointerup={drop} on:pointercancel={drop} on:pointerleave={drop}>
       {#each options as id, index (id)}
         {@const item = copy.menus[id]}
@@ -128,10 +142,11 @@
           <span class="art" style={`background-image: url(${mapImageSrc(PLACES[id])})`} aria-hidden="true">
             {#if id === 'manager'}<HomeLine />
             {:else if id === 'career'}
+              <img class="pro" src="/licensed/cutouts/yuurih.webp" alt="" decoding="async" />
               <span class="steps">{#each copy.steps as step, h}<i style={`--h: ${h}`}>{step}</i>{/each}</span>
               <span class="trophy"></span>
             {:else}
-              <span class="seats"><i>{copy.you}</i>{#each Array(15) as _}<i></i>{/each}</span>
+              <span class="seats"><i>{copy.you}</i>{#each Array(15) as _, seat}<i class:taken={SEATED[seat]}>{#if SEATED[seat]}<PlayerIcon nick={SEATED[seat]} />{/if}</i>{/each}</span>
             {/if}
           </span>
           <span class="body">
@@ -165,15 +180,31 @@
 
   .start { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(230px, 35dvh, 400px) minmax(0, 1fr) auto; gap: 18px; width: min(1872px, calc(100% - 48px)); height: calc(100dvh - 68px); min-height: 640px; max-height: 1100px; margin-inline: auto; padding: 18px 0 16px; }
   .home [hidden] { display: none; }
+  .start.back { grid-template-rows: clamp(200px, 26dvh, 340px) auto minmax(0, 1fr) auto; }
+
+  /* Quem já joga não precisa da explicação: o espaço vai para as capas. */
+  .back .lead { display: none; }
+  .back h1 { font-size: clamp(40px, min(4.4vw, 6.6dvh), 80px); }
+
+  /* Quem já tem carreira volta para ela com um toque. */
+  .resume { display: flex; align-items: center; justify-self: center; gap: 14px; width: min(720px, 100%); min-height: 60px; box-sizing: border-box; padding: 6px 6px 6px 10px; border: 1px solid #5b6a73; background: rgb(15 21 25 / .92); color: var(--text); text-decoration: none; }
+  .resume span:not(:global(.team-badge)) { display: grid; flex: 1; gap: 3px; min-width: 0; }
+  .resume b { font: 900 24px/1 var(--display); text-transform: uppercase; }
+  .resume small { color: var(--muted); text-transform: capitalize; font: 500 13px/1.2 var(--body); }
+  .resume b, .resume small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .resume strong { color: var(--accent); font: 900 34px/.9 var(--display); font-variant-numeric: tabular-nums; }
+  .resume em { display: grid; flex: none; align-self: stretch; place-items: center; min-height: 48px; padding: 0 18px; background: var(--accent); color: #0c0f04; font: 900 19px/1 var(--display); font-style: normal; text-transform: uppercase; }
+  .resume:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  @media (hover: hover) { .resume:hover { border-color: var(--accent); } }
 
   header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; min-width: 0; min-height: 0; }
   .say { display: grid; align-content: center; gap: clamp(8px, 1.5dvh, 16px); min-width: 0; }
   h1 { max-width: 9.9em; margin: 0; font: 900 clamp(48px, min(5.3vw, 9.1dvh), 98px)/1.04 var(--display); letter-spacing: 0; text-transform: uppercase; }
   h1 em { display: block; color: var(--accent); font-style: normal; }
   .lead { max-width: 58ch; margin: 0; color: #ced6da; font: 500 clamp(14px, 1.7dvh, 18px)/1.4 var(--body); }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; }
-  .links a { color: var(--text); font: 600 14px/1.2 var(--body); text-decoration: underline; text-decoration-color: #5b6a73; text-underline-offset: 5px; white-space: nowrap; }
-  .links a:hover { color: var(--accent); text-decoration-color: currentColor; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+  .links a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid #5b6a73; background: rgb(8 10 12 / .5); color: var(--text); font: 600 14px/1.2 var(--body); text-decoration: none; white-space: nowrap; }
+  .links a:hover { border-color: var(--accent); color: var(--accent); }
 
   /* Carrossel: a do meio inteira, as duas vizinhas menores atrás dela. */
   .reel { position: relative; min-height: 0; container-type: size; touch-action: pan-y; }
@@ -185,14 +216,17 @@
 
   .art { position: relative; display: block; min-height: 0; overflow: hidden; background-color: #18222a; background-position: center; background-size: cover; container-type: size; isolation: isolate; }
   .art::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(8 10 12 / .35), rgb(8 10 12 / .78)); }
+  /* O player embaixo da escada olha para cima, para a taça. */
+  .pro { position: absolute; bottom: 0; left: -4cqw; width: auto; height: min(96%, 74cqw); max-width: none; }
   .steps { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 4px; height: 62%; padding: 0 16px; }
-  .steps i { display: grid; align-content: end; height: calc(24% + var(--h) * 15.2%); padding: 0 4px 9px; overflow: hidden; background: rgb(48 62 71 / .92); color: #dbe3e7; font: 700 13px/1.1 var(--body); text-align: center; }
+  .steps i { display: grid; align-content: end; height: calc(24% + var(--h) * 15.2%); padding: 0 4px 9px; overflow: hidden; background: rgb(48 62 71 / .86); color: #dbe3e7; font: 700 13px/1.1 var(--body); text-align: center; }
   .steps i:last-child { background: var(--accent); color: #0c0f04; }
   /* A folha do troféu tem 24 quadros de 320x400; aqui fica o primeiro, parado, em cima do degrau do Major. */
   .trophy { --t: min(20cqw, 29cqh); position: absolute; right: calc(16px + (100cqw - 52px) / 12 - var(--t) / 2); bottom: calc(62% - 2cqh); width: var(--t); height: calc(var(--t) * 1.25); background: url('/career/trophies/major.webp') 0 0 / calc(var(--t) * 24) 100% no-repeat; }
-  @container (max-height: 190px) { .steps i { font-size: 0; } }
+  @container (max-height: 150px) { .steps i { font-size: 0; } }
   .seats { position: absolute; top: 50%; left: 50%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1.4cqw; width: min(84cqw, 300cqh); translate: -50% -50%; }
   .seats i { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed #93a0a8; background: rgb(8 10 12 / .5); color: #06222a; font: 700 min(14px, 2.6cqw)/1 var(--body); }
+  .seats .taken { align-items: end; overflow: hidden; border: 0; background: #2a3841; color: #9fb0b9; }
   .seats i:first-child { border: 0; background: #8ff2ff; }
 
   .body { display: grid; gap: 6px; padding: 16px 22px 14px; }
@@ -219,7 +253,7 @@
 
   @media (max-width: 1180px) and (min-width: 721px) {
     .tile { --w: 58cqw; }
-    h1 { font-size: clamp(34px, 4.3vw, 52px); }
+    h1, .back h1 { font-size: clamp(34px, 4.3vw, 52px); }
     .lead { max-width: 40ch; }
   }
   @media (max-width: 960px) and (min-width: 721px) { .lead { max-width: 34ch; } .keys { display: none; } }
@@ -231,7 +265,13 @@
     .say { position: relative; z-index: 1; display: block; max-width: 262px; }
     .lead, .links { display: none; }
     h1 { max-width: 6.7em; font-size: 37px; }
+    .back h1 { font-size: 37px; }
     h1.long { font-size: 31px; }
+    .start.back { grid-template-rows: 204px auto minmax(0, 1fr) auto; }
+    .resume { gap: 10px; min-height: 56px; }
+    .resume b { font-size: 20px; }
+    .resume strong { font-size: 28px; }
+    .resume em { padding: 0 12px; font-size: 16px; }
     .reel { margin-inline: -12px; }
     .tile { --w: 80cqw; translate: calc(-50% + var(--at) * 78cqw + var(--drag)) 0; scale: .92; }
     .tile.now { outline-width: 2px; }

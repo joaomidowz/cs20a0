@@ -16,7 +16,7 @@ describe('ícone de jogador sem foto', () => {
   });
 
   it('a Carreira não mostra mais as duas letras do nick no lugar do rosto', () => {
-    for (const name of ['CareerCard', 'CareerEventReport', 'CareerEventStars', 'MajorAwardsPanel', 'career/EventOver', 'career/MyPhoto', 'live/LiveCast']) {
+    for (const name of ['CareerCard', 'CareerEventReport', 'CareerEventStars', 'MajorAwardsPanel', 'career/EventOver', 'career/FileHero', 'live/LiveCast']) {
       const text = readFileSync(`src/lib/components/${name}.svelte`, 'utf8');
       expect(text, name).toContain('<PlayerIcon');
       expect(text, name).not.toContain('slice(0, 2).toUpperCase()');

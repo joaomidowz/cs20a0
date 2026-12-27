@@ -32,6 +32,7 @@ Mitigação adotada:
 ## Recortes nas capas dos modos
 
 - Desde 25/12/2026, `static/licensed/cutouts` guarda recortes das mesmas fotos, só com o fundo removido, usados nas capas da prateleira de modos (`src/lib/game/coverCast.ts`). Continua valendo o mesmo: **sem permissão concedida**.
+- Desde 27/12/2026, `static/licensed/home` guarda cinco desses recortes no mesmo enquadramento, para a página inicial (`src/lib/game/homeLine.ts`). Mesma base: **sem permissão concedida**.
 - Capa de jogo sugere mais do que carta: por isso cada recorte vem com o nick e, fora do Pro, o time e o ano (ou o Major de que a pessoa foi MVP), e o verso da caixa repete o aviso de não afiliação.
 - Pedido de remoção: apagar o recorte e tirar a carta de `COVER_POOL`, além da foto original.
 

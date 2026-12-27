@@ -1,11 +1,9 @@
 <script lang="ts">
   // A sua foto na ficha: colocar, trocar e tirar. Só neste aparelho (myPhoto.ts).
-  import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import './hub.css';
   import type { Language } from '$lib/game/types';
   import { clearMyPhoto, MAX_FILE_MB, myPhoto, setMyPhoto, type PhotoError } from './myPhoto';
 
-  export let nick: string;
   export let language: Language = 'pt-BR';
 
   const COPY = {
@@ -33,7 +31,6 @@
 </script>
 
 <div class="my-photo">
-  <span class="frame" aria-hidden="true">{#if $myPhoto}<img src={$myPhoto} alt="" />{:else}<PlayerIcon {nick} />{/if}</span>
   <div class="side">
     <div class="acts">
       <input bind:this={input} type="file" accept="image/*" hidden on:change={pick} />
@@ -45,9 +42,7 @@
 </div>
 
 <style>
-  .my-photo { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .frame { display: grid; flex: none; place-items: center; width: 76px; height: 76px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 900 30px/1 var(--display); }
-  .frame img { width: 100%; height: 100%; object-fit: cover; }
+  .my-photo { display: flex; align-items: center; gap: 12px; }
   .side { display: grid; gap: 7px; min-width: 0; }
   .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .acts .cx-btn { padding: 0 14px; }
