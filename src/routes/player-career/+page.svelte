@@ -108,7 +108,7 @@
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute,
     chaseMajor
   } from '$lib/game/playerCareer/engine';
-  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, deskOf, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
+  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, deskOf, awardsSoFar, withKillFeed, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
@@ -284,8 +284,10 @@
     const today = dayNow?.games.find((game) => game.id === seriesId);
     if (today?.status === 'next') return;
     const series = today?.series ?? dayNow?.tournament.rounds.flatMap((round) => round.series).find((item) => item.id === seriesId);
-    if (!series) return;
-    matchOpen = { title: PHASE_LABEL[series.phase] ?? 'Série', live: today?.status === 'live', sheet: sheetOf(series, { me: `${career.seed}:me`, nick: career.nick, names: { [live.userTeamId]: { id: career.orgId, name: orgOf(career.orgId).name } } }) };
+    if (!series || !dayNow) return;
+    // O jogo dos outros vem sem os rounds: os números dos dez voltam do motor, até onde o relógio deixa ver.
+    const [{ series: [full] }] = withKillFeed(live, { ...dayNow.tournament, rounds: [{ ...dayNow.tournament.rounds[0], series: [series] }] }).rounds;
+    matchOpen = { title: PHASE_LABEL[series.phase] ?? 'Série', live: today?.status === 'live', sheet: sheetOf(full, { me: `${career.seed}:me`, nick: career.nick, names: { [live.userTeamId]: { id: career.orgId, name: orgOf(career.orgId).name } } }) };
   }
   /** Uma partida sua de campeonato encerrado. O lado de vocês leva o time daquele resultado. */
   function openPastMatch(game: NonNullable<TournamentResult['opponents']>[number], phase: string) {
@@ -1826,7 +1828,9 @@
   })();
   /** Mata-mata puro só tem a chave; com fase suíça tem tabela também. */
   $: overviewLabel = liveStage ? 'Visão do Major' : live?.run.tournament?.rounds.some((round) => round.phase === 'swiss') ? 'Tabela e chave' : 'Ver a chave';
-  $: liveAwards = overviewOpen && dayNow ? awardsSoFar(dayNow.tournament) : null;
+  /** Só com a visão geral aberta: o kill feed dos outros jogos entra na conta, até o minuto que está na tela. */
+  const dayNowFull = (tournament: NonNullable<typeof dayNow>['tournament']) => (live ? withKillFeed(live, tournament) : tournament);
+  $: liveAwards = overviewOpen && dayNow ? awardsSoFar(dayNowFull(dayNow.tournament)) : null;
   $: liveOver = live ? eventDone(live, liveSetup) && !(liveSetup.swissOnly && advancedFromSwiss(live) && liveStage && NEXT_STAGE[liveStage]) : false;
   $: sheetEntry = career && eventSheet !== null ? career.calendar?.[eventSheet] ?? null : null;
   $: sheetStars = career && sheetEntry?.result ? eventStarsOf(career, sheetEntry.result) : null;

@@ -36,7 +36,7 @@ import type { MapId, ClutchIntent, HistoricalTeam, Language, MajorTournament, Or
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
-import { calculateHistoricalTeamPower, createSeededRng } from '../simulation';
+import { calculateHistoricalTeamPower, createSeededRng, orientSeriesToTeam } from '../simulation';
 import { sceneFor, teamNameOf } from './startScene';
 import { orgIn } from './world';
 import { canonicalOrgId, circuitClock, worldEventByKey, worldEventOfEntry, worldFieldOf } from './circuit';
@@ -794,6 +794,18 @@ export interface SceneEventOutcome {
 }
 
 const isUserTeam = (campaign: CampaignMajorState, id: string) => id === 'user' || id === campaign.userTeamId;
+
+/** A chave do run vem sem os rounds dos jogos dos outros, e "os melhores até agora" só contava os mapas contra você. Aqui
+ *  cada jogo ganha o kill feed de volta, só dos rounds que já estão nele (o jogo ao vivo já vem cortado no relógio). */
+export function withKillFeed(campaign: CampaignMajorState, tournament: MajorTournament): MajorTournament {
+  const played = new Map(toResult(campaign.engine).rounds.flatMap((round) => round.series.map((series) => [series.id, series] as const)));
+  return { ...tournament, rounds: tournament.rounds.map((round) => ({ ...round, series: round.series.map((series) => {
+    const real = played.get(series.id);
+    if (!real || series.maps.every((map) => map.details)) return series;
+    const maps = orientSeriesToTeam(real, series.teamA.id).maps;
+    return { ...series, maps: series.maps.map((map, index) => ({ ...map, details: maps[index]?.details?.slice(0, map.rounds.length) })) };
+  }) })) };
+}
 
 /** Os prêmios do campeonato até agora (MVP e os melhores pelo kill feed do que já passou na tela). */
 export function awardsSoFar(tournament: MajorTournament) {

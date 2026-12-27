@@ -233,9 +233,11 @@
     .award-list .line small{font-weight:600;letter-spacing:0}
     .award-list li.has-pic,.award-list li.has-pic.has-swing{grid-template-columns:22px 42px auto minmax(0,1fr) auto}
     .has-pic .pic{grid-row:1/span 2;grid-column:2;width:42px;height:42px}.award-list .has-pic .rank{width:22px}.award-list .has-pic .who{grid-column:3/5}
-    .award-list .has-pic .line{grid-column:3}.award-list .has-pic .line+.line{grid-column:4}.award-list li.has-pic>b{grid-column:5}
+    .award-list .has-pic .line{grid-column:3}.award-list .has-pic .line+.line{grid-column:4/6;justify-self:end}.award-list .line{white-space:nowrap}.award-list li.has-pic{column-gap:8px}
     .award-mini .pic{position:static;width:48px;height:48px}
     .award-list li>b{grid-column:4;grid-row:1/span 2}
+    /* Com foto o rating fica na linha do nome: embaixo o Swing usa a largura toda. */
+    .award-list li.has-pic>b{grid-column:5;grid-row:1}
     .placement{display:none}th,td{padding-inline:4px}td.left{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
   }
 </style>

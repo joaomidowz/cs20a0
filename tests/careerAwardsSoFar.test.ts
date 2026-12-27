@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, startSeason, type CalendarEntry } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
-import { awardsSoFar, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
+import { awardsSoFar, withKillFeed, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
 import { cutSeries, eventDayOf, seriesAt, seriesMinutes } from '../src/lib/game/playerCareer/eventDay';
 import { packMatch, sheetOf, unpackMatch } from '../src/lib/game/playerCareer/matchSheet';
 
@@ -49,6 +49,21 @@ describe('o dia do campeonato', () => {
       for (const game of day.games) if (game.status === 'live') expect(seriesMinutes(game.series)).toBeLessThan(seriesMinutes(tournament.rounds[0].series.find((series) => series.id === game.id)!));
       expect(day.tournament.championId).toBeNull();
       expect(day.tournament.rounds).toHaveLength(1);
+    }
+  });
+
+  it('os mapas dos outros contam inteiros, e o jogo ao vivo só até o round da tela', () => {
+    const day = eventDayOf(tournament, id, 'dia', { done: true })!;
+    const full = withKillFeed(campaign, day.tournament);
+    for (const [index, series] of full.rounds[0].series.entries()) {
+      expect(series.maps.length).toBe(day.tournament.rounds[0].series[index].maps.length);
+      for (const map of series.maps) expect(map.details).toHaveLength(map.rounds.length);
+    }
+    const teams = awardsSoFar(full)!.teams;
+    const finished = day.games.filter((game) => game.status === 'done');
+    expect(finished.length).toBeGreaterThan(1);
+    for (const { series } of finished) for (const [team, won, lost] of [[series.teamA, series.scoreA, series.scoreB], [series.teamB, series.scoreB, series.scoreA]] as const) {
+      expect(teams.find((entry) => entry.teamId === team.id)).toMatchObject({ mapsWon: won, mapsLost: lost });
     }
   });
 

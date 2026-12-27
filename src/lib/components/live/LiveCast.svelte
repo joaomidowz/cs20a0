@@ -354,8 +354,7 @@
       {#if asking}
         <div class="ask">{#if decision}{@render decision()}{/if}</div>
       {:else if rolling}
-        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span class:planted={clock?.planted}>{clock ? copy.clock(clockText(clock.left), clock.planted, visibleRounds) : copy.aliveIn(visibleRounds)}</span>
-          {#if defusing}<span class="defuse" class:kit={defusing.kit}><em>{defusing.name}</em>{copy.bomb.kit(defusing.kit)}<i class="wire" aria-hidden="true"><i style={`transform: scaleX(${defusing.done})`}></i></i></span>{/if}
+        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b>{#if defusing}<span class="defuse" class:kit={defusing.kit}><span><em>{defusing.name}</em> {copy.bomb.kit(defusing.kit)}</span><i class="wire" aria-hidden="true"><i style={`transform: scaleX(${defusing.done})`}></i></i></span>{:else}<span class:planted={clock?.planted}>{clock ? copy.clock(clockText(clock.left), clock.planted, visibleRounds) : copy.aliveIn(visibleRounds)}</span>{/if}
         </p>
       {:else if headline}
         <p class="now told" class:good={headline.good} role="status"><b>{headline.title}</b><span>{headline.sub}</span></p>
@@ -507,10 +506,11 @@
   .now b { font: 900 clamp(30px, 13cqh, 84px)/.92 var(--display); font-variant-numeric: tabular-nums; text-transform: uppercase; }
   .now span { color: #ced6da; font: 600 clamp(12.5px, 3cqh, 18px)/1.25 var(--body); }
   .now span.planted { color: #ff9c5a; font-weight: 700; }
-  .now .defuse { display: grid; justify-items: center; gap: 4px; width: min(280px, 70cqw); padding: 6px 10px 8px; background: rgb(8 12 14 / 82%); color: #ffd27a; font-weight: 700; }
+  .now .defuse { display: grid; justify-items: center; gap: 3px; width: min(300px, 78cqw); color: #ffd27a; }
+  .now .defuse > span { color: inherit; font-weight: 700; white-space: nowrap; }
   .now .defuse.kit { color: #8fe3ff; }
   .defuse em { color: #f4f8f9; font-style: normal; font-weight: 800; }
-  .wire { display: block; width: 100%; height: 6px; background: rgb(255 255 255 / 16%); }
+  .wire { display: block; width: 100%; height: 5px; background: rgb(255 255 255 / 16%); }
   .wire i { display: block; width: 100%; height: 100%; background: currentColor; transform-origin: left; transition: transform .1s linear; }
   .now.told b { color: #ff8f86; font-size: clamp(28px, 11cqh, 68px); }
   .now.told.good b { color: #c8ff32; }
