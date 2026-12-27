@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, startSeason, type CalendarEntry, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
-import { applyDay, dayEdges, kindsFor, openDay, settleDays, waitingSeries, type DayLog } from '../src/lib/game/playerCareer/dayEvents';
+import { applyDay, dayEdges, kindsFor, dropLateTrip, openDay, settleDays, waitingSeries, type DayLog } from '../src/lib/game/playerCareer/dayEvents';
 import { DRIVE, FIRE, heatAfter, hotTeams, MINE, onFire, PUSH_CAP, pushEdges, pushFor, pushNow, startHeat, TEAM_HOT, type Heat } from '../src/lib/game/playerCareer/push';
 import { scoutAt, SCOUT_CHANCE, settleScout } from '../src/lib/game/playerCareer/finalScout';
 import { offerWeight, SCOUTED_WEIGHT } from '../src/lib/game/playerCareer/offers';
@@ -136,6 +136,18 @@ describe('campeonato pequeno', () => {
     const after = kinds({ ...state, liveEvent: { eventIndex: 0, played: {}, stage: 'stage2', days: { 'stage1:r1': { against: 'x' } } } });
     for (const kind of ['trip', 'delay', 'bus'] as const) expect(after.has(kind)).toBe(false);
     expect(after.has('late')).toBe(true);
+  });
+
+  it('voo já sorteado no meio do campeonato some do dia salvo, menos se você já escolheu', () => {
+    const campaign = startSceneEvent(state, 0).campaign;
+    const middle: PlayerCareerState = { ...state, liveEvent: { eventIndex: 0, played: {}, stage: 'stage2', days: { 'stage1:r1': { against: 'x' } } } };
+    const flight = { against: 'x', occ: { kind: 'delay', side: 'us' } } as const;
+    expect(dropLateTrip(middle, 0, campaign, 'stage2', flight)).toEqual({ against: 'x' });
+    expect(dropLateTrip(state, 0, campaign, 'stage2', flight)).toBe(flight);
+    const chosen = { ...flight, pick: 'ir' };
+    expect(dropLateTrip(middle, 0, campaign, 'stage2', chosen)).toBe(chosen);
+    const van = { against: 'x', occ: { kind: 'van', side: 'us' } } as const;
+    expect(dropLateTrip(middle, 0, campaign, 'stage2', van)).toBe(van);
   });
 
   it('o olheiro vem às vezes, é sempre de um time que poderia chamar você, e só gosta de final bem jogada', () => {

@@ -265,6 +265,13 @@ function alreadyThere(state: PlayerCareerState, eventIndex: number, campaign: Ca
   return Boolean(live && ((live.carry?.wins ?? 0) + (live.carry?.losses ?? 0) > 0 || Object.keys(live.days ?? {}).some((key) => !key.startsWith(`${stage ?? '-'}:`))));
 }
 
+/** Dia salvo antes da correção do voo: viagem sorteada no meio do campeonato sai, se você ainda não escolheu nada nela. */
+export function dropLateTrip(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null, log: DayLog): DayLog {
+  if (!log.occ || !['trip', 'delay', 'bus'].includes(log.occ.kind) || log.pick || log.gone || !alreadyThere(state, eventIndex, campaign, stage)) return log;
+  const { occ: _, ...rest } = log;
+  return rest;
+}
+
 function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: LiveSeriesState, mine: TeamSide, againstId: string, rng: () => number, seed: string, arriving: { us: boolean; them: boolean }): Occurrence | null {
   const side = rng() < 0.55 ? 'us' as const : 'them' as const;
   const lineup = series.config.rosters?.[side === 'us' ? mine : mine === 'a' ? 'b' : 'a']?.players ?? [];

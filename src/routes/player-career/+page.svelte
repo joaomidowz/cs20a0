@@ -44,7 +44,7 @@
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
-  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, openDay, pickDay, pickSleep, sayDay, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickSleep, sayDay, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
   import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
@@ -1160,7 +1160,7 @@
     const waiting = waitingSeries(live);
     if (!waiting) return false;
     const key = dayKey(liveStage, waiting.series.config.id);
-    let log = days[key] ?? openDay(career, liveIndex, live, liveStage, heat ?? undefined);
+    let log = days[key] ? dropLateTrip(career, liveIndex, live, liveStage, days[key]) : openDay(career, liveIndex, live, liveStage, heat ?? undefined);
     if (!log) return false;
     // Campeonato longo pesa: o cansaço dos dias anteriores entra uma vez, quando o dia abre, e fica salvo.
     if (!days[key] && bigEvent(career, liveIndex)) log = { ...log, load: loadOf(days) };
