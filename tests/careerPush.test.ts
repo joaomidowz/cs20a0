@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, startSeason, type CalendarEntry, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { applyDay, dayEdges, kindsFor, dropLateTrip, openDay, settleDays, waitingSeries, type DayLog } from '../src/lib/game/playerCareer/dayEvents';
-import { DRIVE, FIRE, heatAfter, hotTeams, MINE, onFire, PUSH_CAP, pushEdges, pushFor, pushNow, startHeat, TEAM_HOT, type Heat } from '../src/lib/game/playerCareer/push';
+import { averagesOf, DRIVE, FIRE, heatAfter, hotTeams, MINE, onFire, PUSH_CAP, pushEdges, pushFor, pushNow, startHeat, TEAM_HOT, type Heat } from '../src/lib/game/playerCareer/push';
 import { scoutAt, SCOUT_CHANCE, settleScout } from '../src/lib/game/playerCareer/finalScout';
 import { offerWeight, SCOUTED_WEIGHT } from '../src/lib/game/playerCareer/offers';
 import { startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
@@ -20,11 +20,17 @@ const empty: Heat = { drive: 0, teams: {}, players: {} };
 const field = startSceneEvent(state, 0).campaign;
 const waiting = waitingSeries(field)!;
 /** A mesma chave com a força do seu time mexida: `gap` acima de zero é adversário mais forte. */
-const at = (heat: Heat, gap: number) => {
+const at = (heat: Heat, gap: number, sides: { behind?: number; rank?: number; run?: boolean } = {}) => {
   const { campaign } = startSceneEvent(state, 0);
   const mine = campaign.engine.byId.get(campaign.userTeamId)!;
-  mine.team = { ...mine.team, power: campaign.engine.byId.get(waiting.against.id)!.team.power - gap };
-  return pushFor(campaign, heat, empty, { mine: campaign.userTeamId, against: waiting.against.id, us: [`${state.seed}:me`, 'm1'], them: ['f1', 'f2'] });
+  const them = campaign.engine.byId.get(waiting.against.id)!.team;
+  mine.team = { ...mine.team, power: them.power - gap };
+  // As médias saem dos elencos em quadra, como no jogo: 90 do lado deles e `behind` a menos do seu.
+  const { series, mine: side } = waitingSeries(campaign)!;
+  const five = (team: 'a' | 'b', overall: number) => ({ ...series.config.rosters![team]!, players: series.config.rosters![team]!.players.map((player) => ({ ...player, overall })) });
+  const other = side === 'a' ? 'b' : 'a';
+  series.config.rosters = { [side]: five(side, 90 - (sides.behind ?? 12)), [other]: five(other, 90) };
+  return pushFor(campaign, heat, empty, { mine: campaign.userTeamId, against: waiting.against.id, us: [`${state.seed}:me`, 'm1'], them: ['f1', 'f2'], rank: () => sides.rank ?? 18, run: () => Boolean(sides.run) });
 };
 
 describe('embalo do azarão', () => {
@@ -36,6 +42,21 @@ describe('embalo do azarão', () => {
     expect(at(full, 2).drive!).toBeLessThan(2);
     expect(at(full, 30).drive).toBe(DRIVE.max);
     expect(at(empty, 5).drive).toBeUndefined();
+  });
+
+  it('azarão é média mais de 10 abaixo e fora do top 10, ou enfrentar quem ganhou três seguidos', () => {
+    expect(at(empty, 3)).toEqual({ under: true });
+    expect(at(empty, 3, { behind: 2 }).under).toBeUndefined();
+    expect(at(empty, 3, { behind: 10 }).under).toBeUndefined();
+    expect(at(empty, 3, { rank: 10 }).under).toBeUndefined();
+    expect(at(empty, 3, { behind: 2, rank: 5, run: true })).toEqual({ under: true, run: true });
+    expect(at(empty, 0.2, { run: true }).under).toBeUndefined();
+  });
+
+  it('a média de cada time sai dos cinco em quadra: todo time da rodada tem a sua', () => {
+    const average = averagesOf(field);
+    for (const { config } of field.engine.rounds[0].series) for (const team of [config.teamA, config.teamB]) expect(average(team.id)).toBeGreaterThan(50);
+    expect(average('ninguem')).toBeNull();
   });
 
   it('estudar pesa mais quando o time de lá é mais forte, e a soma nunca passa do teto', () => {

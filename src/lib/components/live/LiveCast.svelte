@@ -160,6 +160,7 @@
   /** Quantos rounds atrás este lado já esteve no mapa: com menos de 5 ninguém fala em virada. */
   const worstGap = (side: TeamSide, round: number) => Math.max(0, ...(map?.rounds ?? []).slice(0, round).map((score) => (side === 'a' ? score.b - score.a : score.a - score.b)));
 
+  const CLOSE = { min: 2600, second: 45, max: 6000 };
   function reveal(cursor: string, round: ShownRound | null, list: FeedEvent[], roundDelay: number) {
     if (cursor === feedCursor) return;
     feedCursor = cursor;
@@ -181,7 +182,8 @@
     second = start;
     if (!ahead.length && cut === null && !from) { finish(); return; }
     // Quando cada coisa aparece: no segundo dela, com pelo menos um `beat` depois da anterior.
-    const total = roundDelay * 0.85;
+    // Depois de uma escolha (`beat`), o fim do round nunca passa voando: sobra tempo mesmo que falte só uma kill ou a C4.
+    const total = Math.max(roundDelay * 0.85, beat && cut === null ? Math.min(CLOSE.max, CLOSE.min + (end - start) * CLOSE.second) : 0);
     const pins: Array<[ms: number, second: number]> = [[0, start]];
     for (const event of ahead) pins.push([Math.max(pins.at(-1)![0] + beat, (event.second - start) * total / Math.max(1, end - start)), event.second]);
     const lastPin = pins.at(-1)!;

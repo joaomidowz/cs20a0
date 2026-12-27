@@ -6,6 +6,7 @@
 import { createSeededRng } from '../simulation';
 import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
+import { risen } from './rise';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
 import { careerMonth } from './mapRotation';
@@ -428,7 +429,7 @@ export function matesOf(state: PlayerCareerState, month?: number): SquadMate[] {
   return adjusted.map((player) => {
     const relationship = relationshipOf(state, player.id);
     const phase = phaseOf(state, player.nickname ?? '');
-    return { player: { ...player, overall: clamp((player.overall ?? 60) + synergyBump(relationship) - penalty + (phase?.p ?? 0), 40, 99) }, relationship, synergy: clamp(relationship, 0, 100), ...(phase ? { phase } : {}) };
+    return { player: { ...player, overall: clamp(risen(state, player.nickname ?? '', player.overall ?? 60) + synergyBump(relationship) - penalty + (phase?.p ?? 0), 40, 99) }, relationship, synergy: clamp(relationship, 0, 100), ...(phase ? { phase } : {}) };
   });
 }
 

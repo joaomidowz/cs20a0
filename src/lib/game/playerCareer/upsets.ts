@@ -5,8 +5,8 @@ import { canonicalOrgId, type CircuitClock, type WorldEventResult } from './circ
 import type { PlayerCareerState, TournamentResult } from './engine';
 import type { SeriesResult } from '../types';
 
-/** O time que vira notícia ao cair, a distância mínima no ranking e a posição de onde a sua derrota já surpreende. */
-export const GIANT = { top: 3, gap: 3, fall: 5, under: 8 };
+/** O time que vira notícia ao cair, a distância mínima no ranking e a posição de onde a sua derrota já surpreende (só para time fora do top `out`). */
+export const GIANT = { top: 3, gap: 3, fall: 5, under: 8, out: 10 };
 
 export interface OwnGame { opponent: string; won: boolean; phase: string; score: string }
 export interface OwnUpset extends OwnGame { kind: 'venceu' | 'caiu'; mine: number; theirs: number }
@@ -16,7 +16,7 @@ export function ownUpsets(games: OwnGame[], me: string, rank: (orgId: string) =>
   const mine = rank(me);
   const wins = games.filter((game) => game.won && rank(game.opponent) <= GIANT.top && mine - rank(game.opponent) >= GIANT.gap)
     .map((game, index) => ({ game, index })).sort((a, b) => rank(a.game.opponent) - rank(b.game.opponent) || b.index - a.index).slice(0, 1);
-  const falls = games.filter((game) => !game.won && mine <= GIANT.fall && rank(game.opponent) - mine >= GIANT.under).slice(-1);
+  const falls = games.filter((game) => !game.won && mine <= GIANT.fall && rank(game.opponent) - mine >= GIANT.under && rank(game.opponent) > GIANT.out).slice(-1);
   return [...wins.map(({ game }) => ({ ...game, kind: 'venceu' as const })), ...falls.map((game) => ({ ...game, kind: 'caiu' as const }))]
     .map((game) => ({ ...game, mine, theirs: rank(game.opponent) }));
 }

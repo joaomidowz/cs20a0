@@ -16,6 +16,8 @@ import { seasonAwards } from './awards';
 import { bodyNextYear, injuryShift } from './bodyState';
 import { PHENOM, hypeBar, isPhenom, underHype } from './phenom';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
+import { nextRise, risenBy, type SquadRise } from './rise';
+import { matesOf } from './squad';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
 import { nextOrgTiers } from './orgLife';
 import { teamNameOf, type SceneLevels } from './startScene';
@@ -363,6 +365,8 @@ export interface SeasonLog {
   titles: number;
   injury: string | null;
   agingNote: string | null;
+  /** Parceiros que evoluíram com você neste ano (rise.ts). */
+  risers?: string[];
   /** Fenômeno: a temporada ficou abaixo do que cobravam, e o teto baixou. */
   hypeMiss?: boolean;
   /** Idade ao fim da temporada e quanto a idade tirou de overall (declínio de veterano). */
@@ -588,6 +592,8 @@ export interface PlayerCareerState {
   calls?: CallMemory;
   /** Banco e escalação do seu time: o reserva, quem joga no lugar de quem e as funções trocadas pelo IGL. */
   squadPlan?: SquadPlan | null;
+  /** O que os parceiros evoluíram ao seu lado num time que está subindo (rise.ts). Save antigo: sem. */
+  rise?: SquadRise;
   /** Vida fora do servidor: Mental, saudade, adaptação, pressão, confiança do coach, condição física (saves antigos: padrão). */
   life?: CareerLife;
   /** Memória das conversas fora de partida (últimas 30, quem ficou atravessado, cooldown das falas). */
@@ -1140,6 +1146,10 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ...(grown.potentialLoss ? { hypeMiss: true } : {}),
     ...(state.seasonMoves?.length ? { moves: state.seasonMoves } : {})
   };
+  // O núcleo de um time que está subindo melhora com você (rise.ts).
+  const rise = nextRise(state, matesOf(state).map((mate) => mate.player.nickname ?? ''), seasonRating);
+  const risers = risenBy(state, rise);
+  if (risers.length) log.risers = risers;
   // Prêmios da temporada: Top 20 HLTV e Rookie of the Year (estreia em Major).
   const awards = seasonAwards(state, org.level, org.name, playerTop);
   log.hltvTop = awards.hltvTop;
@@ -1176,6 +1186,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     fatigue: Math.round((state.fatigue ?? 0) * 0.2),
     body: bodyNextYear(state.body),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
+    ...(rise || state.rise ? { rise } : {}),
     // Os membros criados na sua carreira crescem também, em qualquer time em que estejam.
     ...(state.careerMembers ? { careerMembers: state.careerMembers.map((member) => growPlayer(member, state.year + 1, rng)) } : {}),
     age: grown.age,

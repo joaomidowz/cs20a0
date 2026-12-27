@@ -20,6 +20,7 @@ describe('quem derrubou quem', () => {
   it('o top 5 que cai para um time bem abaixo também', () => {
     expect(ownUpsets([game('t9', false)], 'dois', rank)).toMatchObject([{ kind: 'caiu', mine: 2 }]);
     expect(ownUpsets([game('eu', false)], 'dois', rank)).toEqual([]);
+    expect(ownUpsets([game('t3', false)], 'um', rank)).toEqual([]);
   });
   it('favorito que sai cedo do Major', () => {
     const places = [{ orgId: 'um', place: 9 }, { orgId: 'cinco', place: 17 }, { orgId: 'eu', place: 9 }, { orgId: 'dois', place: 1 }];

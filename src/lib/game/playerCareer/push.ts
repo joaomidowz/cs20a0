@@ -24,8 +24,9 @@ export interface Heat {
 }
 /** O embalo que vale na série de hoje (fica guardado no dia). */
 export interface Push {
-  /** O adversário é mais forte: estudar vale mais. */
+  /** Vocês são o azarão (underdog): estudar vale mais. `run`: porque eles ganharam os três últimos campeonatos. */
   under?: boolean;
+  run?: boolean;
   drive?: number;
   rating?: number;
   last?: boolean;
@@ -38,6 +39,8 @@ export interface Push {
 
 /** Só empurra contra time mais forte (`gap` de força), nunca fecha a distância toda, e jogar mal gasta quase tudo. */
 export const DRIVE = { gap: 0.5, share: 0.75, max: 1.5, good: 1.3, bad: 1, step: 0.3, last: 0.4, drop: 0.3, study: 0.3 };
+/** Azarão: a média do time mais de `gap` abaixo e fora do top `top`, ou o outro lado com `run` campeonatos ganhos em seguida. */
+export const UNDERDOG = { gap: 10, top: 10, run: 3 };
 export const FIRE = { games: 2, on: 1.25, off: 1, me: 0.3, mate: 0.15, foe: 0.2 };
 export const TEAM_HOT = 4;
 const TEAM_EDGE = 0.3;
@@ -59,6 +62,14 @@ export function seasonHot(state: PlayerCareerState): Set<string> {
   return new Set([...last].filter(([, [first, second]]) => first === 1 || (first === 2 && second !== undefined && second <= 2)).map(([id]) => id));
 }
 
+/** O time ganhou os três últimos campeonatos que jogou? */
+export function onTitleRun(state: PlayerCareerState, orgId: string): boolean {
+  const id = canonicalOrgId(orgId);
+  const places = rankingInputs(state, circuitClock(state)).map((result, index) => ({ at: result.season * 12 + result.month, index, place: result.placements.find((entry) => canonicalOrgId(entry.orgId) === id)?.place }))
+    .filter((entry) => entry.place !== undefined).sort((a, b) => b.at - a.at || b.index - a.index).slice(0, UNDERDOG.run);
+  return places.length === UNDERDOG.run && places.every((entry) => entry.place === 1);
+}
+
 /** Como o campeonato começa: quem chega embalado, e um pouco do que você carregou no anterior. */
 export function startHeat(state: PlayerCareerState): Heat {
   const previous = (state.calendar ?? []).filter((entry) => entry.status === 'PLAYED' && entry.result && !entry.result.skipped).at(-1)?.result;
@@ -76,19 +87,34 @@ function ratingsOf(campaign: CampaignMajorState, series: SeriesResult) {
   return lines;
 }
 
+/** A média de overall dos cinco de cada time da chave, pelos elencos que estão em quadra (sem elenco conhecido: null). */
+export function averagesOf(campaign: CampaignMajorState): (id: string) => number | null {
+  const known = new Map<string, number>();
+  for (const { config } of campaign.engine.rounds.flatMap((round) => round.series)) for (const side of ['a', 'b'] as const) {
+    const five = config.rosters?.[side]?.players ?? [];
+    if (five.length) known.set((side === 'a' ? config.teamA : config.teamB).id, five.reduce((sum, player) => sum + Number(player.overall ?? 70), 0) / five.length);
+  }
+  return (id) => known.get(id) ?? null;
+}
+/** Quanto a média de um time está abaixo da do outro (0 quando não dá para saber). */
+const below = (overall: (id: string) => number | null, low: string, high: string) => {
+  const [a, b] = [overall(low), overall(high)];
+  return a === null || b === null ? 0 : b - a;
+};
+
 /** O embalo depois de todas as séries já encerradas desta chave. */
 export function heatAfter(state: PlayerCareerState, campaign: CampaignMajorState, start: Heat): Heat {
   const heat: Heat = { ...start, teams: { ...start.teams }, players: { ...start.players } };
   const me = `${state.seed}:me`;
   const idOf = (id: string) => (id === 'user' || id === campaign.userTeamId ? MINE : canonicalOrgId(id));
-  const power = (id: string) => campaign.engine.byId.get(id)?.team.power ?? 0;
+  const overall = averagesOf(campaign);
   // A rodada aberta fica de fora: os jogos dos outros já estão decididos no motor, mas ainda não passaram na tela.
   const open = campaign.engine.rounds.at(-1)?.series ?? [];
   const unseen = new Set(open.some((series) => series.phase !== 'finished') ? open.map((series) => series.config.id) : []);
   for (const series of toResult(campaign.engine).rounds.flatMap((round) => round.series)) {
     if (unseen.has(series.id) || !series.winnerId || !series.maps.length) continue;
     const [win, lose] = series.winnerId === series.teamA.id ? [series.teamA.id, series.teamB.id] : [series.teamB.id, series.teamA.id];
-    heat.teams[idOf(win)] = Math.min(TEAM_HOT + 1, (heat.teams[idOf(win)] ?? 0) + (power(lose) - power(win) >= DRIVE.gap ? 2 : 1));
+    heat.teams[idOf(win)] = Math.min(TEAM_HOT + 1, (heat.teams[idOf(win)] ?? 0) + (below(overall, win, lose) > UNDERDOG.gap ? 2 : 1));
     heat.teams[idOf(lose)] = 0;
     for (const line of ratingsOf(campaign, series)) {
       const run = heat.players[line.id] ?? 0;
@@ -102,16 +128,20 @@ export function heatAfter(state: PlayerCareerState, campaign: CampaignMajorState
 }
 
 /** O embalo da série que vai começar. */
-export function pushFor(campaign: CampaignMajorState, heat: Heat, start: Heat, sides: { mine: string; against: string; us: string[]; them: string[] }): Push {
+export function pushFor(campaign: CampaignMajorState, heat: Heat, start: Heat, sides: { mine: string; against: string; us: string[]; them: string[]; rank?: () => number | null; run?: () => boolean }): Push {
   const power = (id: string) => campaign.engine.byId.get(id)?.team.power ?? 0;
+  const overall = averagesOf(campaign);
   const gap = power(sides.against) - power(sides.mine);
+  // Ranking e campeonatos do mundo só são contados quando o rival é mesmo mais forte.
+  const behind = gap >= DRIVE.gap && below(overall, sides.mine, sides.against) > UNDERDOG.gap && (sides.rank?.() ?? 999) > UNDERDOG.top;
+  const under = gap >= DRIVE.gap && (behind || Boolean(sides.run?.()));
   const lit = (ids: string[]) => ids.filter((id) => (heat.players[id] ?? 0) >= FIRE.games);
   const fire = { us: lit(sides.us), them: lit(sides.them) };
   const hot = Object.keys(heat.teams).filter((id) => heat.teams[id] >= TEAM_HOT);
   const cold = Object.keys(start.teams).filter((id) => start.teams[id] >= TEAM_HOT && !hot.includes(id));
-  const drive = gap >= DRIVE.gap ? round2(Math.min(heat.drive, gap * DRIVE.share)) : 0;
+  const drive = under ? round2(Math.min(heat.drive, gap * DRIVE.share)) : 0;
   return {
-    ...(gap >= DRIVE.gap ? { under: true } : {}),
+    ...(under ? { under: true, ...(behind ? {} : { run: true }) } : {}),
     ...(drive >= 0.1 ? { drive, rating: heat.rating, ...(heat.last ? { last: true } : {}) } : {}),
     ...(fire.us.length || fire.them.length ? { fire } : {}), ...(hot.length ? { hot } : {}), ...(cold.length ? { cold } : {})
   };

@@ -17,11 +17,12 @@ import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
 import { jetToday, type Jet } from './travel';
 import { zoneGains, zoneQuote, type ZoneTalk } from './pressZone';
-import { heatAfter, onFire, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
+import { heatAfter, onFire, onTitleRun, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
 import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
 import { mateStillTired } from './bodyState';
 import { STAFF, staffMember } from './staff';
+import { teamRankOf } from './ranking';
 import { orgIn } from './world';
 import { MEDIA_POSE, MEDIA_TONE, noiseEdge, noiseOf, type ArenaLog, type MediaPose, type MediaTone, type Noise, type NoisePick } from './arena';
 import { eventDayOf } from './eventDay';
@@ -349,7 +350,7 @@ export function kindsFor(state: PlayerCareerState, eventIndex: number, side: 'us
 export const heatOf = (state: PlayerCareerState, eventIndex: number): Heat => (state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.heat : undefined) ?? startHeat(state);
 function pushOf(state: PlayerCareerState, campaign: CampaignMajorState, start: Heat, series: LiveSeriesState, mine: TeamSide, against: string): Push {
   const ids = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).map((player) => player.id);
-  return pushFor(campaign, heatAfter(state, campaign, start), start, { mine: (mine === 'a' ? series.config.teamA : series.config.teamB).id, against, us: ids(mine), them: ids(mine === 'a' ? 'b' : 'a') });
+  return pushFor(campaign, heatAfter(state, campaign, start), start, { mine: (mine === 'a' ? series.config.teamA : series.config.teamB).id, against, us: ids(mine), them: ids(mine === 'a' ? 'b' : 'a'), rank: () => teamRankOf(state, state.orgId), run: () => onTitleRun(state, against) });
 }
 
 /** Um amigo de outro time que já jogou contra o seu adversário neste campeonato. */

@@ -279,6 +279,8 @@
   let queuedStart: { index: number; mode: 'pace' | 'live' | 'sim' } | null = null;
   /** Campeonato aberto no detalhe do calendário (índice) — null fechado. */
   let eventSheet: number | null = null;
+  /** Campeonato de outro ano aberto pela sala de troféus: a mesma folha, com o resultado que ficou no histórico. */
+  let pastEvent: { year: number; orgId: string; result: TournamentResult } | null = null;
   let eventError: string | null = null;
   /** Ação destrutiva esperando confirmação (apagar a carreira, pendurar o mouse). */
   /** A ficha de uma partida aberta por cima de tudo (chave, dia do campeonato, campeonato encerrado). */
@@ -302,7 +304,8 @@
   /** Uma partida sua de campeonato encerrado. O lado de vocês leva o time daquele resultado. */
   function openPastMatch(game: NonNullable<TournamentResult['opponents']>[number], phase: string) {
     if (!career || !game.sheet) return;
-    matchOpen = { title: phase, live: false, sheet: unpackMatch(game.sheet, { id: career.orgId, name: orgOf(career.orgId).name }, { id: orgIdByName(game.team), name: game.team }) };
+    const own = pastEvent?.orgId ?? career.orgId;
+    matchOpen = { title: phase, live: false, sheet: unpackMatch(game.sheet, { id: own, name: orgOf(own).name }, { id: orgIdByName(game.team), name: game.team }) };
   }
   let confirming: { title: string; body: string; confirmLabel: string; danger: boolean; run: () => void; cancelLabel?: string; onCancel?: () => void } | null = null;
   let lastTalk: { mateId: string; line: string; delta: number } | null = null;
@@ -567,7 +570,13 @@
     document.body.classList.add('modal-open');
   }
 
+  function openPast(past: NonNullable<typeof pastEvent>) {
+    pastEvent = past;
+    sheetStageTab = null;
+  }
+
   function closeEventSheet() {
+    if (pastEvent) { pastEvent = null; return; }
     eventSheet = null;
     if (!detailsPlayer && !opponentOrgId && !confirming && !statsOpen) document.body.classList.remove('modal-open');
   }
@@ -712,6 +721,7 @@
   }
 
   function closeTrophies() {
+    pastEvent = null;
     trophiesOpen = false;
     if (!detailsPlayer && !opponentOrgId && !confirming && !statsOpen && eventSheet === null) document.body.classList.remove('modal-open');
   }
@@ -791,15 +801,21 @@
   const runnerUpBreakdown = (byTier: Record<EventTier, number>) =>
     TROPHY_TIERS.filter((tier) => byTier[tier] > 0).map((tier) => `${byTier[tier]} ${tier === 'Major' ? 'Major' : TIER_LABEL[tier]}`).join(' · ');
 
+  /** A final que você jogou, com o adversário e o placar: "2-1 na NAVI". */
+  function finalLine(result: TournamentResult): string | null {
+    const game = result.opponents?.find((entry) => entry.phase === 'final');
+    return game ? `${game.score ? `${game.score} ` : ''}contra ${game.team}` : null;
+  }
+
   function careerMoments(state: PlayerCareerState) {
-    const rows: Array<{ key: string; year: number; name: string; tier: EventTier | null; placement: string; mvp: boolean; evp: boolean; aces: number; clutches: number }> = [];
-    const push = (result: TournamentResult, key: string, year: number) => {
+    const rows: Array<{ key: string; year: number; name: string; tier: EventTier | null; placement: string; mvp: boolean; evp: boolean; aces: number; clutches: number; final: string | null; past: NonNullable<typeof pastEvent> }> = [];
+    const push = (result: TournamentResult, key: string, year: number, orgId: string) => {
       const evp = isYourEvp(result, state.nick);
       if (result.skipped || (result.placement !== 'Campeão' && result.placement !== 'Vice' && !result.mvp?.you && !evp && !(result.plays?.aces))) return;
-      rows.push({ key, year, name: result.name, tier: result.tier ?? null, placement: result.placement, mvp: Boolean(result.mvp?.you), evp, aces: result.plays?.aces ?? 0, clutches: result.plays?.clutches ?? 0 });
+      rows.push({ key, year, name: result.name, tier: result.tier ?? null, placement: result.placement, mvp: Boolean(result.mvp?.you), evp, aces: result.plays?.aces ?? 0, clutches: result.plays?.clutches ?? 0, final: finalLine(result), past: { year, orgId: result.orgId ?? orgId, result } });
     };
-    state.history.forEach((log) => log.tournaments.forEach((result, index) => push(result, `${log.seasonNumber}:${index}`, log.year)));
-    (state.calendar ?? []).forEach((entry) => entry.result && push(entry.result, `now:${entry.index}`, state.year));
+    state.history.forEach((log) => log.tournaments.forEach((result, index) => push(result, `${log.seasonNumber}:${index}`, log.year, log.orgId)));
+    (state.calendar ?? []).forEach((entry) => entry.result && push(entry.result, `now:${entry.index}`, state.year, state.orgId));
     return rows.reverse();
   }
 
@@ -893,6 +909,7 @@
     else if (matchOpen) matchOpen = null;
     else if (studyOpen) studyOpen = false;
     else if (statsOpen) closeStats();
+    else if (pastEvent) closeEventSheet();
     else if (trophiesOpen) closeTrophies();
     else if (worldOpen) closeWorld();
     else if (overviewOpen) overviewOpen = false;
@@ -1107,8 +1124,18 @@
     return mapEnded ? Math.round(SPEED_DELAYS[speed] * LAST_ROUND_FEED_FACTOR) + MAP_HOLD[speed] : SPEED_DELAYS[speed];
   }
 
+  /** O round que o time joga por você ("Deixar o time decidir") e o aviso de que ele acabou de passar na tela. */
+  let followed: { map: number; round: number } | null = null;
+  let teamCall = false;
+  let feedOver: (() => void) | null = null;
+  const FEED_LIMIT = Math.round(CALL_PACE.after * LAST_ROUND_FEED_FACTOR) + 2500 + CALL_BEAT.after * 10;
+  const feedPlayed = () => new Promise<void>((done) => {
+    const limit = window.setTimeout(() => feedOver?.(), FEED_LIMIT);
+    feedOver = () => { window.clearTimeout(limit); feedOver = null; done(); };
+  });
+
   /** O campeonato corre round a round (a tela anima cada um); para no round decisivo ou no fim. */
-  async function run(wait = 0) {
+  async function run(wait = 0, follow = false) {
     if (!live || !career || running) return;
     const token = ++runToken;
     running = true;
@@ -1127,6 +1154,9 @@
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
       const step = stepSceneEvent(live, ctx);
+      const watch = follow && !step.clutch && !step.veto ? followed : null;
+      follow = false;
+      if (watch) { frozenView = watch; resolving = true; teamCall = true; }
       live = step.campaign;
       if (step.veto) {
         vetoNow = sceneVetoOf(live);
@@ -1142,6 +1172,13 @@
           pick((index >= 0 ? index : 0) as 0 | 1 | 2, true);
         }
         return;
+      }
+      if (watch) {
+        // O time decidiu por você: o resto do round passa no mesmo ritmo de uma escolha sua, e só então o campeonato segue.
+        await feedPlayed();
+        teamCall = false;
+        if (frozenView === watch) { frozenView = null; resolving = false; }
+        continue;
       }
       // O feed da série do usuário anda no ritmo escolhido; o resto do evento sempre corre.
       await sleep(playing && live ? roundPause(live) : 25);
@@ -1457,7 +1494,7 @@
     resolving = true;
     pendingOutcome = { ...told, at };
     // O viewer avisa quando o kill feed do round terminou (onRoundResolved); isto é só a rede de segurança.
-    resolveFallback = window.setTimeout(showOutcome, Math.round(CALL_PACE.after * LAST_ROUND_FEED_FACTOR) + 2500 + CALL_BEAT.after * 10);
+    resolveFallback = window.setTimeout(showOutcome, FEED_LIMIT);
   }
 
   /** O kill feed do round da sua call acabou de tocar: segura um instante no último kill e mostra o resultado. */
@@ -1465,6 +1502,7 @@
     if (liveUserSeries) shownRound = { id: liveUserSeries.config.id, map, round };
     hearTaunt(map, round);
     if (!resolving || !frozenView || map !== frozenView.map || round < frozenView.round) return;
+    if (feedOver) { window.setTimeout(() => feedOver?.(), 1100); return; }
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
     resolveFallback = window.setTimeout(showOutcome, 1100);
   }
@@ -1644,8 +1682,9 @@
     if (!live || !clutch) return;
     if (career) career = { ...career, calls: rememberCall(career.calls, { situationId: clutch.situation.id }) };
     skipSceneClutch(live);
+    followed = { map: clutch.mapIndex, round: clutch.roundNumber };
     clutch = null;
-    void run();
+    void run(0, true);
   }
 
   /** O IGL pede timeout: vale antes do próximo round, sem parar o que está rolando. */
@@ -1930,7 +1969,11 @@
   const dayNowFull = (tournament: NonNullable<typeof dayNow>['tournament']) => (live ? withKillFeed(live, tournament) : tournament);
   $: liveAwards = overviewOpen && dayNow ? awardsSoFar(dayNowFull(dayNow.tournament)) : null;
   $: liveOver = live ? eventDone(live, liveSetup) && !(liveSetup.swissOnly && advancedFromSwiss(live) && liveStage && NEXT_STAGE[liveStage]) : false;
-  $: sheetEntry = career && eventSheet !== null ? career.calendar?.[eventSheet] ?? null : null;
+  $: sheetEntry = !career ? null : pastEvent ? pastEntry(pastEvent) : eventSheet !== null ? career.calendar?.[eventSheet] ?? null : null;
+  /** O campeonato do histórico no formato da folha. */
+  function pastEntry({ result }: NonNullable<typeof pastEvent>): CalendarEntry {
+    return { index: -1, name: result.name, status: 'PLAYED', result, ...(result.tier ? { tier: result.tier } : {}), ...(result.month ? { month: result.month } : {}), ...(result.location ? { location: result.location } : {}), ...(result.tier === 'Major' ? { format: 'major' as const } : {}) };
+  }
   $: sheetStars = career && sheetEntry?.result ? eventStarsOf(career, sheetEntry.result) : null;
   /** Campeonato com muitos times e quase todos com logo: a chave e a tabela mostram as logos no lugar dos nomes. */
   $: sheetLogos = (() => {
@@ -1940,10 +1983,10 @@
     const withLogo = [...names].filter((name) => orgLogoFor({ orgId: orgIdByName(name), name, id: orgIdByName(name) })).length;
     return names.size >= 8 && withLogo / names.size >= 0.75;
   })();
-  $: sheetStage = career && sheetEntry?.format === 'major' && eventSheet !== null ? majorEntryStage(career, eventSheet) : null;
-  $: sheetField = career && sheetEntry && eventSheet !== null ? sceneEventField(career, eventSheet, sheetEntry.format === 'major' ? sheetStage ?? 'stage1' : null) : [];
-  $: sheetInvites = career && sheetEntry?.format === 'major' && sheetStage !== 'stage3' && eventSheet !== null ? majorInvites(career, eventSheet) : [];
-  $: sheetTeams = career && sheetEntry && eventSheet !== null ? eventTeams(career, eventSheet) : [];
+  $: sheetStage = career && !pastEvent && sheetEntry?.format === 'major' && eventSheet !== null ? majorEntryStage(career, eventSheet) : null;
+  $: sheetField = career && !pastEvent && sheetEntry && eventSheet !== null ? sceneEventField(career, eventSheet, sheetEntry.format === 'major' ? sheetStage ?? 'stage1' : null) : [];
+  $: sheetInvites = career && !pastEvent && sheetEntry?.format === 'major' && sheetStage !== 'stage3' && eventSheet !== null ? majorInvites(career, eventSheet) : [];
+  $: sheetTeams = career && !pastEvent && sheetEntry && eventSheet !== null ? eventTeams(career, eventSheet) : [];
   /** Idioma da call e o melhor mapa de um time da cena (para o detalhe do campeonato). */
   function teamInfo(orgId: string): { language: ReturnType<typeof teamLanguage>; map: string | null } | null {
     if (!career || orgId === career.orgId) return null;
@@ -2016,7 +2059,7 @@
   // da linha debaixo do mapa.
   $: castTeams = career && live && liveFixed && liveUserSeries ? castTeamsOf(career, liveUserSeries, live.userTeamId, $myPhoto) : null;
   $: castBoard = board && castTeams && !openRound ? { side: board.mySide, ours: board[castTeams.mine === 'a' ? 'left' : 'right'].money, theirs: board[castTeams.mine === 'a' ? 'right' : 'left'].money } : null;
-  $: castLine = tauntLine && !resolving ? tauntLine : castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
+  $: castLine = tauntLine && !resolving ? tauntLine : castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner, feedDone, teamCall) : null;
   function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string, own: string | null) {
     const mine: TeamSide = series.config.teamA.id === userTeamId ? 'a' : 'b';
     const fire = days[dayKey(liveStage, series.config.id)]?.push?.fire;
@@ -2046,9 +2089,11 @@
     return { who: null, text: `Timeout: ${foe.name}${theirs ? `, coach ${theirs.name}` : ''}${after ? `,${after}` : ''}.` };
   }
   /** Um recado por vez, do que acabou de acontecer para o que é só leitura do jogo. */
-  function castLineOf(mine: TeamSide, series: SeriesResult, mapIndex: number, round: number, money: typeof castBoard, call: typeof lastCall, rolling: boolean, banner: string | null): { who: string | null; text: string; tone?: 'good' | 'bad' } | null {
+  function castLineOf(mine: TeamSide, series: SeriesResult, mapIndex: number, round: number, money: typeof castBoard, call: typeof lastCall, rolling: boolean, banner: string | null, seen: boolean, byTeam: boolean): { who: string | null; text: string; tone?: 'good' | 'bad' } | null {
+    if (rolling && byTeam) return { who: null, text: L('O time decidiu. O round segue.', 'The team decided. The round goes on.', 'El equipo decidió. La ronda sigue.') };
     if (rolling) return { who: null, text: L('O round segue com a sua escolha.', 'The round goes on with your choice.', 'La ronda sigue con tu elección.') };
-    if (!money && call?.at && call.at.map === mapIndex && round - call.at.round <= 3) return { who: null, text: `${L('Sua escolha', 'Your choice', 'Tu elección')}: ${call.text}. ${call.won ? L('Round ganho', 'Round won', 'Ronda ganada') : L('Round perdido', 'Round lost', 'Ronda perdida')}, ${say(CHOICE_LABEL[call.quality], $game.language).toLowerCase()}.`, tone: call.won ? 'good' : 'bad' };
+    // O resultado só depois que o round da escolha passou inteiro na tela (no automático a call vem antes das kills).
+    if (!money && call?.at && call.at.map === mapIndex && round - call.at.round <= 3 && (seen || round > call.at.round)) return { who: null, text: `${L('Sua escolha', 'Your choice', 'Tu elección')}: ${call.text}. ${call.won ? L('Round ganho', 'Round won', 'Ronda ganada') : L('Round perdido', 'Round lost', 'Ronda perdida')}, ${say(CHOICE_LABEL[call.quality], $game.language).toLowerCase()}.`, tone: call.won ? 'good' : 'bad' };
     const paused = money ? null : pauseLineOf(mine, series, mapIndex, round);
     if (paused) return paused;
     if (!money && banner && (live?.engine.rounds.length ?? 0) <= 1 && round <= 6) return { who: null, text: banner, tone: 'good' };
@@ -2245,6 +2290,7 @@
     }
     if (log.goalMet !== undefined) add('clube', log.goalMet ? 'good' : 'bad', `Meta do clube: ${log.goalMet ? 'cumprida' : 'não veio'}`, `Moral ${log.goalMet ? '+' : '−'}${GOAL_MORALE} para a próxima temporada.`);
     if (log.personalGoal) add('meta', log.personalGoal.met ? 'good' : 'bad', `Sua meta: ${log.personalGoal.met ? 'batida' : 'não veio'}`, `${log.personalGoal.text}.${log.personalGoal.met ? '' : ` Moral −${GOAL_MISS_MORALE}.`}`);
+    if (log.risers?.length) add('nucleo', 'good', `O ${log.orgName} cresceu com você`, `${log.risers.length > 1 ? 'Os parceiros evoluíram' : 'Um parceiro evoluiu'} jogando ao seu lado. Quem fica mais um ano sobe mais.`);
     if (log.trainingGain) add('treino', 'good', `Treino: +${log.trainingGain} de overall`, `Em ${log.trainingSessions ?? log.trainingGain} semanas de treino.`);
     if (log.ceilingGain) add('teto', 'good', `Teto conquistado: +${log.ceilingGain}`, `Muito treino e nenhuma lesão. Total +${state.ceilingBonus ?? 0} de ${CEILING_BONUS_CAP}.`);
     else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
@@ -3340,7 +3386,7 @@
             {@render callResult()}
           {:else if resolving}
             <p class="last-call resolving" role="status">O round segue com a sua escolha…</p>
-          {:else if lastCall && !callOutcome && !clutch}
+          {:else if lastCall && !callOutcome && !clutch && (feedDone || lastCall.at?.map !== viewerActiveMap || viewerRounds > (lastCall.at?.round ?? 0))}
             <p class="last-call chip-note" class:won={lastCall.won}>{L('Sua escolha', 'Your choice', 'Tu elección')}: {lastCall.text} · {lastCall.won ? L('round ganho', 'round won', 'ronda ganada') : L('round perdido', 'round lost', 'ronda perdida')} · {say(CHOICE_LABEL[lastCall.quality], $game.language).toLowerCase()}{lastCall.auto ? L(` · saiu sozinha, no seu estilo (${STYLE[autoProfile]})`, ' · played on its own, in your style', ' · salió sola, en tu estilo') : ''}</p>
           {/if}
 
@@ -3426,11 +3472,11 @@
     </div>
   {/if}
 
-  {#if sheetEntry && career && eventSheet !== null}
-    <div class="modal-backdrop" role="presentation" on:click|self={closeEventSheet}>
+  {#if sheetEntry && career && (pastEvent || eventSheet !== null)}
+    <div class="modal-backdrop" class:on-top={Boolean(pastEvent)} role="presentation" on:click|self={closeEventSheet}>
       <div class="modal wide event-sheet" class:two={Boolean(sheetEntry.result?.stages?.length || sheetEntry.result?.bracket?.length)} role="dialog" aria-modal="true" aria-labelledby="event-title" use:focusInside>
         <header class="modal-head">
-          <span class="eyebrow">Campeonato {eventSheet + 1} de {career.calendar?.length ?? 0} · {eventTierLabel(sheetEntry.tier, currentLevel)}</span>
+          <span class="eyebrow">{#if pastEvent}{pastEvent.year} · {orgOf(pastEvent.orgId).name}{:else}Campeonato {(eventSheet ?? 0) + 1} de {career.calendar?.length ?? 0}{/if} · {eventTierLabel(sheetEntry.tier, currentLevel)}</span>
           <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={closeEventSheet}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -3451,7 +3497,8 @@
             {#if sheetEntry.prizePool}<div><dt>Premiação</dt><dd>{prizeLabel(sheetEntry.prizePool)}</dd></div>{/if}
             {#if sheetEntry.result.champion}<div><dt>Campeão</dt><dd class="champ-dd"><TeamBadge id={orgIdByName(sheetEntry.result.champion)} orgId={orgIdByName(sheetEntry.result.champion)} name={sheetEntry.result.champion} size="sm" />{sheetEntry.result.champion}</dd></div>{/if}
             {#if sheetEntry.result.plays && (sheetEntry.result.plays.aces || sheetEntry.result.plays.quads || sheetEntry.result.plays.clutches)}<div><dt>Suas jogadas</dt><dd>{[sheetEntry.result.plays.aces ? `${sheetEntry.result.plays.aces} ace` : '', sheetEntry.result.plays.quads ? `${sheetEntry.result.plays.quads} quad` : '', sheetEntry.result.plays.clutches ? `${sheetEntry.result.plays.clutches} clutch` : ''].filter(Boolean).join(' · ')}</dd></div>{/if}
-            <div><dt>Formato</dt><dd>{FORMAT_SHORT(sheetEntry)}</dd></div>
+            {#if finalLine(sheetEntry.result)}<div><dt>Final</dt><dd>{finalLine(sheetEntry.result)}</dd></div>{/if}
+            {#if !pastEvent}<div><dt>Formato</dt><dd>{FORMAT_SHORT(sheetEntry)}</dd></div>{/if}
           {:else}
             <div><dt>Formato</dt><dd>{FORMAT_SHORT(sheetEntry)}</dd></div>
             <div><dt>Séries</dt><dd>{SERIES_SHORT(sheetEntry)}</dd></div>
@@ -3522,6 +3569,8 @@
               </div>
             {/each}
           </div>
+        {:else if pastEvent}
+          {#if !sheetEntry.result?.stages?.length}<p class="muted-line">A chave deste campeonato não ficou guardada.</p>{/if}
         {:else}
         <div class="field">
           {#if sheetEntry.format === 'major' && !sheetStage}<p class="invites">Com o ranking de hoje, seu time fica fora do corte da região e não joga este Major.</p>{/if}
@@ -3552,7 +3601,7 @@
         </div>
         {/if}
         </div>
-        {#if currentEntry?.index === eventSheet}
+        {#if !pastEvent && currentEntry?.index === eventSheet}
           <button class="cta" on:click={() => eventSheet !== null && playFromSheet(eventSheet)}>Jogar este campeonato</button>
         {/if}
       </div>
@@ -3851,6 +3900,30 @@
           {#each eras as era (`${era.orgId}:${era.from}`)}
             <section class="era-plate"><p class="label">Dinastia, {eraYears(era)}</p><h3>A era {orgOf(era.orgId).name}</h3><p>{era.titles} títulos grandes{era.majors ? `, ${era.majors} ${era.majors > 1 ? 'Majors' : 'Major'}` : ''}. {era.five.join(', ')}.</p></section>
           {/each}
+          {#if moments.length}
+            <p class="label trophy-sub">Campeonato por campeonato</p>
+            <ol class="moments">
+              {#each moments as moment (moment.key)}
+                {@const isMajor = moment.tier === 'Major'}
+                <li class:title={moment.placement === 'Campeão'} class:major-row={isMajor && (moment.placement === 'Campeão' || moment.mvp)}>
+                  <button type="button" on:click={() => openPast(moment.past)}>
+                  <span class="moment-year">{moment.year}</span>
+                  <span class="moment-name"><span>{moment.name}{#if moment.tier && !isMajor}<small>{TIER_LABEL[moment.tier]}</small>{/if}</span>{#if moment.final}<em>Final {moment.final}</em>{/if}</span>
+                  <span class="moment-tags">
+                    {#if moment.placement === 'Campeão'}<span class="award" class:award-major={isMajor}>{isMajor ? 'Campeão do Major' : 'Campeão'}</span>{/if}
+                    {#if moment.placement === 'Vice'}<span class="award mvp">{isMajor ? 'Vice do Major' : 'Vice'}</span>{/if}
+                    {#if moment.mvp}<span class="award mvp" class:award-major={isMajor}>{isMajor ? 'MVP do Major' : 'MVP'}</span>{/if}
+                    {#if moment.evp}<span class="award mvp">{isMajor ? 'EVP do Major' : 'EVP'}</span>{/if}
+                    {#if moment.aces}<span class="tag">{moment.aces} ace{moment.aces > 1 ? 's' : ''}</span>{/if}
+                  </span>
+                  <svg class="mg-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 5l7 7l-7 7" /></svg>
+                  </button>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="muted-line">Nenhum título ainda. Título, vice, MVP e EVP de evento e ace entram aqui.</p>
+          {/if}
           <CareerSouvenirs stickers={majorStickers(career)} medals={medalCount(career)} nick={career.nick} />
           <dl class="trophy-tiers">
             {#each TROPHY_TIERS as tier (tier)}
@@ -3866,26 +3939,6 @@
               <div class:has={trophies.runnerUpByTier[tier] > 0}><dt>{tier === 'Major' ? 'Vice de Major' : `Vices ${TIER_LABEL[tier]}`}</dt><dd>{trophies.runnerUpByTier[tier]}</dd></div>
             {/each}
           </dl>
-          {#if moments.length}
-            <ol class="moments">
-              {#each moments as moment (moment.key)}
-                {@const isMajor = moment.tier === 'Major'}
-                <li class:title={moment.placement === 'Campeão'} class:major-row={isMajor && (moment.placement === 'Campeão' || moment.mvp)}>
-                  <span class="moment-year">{moment.year}</span>
-                  <span class="moment-name">{moment.name}{#if moment.tier && !isMajor}<small>{TIER_LABEL[moment.tier]}</small>{/if}</span>
-                  <span class="moment-tags">
-                    {#if moment.placement === 'Campeão'}<span class="award" class:award-major={isMajor}>{isMajor ? 'Campeão do Major' : 'Campeão'}</span>{/if}
-                    {#if moment.placement === 'Vice'}<span class="award mvp">{isMajor ? 'Vice do Major' : 'Vice'}</span>{/if}
-                    {#if moment.mvp}<span class="award mvp" class:award-major={isMajor}>{isMajor ? 'MVP do Major' : 'MVP'}</span>{/if}
-                    {#if moment.evp}<span class="award mvp">{isMajor ? 'EVP do Major' : 'EVP'}</span>{/if}
-                    {#if moment.aces}<span class="tag">{moment.aces} ace{moment.aces > 1 ? 's' : ''}</span>{/if}
-                  </span>
-                </li>
-              {/each}
-            </ol>
-          {:else}
-            <p class="muted-line">Nenhum título ainda. Título, vice, MVP e EVP de evento e ace entram aqui.</p>
-          {/if}
 
         {:else if roomTab === 'premios'}
           <dl class="trophy-tiers">
@@ -4238,7 +4291,7 @@
   {/if}
 
   {#if matchOpen}
-    <div class="modal-backdrop" role="presentation" on:click|self={() => (matchOpen = null)}>
+    <div class="modal-backdrop on-top" role="presentation" on:click|self={() => (matchOpen = null)}>
       <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="match-title" use:focusInside>
         <header class="modal-head">
           <h2 class="display match-title" id="match-title">{matchOpen.title}</h2>
@@ -4815,7 +4868,12 @@
   .trophy-tiers div.has.major { border-color: var(--gold); }
   .trophy-tiers div.has.major dd { color: var(--gold); }
   .moments { display: grid; gap: 4px; max-height: min(46vh, 420px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-  .moments li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; font-size: 14px; }
+  .moments li { border: 1px solid var(--line); border-left: 3px solid var(--line); background: var(--surface-2, var(--surface)); }
+  .moments button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .moments button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (hover: hover) { .moments li:hover { border-color: var(--accent); } }
+  .moment-name > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .moment-name em { display: block; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 12px; font-style: normal; font-weight: 500; text-overflow: ellipsis; }
   .moments li.major-row { border-left-color: var(--gold); background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent 70%); }
   .moment-year { color: var(--muted); font: 800 16px/1 var(--display); font-variant-numeric: tabular-nums; }
   .moments li.major-row .moment-year { color: var(--gold); }
@@ -4855,6 +4913,14 @@
   .moments li.title .moment-name { font-weight: 700; }
   .moment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .moment-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  @media (max-width: 679px) {
+    .moments { max-height: none; }
+    .moments button { grid-template-columns: 44px minmax(0, 1fr) 16px; gap: 6px 10px; }
+    .moment-name { grid-column: 2; }
+    .moment-name, .moment-name > span { white-space: normal; }
+    .moments .moment-tags { grid-column: 2; grid-row: 2; justify-content: flex-start; }
+    .moments .mg-go { grid-column: 3; grid-row: 1 / span 2; }
+  }
   .tag.gold { border-color: var(--gold); color: var(--gold); }
   .tag.major { border-color: var(--gold); color: var(--text); }
   .muted-line { margin: 0; color: var(--muted); font-size: 14px; }
@@ -5146,6 +5212,7 @@
   .modal.confirm p { margin: 0; color: var(--muted); line-height: 1.5; }
   .confirm-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; margin-top: 8px; }
   .confirm-actions > :is(.secondary-btn, .cta.inline, .danger-btn) { width: 100%; min-height: 52px; margin: 0; }
+  .modal-backdrop.on-top { z-index: 61; }
   .event-sheet { gap: 16px; }
   /* Fechar fica à mão mesmo no fim da ficha. */
   .event-sheet .modal-head { position: sticky; top: -18px; z-index: 2; margin: -18px -18px -8px; padding: 10px 18px; background: var(--surface); }
