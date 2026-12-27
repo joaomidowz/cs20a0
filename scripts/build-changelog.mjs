@@ -48,6 +48,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'a9c7da3': {
+      title: 'Carreira: disputa de 3º lugar e notícias no meio do campeonato',
+      summary: 'Perdeu a semi? Nos campeonatos que têm disputa de 3º lugar na vida real (PGL, inclusive o Major, Esports World Cup, IEM Beijing e FISSURE Playground) você ainda joga por ela, em MD3, e a colocação e o prêmio separam o 3º do 4º. O campeonato também ganhou notícias por dentro: quem caiu, quem passou e as zebras, dia a dia, sem adiantar resultado. E as empresárias agora têm silhueta de mulher.'
+    },
+    'b0a36b7': {
+      title: 'Carreira: nove empresários, para o bem e para o mal',
+      summary: 'São nove empresários, cada um com um jeito, uma comissão, um ponto forte e um fraco. Uns conseguem contrato melhor ou proposta de fora, outros podem te dar dor de cabeça. Quando alguém quiser cuidar da sua carreira, aparece um aviso na Central, e a ficha ganhou o botão Ver empresários.'
+    },
     'd0d7e79': {
       title: 'Carreira: ficha, fim de ano e página inicial de cara nova',
       summary: 'A sua ficha completa agora abre com a sua foto, o overall, o time, os números da carreira e os troféus, e os tiers viraram uma escada. No celular, o fim de ano começa pelo resumo: quanto você subiu, rating, posição na HLTV e cada campeonato com a colocação. Na página inicial, quem já tem carreira continua com um toque, e as capas ganharam players. O jL agora tem foto, e o huNter- não fica mais sem a dele.'

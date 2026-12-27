@@ -1,8 +1,22 @@
 {
-  "version": "4.7",
-  "total": 478,
+  "version": "4.8",
+  "total": 480,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.8",
+      "date": "2026-12-27",
+      "hash": "a9c7da3",
+      "title": "Carreira: disputa de 3º lugar e notícias no meio do campeonato",
+      "summary": "Perdeu a semi? Nos campeonatos que têm disputa de 3º lugar na vida real (PGL, inclusive o Major, Esports World Cup, IEM Beijing e FISSURE Playground) você ainda joga por ela, em MD3, e a colocação e o prêmio separam o 3º do 4º. O campeonato também ganhou notícias por dentro: quem caiu, quem passou e as zebras, dia a dia, sem adiantar resultado. E as empresárias agora têm silhueta de mulher."
+    },
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "b0a36b7",
+      "title": "Carreira: nove empresários, para o bem e para o mal",
+      "summary": "São nove empresários, cada um com um jeito, uma comissão, um ponto forte e um fraco. Uns conseguem contrato melhor ou proposta de fora, outros podem te dar dor de cabeça. Quando alguém quiser cuidar da sua carreira, aparece um aviso na Central, e a ficha ganhou o botão Ver empresários."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -828,20 +842,6 @@
       "hash": "5451714",
       "title": "Clarify game plan matchups in wiki",
       "summary": ""
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-24",
-      "hash": "50d7078",
-      "title": "Wiki do jogo em três idiomas",
-      "summary": "Publicamos uma wiki concisa em português, inglês e espanhol."
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-24",
-      "hash": "07887f8",
-      "title": "Correção da atualização de escalações salvas",
-      "summary": "A escalação agora é atualizada corretamente depois de salvar as alterações."
     }
   ]
 }
