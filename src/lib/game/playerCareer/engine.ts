@@ -28,7 +28,7 @@ import { entryKind, needsQualifierFor, withQualifiers } from './qualifiers';
 import { trophyArt } from './trophyArt';
 import { myFluency, type Language } from './language';
 import { pickOffers, PROJECT_OVERALL_MID, projectOffer, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
-import { AGENT_CUT, moveMoney, payday, type Wallet } from './purse';
+import { agentCutOf, moveMoney, payday, type Wallet } from './purse';
 import { buyoutFor, buyoutOf, softBuyout, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import type { DayLog } from './dayEvents';
@@ -1366,7 +1366,7 @@ export function offerFrom(candidate: SceneOrg, state: PlayerCareerState, bump = 
 }
 
 /** Contrato da assinatura: começa em `from` (a temporada em que você joga com o time novo). */
-const signed = (state: PlayerCareerState, offer: CareerOffer, from: number): CareerContract => contractFrom(offer, from, marketValueUsd(state.overall), state.wallet?.agent ? AGENT_CUT : 0);
+const signed = (state: PlayerCareerState, offer: CareerOffer, from: number): CareerContract => contractFrom(offer, from, marketValueUsd(state.overall), agentCutOf(state));
 
 /** Saves de antes dos contratos: o contrato acaba no fim da temporada atual (a primeira virada é como era: mercado aberto). */
 export function ensureContract(state: PlayerCareerState): PlayerCareerState {

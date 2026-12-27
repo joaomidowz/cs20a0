@@ -5,11 +5,13 @@ import { createSeededRng } from '../simulation';
 import { applyEffects, type AgendaChip } from './agenda';
 import { orgOf, type CareerOffer, type PlayerCareerState, type TournamentResult } from './engine';
 import { lifeOf } from './life';
-import { AGENT_CUT, moveMoney, SPONSOR, walletOf, type AgentKind, type Wallet } from './purse';
+import { dropAgent, signAgent } from './agents';
+import { dollars, moveMoney, walletOf, type AgentKind, type Wallet } from './purse';
 import { entryKind } from './qualifiers';
 
 const put = (state: PlayerCareerState, patch: Partial<Wallet>): PlayerCareerState => ({ ...state, wallet: { ...walletOf(state), ...patch } });
-export const dollars = (value: number): string => `US$ ${Math.abs(Math.round(value)).toLocaleString('pt-BR')}`;
+export { AGENTS, agentReady, canSwapAgent } from './agents';
+export { dollars };
 
 // ── As compras ──────────────────────────────────────────────────────────────────────────────────────────────────
 export type BuyKey = 'setup' | 'fisio' | 'familia' | 'apartamento' | 'casa';
@@ -83,32 +85,31 @@ export function settleFamily(state: PlayerCareerState, index: number, result: To
 }
 
 // ── O empresário ────────────────────────────────────────────────────────────────────────────────────────────────
-/** Pessoas inventadas. */
-export const AGENTS: Record<AgentKind, { name: string; style: string; hint: string }> = {
-  calmo: { name: 'Otto Brandt', style: 'O calmo', hint: 'Negocia melhor multa e duração' },
-  ambicioso: { name: 'Caio Severo', style: 'O ambicioso', hint: 'Mais proposta de time de cima, negocia melhor salário' },
-  midia: { name: 'Lia Monteiro', style: 'O de mídia', hint: `Patrocínio a cada campeonato: US$ 5 por 100 fãs, até ${dollars(SPONSOR.max)}. Negocia melhor o bônus` }
-};
-export const AGENT_FANS = 20000;
-/** Empresário procura quem já é conhecido: Tier A para cima ou 20 mil fãs. */
-export const agentReady = (state: PlayerCareerState): boolean => Boolean(walletOf(state).agent) || (state.orgId !== 'lan-house' && ((state.fame ?? 0) >= AGENT_FANS || orgOf(state.orgId, state).level <= 2));
-/** Trocar, só uma vez por ano. */
-export const canSwapAgent = (state: PlayerCareerState): boolean => agentReady(state) && walletOf(state).agent?.since !== state.seasonNumber;
+/** Quem são, como chegam e o que aprontam: agents.ts. */
+const NOT_NOW = 'Agora não dá.';
 export function hireAgent(state: PlayerCareerState, kind: AgentKind): MoneyResult {
-  if (!canSwapAgent(state) || walletOf(state).agent?.kind === kind) return { state, line: 'Agora não dá.', chips: [] };
-  return { state: put(state, { agent: { kind, since: state.seasonNumber } }), line: `${AGENTS[kind].name} cuida da sua carreira. A comissão é de ${Math.round(AGENT_CUT * 100)}% do salário dos próximos contratos.`, chips: [] };
+  return { ...(signAgent(state, kind) ?? { state, line: NOT_NOW }), chips: [] };
+}
+export function fireAgent(state: PlayerCareerState): MoneyResult {
+  return { ...(dropAgent(state) ?? { state, line: NOT_NOW }), chips: [] };
 }
 
 // ── A contraproposta ────────────────────────────────────────────────────────────────────────────────────────────
 export type AskKind = 'salario' | 'multa' | 'bonus' | 'curto';
-export interface OfferTalk { ask: AskKind; got: 'sim' | 'meio' | 'nao' }
+export interface OfferTalk { ask: AskKind; got: 'sim' | 'meio' | 'nao'; /** O tubarão exagerou e a proposta caiu. */ burned?: boolean }
 export const ASKS: Record<AskKind, { text: string; hint: string }> = {
   salario: { text: 'Mais salário', hint: 'Pede 12% a mais' },
   multa: { text: 'Multa menor', hint: 'Pede 40% a menos: time do mesmo nível também pode te tirar' },
   bonus: { text: 'Bônus por título', hint: 'Pede um salário por título, do Tier B para cima' },
   curto: { text: 'Contrato mais curto', hint: 'Pede um ano a menos' }
 };
-const SPECIALTY: Record<AgentKind, AskKind[]> = { calmo: ['multa', 'curto'], ambicioso: ['salario'], midia: ['bonus'] };
+/** Quanto cada empresário muda a chance de cada pedido. */
+const TALKS: Record<AgentKind, Partial<Record<AskKind, number>>> = {
+  calmo: { multa: 0.2, curto: 0.2 }, ambicioso: { salario: 0.2 }, midia: { bonus: 0.2 }, festas: { bonus: 0.1 }, gringo: { salario: 0.1 }, enrolado: {},
+  amigo: { salario: -0.1, multa: -0.1, bonus: -0.1, curto: -0.1 }, exjogador: { curto: 0.2, salario: -0.1 }, tubarao: { salario: 0.25, multa: 0.25, bonus: 0.25, curto: 0.25 }
+};
+/** O que a proposta perde quando o tubarão pede demais e o time diz não. */
+export const SHARK_LOSS = 0.08;
 /** Empréstimo e volta para a base seguem o contrato que já existe; vendido não escolhe. */
 export const canAsk = (offer: CareerOffer): boolean => !offer.talk && offer.kind !== 'loan' && offer.kind !== 'return' && offer.kind !== 'sale';
 export const asksFor = (offer: CareerOffer): AskKind[] => (Object.keys(ASKS) as AskKind[]).filter((kind) => kind !== 'curto' || (offer.years ?? 1) > 1);
@@ -116,10 +117,10 @@ export const asksFor = (offer: CareerOffer): AskKind[] => (Object.keys(ASKS) as 
 export function askChance(state: PlayerCareerState, kind: AskKind): number {
   const last = state.history.at(-1);
   const agent = walletOf(state).agent;
-  const chance = 0.35 + ((last?.seasonRating ?? 1) - 1) * 0.9 + Math.min(3, last?.titles ?? 0) * 0.05 + (agent && SPECIALTY[agent.kind].includes(kind) ? 0.2 : 0);
+  const chance = 0.35 + ((last?.seasonRating ?? 1) - 1) * 0.9 + Math.min(3, last?.titles ?? 0) * 0.05 + (agent ? TALKS[agent.kind]?.[kind] ?? 0 : 0);
   return Math.max(0.1, Math.min(0.85, chance));
 }
-/** Uma conversa por proposta. O pior que acontece é ela ficar como estava. */
+/** Uma conversa por proposta. O pior que acontece é ela ficar como estava, a não ser com o tubarão. */
 export function askOffer(state: PlayerCareerState, orgId: string, kind: AskKind): PlayerCareerState {
   const offer = state.pendingOffers?.find((item) => item.orgId === orgId);
   if (!offer || !canAsk(offer) || !asksFor(offer).includes(kind)) return state;
@@ -127,12 +128,13 @@ export function askOffer(state: PlayerCareerState, orgId: string, kind: AskKind)
   const roll = createSeededRng(`${state.seed}:contraproposta:${state.seasonNumber}:${orgId}`)();
   const got: OfferTalk['got'] = roll < chance ? 'sim' : roll < chance + 0.3 && kind !== 'curto' ? 'meio' : 'nao';
   const full = got === 'sim';
-  const change: Partial<CareerOffer> = got === 'nao' ? {}
+  const burned = got === 'nao' && walletOf(state).agent?.kind === 'tubarao';
+  const change: Partial<CareerOffer> = burned ? { salaryUsd: Math.round(offer.salaryUsd * (1 - SHARK_LOSS)) } : got === 'nao' ? {}
     : kind === 'salario' ? { salaryUsd: Math.round(offer.salaryUsd * (full ? 1.12 : 1.06)) }
     : kind === 'multa' ? { buyoutCut: full ? 0.4 : 0.2 }
     : kind === 'bonus' ? { bonusUsd: Math.round(offer.salaryUsd * (full ? 1 : 0.5)) }
     : { years: Math.max(1, (offer.years ?? 1) - 1) };
-  return { ...state, pendingOffers: state.pendingOffers!.map((item) => (item === offer ? { ...item, ...change, talk: { ask: kind, got } } : item)) };
+  return { ...state, pendingOffers: state.pendingOffers!.map((item) => (item === offer ? { ...item, ...change, talk: { ask: kind, got, ...(burned ? { burned } : {}) } } : item)) };
 }
 const TALK_WORD: Record<AskKind, string> = { salario: 'Salário', multa: 'Multa', bonus: 'Bônus', curto: 'Duração' };
-export const talkLine = (talk: OfferTalk): string => `${TALK_WORD[talk.ask]}: ${talk.got === 'sim' ? 'toparam' : talk.got === 'meio' ? 'metade' : 'não toparam'}`;
+export const talkLine = (talk: OfferTalk): string => `${TALK_WORD[talk.ask]}: ${talk.got === 'sim' ? 'toparam' : talk.got === 'meio' ? 'metade' : talk.burned ? 'não toparam e baixaram o salário' : 'não toparam'}`;

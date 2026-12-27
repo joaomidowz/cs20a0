@@ -11,6 +11,7 @@ import { orgIn, topFive, yearOfSeason } from './world';
 import { currentLevelOf } from './tiers';
 import { myFluency, type Language } from './language';
 import { duoOf, friendsAt } from './friends';
+import { regionOf } from './calendar';
 
 /** Um pedaço da janela: os níveis (o primeiro é o principal), quantas propostas no máximo e o ajuste de salário. */
 export interface OfferGroup { levels: number[]; count: number; bump: number }
@@ -135,6 +136,8 @@ export const canCall = (state: PlayerCareerState, org: SceneOrg, level: number):
 
 /** O empresário ambicioso puxa quem está acima do seu time. */
 export const AGENT_PUSH = 1.8;
+/** A das ligas de fora puxa time de outra região. */
+const abroadPush = (state: PlayerCareerState, org: SceneOrg): number => (state.wallet?.agent?.kind === 'gringo' && Boolean(org.region) && org.region !== regionOf(state.country) ? AGENT_PUSH : 1);
 /** O peso de uma org no sorteio da janela. */
 export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: boolean): number {
   const language = orgLanguage(org);
@@ -145,6 +148,7 @@ export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: bo
     * (offeredRecently(state, org.id) ? RECENT_OFFER_WEIGHT : 1)
     * referralWeight(state, org.id)
     * scoutedWeight(state, org.id)
+    * abroadPush(state, org)
     * (state.wallet?.agent?.kind === 'ambicioso' && levelIn(state, org) < currentLevelOf(state, state.orgId) ? AGENT_PUSH : 1);
 }
 

@@ -3,8 +3,9 @@ import { momentNow } from '../src/lib/game/playerCareer/arena';
 import { yearSalary } from '../src/lib/game/playerCareer/contracts';
 import { acceptOffer, createPlayerCareer, recordEventResult, startSeason, type CareerOffer, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { eventGains, settleEvent } from '../src/lib/game/playerCareer/eventClose';
-import { agentReady, askChance, askOffer, buy, buyViews, BUYS, canAsk, comfortOf, hasSetup, hireAgent, settleFamily } from '../src/lib/game/playerCareer/money';
-import { AGENT_CUT, payday, STICKERS, walletOf } from '../src/lib/game/playerCareer/purse';
+import { agentReady, askChance, askOffer, buy, buyViews, BUYS, canAsk, comfortOf, fireAgent, hasSetup, hireAgent, settleFamily } from '../src/lib/game/playerCareer/money';
+import { AGENT_CUT, payday, STICKERS, walletOf, type AgentKind } from '../src/lib/game/playerCareer/purse';
+import { agentsCalling, agentsFor, seeAgents, settleAgent } from '../src/lib/game/playerCareer/agents';
 
 const base = (patch: Partial<PlayerCareerState> = {}): PlayerCareerState => ({
   ...startSeason({ ...createPlayerCareer({ nick: 'Bolso', country: 'BR', role: 'rifler', seed: 'dinheiro' } as never), pendingDraw: null, orgId: 'furia-2026', overall: 84 } as PlayerCareerState), money: 500000, ...patch
@@ -100,6 +101,58 @@ describe('contraproposta', () => {
 });
 
 describe('empresário', () => {
+  it('cada um chega de um jeito, avisa uma vez e continua disponível', () => {
+    expect(agentsFor(base({ orgId: 'lan-house', fame: 90000 }))).toEqual([]);
+    const state = base({ fame: 12000 });
+    expect(agentsFor(state)).toEqual(expect.arrayContaining(['amigo', 'festas', 'enrolado']));
+    expect(agentsFor(state)).not.toContain('tubarao');
+    expect(hireAgent(state, 'tubarao').state).toBe(state);
+    expect(agentsCalling(state).length).toBeGreaterThan(0);
+    const seen = seeAgents(state);
+    expect(agentsCalling(seen)).toEqual([]);
+    expect(seeAgents(seen)).toBe(seen);
+    expect(agentsFor({ ...seen, fame: 0 })).toContain('festas');
+  });
+
+  it('dispensar pode sempre, contratar outro só no ano que vem', () => {
+    const hired = hireAgent(base({ fame: 50000 }), 'festas').state;
+    const fired = fireAgent(hired).state;
+    expect(walletOf(fired).agent).toBeUndefined();
+    expect(hireAgent(fired, 'calmo').state).toBe(fired);
+    expect(hireAgent({ ...fired, seasonNumber: fired.seasonNumber + 1 }, 'calmo').state.wallet?.agent?.kind).toBe('calmo');
+    const old = base({ fame: 50000, wallet: { agent: { kind: 'midia', since: 1 } } });
+    expect(hireAgent(old, 'calmo').state).toBe(old);
+  });
+
+  it('o arriscado às vezes ajuda e às vezes atrapalha, sem mudar ao recarregar nem mexer no overall', () => {
+    const notes = (kind: AgentKind) => Array.from({ length: 60 }, (_, index) => {
+      const state = base({ fame: 50000, wallet: { agent: { kind, since: 1 } } });
+      const once = settleAgent(state, index, result('Quartas'));
+      expect(settleAgent(state, index, result('Quartas'))).toEqual(once);
+      expect(once.state.overall).toBe(state.overall);
+      return once.note ?? '';
+    });
+    for (const [kind, good, bad] of [['enrolado', 'patrocínio', 'esqueceu'], ['festas', 'patrocínio', 'três eventos']] as const) {
+      const all = notes(kind);
+      expect(all.some((note) => note.includes(good))).toBe(true);
+      expect(all.some((note) => note.includes(bad))).toBe(true);
+      expect(all.some((note) => !note)).toBe(true);
+    }
+    expect(notes('tubarao').some((note) => note.includes('coach'))).toBe(true);
+    expect(settleAgent(base({ money: 0, wallet: { agent: { kind: 'enrolado', since: 1 } } }), 1, result('Quartas')).state.money).toBeGreaterThanOrEqual(0);
+  });
+
+  it('o tubarão consegue mais, mas um não baixa a proposta', () => {
+    const talks = Array.from({ length: 60 }, (_, index) => {
+      const state = base({ seed: `mesa-${index}`, pendingOffers: [offer()], wallet: { agent: { kind: 'tubarao', since: 1 } } });
+      return askOffer(state, 'mibr-2026', 'multa').pendingOffers![0];
+    });
+    const no = talks.filter((item) => item.talk!.got === 'nao');
+    expect(no.length).toBeGreaterThan(0);
+    expect(no.every((item) => item.salaryUsd === 9200)).toBe(true);
+    expect(talks.filter((item) => item.talk!.got !== 'nao').every((item) => item.salaryUsd === 10000)).toBe(true);
+  });
+
   it('só aparece para quem é conhecido, troca uma vez por ano e cobra só em contrato novo', () => {
     expect(agentReady(base({ orgId: 'lan-house', fame: 90000 }))).toBe(false);
     const state = base({ fame: 50000, pendingOffers: [offer()] });

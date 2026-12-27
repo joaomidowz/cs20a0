@@ -3,15 +3,20 @@
   import './hub.css';
   import { ATTR_LABEL, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import { orgOf, type PlayerCareerState } from '$lib/game/playerCareer/engine';
-  import { AGENTS, agentReady, buy, buyViews, canSwapAgent, dollars, hireAgent, type BuyKey, type MoneyResult } from '$lib/game/playerCareer/money';
-  import { AGENT_CUT, CLUB_CUT, walletOf, type AgentKind } from '$lib/game/playerCareer/purse';
+  import { buy, buyViews, dollars, fireAgent, hireAgent, type BuyKey, type MoneyResult } from '$lib/game/playerCareer/money';
+  import { CLUB_CUT, walletOf } from '$lib/game/playerCareer/purse';
+  import { seeAgents } from '$lib/game/playerCareer/agents';
+  import HubAgents from './HubAgents.svelte';
 
   export let career: PlayerCareerState;
   export let onChange: (next: PlayerCareerState) => void;
 
+  /** A aba que abre primeiro: o aviso e a ficha caem direto no empresário. */
+  export let start: Tab = 'comprar';
+
   type Tab = 'comprar' | 'empresario' | 'extrato';
   const TABS: Array<{ key: Tab; label: string }> = [{ key: 'comprar', label: 'Comprar' }, { key: 'empresario', label: 'Empresário' }, { key: 'extrato', label: 'Extrato' }];
-  let tab: Tab = 'comprar';
+  let tab: Tab = start;
   let said: { line: string; chips: AgendaChip[] } | null = null;
   /** Compra cara pede um segundo toque. */
   let sure: BuyKey | null = null;
@@ -19,16 +24,15 @@
   function apply(result: MoneyResult) { said = { line: result.line, chips: result.chips }; sure = null; onChange(result.state); }
   function take(key: BuyKey, usd: number) { if (usd >= ASK_ABOVE && sure !== key) sure = key; else apply(buy(career, key)); }
   function go(next: Tab) { tab = next; said = null; sure = null; }
+  // Abriu a aba, viu quem te procurou: o aviso some.
+  $: if (tab === 'empresario') { const seen = seeAgents(career); if (seen !== career) onChange(seen); }
   const signed = (chip: AgendaChip) => `${chip.label} ${chip.value > 0 ? '+' : '−'}${Math.abs(chip.value).toLocaleString('pt-BR')}`;
 
   $: wallet = walletOf(career);
   $: items = buyViews(career);
-  $: ready = agentReady(career);
-  $: swap = canSwapAgent(career);
   $: lines = [...(wallet.log ?? [])].reverse().slice(0, 8);
   $: contract = career.contract && career.contract.orgId === career.orgId ? career.contract : null;
   $: yearOf = (season: number) => career.year + season - career.seasonNumber;
-  const KINDS = Object.keys(AGENTS) as AgentKind[];
 </script>
 
 <div class="money">
@@ -56,20 +60,7 @@
     </ul>
     <p class="foot">Nada aqui sobe o overall. É conforto, cabeça e corpo.</p>
   {:else if tab === 'empresario'}
-    {#if !ready}
-      <p class="empty"><b>Nenhum empresário te procurou ainda.</b>Eles aparecem com 20 mil fãs ou num time de Tier A para cima.</p>
-    {:else}
-      <ul>
-        {#each KINDS as kind (kind)}
-          <li class:mine={wallet.agent?.kind === kind}>
-            <span><b>{AGENTS[kind].name}</b><i>{AGENTS[kind].style}</i><small>{AGENTS[kind].hint}</small></span>
-            {#if wallet.agent?.kind === kind}<em>Seu empresário</em>
-            {:else}<button type="button" class="act" disabled={!swap} on:click={() => apply(hireAgent(career, kind))}><b>{wallet.agent ? 'Trocar' : 'Contratar'}</b></button>{/if}
-          </li>
-        {/each}
-      </ul>
-      <p class="foot">A comissão é de {Math.round(AGENT_CUT * 100)}% do salário, só nos contratos que você assinar com ele. {swap ? 'Dá para trocar uma vez por ano.' : 'Neste ano você já escolheu: a próxima troca é no ano que vem.'}</p>
-    {/if}
+    <HubAgents {career} onHire={(kind) => apply(hireAgent(career, kind))} onFire={() => apply(fireAgent(career))} />
   {:else if lines.length}
     <ol>{#each lines as line, index (index)}<li><time>{yearOf(line.season)}</time><span>{line.label}</span><b class:out={line.usd < 0}>{line.usd < 0 ? '−' : '+'}{dollars(line.usd)}</b></li>{/each}</ol>
   {:else}<p class="empty"><b>Nada por aqui ainda.</b>Prêmio, salário e compra aparecem nesta lista.</p>{/if}

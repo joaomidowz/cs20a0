@@ -4,7 +4,8 @@
 // opcional (`wallet`): save antigo abre sem, e quem já estava jogando segue recebendo o prêmio sem desconto do clube.
 import type { CalendarEntry, PlayerCareerState, TournamentResult } from './engine';
 
-export type AgentKind = 'calmo' | 'ambicioso' | 'midia';
+export type AgentKind = 'amigo' | 'calmo' | 'ambicioso' | 'midia' | 'exjogador' | 'enrolado' | 'festas' | 'gringo' | 'tubarao';
+export const dollars = (value: number): string => `US$ ${Math.abs(Math.round(value)).toLocaleString('pt-BR')}`;
 export interface MoneyLine { season: number; label: string; usd: number }
 export interface Wallet {
   /** Carreira começada depois da divisão do prêmio: o clube fica com a parte dele. */
@@ -18,6 +19,9 @@ export interface Wallet {
   /** A família vai ver este campeonato da arena. */
   family?: { season: number; index: number };
   agent?: { kind: AgentKind; since: number };
+  /** A temporada em que você contratou alguém pela última vez, e quem já te procurou (agents.ts). */
+  agentYear?: number;
+  agentsSeen?: AgentKind[];
   /** As últimas entradas e saídas. */
   log?: MoneyLine[];
 }
@@ -26,6 +30,8 @@ export interface Wallet {
 export const CLUB_CUT = 0.2;
 /** A comissão do empresário no salário dos contratos assinados com ele. */
 export const AGENT_CUT = 0.05;
+export const AGENT_CUTS: Record<AgentKind, number> = { amigo: 0.02, calmo: AGENT_CUT, ambicioso: AGENT_CUT, midia: AGENT_CUT, exjogador: AGENT_CUT, enrolado: 0.03, festas: 0.06, gringo: 0.07, tubarao: 0.1 };
+export const agentCutOf = (state: Pick<PlayerCareerState, 'wallet'>): number => (state.wallet?.agent ? AGENT_CUTS[state.wallet.agent.kind] ?? AGENT_CUT : 0);
 export const SPONSOR = { perFan: 0.05, max: 30000 };
 /** A parte de cada jogador na receita de adesivos do Major: cair cedo já paga bem. */
 export const STICKERS: Record<string, number> = { 'Stage 1': 28000, 'Stage 2': 34000, 'Fase suíça': 42000, Quartas: 55000, Semis: 70000, Vice: 90000, 'Campeão': 120000 };

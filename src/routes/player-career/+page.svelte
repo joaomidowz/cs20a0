@@ -102,9 +102,11 @@
   import { farewell, topCountries } from '$lib/game/playerCareer/fans';
   import type { SignPick } from '$lib/game/playerCareer/fanDay';
   import HubMoney from '$lib/components/career/HubMoney.svelte';
+  import AgentCall from '$lib/components/career/AgentCall.svelte';
+  import { AGENTS, agentPercent, agentsCalling, agentsFor, seeAgents } from '$lib/game/playerCareer/agents';
   import HubBargain from '$lib/components/career/HubBargain.svelte';
   import { askOffer, canAsk, hasSetup, talkLine, type AskKind } from '$lib/game/playerCareer/money';
-  import { AGENT_CUT, walletOf } from '$lib/game/playerCareer/purse';
+  import { walletOf } from '$lib/game/playerCareer/purse';
   import { homeClock, travelText, travelYear } from '$lib/game/playerCareer/travel';
   import { routineDoors, ROUTINE_TITLE, type RoutineView } from '$lib/game/playerCareer/routine';
   import { moreBelow } from '$lib/components/career/moreBelow';
@@ -1921,8 +1923,12 @@
   $: if (live) routineOpen = null;
   /** Meu dinheiro e a contraproposta (money.ts). */
   let moneyOpen = false;
+  let moneyTab: 'comprar' | 'empresario' = 'comprar';
+  function openMoney(tab: typeof moneyTab = 'comprar') { moneyTab = tab; fileOpen = false; moneyOpen = true; }
   $: moneyFree = Boolean(career && career.status === 'ACTIVE' && !live && !career.pendingOffers && !career.pendingDraw?.length);
   $: if (!moneyFree) moneyOpen = false;
+  /** Empresário novo querendo falar com você. */
+  $: calling = career && moneyFree && !tourDue && !tourOpen ? agentsCalling(career) : [];
   let bargain: string | null = null;
   $: bargainOffer = bargain ? career?.pendingOffers?.find((offer) => offer.orgId === bargain && canAsk(offer)) ?? null : null;
   function askFor(kind: AskKind) { if (career && bargain) career = askOffer(career, bargain, kind); bargain = null; }
@@ -2211,7 +2217,7 @@
     { label: 'Fãs', value: moneyLabel(career.fame ?? 0), tone: '' as const }
   ] : [];
   $: fanRows = career && (career.fame ?? 0) >= 1000 ? topCountries(career).map((row, _index, all) => ({ country: countryPt(row.country), fans: moneyLabel(row.fans), share: Math.round((row.fans / Math.max(1, all[0].fans)) * 100) })) : [];
-  $: careerRows = career ? careerRowsOf(career, trophies) : [];
+  $: careerRows = career ? careerRowsOf(career, trophies, moneyFree) : [];
   $: teamRows = teamRowsOf(teamBond, langFit);
   $: imageRows = career && life ? imageRowsOf(career, life.pressure) : [];
   $: lifeRows = life ? lifeRowsOf(life, abroad) : [];
@@ -2273,7 +2279,7 @@
   $: deskFacts = career ? [
     { key: 'titulos', label: 'Títulos', value: String(trophies.total), title: 'Abrir sala de troféus', run: () => openTrophies() },
     { key: 'valor', label: 'Valor', value: `US$ ${moneyLabel(marketValueUsd(career.overall))}`, title: 'Quanto uma org pagaria pelo seu passe hoje', run: null },
-    { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(career.money ?? 0)}`, title: 'Abrir meu dinheiro', run: moneyFree ? () => (moneyOpen = true) : null },
+    { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(career.money ?? 0)}`, title: 'Abrir meu dinheiro', run: moneyFree ? () => openMoney() : null },
     ...(contractLine ? [{ key: 'contrato', label: career.loan ? 'Emprestado' : 'Contrato', value: career.loan ? `até ${yearOfSeason(career, career.loan.until)}` : career.contract ? `até ${yearOfSeason(career, career.contract.until)}` : 'nenhum', title: [contractLine.text, contractLine.detail].filter(Boolean).join('. '), run: null }] : [])
   ] : [];
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
@@ -2527,8 +2533,11 @@
 
   const toneOf = (value: number, good: (value: number) => boolean, bad: (value: number) => boolean): FactRow['tone'] => (bad(value) ? 'bad' : good(value) ? 'good' : 'neutral');
 
-  function careerRowsOf(state: PlayerCareerState, shelfNow: typeof trophies): FactRow[] {
+  function careerRowsOf(state: PlayerCareerState, shelfNow: typeof trophies, free: boolean): FactRow[] {
+    const agent = walletOf(state).agent;
+    const waiting = agentsFor(state).length;
     return [
+      { key: 'empresario', label: 'Empresário', value: agent ? AGENTS[agent.kind].name : 'Nenhum', meaning: agent ? `${AGENTS[agent.kind].style}. Fica com ${agentPercent(agent.kind)} do salário dos contratos que você assinar com ele.` : waiting ? `${waiting === 1 ? 'Um empresário quer' : `${waiting} empresários querem`} cuidar da sua carreira.` : 'O primeiro aparece quando você assina com um time.', ...(free ? { action: { label: 'Ver empresários', run: () => openMoney('empresario') } } : {}) },
       { key: 'titulos', label: 'Títulos', value: String(shelfNow.total), tone: shelfNow.total ? 'good' : 'neutral', meaning: shelfNow.total || shelfNow.mvps ? `${shelfNow.mvps} MVP, ${shelfNow.runnerUps} vice${shelfNow.runnerUps === 1 ? '' : 's'}, ${shelfNow.aces} ace${shelfNow.aces === 1 ? '' : 's'}.` : 'A estante ainda está vazia.', action: { label: 'Abrir sala de troféus', run: () => openTrophies() } },
       { key: 'valor', label: 'Valor de mercado', value: `US$ ${(marketValueUsd(state.overall) / 1000).toFixed(0)}k`, meaning: 'Quanto uma org pagaria pelo seu passe hoje. Sobe com o overall.' },
       { key: 'caixa', label: 'Caixa', value: `US$ ${moneyLabel(state.money ?? 0)}`, meaning: 'Sua parte das premiações e o que os acontecimentos deram ou custaram.' }
@@ -2805,7 +2814,7 @@
             {/each}
           </dl>
         {/if}
-        {#if !oneScreen}{#if moneyFree}<button type="button" class="cash open" title="Abrir meu dinheiro" on:click={() => (moneyOpen = true)}><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></button>
+        {#if !oneScreen}{#if moneyFree}<button type="button" class="cash open" title="Abrir meu dinheiro" on:click={() => openMoney()}><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></button>
           {:else if phoneBar}<p class="cash" title="O que você já juntou"><span>Caixa</span><b>US$ {moneyLabel(career.money ?? 0)}</b></p>{/if}{/if}
         <div class="rail-tools">
           <button class="rail-search" on:click={() => openScout()} aria-label="Buscar jogador ou time">
@@ -2821,6 +2830,7 @@
       </header>
       {/if}
 
+      {#if calling.length && !phone}<AgentCall floating kinds={calling} onOpen={() => openMoney('empresario')} onLater={() => career && (career = seeAgents(career))} />{/if}
       {#if eventError}
         <div class="alert" role="alert">
           <b>Campeonato não abriu</b>
@@ -2898,7 +2908,7 @@
       {#snippet yearSummary(part: 'all' | 'top' | 'notes' = 'all')}{#if career && lastLog && yearSwing && !career.calendar}
         <HubYear {part} nick={career.nick} photo={nickPhoto(career.nick, true)} team={{ id: lastLog.orgId, name: lastLog.orgName }} rank={lastLog.hltvRank ?? null} year={lastLog.year} from={yearSwing.start} to={yearSwing.end} rating={lastLog.seasonRating} titles={lastLog.titles} notes={yearNotes} onNews={(key) => openWorld('noticias', key)} places={closedYear.map((entry) => ({ name: eventName(entry.name), label: entryPlace(entry)?.label ?? '', key: entryPlace(entry)?.key ?? '' }))} onTop={lastLog.hltvTop?.length ? () => openTrophies('premios') : null} onRetire={deciding ? null : askRetire} best={desk && viewHeight >= 1000 && yearNotes.filter((note) => !note.world).length <= 6 ? (lastLog.hltvTop ?? []).slice(0, 6).map((player) => ({ nick: player.nick, team: player.team, note: player.points ? `${Math.round(player.points).toLocaleString('pt-BR')} pts` : player.rating?.toFixed(2) ?? '', you: Boolean(player.you) })) : []} {desk} />
       {/if}{/snippet}
-      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} note={walletOf(career).agent ? `Seu empresário fica com ${Math.round(AGENT_CUT * 100)}% do salário do contrato que você assinar.` : undefined} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
+      {#snippet market()}{#if career?.pendingOffers}<HubOffers title={offersTitle(career)} sub={offerSub} offers={offerCards(career, $myPhoto)} note={walletOf(career).agent ? `Seu empresário fica com ${agentPercent(walletOf(career).agent!.kind)} do salário do contrato que você assinar.` : undefined} onRetire={askRetire} {desk} {phone} />{/if}{/snippet}
       {#snippet year()}
           {#if career?.calendar}
             <HubCalendar size={phone ? 99 : wide ? 12 : 7} paceNote={phone ? PACE_NOTE[playMode] : ''} paused={Boolean(currentEntry && career.liveEvent?.eventIndex === currentEntry.index)} entries={career.calendar} current={currentEntry ? career.calendar.indexOf(currentEntry) : career.calendar.length - 1} title={`Temporada ${career.seasonNumber}`} count={`${career.calendar.length - qualifierCount} campeonatos${qualifierCount ? ` e ${qualifierCount} ${qualifierCount === 1 ? 'qualificatória' : 'qualificatórias'}` : ''}`} tierOf={(entry) => entryFacts(entry)[0]} nameOf={eventName} placeOf={entryPlace} modes={PLAY_MODE_OPTIONS} mode={playMode} onMode={setPlayMode} onOpen={openEvent} />
@@ -2976,7 +2986,7 @@
                 <span class="eyebrow" id="money-title">Meu dinheiro</span>
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (moneyOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
-              <HubMoney {career} onChange={(next) => (career = next)} />
+              <HubMoney {career} start={moneyTab} onChange={(next) => (career = next)} />
             </div>
           </div>
         {/if}
@@ -3315,6 +3325,7 @@
             {#if top}
               <HubNextPhone team={{ orgId: career.orgId, name: orgOf(career.orgId).name }} when={currentEntry ? `${top.mark.top} · ${top.mark.big}` : `${top.mark.top} ${top.mark.big}`} title={top.title} facts={deciding ? [offersTitle(career), offerSub] : top.facts} strength={top.strength} warn={top.warn} status={top.status} onRival={openOpponent} onOpen={currentEntry && career.calendar ? () => career?.calendar && currentEntry && openEvent(career.calendar.indexOf(currentEntry)) : null}>{@render arc()}</HubNextPhone>
             {/if}
+            {#if calling.length}<AgentCall kinds={calling} onOpen={() => openMoney('empresario')} onLater={() => career && (career = seeAgents(career))} />{/if}
             {@render yearSummary('top')}
             {@render market()}
             {@render yearSummary('notes')}

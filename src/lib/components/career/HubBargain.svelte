@@ -3,7 +3,8 @@
   import './hub.css';
   import type { CareerOffer, PlayerCareerState } from '$lib/game/playerCareer/engine';
   import { AGENTS, askChance, asksFor, ASKS, dollars, type AskKind } from '$lib/game/playerCareer/money';
-  import { AGENT_CUT, walletOf } from '$lib/game/playerCareer/purse';
+  import { agentPercent } from '$lib/game/playerCareer/agents';
+  import { walletOf } from '$lib/game/playerCareer/purse';
 
   export let career: PlayerCareerState;
   export let offer: CareerOffer;
@@ -14,13 +15,13 @@
 </script>
 
 <div class="bargain">
-  <p>Você faz <b>um pedido</b>. Eles podem topar, chegar na metade ou dizer não. A proposta de {dollars(offer.salaryUsd)} por mês não some.</p>
+  <p>Você faz <b>um pedido</b>. Eles podem topar, chegar na metade ou dizer não. {agent?.kind === 'tubarao' ? `Com ${AGENTS.tubarao.name}, um não baixa a proposta de ${dollars(offer.salaryUsd)} por mês em 8%.` : `A proposta de ${dollars(offer.salaryUsd)} por mês não some.`}</p>
   <div class="asks">
     {#each asksFor(offer) as kind (kind)}
       <button type="button" on:click={() => onAsk(kind)}><b>{ASKS[kind].text}</b><small>{ASKS[kind].hint}</small><i>{odds(askChance(career, kind))}</i></button>
     {/each}
   </div>
-  <p class="who">{agent ? `${AGENTS[agent.kind].name} fala por você e fica com ${Math.round(AGENT_CUT * 100)}% do salário.` : 'Sem empresário, quem fala é você.'} O ano que você fez pesa na resposta.</p>
+  <p class="who">{agent ? `${AGENTS[agent.kind].name} fala por você e fica com ${agentPercent(agent.kind)} do salário.` : 'Sem empresário, quem fala é você.'} O ano que você fez pesa na resposta.</p>
 </div>
 
 <style>

@@ -5,6 +5,7 @@ import { PHENOM, underHype } from './phenom';
 import { entryKind, applyQualifierResult } from './qualifiers';
 import { settleFans } from './fans';
 import { settleFamily } from './money';
+import { settleAgent } from './agents';
 import { payday } from './purse';
 import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
 import { settleBody } from './health';
@@ -56,11 +57,13 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
     ? { ...friends.state, fatigue: Math.min(100, (friends.state.fatigue ?? 0) + PHENOM.fatigue) } : friends.state;
   // O corpo sente o cansaço com que você entrou; o staff ajuda, avisa e pode mandar descansar.
   const family = settleFamily(chased, index, result);
-  const body = settleBody(career, family.state, index, result, qualifier);
+  // O empresário: o patrocínio, o apoio ou a mancada dele.
+  const agent = qualifier ? { state: family.state, note: null } : settleAgent(family.state, index, result);
+  const body = settleBody(career, agent.state, index, result, qualifier);
   // De onde vieram os fãs, o fã de carteirinha, a mesa que errou e a semana de comentários pesados.
   const crowd = settleFans(career, body.state, index, result);
   const closed = closeRivalries(crowd.state);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(family.note ? [family.note] : []), ...crowd.notes, ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(family.note ? [family.note] : []), ...(agent.note ? [agent.note] : []), ...crowd.notes, ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'adesivo' | 'bonus' | 'patrocinio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }
