@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '5ea9243': {
+      title: 'Carreira: cansaço e mental antes do jogo',
+      summary: 'A tela do dia mostra como você chega na partida: o cansaço geral, o mental e o cansaço do campeonato, lado a lado. Se o cansaço estiver tirando overall, aparece ali quanto.'
+    },
     '2bea4f6': {
       title: 'Carreira: nasceu um Fenômeno',
       summary: 'Quem começa a carreira aos 16 ou 17 anos tem 1 chance em 20 de nascer Fenômeno: overall de 82 a 85, teto de lenda e proposta de time Tier S. Difícil é manter. Nos dois primeiros anos cobram rating alto, temporada abaixo disso derruba o dobro e baixa o teto, a imprensa cansa e os rivais já conhecem as suas demos.'

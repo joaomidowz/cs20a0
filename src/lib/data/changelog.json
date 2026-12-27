@@ -1,8 +1,15 @@
 {
   "version": "4.6",
-  "total": 462,
+  "total": 463,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "5ea9243",
+      "title": "Carreira: cansaço e mental antes do jogo",
+      "summary": "A tela do dia mostra como você chega na partida: o cansaço geral, o mental e o cansaço do campeonato, lado a lado. Se o cansaço estiver tirando overall, aparece ali quanto."
+    },
     {
       "version": "4.6",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "4c9081b",
       "title": "Modal do boost degrada sem placements do servidor velho",
       "summary": ""
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "6811a24",
-      "title": "Modal de resultado do boost com as coins em destaque",
-      "summary": "runBoost agora mede o ganho real (delta da wallet: prêmio + awards) e devolve as 10 colocações."
     }
   ]
 }
