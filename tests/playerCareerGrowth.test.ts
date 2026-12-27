@@ -125,10 +125,10 @@ describe('teto conquistado', () => {
 describe('treino da semana', () => {
   it('quanto mais novo, menos semanas por +1; acima do teto, o dobro', () => {
     expect([16, 21, 22, 30, 31, 34, 35, 39].map((age) => sessionsPerOverall(age, false))).toEqual([2, 2, 3, 3, 4, 4, 6, 6]);
-    expect(sessionsPerOverall(25, true)).toBe(6);
+    expect([19, 25, 26, 30, 31, 34].map((age) => sessionsPerOverall(age, true))).toEqual([3, 3, 4, 4, 5, 5]);
   });
 
-  it('jovem: +1 a cada 2 sessões até o teto; no teto fura +1 na temporada (4 sessões) e para', () => {
+  it('jovem: +1 a cada 2 sessões até o teto; no teto fura +1 na temporada (3 sessões) e para', () => {
     let state = player({ age: 19, overall: 88, truePotential: 90, ceilingBonus: 0, trainProgress: 0, seasonNumber: 3 });
     const ups: number[] = [];
     for (let session = 1; session <= 10; session += 1) {
@@ -136,7 +136,7 @@ describe('treino da semana', () => {
       if (result.overallUp) ups.push(session);
       state = result.state;
     }
-    expect(ups).toEqual([2, 4, 8]);
+    expect(ups).toEqual([2, 4, 7]);
     expect(state.overall).toBe(91);
     expect(trainingCeiling(state)).toBe(91);
     expect(seasonTrainOf(state)).toEqual({ season: 3, sessions: 10, gained: 3 });
@@ -189,9 +189,9 @@ describe('boa sequência', () => {
     expect(onStreak(player({ calendar: [played(placed('Classificado', { skipped: true }), 'qualifier'), ...calendar('Semis')], history: [] }))).toBe(false);
   });
 
-  it('nela cada +1 pede metade das semanas; acima do teto continua o dobro', () => {
+  it('nela cada +1 pede metade das semanas; acima do teto também', () => {
     expect([16, 21, 22, 30, 31, 34, 35].map((age) => sessionsPerOverall(age, false, true))).toEqual([1, 1, 2, 2, 2, 2, 3]);
-    expect([19, 25, 33].map((age) => sessionsPerOverall(age, true, true))).toEqual([2, 4, 4]);
+    expect([19, 25, 28, 33].map((age) => sessionsPerOverall(age, true, true))).toEqual([2, 2, 2, 3]);
     expect(countTrainingSession(player({ age: 19, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 0, calendar: HOT, history: [] })).state.overall).toBe(81);
   });
 
@@ -203,7 +203,7 @@ describe('boa sequência', () => {
       if (result.overallUp) ups.push(session);
       state = result.state;
     }
-    expect(ups).toEqual([4, 8]);
+    expect(ups).toEqual([2, 4]);
     expect(state.overall).toBe(87);
     expect(grow({ age: 25, overall: state.overall, truePotential: 85 })).toMatchObject({ ceilingGain: 2, ceilingBonus: 2, overall: 87 });
   });
@@ -222,14 +222,14 @@ describe('boa sequência', () => {
     // Parado no limite do ano, o treino guarda até o que a semana normal pede e a sequência gasta de uma vez.
     let waiting = player({ age: 25, overall: 86, truePotential: 85, ceilingBonus: 0, trainProgress: 0, calendar: calendar('Quartas'), history: [] });
     for (let session = 0; session < 9; session += 1) waiting = countTrainingSession(waiting).state;
-    expect(waiting).toMatchObject({ overall: 86, trainProgress: 6 });
+    expect(waiting).toMatchObject({ overall: 86, trainProgress: 3 });
     expect(countTrainingSession({ ...waiting, calendar: HOT }).state).toMatchObject({ overall: 87, trainProgress: 0 });
   });
 
   it('a tela sabe das semanas a menos e do ponto que a sequência ainda abre', () => {
     const base = { age: 25, truePotential: 85, ceilingBonus: 0, trainProgress: 1, history: [] };
     expect(trainingOutlook(player({ ...base, overall: 80, calendar: HOT }))).toMatchObject({ stage: 'sobe', need: 2, usual: 3, left: 1, streak: true, streakOpens: false });
-    expect(trainingOutlook(player({ ...base, overall: 86, calendar: HOT }))).toMatchObject({ stage: 'fura', need: 4, usual: 6, streak: true });
+    expect(trainingOutlook(player({ ...base, overall: 86, calendar: HOT }))).toMatchObject({ stage: 'fura', need: 2, usual: 3, streak: true });
     expect(trainingOutlook(player({ ...base, overall: 86, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streak: false, streakOpens: true });
     expect(trainingOutlook(player({ ...base, overall: 87, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streakOpens: false, more: true });
     expect(trainingOutlook(player({ ...base, overall: 89, ceilingBonus: 3, calendar: calendar('Quartas') }))).toMatchObject({ stage: 'espera', streakOpens: false, more: false });

@@ -140,11 +140,11 @@ export const ceilingRoom = (state: CeilingFields & StreakFields & MediaFields & 
 export const trainingCeiling = (state: CeilingFields & StreakFields & MediaFields & TeamFields & Pick<PlayerCareerState, 'age'>): number =>
   Math.min(99, teamCeilingOf(state), careerCeiling(state) + ceilingRoom(state));
 
-/** Semanas de treino para +1 de overall: 2 até os 21, 3 dos 22 aos 30, 4 até os 34, 6 depois. Em boa sequência, metade
- *  (1, 2, 2 e 3). Acima do teto, o dobro. */
+/** Semanas de treino para +1 de overall: 2 até os 21, 3 dos 22 aos 30, 4 até os 34, 6 depois. Acima do teto pede mais, e
+ *  fica mais difícil com a idade: 3 até os 25, 4 até os 30, 5 até os 34. Em boa sequência, metade (arredonda para cima). */
 export const sessionsPerOverall = (age: number, aboveCeiling: boolean, streak = false): number => {
-  const weeks = age <= 21 ? 2 : age <= 30 ? 3 : age <= GROWTH_LAST_AGE ? 4 : 6;
-  return (streak ? Math.ceil(weeks / 2) : weeks) * (aboveCeiling ? 2 : 1);
+  const weeks = aboveCeiling && age <= GROWTH_LAST_AGE ? (age <= 25 ? 3 : age <= 30 ? 4 : 5) : age <= 21 ? 2 : age <= 30 ? 3 : age <= GROWTH_LAST_AGE ? 4 : 6;
+  return streak ? Math.ceil(weeks / 2) : weeks;
 };
 
 /** As semanas do próximo +1 na sua situação: idade, teto, boa sequência e mídia demais. */

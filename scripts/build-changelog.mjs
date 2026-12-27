@@ -50,7 +50,7 @@ function noteOf(commit) {
   const pinned = {
     'a9c7da3': {
       title: 'Carreira: disputa de 3º lugar e notícias no meio do campeonato',
-      summary: 'Perdeu a semi? Nos campeonatos que têm disputa de 3º lugar na vida real (PGL, inclusive o Major, Esports World Cup, IEM Beijing e FISSURE Playground) você ainda joga por ela, em MD3, e a colocação e o prêmio separam o 3º do 4º. O campeonato também ganhou notícias por dentro: quem caiu, quem passou e as zebras, dia a dia, sem adiantar resultado. E as empresárias agora têm silhueta de mulher.'
+      summary: 'Perdeu a semi? Nos campeonatos que têm disputa de 3º lugar na vida real (PGL, inclusive o Major, Esports World Cup, IEM Beijing e FISSURE Playground) você ainda joga por ela, em MD3, e a colocação e o prêmio separam o 3º do 4º. O campeonato também ganhou notícias por dentro: quem caiu, quem passou e as zebras, dia a dia, sem adiantar resultado. E as empresárias agora têm silhueta de mulher. E o treino acima do teto ficou mais rápido enquanto você é novo: cada +1 pede 3 treinos até os 25 anos, 4 até os 30 e 5 até os 34, ou a metade em boa sequência.'
     },
     'b0a36b7': {
       title: 'Carreira: nove empresários, para o bem e para o mal',

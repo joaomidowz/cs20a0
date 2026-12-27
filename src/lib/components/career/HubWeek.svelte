@@ -248,7 +248,7 @@
   </div>
 {/snippet}
 {#snippet squares()}
-  {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semana${steps.need > 1 ? 's' : ''} de treino para +1 de overall${steps.saved ? `. Boa sequência: normal são ${outlook?.usual}` : ''}`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}{#each Array(steps.saved) as _}<i class="off"></i>{/each}</span>{/if}
+  {#if steps}<span class="steps" aria-hidden="true" title={`${steps.done} de ${steps.need} semana${steps.need > 1 ? 's' : ''} de treino para +1 de overall${steps.saved ? `. Boa sequência: normal são ${outlook?.usual}` : ''}`}>{#each Array(steps.need) as _, index}<i class:on={index < steps.done}></i>{/each}</span>{/if}
 {/snippet}
 {#snippet growth()}
   {#if outlook}
@@ -262,7 +262,7 @@
     {:else if outlook.stage === 'espera' && outlook.media && steps}
       <p><b>Mídia demais neste ano:</b> o treino só passa do teto em {career.year + 1}. Guardado: {steps.done} de {steps.need}.</p>
     {:else if outlook.stage === 'espera' && steps}
-      <p><b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.</p>
+      <p><b>Próximo +1 em {career.year + 1}, sem lesão{outlook.streakOpens ? `, ou já com ${STREAK_EVENTS} semis seguidas` : ''}.</b> Guardado: {steps.done} de {steps.need}.{#if steps.saved} Boa sequência: {steps.need} treinos em vez de {steps.need + steps.saved}.{/if}</p>
     {:else}
       <p>{outlook.stage === 'segura' ? 'Nesta idade o treino segura o overall, sem subir.' : outlook.stage === 'maximo' ? 'Você chegou ao seu máximo. O treino mantém os atributos.' : 'Você já subiu o último ponto acima do seu teto.'}</p>
     {/if}
@@ -311,7 +311,6 @@
   .steps i { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 70%, var(--line)); }
   .steps i.on { background: var(--accent); box-shadow: none; }
   /* Boa sequência: as semanas que o +1 deixou de pedir ficam riscadas. */
-  .steps i.off { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); opacity: .75; }
   .climb .hot, .lead .hot { margin-right: 8px; color: var(--accent); }
 
   .free { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 12px; }
