@@ -1,8 +1,15 @@
 {
   "version": "4.7",
-  "total": 477,
+  "total": 478,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "d0d7e79",
+      "title": "Carreira: ficha, fim de ano e página inicial de cara nova",
+      "summary": "A sua ficha completa agora abre com a sua foto, o overall, o time, os números da carreira e os troféus, e os tiers viraram uma escada. No celular, o fim de ano começa pelo resumo: quanto você subiu, rating, posição na HLTV e cada campeonato com a colocação. Na página inicial, quem já tem carreira continua com um toque, e as capas ganharam players. O jL agora tem foto, e o huNter- não fica mais sem a dele."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "07887f8",
       "title": "Correção da atualização de escalações salvas",
       "summary": "A escalação agora é atualizada corretamente depois de salvar as alterações."
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-24",
-      "hash": "b3be25f",
-      "title": "Refresh saved lineup after save",
-      "summary": ""
     }
   ]
 }
