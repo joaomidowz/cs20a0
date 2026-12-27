@@ -1,8 +1,15 @@
 {
   "version": "4.7",
-  "total": 470,
+  "total": 471,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "c4d1c0c",
+      "title": "Carreira: entrevista depois do jogo",
+      "summary": "Ganhou o Major e ninguém te entrevistou? Corrigido. Agora quase todo jogo de campeonato grande tem repórter esperando, na vitória e na derrota, e nos menores também aparece. MVP sempre fala e título quase sempre. Quanto mais fãs você tem, e quanto mais famoso é perto dos seus parceiros, mais te chamam. A torcida brasileira também entra na conversa, e dá para falar direto com ela."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "63613fd",
       "title": "Planos de jogo rebalanceados: o meta fica plano",
       "summary": "Todos os seis planos de jogo foram recalibrados no motor real: o Tático voltou a ser opção (o coach agora define o estudo e a pausa tática forte vale em qualquer fila), o Agressivo tem dia bom em ~43% dos dias e não desmorona mais no dia ruim, o Equilibrado joga melhor as pistolas e converte a começada, e o Resiliente continua mortal em série longa — sem dominar tudo: nenhum confronto entre planos passa de 55% de chance."
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-23",
-      "hash": "3ef811e",
-      "title": "Data: buff coaches and jL 2024 ratings",
-      "summary": ""
     }
   ]
 }

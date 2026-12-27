@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'c4d1c0c': {
+      title: 'Carreira: entrevista depois do jogo',
+      summary: 'Ganhou o Major e ninguém te entrevistou? Corrigido. Agora quase todo jogo de campeonato grande tem repórter esperando, na vitória e na derrota, e nos menores também aparece. MVP sempre fala e título quase sempre. Quanto mais fãs você tem, e quanto mais famoso é perto dos seus parceiros, mais te chamam. A torcida brasileira também entra na conversa, e dá para falar direto com ela.'
+    },
     'fd29734': {
       title: 'Carreira: bases, empréstimos e intocáveis',
       summary: 'A base alimenta o time de cima: vaga aberta olha primeiro para os garotos da casa. Empréstimo dura um ano e depois o jogador volta, sobe ou fica de vez, e o syph0 já começa 2026 emprestado na Nemiga. Os times grandes têm até três intocáveis, como ZywOo e apEX na Vitality e KSCERATO e yuurih na FURIA. Você também pode virar um: o clube não te vende, tem mais paciência e ouve você sobre o elenco. Veja no botão Entrosamento. Em carreira já começada, vale a partir do próximo ano.'
