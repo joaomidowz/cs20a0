@@ -22,6 +22,9 @@ export interface EventDayView {
   /** O relógio do dia, em minutos desde a meia-noite. */
   now: number;
   games: DayGame[];
+  /** Quantos minutos o seu jogo começou depois do marcado, e para que horas ele estava marcado. */
+  late?: number;
+  planned?: number;
   /** O campeonato até este minuto: nada depois do relógio entra. */
   tournament: MajorTournament;
 }
@@ -69,20 +72,34 @@ export function kickoffs(series: ReadonlyArray<Pick<SeriesResult, 'id'>>, seed: 
   return new Map(order.map((item, index) => [item.id, first + Math.floor(index / STAGES) * SLOT_MINUTES]));
 }
 
+/** Ninguém entra no palco antes de o jogo anterior acabar: prorrogação e terceiro mapa longo empurram a fila. O seu jogo
+ *  só empurra o próximo pelo que já passou na tela. `held` é a programação atrasada do seu dia. */
+export function pushedBack(series: ReadonlyArray<SeriesResult>, planned: Map<string, number>, mineId: string, minePlayed: number, held = 0): Map<string, number> {
+  const free: number[] = [];
+  return new Map([...planned].map(([id, hour], index) => {
+    const start = Math.ceil(Math.max(hour, free[index % STAGES] ?? 0) / 5) * 5 + (id === mineId ? held : 0);
+    const game = series.find((item) => item.id === id);
+    free[index % STAGES] = start + (id === mineId ? minePlayed : game?.maps.length ? seriesMinutes(game) : 0);
+    return [id, start];
+  }));
+}
+
 /**
  * O dia da sua série. `seen` diz até onde ela passou na tela (sem ele, ela ainda não começou): os jogos que começaram
  * junto andam no mesmo relógio, os de antes já acabaram e os de depois só têm horário.
  */
-export function eventDayOf(tournament: MajorTournament, mySeriesId: string, seed: string, options: { seen?: SeenUntil | null; done?: boolean; firstDay?: number } = {}): EventDayView | null {
+export function eventDayOf(tournament: MajorTournament, mySeriesId: string, seed: string, options: { seen?: SeenUntil | null; done?: boolean; firstDay?: number; held?: number } = {}): EventDayView | null {
   const at = tournament.rounds.findIndex((round) => round.series.some((series) => series.id === mySeriesId));
   if (at < 0) return null;
   const round = tournament.rounds[at];
   const mine = round.series.find((series) => series.id === mySeriesId)!;
-  const starts = kickoffs(round.series, seed);
-  const start = starts.get(mySeriesId)!;
   const seen = options.seen?.seriesId === mySeriesId ? options.seen : null;
   const mineCut = options.done ? mine : seen ? cutSeries(mine, seen.map, seen.rounds) : cutSeries(mine, 0, 0);
   const played = seen || options.done ? mineCut.maps.reduce((sum, map) => sum + map.rounds.length * ROUND_MINUTES + (map.winnerId ? MAP_BREAK : 0), 0) : 0;
+  const planned = kickoffs(round.series, seed);
+  const starts = pushedBack(round.series, planned, mySeriesId, played, options.held);
+  const start = starts.get(mySeriesId)!;
+  const late = start - planned.get(mySeriesId)!;
   const now = start + played;
   const games = round.series.map((series): DayGame => {
     const kickoff = starts.get(series.id)!;
@@ -96,7 +113,7 @@ export function eventDayOf(tournament: MajorTournament, mySeriesId: string, seed
   // MD1 rolando: na chave o placar é o de rounds (o de mapas seria 0 a 0 até o fim).
   const shown = new Map(games.map((game) => [game.id, game.status === 'live' && game.series.bestOf === 1 && game.series.maps[0] ? { ...game.series, scoreA: game.series.maps[0].scoreA, scoreB: game.series.maps[0].scoreB } : game.series]));
   return {
-    day: (options.firstDay ?? 1) + at, now, games,
+    day: (options.firstDay ?? 1) + at, now, games, ...(late > 0 ? { late, planned: planned.get(mySeriesId)! } : {}),
     tournament: { ...tournament, championId: options.done ? tournament.championId : null, awards: null, rounds: [...tournament.rounds.slice(0, at), { ...round, series: round.series.map((series) => shown.get(series.id) ?? series) }] }
   };
 }

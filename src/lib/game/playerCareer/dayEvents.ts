@@ -22,6 +22,8 @@ import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from '
 import { mateStillTired } from './bodyState';
 import { STAFF, staffMember } from './staff';
 import { orgIn } from './world';
+import { MEDIA_POSE, MEDIA_TONE, noiseEdge, noiseOf, type ArenaLog, type MediaPose, type MediaTone, type Noise, type NoisePick } from './arena';
+import { eventDayOf } from './eventDay';
 
 export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out' | 'bus' | 'borrow' | 'net' | 'stage' | 'van' | 'late';
 export type DayActKind = 'train' | 'study' | 'rest' | 'taunt' | 'talk';
@@ -29,7 +31,7 @@ export type TauntResult = 'crowd' | 'hurt' | 'woke';
 
 /** Quem não joga esta série e quem entra. */
 export interface DaySub { id: string; nick: string; sub: string; overall: number }
-export interface Occurrence { kind: OccurrenceKind; side: 'us' | 'them'; nick?: string; sub?: DaySub }
+export interface Occurrence { kind: OccurrenceKind; side: 'us' | 'them'; nick?: string; sub?: DaySub; /** Programação atrasada: quantos minutos o seu jogo andou. */ wait?: number }
 /** O que vai para a carreira quando o campeonato fechar. */
 export interface DayLater { fatigue?: number; morale?: number; bond?: number; fame?: number; mates?: Record<string, number> }
 export interface DayLog {
@@ -56,6 +58,12 @@ export interface DayLog {
   /** Suas provocações dentro da partida (taunts.ts): "mapa:round" → no que deu. */
   taunts?: Record<string, TauntResult>;
   later?: DayLater;
+  /** Dentro da arena (arena.ts): o que você respondeu na partida, o fone e o dia de mídia. */
+  arena?: ArenaLog;
+  /** Mata-mata em arena: de que lado está a torcida. */
+  noise?: Noise;
+  /** Véspera de campeonato grande sem entrevista marcada: tem foto e vídeo. */
+  mediaDay?: boolean;
   /** O embalo de hoje: azarão, on fire e time embalado (push.ts). */
   push?: Push;
   /** O olheiro que veio ver esta final (finalScout.ts). */
@@ -245,7 +253,13 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   if (studiedTeam(state, eventIndex, against.id)) log.studied = true;
   const tip = tipFrom(state, campaign, against);
   if (tip) log.tip = tip;
-  if (bigEvent(state, eventIndex) && !alreadyThere(state, eventIndex, campaign, stage)) log.eve = true;
+  if (bigEvent(state, eventIndex) && !alreadyThere(state, eventIndex, campaign, stage)) {
+    log.eve = true;
+    const event = state.calendar?.[eventIndex]?.name;
+    if (!state.press?.log?.some((line) => line.moment === 'pre' && line.season === state.seasonNumber && line.event === event)) log.mediaDay = true;
+  }
+  const noise = noiseOf(state, eventIndex, series.config.phase, against.id);
+  if (noise) log.noise = noise;
   const push = pushOf(state, campaign, start, series, mine, against.id);
   if (Object.keys(push).length) log.push = push;
   const jet = jetToday(state, eventIndex, campaign, stage, against.id);
@@ -262,6 +276,8 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   }
   // O parceiro cansado que ninguém ajudou estoura uma vez ou outra no clima do dia.
   if (!log.occ && mateStillTired(state.body, trainingWindowOf(state)) && createSeededRng(`${seed}:parceiro`)() < TIRED_MATE_CHANCE) log.occ = { kind: 'mood', side: 'us' };
+  // O jogo de antes passou da hora no mesmo palco: não é sorteio, sai de quanto ele durou (eventDay.ts).
+  if (!log.occ && campaign.run.tournament && (eventDayOf(campaign.run.tournament, series.config.id, `${state.seed}:${state.seasonNumber}:${eventIndex}:${stage ?? ''}`)?.late ?? 0) >= LATE_COUNTS) log.occ = { kind: 'late', side: 'us' };
   const analyst = bigEvent(state, eventIndex) && series.config.phase === 'quarterfinal' ? staffMember(state, 'analista') : null;
   if (analyst) log.analyst = analyst.name;
   return log;
@@ -296,7 +312,7 @@ function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: Li
   }
   const kinds = kindsFor(state, eventIndex, side, arriving[side]);
   const kind = kinds[Math.floor(kindRoll * kinds.length)];
-  return { kind, side, ...(['gear', 'sick', 'wrist', 'borrow', 'net'].includes(kind) ? { nick: chosen.nickname ?? '' } : {}) };
+  return { kind, side, ...(['gear', 'sick', 'wrist', 'borrow', 'net'].includes(kind) ? { nick: chosen.nickname ?? '' } : {}), ...(kind === 'late' ? { wait: 40 + 10 * Math.floor(createSeededRng(`${seed}:espera`)() * 6) } : {}) };
 }
 
 /**
@@ -387,6 +403,16 @@ export function pickSleep(log: DayLog, kind: SleepKind, start: number): DayLog {
   return withLater({ ...log, sleep: { kind, us } }, later);
 }
 
+/** Daqui para cima o atraso do jogo de antes vira assunto do dia. */
+const LATE_COUNTS = 15;
+export function pickNoise(log: DayLog, noise: NoisePick): DayLog { return log.noise && !log.arena?.noise ? { ...log, arena: { ...log.arena, noise } } : log; }
+/** A foto e o vídeo da véspera. Os fãs entram na medida do nível do seu time. */
+export function pickMedia(state: PlayerCareerState, log: DayLog, tone: MediaTone, pose: MediaPose): DayLog {
+  if (!log.mediaDay || log.arena?.media) return log;
+  const [a, b] = [MEDIA_TONE[tone], MEDIA_POSE[pose]];
+  return withLater({ ...log, arena: { ...log.arena, media: { tone, pose } } }, { morale: a.morale + b.morale, bond: a.bond + b.bond, fame: Math.round((FAME_UNIT[orgOf(state.orgId, state).level] ?? 100) * (a.fame + b.fame)) });
+}
+
 /** Quanto a provocação contra este time pesa: mais contra rival, menos contra amigo. */
 export function tauntWeight(state: PlayerCareerState, orgId: string): { weight: number; rival: string | null; friend: string | null } {
   const nicks = orgIn(state.seed, state.seasonNumber, orgId)?.roster.map(memberNick) ?? [];
@@ -436,6 +462,7 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (log.tip) us += TIP_EDGE;
   if (log.analyst) us += STAFF.edge;
   if (log.sleep) us += log.sleep.us;
+  us += noiseEdge(log.noise, log.arena?.noise);
   if (log.act?.kind === 'rest') us += REST.us;
   if (log.act?.kind === 'train') us += DAY_TRAIN.us;
   us += loadToday(log).us - (log.jet?.us ?? 0);
@@ -529,7 +556,7 @@ export function settleDays(state: PlayerCareerState, days: Record<string, DayLog
   const sharper = [...new Set(Object.values(days ?? {}).flatMap((log) => (log.act?.skill ? [log.act.skill] : [])))]
     .filter((skill) => (trained[skill] ?? 0) < TRAIN_CAP).slice(0, DAY_TRAIN.keep);
   for (const skill of sharper) trained[skill] = (trained[skill] ?? 0) + 1;
-  const cocky = Math.min(TAUNT_TRAIT.max, Object.values(days ?? {}).filter((log) => log.act?.kind === 'taunt' || Object.keys(log.taunts ?? {}).length).length) * TAUNT_TRAIT.step;
+  const cocky = Math.min(TAUNT_TRAIT.max, Object.values(days ?? {}).filter((log) => log.act?.kind === 'taunt' || log.arena?.media?.tone === 'provocador' || Object.keys(log.taunts ?? {}).length).length) * TAUNT_TRAIT.step;
   const relationships = { ...(state.relationships ?? {}) };
   for (const mate of matesOf(state)) {
     const by = (total.bond ?? 0) + (total.mates?.[mate.player.id] ?? 0);

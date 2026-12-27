@@ -9,6 +9,7 @@
   import { moreBelow } from './moreBelow';
   import { getMapName } from '$lib/game/maps';
   import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
+  import { MEDIA_POSE, MEDIA_TONE, NOISE, NOISE_PICKS, NOISE_TEXT, POSES, TONES, type MediaPose, type MediaTone, type NoisePick } from '$lib/game/playerCareer/arena';
   import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
   import { clockLabel, type EventDayView } from '$lib/game/playerCareer/eventDay';
   import type { StudyFinding } from '$lib/game/playerCareer/teamStudy';
@@ -40,6 +41,10 @@
   export let body: { fatigue: number; mental: number; phase: number; pending: number };
   /** Só no primeiro jogo do campeonato grande: como foi a noite de véspera. */
   export let onSleep: (kind: SleepKind) => void = () => {};
+  export let onNoise: (pick: NoisePick) => void = () => {};
+  export let onMedia: (tone: MediaTone, pose: MediaPose) => void = () => {};
+  /** Primeiro jogo do mata-mata: a foto do dia de mídia volta no telão. */
+  export let shown: MediaPose | null = null;
   /** Que horas são em casa, quando não é a mesma. */
   export let home: number | null = null;
   export let onGo: () => void;
@@ -168,6 +173,15 @@
     { kind: 'study', icon: 'M4 5h11v14H4zM15 8h5v11h-5M7 9h5M7 12h5' },
     { kind: 'rest', icon: 'M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z' }, { kind: 'taunt', icon: 'M4 5h16v11H9l-5 4zM9 9h6M9 12h4' }, { kind: 'talk', icon: 'M8 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2 20c0-4 2.700-6 6-6s6 2 6 6M16 4.500a3.500 3.500 0 0 1 0 6.500M17.500 14.500c2.700.6 4.500 2.500 4.500 5.500' }
   ];
+  const ARENA = {
+    'pt-BR': { late: (a: string, b: string) => `O jogo de antes demorou. O seu passou de ${a} para ${b}.`, held: (a: string, b: string) => `A programação atrasou. O seu jogo passou de ${a} para ${b}.`, noise: 'O barulho da arena', photo: 'Dia de mídia: a foto', video: 'Dia de mídia: o vídeo', done: 'Dia de mídia feito', took: (p: string, v: string) => `foto ${p}, vídeo ${v}`, step: 'de 2', big: (p: string) => `Sua foto está no telão: ${p}.`, none: 'Não muda a força' },
+    en: { late: (a: string, b: string) => `The previous match ran long. Yours moved from ${a} to ${b}.`, held: (a: string, b: string) => `The schedule is running late. Your match moved from ${a} to ${b}.`, noise: 'The arena noise', photo: 'Media day: the photo', video: 'Media day: the video', done: 'Media day done', took: (p: string, v: string) => `${p} photo, ${v} video`, step: 'of 2', big: (p: string) => `Your photo is on the big screen: ${p}.`, none: 'No change in strength' },
+    es: { late: (a: string, b: string) => `El partido anterior se alargó. El tuyo pasó de ${a} a ${b}.`, held: (a: string, b: string) => `La programación se retrasó. Tu partido pasó de ${a} a ${b}.`, noise: 'El ruido de la arena', photo: 'Día de medios: la foto', video: 'Día de medios: el video', done: 'Día de medios listo', took: (p: string, v: string) => `foto ${p}, video ${v}`, step: 'de 2', big: (p: string) => `Tu foto está en la pantalla gigante: ${p}.`, none: 'No cambia la fuerza' }
+  } as const;
+  $: arena = ARENA[language === 'en' || language === 'es' ? language : 'pt-BR'];
+  let pose: MediaPose | null = null;
+  const gains = (item: { fame: number; morale: number; bond: number }) => (['fame', 'morale', 'bond'] as const).filter((key) => item[key]).map((key) => ({ text: key === 'fame' ? `${copy.fame} ${'+'.repeat(item.fame > 1 ? 3 : item.fame > 0.5 ? 2 : 1)}` : `${copy[key]} +${item[key]}`, bad: false }));
+  const poseName = (key: MediaPose) => sayDay(POSES.find((item) => item.key === key)!.text, language);
   function choose(kind: DayActKind) {
     if (kind === 'train' || kind === 'study' || kind === 'talk') asking = kind;
     else onAct(kind);
@@ -194,6 +208,8 @@
     {#if stages.length}<ol class="stages">{#each stages as stage (stage.label)}<li class:now={stage.now} class:done={stage.done} aria-current={stage.now ? 'step' : undefined}>{stage.label}</li>{/each}</ol>{/if}
     {#if foe.rival}<p class="fact hot">{copy.rival(foe.rival)}</p>{:else if foe.friend}<p class="fact">{copy.friend(foe.friend)}</p>{/if}
 
+    {#if view.late && view.planned !== undefined && mine}<p class="fact">{(log.occ?.wait ? arena.held : arena.late)(clockLabel(view.planned), clockLabel(mine.start))}</p>{/if}
+    {#if shown && !log.mediaDay}<p class="fact seen">{arena.big(poseName(shown).toLowerCase())}</p>{/if}
     {#if jet}<div class="fact jet"><p><b>{jetCopy.title}.</b> {jetLine}</p>{@render chips([...(jet.us ? [{ text: `${us.name} ${signed(-jet.us)}`, bad: true }] : []), ...(jet.them ? [{ text: `${them.name} ${signed(-jet.them)}`, bad: false }] : [])])}</div>{/if}
     {#if log.scout}<p class="fact seen">{copy.scout(log.scout.name)}</p>{/if}
     {#if pushLines.length}
@@ -209,6 +225,27 @@
         <header class="cx-head"><h2 class="cx-title">{night.title}</h2><p class="cx-sub">{kickoff < EARLY_BEFORE ? night.early : night.late}</p></header>
         <div class="options" role="group" aria-label={night.title}>{#each SLEEPS as kind (kind)}<button type="button" class="opt" on:click={() => onSleep(kind)}><b>{night[kind]}</b>{@render chips(nightChips(kind, kickoff))}</button>{/each}</div>
       </section>
+    {/if}
+
+    {#if log.arena?.media}<p class="fact" role="status">{arena.done}: {arena.took(poseName(log.arena.media.pose).toLowerCase(), sayDay(TONES.find((item) => item.key === log.arena?.media?.tone)!.text, language).toLowerCase())}.</p>
+    {:else if log.mediaDay}
+      <section class="cx-panel night">
+        <header class="cx-head"><h2 class="cx-title">{pose ? arena.video : arena.photo}</h2><p class="cx-sub">{pose ? 2 : 1} {arena.step}</p></header>
+        {#if pose}
+          <div class="options" role="group" aria-label={arena.video}>{#each TONES as tone (tone.key)}<button type="button" class="opt" on:click={() => onMedia(tone.key, pose!)}><b>{sayDay(tone.text, language)}</b>{@render chips(gains(MEDIA_TONE[tone.key]))}</button>{/each}</div>
+        {:else}
+          <div class="options" role="group" aria-label={arena.photo}>{#each POSES as item (item.key)}<button type="button" class="opt" on:click={() => (pose = item.key)}><b>{sayDay(item.text, language)}</b>{@render chips(gains(MEDIA_POSE[item.key]))}</button>{/each}</div>
+        {/if}
+      </section>
+    {/if}
+    {#if log.noise}
+      {#if log.arena?.noise}<p class="fact" role="status">{arena.noise}: {sayDay(NOISE_PICKS.find((item) => item.key === log.arena?.noise)!.text, language).toLowerCase()}.</p>
+      {:else}
+        <section class="cx-panel">
+          <header class="cx-head"><h2 class="cx-title">{arena.noise}</h2><p class="cx-sub">{sayDay(NOISE_TEXT[log.noise], language)}</p></header>
+          <div class="options two" role="group" aria-label={arena.noise}>{#each NOISE_PICKS as item (item.key)}{@const force = NOISE[item.key][log.noise]}<button type="button" class="opt" on:click={() => onNoise(item.key)}><b>{sayDay(item.text, language)}</b>{@render chips([{ text: force ? `${copy.force} ${signed(force)}` : arena.none, bad: force < 0 }])}</button>{/each}</div>
+        </section>
+      {/if}
     {/if}
 
     {#if occ}
@@ -343,6 +380,7 @@
   .occ:not(.ours) .told { padding-bottom: 12px; }
   .options, .acts { display: grid; gap: 8px; padding: 10px 12px 12px; }
   .options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .options.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 12px; }
   .skill strong i { margin: 0 5px; color: var(--muted); font-style: normal; } .skill strong em { color: var(--accent); font-style: normal; }

@@ -45,9 +45,10 @@
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
-  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickSleep, sayDay, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickMedia, pickNoise, pickSleep, sayDay, withLater, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
   import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
+  import { arenaSpent, momentNow, playMoment, BREAK_PICKS, PAUSE_PICKS, PC_FIXES, PC_RESULT, PC_SECONDS, PC_TEXT, type MediaPose, type MediaTone, type Moment, type NoisePick } from '$lib/game/playerCareer/arena';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
   import { canStudy, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
   import HubSeason from '$lib/components/career/HubSeason.svelte';
@@ -1111,6 +1112,10 @@
         running = false;
         return;
       }
+      if (holdForArena()) {
+        running = false;
+        return;
+      }
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
       const step = stepSceneEvent(live, ctx);
@@ -1198,6 +1203,8 @@
   function saveDay(log: DayLog) { if (dayOn) { days = { ...days, [dayOn]: log }; persistLive(); } }
   function pickDayChoice(pick: string) { if (career && dayOn && dayLog) saveDay(pickDay(career, dayOn, dayLog, pick)); }
   function pickNight(kind: SleepKind) { const start = dayNow?.games.find((game) => game.mine)?.start ?? dayNow?.now; if (dayOn && dayLog && start !== undefined) saveDay(pickSleep(dayLog, kind, start)); }
+  function pickHeadset(pick: NoisePick) { if (dayLog) saveDay(pickNoise(dayLog, pick)); }
+  function doMedia(tone: MediaTone, pose: MediaPose) { if (career && dayLog) saveDay(pickMedia(career, dayLog, tone, pose)); }
   function doDayAct(kind: DayActKind, target?: DayTarget) {
     if (!career || !dayOn || !dayLog) return;
     const done = actDay(career, liveIndex, dayOn, dayLog, kind, target);
@@ -1226,8 +1233,57 @@
       lineups: { us: faces.us.players, them: faces.them.players },
       them: { id: them.id, name: them.name }, others, finding: studied || log.tip || log.analyst ? studyFinding(state, liveIndex, them.id) : null, foe: tauntWeight(state, them.id),
       mates: matesOf(state).map((mate) => ({ id: mate.player.id, nick: mate.player.nickname ?? '', relationship: mate.relationship, photo: nickPhoto(mate.player.nickname ?? '', false) })),
+      shown: series.config.phase === 'quarterfinal' ? Object.values(days).find((day) => day.arena?.media)?.arena?.media?.pose ?? null : null,
       phase: `${series.config.phase === 'stage3' && !liveStage ? 'Suíça' : PHASE_LABEL[series.config.phase] ?? 'Série'} MD${series.config.bestOf}`
     };
+  }
+
+  // ── Dentro da arena (arena.ts): PC com problema, pausa técnica e intervalo entre mapas ─────────────────────────────
+  let arenaNow: { moment: Moment; key: string; against: string } | null = null;
+  let arenaTimer: number | null = null;
+  $: if (!live && arenaNow) closeArena();
+  /** O que já valeu neste mapa: a resposta entra uma vez só, também depois de recarregar. */
+  const arenaDone = new WeakMap<object, Set<string>>();
+  function closeArena() {
+    if (arenaTimer !== null) window.clearTimeout(arenaTimer);
+    arenaTimer = null;
+    arenaNow = null;
+  }
+  function applyArena(table: NonNullable<ReturnType<typeof deskOf>>, moment: Moment, pick: string) {
+    const done = arenaDone.get(table.desk) ?? new Set<string>();
+    if (done.has(moment.key)) return null;
+    arenaDone.set(table.desk, done.add(moment.key));
+    return playMoment(table, moment, pick);
+  }
+  /** Entre um round e outro: a partida para se tiver acontecido alguma coisa na arena. */
+  function holdForArena(): boolean {
+    const series = live && liveUserSeriesOf(live);
+    const table = live && deskOf(live);
+    if (!career || !series || !table) return false;
+    const key = dayKey(liveStage, series.config.id);
+    const found = momentNow(series, table, `${eventSeed}:${series.config.id}`, days[key]?.arena, arenaSpent(Object.values(days)));
+    if (!found) return false;
+    if (found.answered) { applyArena(table, found.moment, found.answered); return false; }
+    const against = (series.config.teamA.id === live!.userTeamId ? series.config.teamB : series.config.teamA).id;
+    arenaNow = { moment: found.moment, key, against };
+    // Quem deixou as escolhas no automático não para: o time resolve do jeito padrão.
+    if (callMode === 'none') { answerArena({ pc: 'pausa', pause: 'round', break: 'rever' }[found.moment.kind], true); return false; }
+    if (found.moment.kind === 'pc') arenaTimer = window.setTimeout(() => answerArena('-'), PC_SECONDS * 1000);
+    return true;
+  }
+  function answerArena(pick: string, auto = false) {
+    const table = live && deskOf(live);
+    if (!arenaNow || !table) return;
+    const { moment, key, against } = arenaNow;
+    closeArena();
+    const effect = applyArena(table, moment, pick);
+    const log = days[key] ?? { against, gone: true };
+    days = { ...days, [key]: withLater({ ...log, arena: { ...log.arena, picks: { ...log.arena?.picks, [moment.key]: pick } } }, { fatigue: effect?.fatigue, bond: effect?.bond }) };
+    const lang = $game.language;
+    if (effect && moment.kind === 'pc') tauntNote = { id: key, map: moment.map, round: moment.round, who: sayDay(PC_TEXT[moment.problem!].title, lang), tone: effect.reaction === 'good' ? 'good' : 'bad', text: `${sayDay(PC_RESULT[effect.reaction], lang)}${effect.reaction === 'good' ? '' : ` ${sayDay(PC_TEXT[moment.problem!].why, lang)}`}` };
+    if (effect && moment.kind === 'pause') tauntNote = { id: key, map: moment.map, round: moment.round, who: L('Pausa técnica', 'Technical pause', 'Pausa técnica'), ...(effect.reaction === 'good' ? { tone: 'good' as const } : {}), text: effect.reaction === 'good' ? L('Era o que o time precisava. Os próximos rounds ficam mais leves.', 'Just what the team needed. The next rounds get easier.', 'Justo lo que el equipo necesitaba. Las próximas rondas son más fáciles.') : L('O jogo volta. Ajudou um pouco.', 'Back to the game. It helped a little.', 'Vuelve el partido. Ayudó un poco.') };
+    persistLive();
+    if (!auto) void run();
   }
 
   // ── Provocar na partida (taunts.ts) ──────────────────────────────────────────────────────────────────────────────
@@ -1605,7 +1661,7 @@
     if (career) career = { ...career, playMode: value as PlayMode };
   }
 
-  onDestroy(() => { runToken += 1; stopCircuit(); if (resolveFallback !== null) window.clearTimeout(resolveFallback); });
+  onDestroy(() => { runToken += 1; if (arenaTimer !== null) window.clearTimeout(arenaTimer); stopCircuit(); if (resolveFallback !== null) window.clearTimeout(resolveFallback); });
 
   /** O placar do round decisivo: o que um caster diria antes da call. */
   function boardOf(series: LiveSeriesState, userTeamId: string) {
@@ -1919,7 +1975,7 @@
   /** O campeonato até o minuto que está na tela: os outros jogos do dia andam no relógio da sua partida (eventDay.ts). */
   $: eventSeed = career ? `${career.seed}:${career.seasonNumber}:${liveIndex}:${liveStage ?? ''}` : '';
   $: dayNow = live?.run.tournament && liveUserSeries
-    ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { firstDay: liveStage ? firstDayOf(live.run.tournament, liveStage) : 1, done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
+    ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { held: tauntKey ? days[tauntKey]?.occ?.wait : undefined, firstDay: liveStage ? firstDayOf(live.run.tournament, liveStage) : 1, done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
     : null;
   $: dayTimes = new Map(dayNow?.games.filter((game) => game.status === 'next').map((game) => [game.id, clockLabel(game.start)]) ?? []);
   $: dayCursor = dayNow ? {
@@ -2958,7 +3014,7 @@
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
               home={homeClock(career, career.calendar?.[liveIndex], dayNow.games.find((game) => game.mine)?.start ?? dayNow.now)}
-              language={$game.language} go={!livePhone} onPick={pickDayChoice} onSleep={pickNight} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
+              language={$game.language} go={!livePhone} onPick={pickDayChoice} onSleep={pickNight} onNoise={pickHeadset} onMedia={doMedia} shown={dayView.shown} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
           {/key}
         {/if}
       {/snippet}
@@ -4031,6 +4087,25 @@
     </div>
   {/if}
 
+  {#if arenaNow}
+    {@const moment = arenaNow.moment}
+    {@const say3 = (text: readonly [string, string, string]) => sayDay(text, $game.language)}
+    <div class="modal-backdrop" role="presentation">
+      <div class="modal wide happening arena-now" role="alertdialog" aria-modal="true" aria-labelledby="arena-title" use:focusInside>
+        <span class="eyebrow">{moment.kind === 'pc' ? L(`Você tem ${PC_SECONDS} segundos`, `You have ${PC_SECONDS} seconds`, `Tienes ${PC_SECONDS} segundos`) : moment.kind === 'pause' ? L(`Pausa técnica · round ${moment.round + 1}`, `Technical pause · round ${moment.round + 1}`, `Pausa técnica · ronda ${moment.round + 1}`) : L(`Intervalo · mapa ${moment.map + 1}`, `Break · map ${moment.map + 1}`, `Descanso · mapa ${moment.map + 1}`)}</span>
+        <h2 class="display" id="arena-title">{moment.kind === 'pc' ? say3(PC_TEXT[moment.problem!].title) : moment.kind === 'pause' ? L('A produção parou o jogo', 'Production stopped the match', 'La producción detuvo el partido') : L('Dez minutos até o próximo mapa', 'Ten minutes until the next map', 'Diez minutos hasta el próximo mapa')}</h2>
+        {#if moment.kind === 'pc'}<p class="happening-line">{say3(PC_TEXT[moment.problem!].text)}</p><i class="arena-clock" style:animation-duration={`${PC_SECONDS}s`} aria-hidden="true"></i>{:else if moment.kind === 'pause'}<p class="happening-line">{L('Quem vinha embalado pode esfriar.', 'Whoever had momentum may cool off.', 'Quien venía embalado puede enfriarse.')}</p>{/if}
+        <div class="happening-choices">
+          {#if moment.kind === 'pc'}
+            {#each PC_FIXES as fix (fix.key)}<button class="happening-choice" on:click={() => answerArena(fix.key)}><b class="tone">{say3(fix.text)}</b></button>{/each}
+          {:else}
+            {#each moment.kind === 'pause' ? PAUSE_PICKS : BREAK_PICKS as item (item.key)}<button class="happening-choice" on:click={() => answerArena(item.key)}><b class="tone">{say3(item.text)}</b><small>{say3(item.hint)}</small></button>{/each}
+          {/if}
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if zoneNow}
     <div class="modal-backdrop" role="presentation">
       <div class="modal wide happening interview" role="alertdialog" aria-modal="true" aria-labelledby="zone-title" use:focusInside>
@@ -4441,6 +4516,8 @@
   /* Linha do coach: a escolha automática e o desligar ficam sempre no mesmo canto. */
   .cast-auto { flex: none; min-height: 32px; margin-left: auto; font-size: 13px; white-space: nowrap; }
   .taunt-btn { min-width: 132px; }
+  .arena-clock { display: block; height: 8px; margin: 4px 0 12px; background: var(--accent-2); transform-origin: left; animation: arena-clock 5s linear forwards; }
+  @keyframes arena-clock { to { transform: scaleX(0); } }
   .cast-tips { flex: none; min-height: 32px; padding: 0 10px; font-size: 12px; }
   .live-wait { display: grid; align-items: center; justify-items: center; height: 100%; padding: 16px; }
   .live-wait > * { width: 100%; }
