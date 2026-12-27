@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'ddb7814': {
+      title: 'Carreira: a torcida ganhou rosto',
+      summary: 'Seus fãs agora têm país. A ficha completa mostra onde você é mais querido, e com muito fã num lugar a arena de lá joga a seu favor. No mata-mata dos grandes tem fila de autógrafos: atender todo mundo cansa, chamar o elenco une o time. Antes da série, a mesa de análise mostra a campanha, o melhor mapa e o retrospecto e aposta num favorito. Ganhar contra a aposta traz mais fãs. Um fã de carteirinha acompanha você da estreia até a despedida. E quando um time famoso cai cedo, os comentários pesam: dá para fechar tudo, deixar com a equipe ou defender um parceiro.'
+    },
     '1985e0b': {
       title: 'Carreira: dinheiro, negociação e empresário',
       summary: 'Seu dinheiro agora serve para alguma coisa. Toque em Caixa e compre setup novo, fisio particular, apartamento perto do treino, passagem para a família ver o campeonato grande ou a casa dos pais. Nada disso sobe overall: é conforto, cabeça e corpo. Depois do Major vem a sua parte dos adesivos, maior para quem vai mais longe. Nas propostas de fim de ano você faz um pedido: mais salário, multa menor, bônus por título ou contrato mais curto, e a proposta nunca some. Quem já é conhecido pode contratar um empresário. Nas carreiras novas, o clube fica com 20% da sua parte do prêmio.'

@@ -1,8 +1,15 @@
 {
   "version": "4.7",
-  "total": 475,
+  "total": 476,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "ddb7814",
+      "title": "Carreira: a torcida ganhou rosto",
+      "summary": "Seus fãs agora têm país. A ficha completa mostra onde você é mais querido, e com muito fã num lugar a arena de lá joga a seu favor. No mata-mata dos grandes tem fila de autógrafos: atender todo mundo cansa, chamar o elenco une o time. Antes da série, a mesa de análise mostra a campanha, o melhor mapa e o retrospecto e aposta num favorito. Ganhar contra a aposta traz mais fãs. Um fã de carteirinha acompanha você da estreia até a despedida. E quando um time famoso cai cedo, os comentários pesam: dá para fechar tudo, deixar com a equipe ou defender um parceiro."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "1af859e",
       "title": "Specify lineup save dirty-state fix",
       "summary": ""
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-24",
-      "hash": "f7d3a64",
-      "title": "Correção de funções múltiplas do b1t",
-      "summary": "Limitamos a alteração de funções múltiplas ao b1t, sem mudar outros jogadores."
     }
   ]
 }
