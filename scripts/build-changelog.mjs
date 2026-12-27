@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '57f937f': {
+      title: 'Carreira: staff e saúde',
+      summary: 'O corpo avisa antes de doer: do incômodo à dor, você escolhe tratar, diminuir o treino ou seguir assim. Dá para fazer um tratamento de quatro semanas, e ele deixa um bônus até o fim do ano. Quase todo time grande agora tem staff, que ajuda na recuperação e pode te tirar de um campeonato para descansar, nunca do Major. Parceiro cansado aparece no elenco e dá para ajudar. E a tela que não cabe inteira mostra o botão Mais embaixo.'
+    },
     '5ea9243': {
       title: 'Carreira: cansaço e mental antes do jogo',
       summary: 'A tela do dia mostra como você chega na partida: o cansaço geral, o mental e o cansaço do campeonato, lado a lado. Se o cansaço estiver tirando overall, aparece ali quanto.'
