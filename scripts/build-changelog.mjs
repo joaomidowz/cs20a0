@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '6cad4ba': {
+      title: 'Carreira: entrosamento e dinastia',
+      summary: 'Agora conta há quanto tempo os cinco jogam juntos. O primeiro ano é de encaixe, do segundo em diante vem o auge, e depois de uns três anos o time desgasta. Elenco unido cresce mais rápido e segura o auge por mais tempo; trocar gente refaz parte do caminho. Vale para os outros times também. Sete títulos de Major ou Tier S em dois anos seguidos, com o elenco mantido, viram dinastia: tem notícia, lugar na sala de troféus e rivais estudando mais vocês. Veja no botão Entrosamento, na aba Time.'
+    },
     '4a84852': {
       title: 'Carreira: treino e rotina',
       summary: 'A aba Treino ganhou o dia de treino: dois scrims contra times do seu nível, a revisão do coach em cima da sua última partida e um horário só seu. Treino ruim vira lição de casa, e deixar para amanhã não pune. Antes de Major e Tier S você escolhe o ritmo da semana, e antes do primeiro jogo, como foi a noite de véspera: jogo cedo premia quem dormiu. No meio do ano tem férias. Nada disso gasta bloco.'
