@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '1985e0b': {
+      title: 'Carreira: dinheiro, negociação e empresário',
+      summary: 'Seu dinheiro agora serve para alguma coisa. Toque em Caixa e compre setup novo, fisio particular, apartamento perto do treino, passagem para a família ver o campeonato grande ou a casa dos pais. Nada disso sobe overall: é conforto, cabeça e corpo. Depois do Major vem a sua parte dos adesivos, maior para quem vai mais longe. Nas propostas de fim de ano você faz um pedido: mais salário, multa menor, bônus por título ou contrato mais curto, e a proposta nunca some. Quem já é conhecido pode contratar um empresário. Nas carreiras novas, o clube fica com 20% da sua parte do prêmio.'
+    },
     '361f86f': {
       title: 'Carreira: dia de jogo e arena',
       summary: 'Agora acontece coisa dentro da arena. Seu PC pode dar problema no meio da partida e você tem 5 segundos para reagir: cada problema tem um jeito certo de resolver. A produção pode parar o jogo e esfriar quem vinha embalado. Entre um mapa e outro dá para comer, rever o mapa com o coach ou aquecer a mão. No mata-mata dos grandes você escolhe se corta a torcida no fone ou deixa ela entrar. Na véspera tem dia de mídia, com foto e vídeo. E se o jogo antes do seu demorar, o seu horário anda de verdade.'

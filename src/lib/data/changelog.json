@@ -1,8 +1,15 @@
 {
   "version": "4.7",
-  "total": 474,
+  "total": 475,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "1985e0b",
+      "title": "Carreira: dinheiro, negociação e empresário",
+      "summary": "Seu dinheiro agora serve para alguma coisa. Toque em Caixa e compre setup novo, fisio particular, apartamento perto do treino, passagem para a família ver o campeonato grande ou a casa dos pais. Nada disso sobe overall: é conforto, cabeça e corpo. Depois do Major vem a sua parte dos adesivos, maior para quem vai mais longe. Nas propostas de fim de ano você faz um pedido: mais salário, multa menor, bônus por título ou contrato mais curto, e a proposta nunca some. Quem já é conhecido pode contratar um empresário. Nas carreiras novas, o clube fica com 20% da sua parte do prêmio."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "f7d3a64",
       "title": "Correção de funções múltiplas do b1t",
       "summary": "Limitamos a alteração de funções múltiplas ao b1t, sem mudar outros jogadores."
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-24",
-      "hash": "63228f0",
-      "title": "Funções secundárias respeitadas",
-      "summary": "O jogo agora considera as funções secundárias registradas para cada jogador."
     }
   ]
 }
