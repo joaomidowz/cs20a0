@@ -289,7 +289,7 @@
         <span class="tag" style={`--len: ${Math.max(6, player.nick.length)}`}>
           <b class="nick">{player.nick}</b>
           <span class="kd">{#if counted}<b>{stat?.kills ?? 0}<i>/</i><i>{stat?.deaths ?? 0}</i></b><small>{copy.killsDeaths}</small>{/if}</span>
-          <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if player.me && myEnd}<em class="by">{copy.killedBy(myEnd.killerName)}</em>{:else if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
+          <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if player.me && myEnd}<em class="by"><span>{copy.killedBy(myEnd.killerName)}</span><b aria-hidden="true">{myEnd.killerName}</b></em>{:else if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
         </span>
       </li>
     {/each}
@@ -547,6 +547,7 @@
   .maps .live { border-color: var(--accent-2); }
   .maps .live strong, .maps .live small { color: #ff8c5a; }
 
+  .now-kills em.by b { display: none; }
   @media (max-width: 1499px) { .kd small { display: none; } .cast { gap: 8px; } .roster { gap: 6px; } .tag { padding: 0 9px; } }
   @media (max-height: 719px) { .now-kills em:not(.by) { display: none; } .round .maps-won { display: none; } }
 
@@ -576,7 +577,7 @@
     .face { width: 25px; }
     .tag { display: flex; align-items: center; gap: 6px; padding: 0 7px; } .foe .tag { flex-direction: row-reverse; }
     .nick { flex: 1 1 0; min-width: 0; font-size: 15.5px; }
-    .kd b { font-size: 16px; } .kd small, .now-kills em:not(.by) { display: none; } .now-kills em.by { max-width: 74px; margin-inline: 2px; font-size: 11px; }
+    .kd b { font-size: 16px; } .kd small, .now-kills em:not(.by) { display: none; } .now-kills em.by { max-width: 52px; margin-inline: 2px; font-size: 11px; } .now-kills em.by span { display: none; } .now-kills em.by b { display: inline; font: inherit; } .now-kills:has(.by) > i { display: none; }
     .now-kills { gap: 2px; order: 1; } .foe .now-kills { order: 0; } .now-kills i { width: 4px; height: 10px; }
     .maps { grid-area: 5 / 1 / auto / -1; gap: 4px; }
     .maps li { padding: 0 7px; } .maps small { display: none; } .maps span b { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } .maps strong { font-size: 17px; }

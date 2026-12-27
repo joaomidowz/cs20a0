@@ -13,6 +13,7 @@ import { currentScene, legacyScene, realSceneStart, sceneFor, sceneOrgIn, setRea
 import { rosters2026 } from './real2026';
 import type { Shirt } from './shirts';
 import type { CareerMember } from './engine';
+import type { DuoMove } from './friends';
 
 export interface SceneTransfer {
   season: number;
@@ -1960,8 +1961,8 @@ function seatMove(seed: string, seat: { orgId: string; nick: string; season?: nu
 
 /** Registra as vagas que a carreira tomou e os membros criados nela (a página chama a cada mudança; repetir é de
  *  graça). Sem registro (simulação, testes) o mundo é só o da seed. */
-export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string; nick: string; season?: number; late?: boolean }>, careerMembers: ReadonlyArray<CareerMember> = []) {
-  const seatSignature = seats.map((seat) => `${seat.orgId}:${seat.nick}:${seat.season ?? 1}${seat.late ? ':late' : ''}`).join('|');
+export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string; nick: string; season?: number; late?: boolean }>, careerMembers: ReadonlyArray<CareerMember> = [], duos: ReadonlyArray<DuoMove> = []) {
+  const seatSignature = [...seats.map((seat) => `${seat.orgId}:${seat.nick}:${seat.season ?? 1}${seat.late ? ':late' : ''}`), ...duos.map((duo) => `dupla:${duo.nick}:${duo.standIn}:${duo.season}`)].join('|');
   const memberSignature = careerMembers.map((member) => `${member.orgId}:${member.slot}:${member.since}:${member.nick}:${member.role}:${member.overall}`).join('|');
   const current = seatRegistry.get(seed);
   if (current?.seats === seatSignature && current.members === memberSignature) return;
@@ -1975,6 +1976,8 @@ export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string
     const move = seatMove(seed, seat);
     if (move && !moves.some((other) => other.nick.toLowerCase() === move.nick.toLowerCase())) moves.push(move);
   }
+  // A dupla que foi com você: troca de lugar com quem estava na vaga dela.
+  for (const duo of duos) moves.push({ season: duo.season, nick: duo.nick, standIn: duo.standIn, fromId: duo.fromId, fromName: sceneOrgById.get(duo.fromId)?.name ?? '', toId: duo.toId, toName: sceneOrgById.get(duo.toId)?.name ?? '', ...(duo.late ? { late: true } : {}) });
   seatRegistry.set(seed, { seats: seatSignature, members: memberSignature, moves, careerMembers: [...careerMembers] });
   overlaid.delete(seed);
 }

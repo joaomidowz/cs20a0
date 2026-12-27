@@ -26,6 +26,9 @@ import { myFluency, type Language } from './language';
 import { pickOffers, PROJECT_OVERALL_MID, projectOffer, rememberOffers, seatKeepsIdentity, type BlockedOffer, type OfferGroup, type RecentOffer } from './offers';
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
 import type { Rival, Rivalry } from './rivals';
+import type { DayLog } from './dayEvents';
+import type { TeamStudy } from './teamStudy';
+import type { DuoMove, Friend, OfferDuo } from './friends';
 import { closePersonalGoal, type PersonalGoal } from './personalGoals';
 import { forgetOldMaps } from './mapRotation';
 import type { DecisionLog } from './decisions';
@@ -278,6 +281,8 @@ export interface LiveEventSave {
   vrs?: boolean;
   /** Fase do time e estudo dos rivais congelados quando o campeonato começou (form.ts). Save antigo: calcula do estado. */
   arc?: EventArc;
+  /** O dia de cada série sua (dayEvents.ts): a ocorrência, o que você fez e a força que isso deu. */
+  days?: Record<string, DayLog>;
 }
 
 /** Atributos que o treino entre campeonatos pode acumular de bônus (efeitos da Dinastia, dynasty/training.ts). */
@@ -298,6 +303,8 @@ export interface CareerOffer {
   buyoutUsd?: number;
   /** O time quer formar você ao lado de um veterano. */
   project?: CareerProject;
+  /** Você pediu para a dupla ir junto, e a resposta (friends.ts). */
+  duo?: OfferDuo;
 }
 
 /** Corte ou proposta no meio da temporada, esperando a sua decisão. */
@@ -623,6 +630,12 @@ export interface PlayerCareerState {
   rivalNicks?: string[];
   /** O placar com cada rival (rivals.ts). Save antigo: sem, sai de `rivalNicks`. */
   rivalries?: Rivalry[];
+  /** Times que o coach estudou com você para um campeonato (teamStudy.ts). Some quando ele fecha. */
+  studies?: TeamStudy[];
+  /** Amigos do cenário e a dupla (friends.ts). */
+  friends?: Friend[];
+  /** Dupla que foi com você para outro time: quem saiu da vaga vai para o lugar dela (world.ts). */
+  duoMoves?: DuoMove[];
   /** A meta pessoal da temporada (personalGoals.ts); null ou de outra temporada, você ainda não escolheu. */
   personalGoal?: PersonalGoal | null;
   /** Campeonato que já sorteou o acontecimento de antes do jogo (não sorteia de novo ao continuar). */

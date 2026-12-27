@@ -291,9 +291,17 @@ export class CareerDesk implements RoundRules {
     if (this.run && state.pendingTimeout === other(this.run.side)) this.run = null;
   }
 
+  /** Provocação (taunts.ts): por alguns rounds o seu time joga um pouco mais leve ou mais pesado. */
+  mood: { lift: number; from: number; rounds: number } | null = null;
+  setMood(state: MapState, lift: number, rounds: number): void { this.mood = lift ? { lift, from: state.rounds.length, rounds } : this.mood; }
+  private moodAt(state: MapState): number {
+    const { mood } = this;
+    return mood && state.rounds.length < mood.from + mood.rounds ? mood.lift : 0;
+  }
+
   private lift(state: MapState): void {
     const carry = (state.clutchCarry?.[this.mine] ?? 0) - (state.clutchCarry?.[other(this.mine)] ?? 0);
-    const total = clamp(runEdge(this.run, this.mine) + this.comeback + this.follow + carry, -MAX_ROUND_PUSH, MAX_ROUND_PUSH) - carry + this.push;
+    const total = clamp(runEdge(this.run, this.mine) + this.comeback + this.follow + this.moodAt(state) + carry, -MAX_ROUND_PUSH, MAX_ROUND_PUSH) - carry + this.push;
     setCareerLift(state, total >= 0 ? this.mine : other(this.mine), Math.abs(total));
   }
 

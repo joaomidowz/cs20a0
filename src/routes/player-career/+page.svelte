@@ -43,6 +43,11 @@
   import HubGoals from '$lib/components/career/HubGoals.svelte';
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
+  import EventDay from '$lib/components/career/EventDay.svelte';
+  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, openDay, pickDay, sayDay, tauntWeight, waitingSeries, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
+  import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
+  import { canStudy, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
   import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
   import HubPlaybook from '$lib/components/career/HubPlaybook.svelte';
@@ -61,7 +66,7 @@
   import { climbGoal, countryPt, fieldStrength, indicatorsOf, placePt } from '$lib/components/career/hubView';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { getDecidedMaps, LAST_ROUND_FEED_FACTOR } from '$lib/game/seriesPresentation';
-  import { ATTR_LABEL, applyAgenda, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, TRAINABLE, applyAgenda, canStudyWeek, studyWeek, applyCustomTraining, blocksLeft, coachTalk, coachTalksLeft, coachTipsOf, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { Player, PlayerRunStats, SeriesResult, TeamSide } from '$lib/game/types';
   import type { CampaignMajorState } from '$lib/game/campaign-major';
   import type { LiveSeriesState } from '$lib/game/online/live-series';
@@ -93,7 +98,7 @@
     type BracketLine, type PlayHighlight, type PlayerArchetype, type PlayerCareerState, type PlayerRole, type TournamentResult, type TrainedAttribute,
     chaseMajor
   } from '$lib/game/playerCareer/engine';
-  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
+  import { NEXT_STAGE, PLACEMENT_ORDER, STAGE_NAME, advanceToFinal, deskOf, awardsSoFar, eventTeams, userEnginePlayers, placementLabel, userStage, majorInvites, advancedFromSwiss, eventDone, eventSetup, finishSceneEvent, finishSceneStage, majorEntryStage, notQualified, swissRecord, type EventSetup, type MajorStageKey, type StageCarry, lineupOf, playClutchRound, callSceneTimeout, sceneTimeoutOf, skipSceneClutch, sceneEventField, sceneEventResult, simulateSceneEvent, userBracketPath, type SceneEventOutcome, sceneOrgEnginePlayers, serializeSceneEvent, startSceneEvent, stepSceneEvent, type SceneClutchContext, type SceneClutchMoment, rivalOrgOf, sceneVetoOf, playSceneVeto, type SceneVeto } from '$lib/game/playerCareer/live';
   import { coachOfOrg } from '$lib/game/playerCareer/coaches';
   import { pauseHabitOf } from '$lib/game/playerCareer/midround/pause';
   import { TRAIN_CAP, trainingWindowOf, canRecruit, squadChanges, isWorldFreeAgent, recruitFreeAgent, teamBench, registerCareerWorld, careerCoachOf, canSwapRoles, naturalRoleOf, planOf, promoteReserve, swapMateRoles, coachOf, ensureSquad, matesOf, moraleBump, myLanguageFit, trainMap, canChangeRole, changeRole, canKickMate, kickMate, myPlayerOf, synergyBump, talkTo, type SquadMate } from '$lib/game/playerCareer/squad';
@@ -102,7 +107,7 @@
   import { LANGUAGE_LABEL, flagOf, fluencyLabel, myFluency, teamLanguage, languagePenalty } from '$lib/game/playerCareer/language';
   import { MAP_TRAIN_CAP, mapProfile } from '$lib/game/playerCareer/careerMaps';
   import type { Language, MapId } from '$lib/game/types';
-  import { RIVAL_CHOICES, answerRival, rivalViews, rivalriesOf, rollRival } from '$lib/game/playerCareer/rivals';
+  import { RIVAL_CHOICES, answerRival, heatRivalry, oldRivals, rivalViews, rivalriesOf, rollRival } from '$lib/game/playerCareer/rivals';
   import { castPlayer, coachCastLine, coachOverLine, comebackLabel, comebackOf, comebackWeight, mapFacts, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
   import { eventGains, settleEvent } from '$lib/game/playerCareer/eventClose';
   import { aggregatePlayerLines } from '$lib/game/majorAwards';
@@ -863,6 +868,7 @@
     if (event.key !== 'Escape') return;
     if (confirming) closeConfirm();
     else if (matchOpen) matchOpen = null;
+    else if (studyOpen) studyOpen = false;
     else if (statsOpen) closeStats();
     else if (trophiesOpen) closeTrophies();
     else if (worldOpen) closeWorld();
@@ -955,12 +961,12 @@
     phoneView = 'inicio';
   }
   function sign(orgId: string) { if (career) career = chooseStartingOrg(career, orgId); }
-  function choose(orgId: string) { if (career) career = acceptOffer(career, orgId); }
+  function choose(orgId: string) { if (career) career = acceptWithDuo(career, orgId); }
   function stay() { if (career) career = stayAtOrg(career); }
   function toLanHouse() { if (career) career = goToLanHouse(career); }
   function takeMove(orgId: string) {
     if (!career) return;
-    const moved = acceptMove(career, orgId);
+    const moved = acceptWithDuo(career, orgId);
     // Troca no fim do ano (nenhum campeonato pela frente): a temporada fecha na hora.
     if (moved.calendar?.length && moved.calendar.every((entry) => entry.status === 'PLAYED')) closeSeason(moved);
     else career = moved;
@@ -982,7 +988,7 @@
     career = null; live = null; clutch = null; lastCall = null; callOutcome = null; resolving = false; frozenView = null; pendingOutcome = null; liveArc = null;
   }
 
-  function openSeason() { if (career) career = startSeason(career); }
+  function openSeason() { if (career) career = placeFriends(startSeason(career)); }
 
   function enterEvent(index: number, toFinal = false) {
     if (!career) return;
@@ -1006,6 +1012,11 @@
       }
     }
     let field: ReturnType<typeof startSceneEvent>;
+    days = saved?.days ?? {};
+    dayOn = null;
+    tauntNote = null;
+    theirTaunts = new Set();
+    friendLine = null;
     // O arco do campeonato vale do começo ao fim: quem retoma um save usa o que foi congelado na largada.
     const arc = saved?.arc ?? eventArcOf(me, index);
     try {
@@ -1015,7 +1026,7 @@
         for (;;) {
           const setup = eventSetup(me, index, stage);
           if (!setup.swissOnly) break;
-          const done = finishSceneStage(field.campaign, setup);
+          const done = finishSceneStage(field.campaign, setup, undefined, dayTuner(me, index, stage));
           const next: MajorStageKey | null = NEXT_STAGE[stage as MajorStageKey];
           if (!advancedFromSwiss(done) || !next) {
             finalizeEvent(index, sceneEventResult(me, index, done, stage, carry));
@@ -1037,7 +1048,7 @@
     stageCarry = carry;
     liveArc = arc;
     liveSetup = eventSetup(me, index, stage);
-    live = toFinal ? advanceToFinal(field.campaign) : field.campaign;
+    live = toFinal ? advanceToFinal(field.campaign, undefined, dayTuner(me, index, stage)) : field.campaign;
     clutch = null;
     lastCall = null;
     callOutcome = null;
@@ -1072,6 +1083,10 @@
     if (wait) await sleep(wait);
     const ctx: SceneClutchContext = { role: career.role, seed: career.seed, usedSituationIds: career.calls?.used ?? [], habits: career.calls?.habits ?? [], language: $game.language, tactics: tacticBookOf(() => career!, (next) => (career = next)), veto: canVetoMaps(career) && callMode !== 'none', profile: callProfileOf(career, liveArc) };
     while (live && !eventDone(live, liveSetup) && token === runToken) {
+      if (openMatchDay()) {
+        running = false;
+        return;
+      }
       const userLive = liveUserSeriesOf(live);
       const playing = Boolean(userLive && userLive.phase !== 'finished');
       const step = stepSceneEvent(live, ctx);
@@ -1100,6 +1115,152 @@
     persistLive();
     running = false;
     if (live && liveSetup.swissOnly && eventDone(live, liveSetup)) advanceStage();
+  }
+
+
+  // ── O dia do campeonato ──────────────────────────────────────────────────────────────────────────────────────────
+  /** Cada série sua deste campeonato: a ocorrência, a ação do dia e as provocações. Vai junto no save. */
+  let days: Record<string, DayLog> = {};
+  /** O dia aberto na tela, antes da série. */
+  let dayOn: string | null = null;
+  $: if (!live && (dayOn || Object.keys(days).length)) { dayOn = null; days = {}; }
+  $: dayLog = dayOn ? days[dayOn] ?? null : null;
+  $: dayOpen = Boolean(live && dayOn && dayLog && !ending);
+  const MAJOR_STEPS: MajorStageKey[] = ['stage1', 'stage2', 'stage3'];
+  $: dayPlayoffs = Boolean(liveUserSeries && !/^stage/.test(liveUserSeries.config.phase));
+  /** O Major é um calendário só: cada stage começa cinco dias depois do outro, tendo ou não os anteriores na chave. */
+  const firstDayOf = (tournament: { rounds: Array<{ series: Array<{ phase: string }> }> }, stage: MajorStageKey) => 1 + MAJOR_STEPS.indexOf(stage) * 5 - Math.max(0, tournament.rounds.findIndex((round) => round.series.some((series) => series.phase === stage)));
+  /** Antes de cada série sua: sorteia o dia (uma vez), põe a força dele no jogo e diz se a tela para. */
+  function openMatchDay(): boolean {
+    if (!career || !live) return false;
+    const waiting = waitingSeries(live);
+    if (!waiting) return false;
+    const key = dayKey(liveStage, waiting.series.config.id);
+    let log = days[key] ?? openDay(career, liveIndex, live, liveStage);
+    if (!log) return false;
+    // Campeonato longo pesa: o cansaço dos dias anteriores entra uma vez, quando o dia abre, e fica salvo.
+    if (!days[key] && bigEvent(career, liveIndex)) log = { ...log, load: loadOf(days) };
+    const stops = dayStops(career, liveIndex, log);
+    if (!stops && !log.gone) log = { ...log, gone: true };
+    if (days[key] !== log) { days = { ...days, [key]: log }; persistLive(); }
+    if (stops) { dayOn = key; return true; }
+    applyDay(career, live, log);
+    return false;
+  }
+  function saveDay(log: DayLog) { if (dayOn) { days = { ...days, [dayOn]: log }; persistLive(); } }
+  function pickDayChoice(pick: string) { if (career && dayOn && dayLog) saveDay(pickDay(career, dayOn, dayLog, pick)); }
+  function doDayAct(kind: DayActKind, target?: DayTarget) {
+    if (!career || !dayOn || !dayLog) return;
+    const done = actDay(career, liveIndex, dayOn, dayLog, kind, target);
+    career = done.state;
+    saveDay(done.log);
+  }
+  function goToMatch() {
+    if (!dayOn || !dayLog || running) return;
+    saveDay({ ...dayLog, gone: true });
+    dayOn = null;
+    stageBanner = null;
+    void run();
+  }
+  $: dayView = dayOpen && dayNow && liveUserSeries && career && live ? dayViewOf(career, live, liveUserSeries, dayNow, dayLog!) : null;
+  function dayViewOf(state: PlayerCareerState, event: NonNullable<typeof live>, series: LiveSeriesState, now: NonNullable<typeof dayNow>, log: DayLog) {
+    const them = series.config.teamA.id === event.userTeamId ? series.config.teamB : series.config.teamA;
+    const out = new Set(now.games.filter((game) => game.status === 'done' && !/^stage/.test(game.series.phase)).map((game) => (game.series.winnerId === game.series.teamA.id ? game.series.teamB.id : game.series.teamA.id)));
+    const others = now.games.flatMap((game) => [game.series.teamA, game.series.teamB])
+      .filter((team) => team.id !== event.userTeamId && team.id !== them.id && !out.has(team.id) && canStudy(state, liveIndex, team.id))
+      .map((team) => ({ id: team.id, name: team.name })).sort((a, b) => a.name.localeCompare(b.name));
+    const faces = castTeamsOf(state, series, event.userTeamId, $myPhoto);
+    const studied = Boolean(log.studied || (log.act?.kind === 'study' && log.act.orgId === log.against));
+    const card = myPlayerOf(state);
+    return {
+      skills: TRAINABLE.map((key) => ({ key, value: Math.round(Number(card[key] ?? 60)) })),
+      lineups: { us: faces.us.players, them: faces.them.players },
+      them: { id: them.id, name: them.name }, others, finding: studied || log.tip ? studyFinding(state, liveIndex, them.id) : null, foe: tauntWeight(state, them.id),
+      mates: matesOf(state).map((mate) => ({ id: mate.player.id, nick: mate.player.nickname ?? '', relationship: mate.relationship, photo: nickPhoto(mate.player.nickname ?? '', false) })),
+      phase: `${series.config.phase === 'stage3' && !liveStage ? 'Suíça' : PHASE_LABEL[series.config.phase] ?? 'Série'} MD${series.config.bestOf}`
+    };
+  }
+
+  // ── Provocar na partida (taunts.ts) ──────────────────────────────────────────────────────────────────────────────
+  /** Por quantos rounds o botão fica aceso depois da jogada, e o recado fica na linha. */
+  const TAUNT_WINDOW = 3;
+  let tauntNote: { id: string; map: number; round: number; who: string | null; text: string; tone?: 'good' | 'bad' } | null = null;
+  let theirTaunts = new Set<string>();
+  $: tauntKey = live && liveUserSeries ? dayKey(liveStage, liveUserSeries.config.id) : null;
+  $: tauntSeen = feedDone ? viewerRounds : viewerRounds - 1;
+  $: tauntFeat = (() => {
+    if (!career || !live || !castTeams || dayOpen || liveUserSeries?.phase !== 'live' || !liveUserSeries.current || !tauntKey) return null;
+    const used = days[tauntKey]?.taunts ?? {};
+    if (Object.keys(used).filter((key) => key.startsWith(`${viewerActiveMap}:`)).length >= MAX_TAUNTS) return null;
+    const details = viewerSeries?.maps[viewerActiveMap]?.details ?? [];
+    for (let round = tauntSeen; round > Math.max(0, tauntSeen - TAUNT_WINDOW); round -= 1) {
+      const detail = details.find((item) => item?.number === round);
+      const feat = detail ? featOf(detail, `${career.seed}:me`) : null;
+      if (feat) return used[`${viewerActiveMap}:${round}`] ? null : { ...feat, round };
+    }
+    return null;
+  })();
+  const FEAT = { '3k': ['3 kills', '3 kills', '3 kills'], '4k': ['4 kills', '4 kills', '4 kills'], ace: ['Ace', 'Ace', 'Ace'], clutch: ['Clutch', 'Clutch', 'Clutch'] } as const;
+  const featName = (kind: keyof typeof FEAT) => sayDay(FEAT[kind], $game.language);
+  function tauntThem() {
+    if (!career || !live || !tauntFeat || !tauntKey || !castTeams) return;
+    const table = deskOf(live);
+    const them = castTeams.them;
+    const key = `${viewerActiveMap}:${tauntFeat.round}`;
+    const done = tauntNow(career, them.id, `${eventSeed}:${tauntKey}:${key}`);
+    if (table && done.lift) table.desk.setMood(table.map, done.lift, TAUNT_ROUNDS);
+    const log = days[tauntKey] ?? { against: them.id, gone: true };
+    days = { ...days, [tauntKey]: { ...log, taunts: { ...log.taunts, [key]: done.result } } };
+    if (done.rival) career = heatRivalry(career, done.rival, 5);
+    tauntNote = {
+      id: tauntKey, map: viewerActiveMap, round: tauntSeen, who: L('Você provocou', 'You talked trash', 'Provocaste'), ...(done.result === 'crowd' ? {} : { tone: done.result === 'hurt' ? 'good' as const : 'bad' as const }),
+      text: done.result === 'hurt' ? L(`${done.rival ?? them.name} sentiu. Os próximos rounds ficam mais leves.`, `${done.rival ?? them.name} felt it. The next rounds get easier.`, `${done.rival ?? them.name} lo sintió. Las próximas rondas son más fáciles.`)
+        : done.result === 'woke' ? L(`${done.rival ?? them.name} acordou. Os próximos rounds pesam mais.`, `${done.rival ?? them.name} woke up. The next rounds get harder.`, `${done.rival ?? them.name} despertó. Las próximas rondas pesan más.`)
+          : L('A torcida veio junto. Moral lá em cima.', 'The crowd is with you. Morale is up.', 'La afición se encendió. Moral arriba.')
+    };
+    persistLive();
+  }
+  /** Jogada grande deles: às vezes a provocação vem de lá, uma vez por mapa. */
+  function hearTaunt(map: number, round: number) {
+    if (!career || !live || !castTeams || !tauntKey || liveUserSeries?.phase !== 'live' || !liveUserSeries.current || theirTaunts.has(`${tauntKey}:${map}`)) return;
+    const detail = viewerSeries?.maps[map]?.details?.find((item) => item?.number === round);
+    const feat = detail ? featOf(detail) : null;
+    if (!feat || feat.side === castTeams.mine) return;
+    const done = theirTaunt(career, castTeams.them.id, `${eventSeed}:${tauntKey}:${map}:${round}`);
+    if (!done) return;
+    theirTaunts = new Set([...theirTaunts, `${tauntKey}:${map}`]);
+    const table = deskOf(live);
+    if (table && done.lift) table.desk.setMood(table.map, done.lift, TAUNT_ROUNDS);
+    tauntNote = {
+      id: tauntKey, map, round, who: null, ...(done.result === 'crowd' ? {} : { tone: done.result === 'woke' ? 'good' as const : 'bad' as const }),
+      text: `${L(`${castTeams.them.name} provocou vocês depois da jogada de ${feat.name}.`, `${castTeams.them.name} taunted you after ${feat.name}'s play.`, `${castTeams.them.name} los provocó tras la jugada de ${feat.name}.`)} ${done.result === 'hurt' ? L('O time sentiu.', 'Your team felt it.', 'El equipo lo sintió.') : done.result === 'woke' ? L('O time acordou.', 'Your team woke up.', 'El equipo despertó.') : L('Ninguém ligou.', 'Nobody cared.', 'A nadie le importó.')}`
+    };
+  }
+  $: tauntLine = tauntNote && tauntNote.id === tauntKey && tauntNote.map === viewerActiveMap && viewerRounds - tauntNote.round <= TAUNT_WINDOW ? { who: tauntNote.who, text: tauntNote.text, tone: tauntNote.tone } : null;
+
+  // ── Amigos, dupla e estudo na semana ─────────────────────────────────────────────────────────────────────────────
+  let friendLine: string | null = null;
+  function playWithFriend(nick: string) { if (career) { const done = playTogether(career, nick); career = done.state; friendLine = done.line; } }
+  function toggleDuo(nick: string) { if (career) { career = chooseDuo(career, nick); friendLine = null; } }
+  const DUO_NO: Record<NonNullable<OfferDuo['why']>, (nick: string) => string> = {
+    vaga: (nick) => `Sem vaga para ${nick} lá`, nivel: (nick) => `Eles querem mais nível que o de ${nick}`, recusou: (nick) => `${nick} preferiu não ir`, identidade: (nick) => `O elenco não fecha com ${nick}`
+  };
+  function duoRow(state: PlayerCareerState, offer: { orgId: string; duo?: OfferDuo }): OfferCard['duo'] {
+    if (offer.duo) return offer.duo.ok ? { text: `${offer.duo.nick} vai junto`, good: true } : { text: DUO_NO[offer.duo.why ?? 'recusou'](offer.duo.nick) };
+    return canAskDuo(state, offer.orgId) ? { text: `Pedir para ${duoOf(state)!.nick} ir junto`, ask: () => { if (career) career = askDuo(career, offer.orgId); } } : undefined;
+  }
+  const friendFact = (state: PlayerCareerState, orgId: string) => { const nicks = friendsAt(state, orgId); return nicks.length ? [{ label: nicks.length > 1 ? 'Amigos lá' : 'Amigo lá', value: nicks.join(', ') }] : []; };
+  let studyOpen = false;
+  $: studyField = career && currentEntry && !live ? nextField.filter((team) => canStudy(career!, currentEntry!.index, team.orgId)) : [];
+  $: studiedNow = career && currentEntry ? studiesOf(career, currentEntry.index).map((study) => study.name) : [];
+  $: studyReady = Boolean(career && studyField.length && canStudyWeek(career));
+  function studyOne(team: { orgId: string; name: string }) {
+    if (!career || !currentEntry) return;
+    const done = studyWeek(career, currentEntry.index, team);
+    career = done.state;
+    weekLine = done.line;
+    weekChips = [];
+    studyOpen = false;
   }
 
   /** O veto do IGL: o ban ou o pick entra, e o campeonato segue até a próxima vez dele. */
@@ -1132,6 +1293,8 @@
     clutch = null;
     lastCall = null;
     persistLive();
+    // O stage novo abre na tela do dia do primeiro jogo.
+    void run();
   }
 
   /** Sua call: arma o edge, o RNG joga o round — o kill feed do round decisivo rola em ritmo legível
@@ -1185,6 +1348,7 @@
   /** O kill feed do round da sua call acabou de tocar: segura um instante no último kill e mostra o resultado. */
   function onViewerRoundResolved(map: number, round: number) {
     if (liveUserSeries) shownRound = { id: liveUserSeries.config.id, map, round };
+    hearTaunt(map, round);
     if (!resolving || !frozenView || map !== frozenView.map || round < frozenView.round) return;
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
     resolveFallback = window.setTimeout(showOutcome, 1100);
@@ -1241,7 +1405,7 @@
     if (!career || !live) return;
     const ranking = career.liveEvent?.eventIndex === liveIndex ? career.liveEvent.ranking : undefined;
     const vrs = career.liveEvent?.eventIndex === liveIndex && career.liveEvent.vrs;
-    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(vrs ? { vrs } : {}), ...(liveArc ? { arc: liveArc } : {}) } };
+    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(vrs ? { vrs } : {}), ...(liveArc ? { arc: liveArc } : {}), ...(Object.keys(days).length ? { days } : {}) } };
   }
 
   /** Fecha o campeonato (jogado ou simulado): relatório, resultado no calendário, elenco e fim de temporada. */
@@ -1353,8 +1517,9 @@
     runToken += 1;
     running = false;
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
+    persistLive();
     // O resto do campeonato (no Major, os stages que faltam e os playoffs) roda sozinho.
-    finalizeEvent(liveIndex, sceneEventResult(career, liveIndex, finishSceneEvent(live), liveStage, stageCarry));
+    finalizeEvent(liveIndex, sceneEventResult(career, liveIndex, finishSceneEvent(live, undefined, undefined, dayTuner(career, liveIndex, liveStage, days)), liveStage, stageCarry));
   }
 
   /** Passar a vez: o round segue como já ia seguir. */
@@ -1681,7 +1846,7 @@
   /** O campeonato até o minuto que está na tela: os outros jogos do dia andam no relógio da sua partida (eventDay.ts). */
   $: eventSeed = career ? `${career.seed}:${career.seasonNumber}:${liveIndex}:${liveStage ?? ''}` : '';
   $: dayNow = live?.run.tournament && liveUserSeries
-    ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
+    ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { firstDay: liveStage ? firstDayOf(live.run.tournament, liveStage) : 1, done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
     : null;
   $: dayTimes = new Map(dayNow?.games.filter((game) => game.status === 'next').map((game) => [game.id, clockLabel(game.start)]) ?? []);
   $: dayCursor = dayNow ? {
@@ -1706,7 +1871,7 @@
   // da linha debaixo do mapa.
   $: castTeams = career && live && liveFixed && liveUserSeries ? castTeamsOf(career, liveUserSeries, live.userTeamId, $myPhoto) : null;
   $: castBoard = board && castTeams && !openRound ? { side: board.mySide, ours: board[castTeams.mine === 'a' ? 'left' : 'right'].money, theirs: board[castTeams.mine === 'a' ? 'right' : 'left'].money } : null;
-  $: castLine = castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
+  $: castLine = tauntLine && !resolving ? tauntLine : castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
   function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string, own: string | null) {
     const mine: TeamSide = series.config.teamA.id === userTeamId ? 'a' : 'b';
     const faces = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).slice(0, 5).map((player) => {
@@ -1910,6 +2075,7 @@
   ] : [];
   /** A chave do próximo campeonato, do mais forte para o mais fraco (no Major, a do stage em que vocês entram). */
   $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
+  $: friendList = career && !live ? friendViews(career, new Set(nextField.map((team) => team.orgId))) : [];
   $: rivalList = career && !live ? rivalViews(career, new Set(nextField.map((team) => team.orgId))) : [];
   $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
   $: over = career && live && liveOver && feedDone ? overOf(career, live, bracketPath) : null;
@@ -1991,7 +2157,7 @@
       const target = orgIn(state.seed, state.seasonNumber, offer.orgId);
       const seat = target ? seatToTake(target, state.role) : null;
       return {
-        key: offer.orgId, orgId: offer.orgId, orgName: offer.orgName, main: offer.orgLevel < level, title: offer.orgName,
+        key: offer.orgId, orgId: offer.orgId, orgName: offer.orgName, main: offer.orgLevel < level, title: offer.orgName, duo: duoRow(state, offer),
         look: offerLook(state, offer.orgId, offer.orgName, seat?.nick ?? null, own),
         label: offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
         facts: [
@@ -1999,7 +2165,8 @@
           ...(offer.project ? [{ label: 'Projeto', value: `aprender com o ${offer.project.mentor}, vaga segura até ${yearOfSeason(state, offer.project.until)}, treino rende até +${TRAINING_SEASON_CAP + PROJECT_TRAINING} no ano` }] : []),
           ...(TEAM_CEILING[offer.orgLevel] ? [{ label: 'Leva você até', value: `${TEAM_CEILING[offer.orgLevel]} de overall`, warn: state.overall >= TEAM_CEILING[offer.orgLevel] }] : []),
           ...(offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${seasonsLabel(offer.years)})` }] : []),
-          ...(offer.buyoutUsd ? [{ label: 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : [])
+          ...(offer.buyoutUsd ? [{ label: 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
+          ...friendFact(state, offer.orgId)
         ],
         salary: `US$ ${offer.salaryUsd.toLocaleString('pt-BR')}`, verb: 'Assinar', run: () => takeMove(offer.orgId)
       };
@@ -2019,7 +2186,7 @@
       const seat = target ? seatToTake(target, state.role) : null;
       const stays = offer.kind === 'renewal' || offer.kind === 'promotion' || offer.kind === 'return';
       return {
-        key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale',
+        key: `${offer.kind ?? 'offer'}:${offer.orgId}`, orgId: offer.orgId, orgName: offer.orgName, main: stays || offer.kind === 'sale', duo: duoRow(state, offer),
         look: offer.kind === 'renewal' ? homeLook(state, own) : offerLook(state, offer.orgId, offer.orgName, seat?.nick ?? null, own),
         label: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'sale' ? 'Vendido' : offer.kind === 'promotion' ? 'Promoção da base' : offer.kind === 'loan' ? 'Empréstimo de 1 temporada' : offer.kind === 'return' ? 'Fim do empréstimo'
           : offer.project ? `Aprender com o ${offer.project.mentor}` : offer.orgLevel < level ? `Sobe para ${teamTierTitle(offer.orgLevel)}` : offer.orgLevel === level ? 'Mesmo nível' : `Desce para ${teamTierTitle(offer.orgLevel)}`,
@@ -2030,7 +2197,8 @@
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
           { label: 'Campeonatos', value: `${eventsFor(offer.orgId, state)} no ano` },
-          ...leadsTo(state, offer.orgLevel)
+          ...leadsTo(state, offer.orgLevel),
+          ...(offer.kind === 'renewal' ? [] : friendFact(state, offer.orgId))
         ],
         salary: `US$ ${offer.salaryUsd.toLocaleString('pt-BR')}`, verb: offer.kind === 'renewal' ? 'Renovar' : offer.kind === 'return' ? 'Voltar' : offer.kind === 'loan' ? 'Aceitar' : 'Assinar', run: () => choose(offer.orgId)
       };
@@ -2505,14 +2673,14 @@
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
-      {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
         <div class="world-links" role="group" aria-label="Abrir uma parte do Mundo">
           {#each WORLD_LINKS as link (link.label)}<button type="button" class="cx-btn" on:click={() => openWorld(link.tab, null, link.board)}>{#if worldNow}<span><b>{link.label}</b><small>{worldNow[link.label]}</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>{:else}{link.label}{/if}</button>{/each}
         </div>
       {/snippet}
-      {#snippet rivals()}<HubRivals rivals={rivalList} onTeam={openOpponent} desk={desk || phone} />{/snippet}
+      {#snippet rivals()}<HubRivals rivals={rivalList} old={career ? oldRivals(career) : []} friends={friendList} canPlay={career ? canPlayTogether(career) : false} onPlay={playWithFriend} onDuo={toggleDuo} line={friendLine} onTeam={openOpponent} desk={desk || phone} />{/snippet}
       {#snippet world()}{#if career}<HubNews state={career} onNews={(key) => openWorld('noticias', key ?? null)} prospects={turnProspects} market={turnMarket} {desk} />{/if}{/snippet}
 
       {#snippet yearSummary()}{#if career && lastLog && yearSwing && !career.calendar}
@@ -2663,8 +2831,20 @@
           <select value={callMode} on:change={setCallMode}>{#each CALL_MODES as mode (mode.value)}<option value={mode.value}>{say(mode.label, $game.language)}</option>{/each}</select>
         </label>
       {/snippet}
+      {#snippet matchDay()}
+        {#if career && live && dayView && dayNow && dayLog}
+          {#if stageBanner && liveStage}<p class="day-banner" role="status">{stageBanner}</p>{/if}
+          {#key dayOn}
+            <EventDay view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
+              stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
+              language={$game.language} go={!livePhone} onPick={pickDayChoice} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
+          {/key}
+        {/if}
+      {/snippet}
       {#snippet cast()}
-        {#if ending && over}
+        {#if dayOpen}
+          <div class="day-slot">{@render matchDay()}</div>
+        {:else if ending && over}
           <EventOver {...ending.view} cta={livePhone ? null : over.cta} />
         {:else if castTeams && viewerSeries}
           {#key viewerSeries.id}
@@ -2689,6 +2869,7 @@
             >
               {#snippet decision()}{#if vetoNow}{@render vetoPanel()}{:else if clutch && board}{@render callPanel()}{:else}{@render callResult()}{/if}{/snippet}
               {#snippet controls()}
+                <button type="button" class="cast-btn taunt-btn" class:go={Boolean(tauntFeat)} disabled={!tauntFeat} title={L('Depois de 3 kills, ace ou clutch. Até 2 por mapa.', 'After 3 kills, an ace or a clutch. Up to 2 per map.', 'Después de 3 kills, ace o clutch. Hasta 2 por mapa.')} on:click={tauntThem}>{L('Provocar', 'Trash talk', 'Provocar')}{tauntFeat ? `: ${featName(tauntFeat.kind)}` : ''}</button>
                 {@render callModePick('cast-auto')}
                 {#if castLine?.who}<button type="button" class="link-btn cast-tips" on:click={toggleTips}>Desligar dicas</button>{/if}
               {/snippet}
@@ -2699,7 +2880,9 @@
         {/if}
       {/snippet}
       {#snippet match()}
-        {#if career && live && viewerSeries && liveUserSeries}
+        {#if dayOpen}
+          {@render matchDay()}
+        {:else if career && live && viewerSeries && liveUserSeries}
           <div class="fire-frame" class:hot={hardGame} class:champion={liveChampion}>
           {#if liveChampion}<span class="fire-banner">Campeão · {career.calendar?.[liveIndex]?.name}</span>{/if}
           {#key liveUserSeries.config.id}
@@ -2754,7 +2937,7 @@
             {:else}
             {#if deskTabs && currentEntry}
               <nav class="desk-tabs" aria-label="Treino ou time">
-                <button type="button" aria-pressed={midView === 'treino'} on:click={() => (deskMid = 'treino')}>Treino</button>
+                <button type="button" aria-pressed={midView === 'treino'} on:click={() => (deskMid = 'treino')}>Treino do mês</button>
                 <button type="button" aria-pressed={midView === 'time'} on:click={() => (deskMid = 'time')}>Time{#if midView !== 'time' && cardNotice && cardNotice.id !== myPlayer?.id}<i title="Alguém do time falou com você">!</i>{/if}</button>
               </nav>
             {/if}
@@ -2782,13 +2965,13 @@
       {:else if liveDesk && live}
         <div class="live-desk">
           <div class="live-bar">
-            <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>AO VIVO{/if}</span>
+            <span class="live-badge" class:over={Boolean(ending) || dayOpen}>{#if ending && over}{over.mark.top}{:else if dayOpen}{L('Dia', 'Day', 'Día')} {dayNow?.day ?? 1}{:else}<i></i>AO VIVO{/if}</span>
             <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
             {#if stepNow}<span class="live-step">{stepNow.label}{viewerSeries ? ` MD${viewerSeries.bestOf}` : ''}</span>{/if}
             <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
             {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
             {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{overviewLabel}</button>{/if}
-            {#if !ending}
+            {#if dayOpen}<button class="secondary-btn day-skip" on:click={askSimulateRest}>Simular o resto</button>{:else if !ending}
               <SegmentedControl value={speed} options={SPEED_OPTIONS} label="Velocidade da simulação" onChange={setSpeed} />
               <!-- Um lugar só para Pausar e Continuar: na decisão ele fica apagado, os vizinhos não andam. -->
               {#if !running && !clutch && !callOutcome && !resolving && !over && !vetoNow}
@@ -2804,20 +2987,22 @@
         </div>
         {@render deskDialogs()}
       {:else if livePhone && live}
-        <div class="fone-live" class:ended={Boolean(ending)}>
+        <div class="fone-live" class:ended={Boolean(ending) || dayOpen}>
           <!-- Uma barra só: o campeonato no lugar do nick e da caixa, que na partida não servem para nada. -->
           <div class="fone-bar">
             <EventLogo name={career.calendar?.[liveIndex]?.name ?? ''} />
             <div class="fone-event">
-              <span class="live-badge" class:over={Boolean(ending)}>{#if ending && over}{over.mark.top}{:else}<i></i>Ao vivo{/if}{#if liveStageNow} · {STAGE_NAME[liveStageNow]}{/if}</span>
+              <span class="live-badge" class:over={Boolean(ending) || dayOpen}>{#if ending && over}{over.mark.top}{:else if dayOpen}{L('Dia', 'Day', 'Día')} {dayNow?.day ?? 1}{:else}<i></i>Ao vivo{/if}{#if liveStageNow}{` · ${STAGE_NAME[liveStageNow]}`}{/if}</span>
               <strong>{career.calendar?.[liveIndex]?.name}</strong>
             </div>
-            {@render timeoutBtn('link-btn', true)}
+            {#if !dayOpen}{@render timeoutBtn('link-btn', true)}{/if}
             {#if live.run.tournament && !(ending && over?.alt)}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>Chave</button>{/if}
             {@render careerMenu()}
           </div>
           <!-- Uma linha de altura marcada para tudo o que é recado: nada empurra a partida. -->
-          {#if !ending}
+          {#if tauntFeat && !ending && !clutch && !callOutcome && !vetoNow}
+          <button type="button" class="fone-now fone-taunt" on:click={tauntThem}>{featName(tauntFeat.kind)}! {L('Provocar', 'Trash talk', 'Provocar')} {castTeams?.them.name ?? ''}</button>
+          {:else if !ending && !dayOpen}
           <p class="fone-now" class:good={!ending && castLine?.tone === 'good'} class:lost={!ending && castLine?.tone === 'bad'} role="status">
             {#if !over && !running && !clutch && !callOutcome && !resolving && !vetoNow}<span class="said">Partida parada. Toque no play para seguir.</span>
             {:else if castLine && !ending}<span class="said">{#if castLine.who}<b>{castLine.who}:</b>{' '}{/if}{castLine.text}</span>
@@ -2830,6 +3015,9 @@
             {#if ending && over?.cta}
               <button class="cta" on:click={over.cta.run}>{over.cta.label}</button>
               {#if over.alt}<button class="secondary-btn" on:click={over.alt.run}>{over.alt.label}</button>{/if}
+            {:else if dayOpen}
+              <button class="cta" on:click={goToMatch}>{L('Ir pro jogo', 'Go to the match', 'Ir a la partida')}</button>
+              <button class="secondary-btn" on:click={askSimulateRest}>Simular o resto</button>
             {:else if callOutcome}
               <button class="cta" on:click={continueAfterCall}>Continuar</button>
             {:else if clutch}
@@ -2894,12 +3082,13 @@
             <HubNext {...over} />
           {:else}
             <div class="live-strip">
-              <span class="live-badge"><i></i>AO VIVO</span>
+              <span class="live-badge" class:over={dayOpen}>{#if dayOpen}{L('Dia', 'Day', 'Día')} {dayNow?.day ?? 1}{:else}<i></i>AO VIVO{/if}</span>
               <strong>{career.calendar?.[liveIndex]?.name}{liveStageNow ? ` · ${STAGE_NAME[liveStageNow]}` : ''}</strong>
               {#if career.rival && career.rival.eventIndex === liveIndex}<span class="rival-chip" title={career.rival.line}>Rival: {career.rival.nick} ({career.rival.orgName})</span>{/if}
               {#if live.run.tournament}<button class="link-btn live-overview-btn" on:click={() => (overviewOpen = true)}>{overviewLabel}</button>{/if}
               <span class="live-tag-tier">{eventTierLabel(career.calendar?.[liveIndex]?.tier, currentLevel)}</span>
             </div>
+            {#if dayOpen}<div class="run-controls"><button class="secondary-btn" on:click={askSimulateRest}>Simular o resto</button></div>{:else}
             <div class="run-controls">
               <div class="speed-group">
                 <span>Velocidade</span>
@@ -2917,8 +3106,9 @@
               <button class="secondary-btn" on:click={askSimulateRest}>Simular o resto</button>
               {@render callModePick()}
             </div>
+            {/if}
           {/if}
-          {#if stageBanner}<p class="stage-banner" role="status">{stageBanner}</p>{/if}
+          {#if stageBanner && !dayOpen}<p class="stage-banner" role="status">{stageBanner}</p>{/if}
 
           {@render walk()}
 
@@ -3769,6 +3959,23 @@
     </div>
   {/if}
 
+  {#if studyOpen && career && currentEntry}
+    <div class="modal-backdrop" role="presentation" on:click|self={() => (studyOpen = false)}>
+      <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="study-title" use:focusInside>
+        <header class="modal-head">
+          <h2 class="display match-title" id="study-title">Estudar um time</h2>
+          <button class="icon-btn" aria-label={L('Fechar', 'Close', 'Cerrar')} data-autofocus on:click={() => (studyOpen = false)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <p class="study-note">Quem está em {eventName(currentEntry.name)}. Caiu contra ele: vantagem no jogo e o que o coach achou. Não caiu: o estudo se perde. Usa 1 bloco da semana.</p>
+        <div class="study-list">
+          {#each studyField as team (team.orgId)}<button type="button" class="study-team" on:click={() => studyOne({ orgId: team.orgId, name: team.name })}><TeamBadge id={team.orgId} orgId={team.orgId} name={team.name} size="sm" /><b>{team.name}</b></button>{/each}
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if matchOpen}
     <div class="modal-backdrop" role="presentation" on:click|self={() => (matchOpen = null)}>
       <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="match-title" use:focusInside>
@@ -4073,10 +4280,23 @@
   .live-bar .live-go { width: 124px; padding: 0; font-size: 14px; letter-spacing: .04em; }
   .live-bar :global(.segmented-control) { padding: 1px; }
   .live-bar :global(.segmented-control button) { min-width: 66px; min-height: 32px; padding: 0 8px; }
+  .day-slot { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+  .day-slot > :global(.day) { flex: 1 1 0; }
+  .day-banner { flex: none; margin: 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: var(--surface); color: var(--accent); font: 700 14px/1.35 var(--body); }
+  .live-bar .day-skip { margin-left: auto; }
+  .fone-now.fone-taunt { justify-content: center; width: 100%; border-color: var(--accent); background: var(--accent); color: #0c0f04; font: 800 15px/1 var(--body); cursor: pointer; }
+  :global(:root[data-theme='light']) .fone-now.fone-taunt { color: #fff; }
+  .study-note { margin: 0; color: var(--muted); font: 500 14px/1.5 var(--body); }
+  .study-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .study-team { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 50px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); cursor: pointer; }
+  .study-team:hover { border-color: var(--accent); }
+  .study-team :global(.team-badge) { flex: none; width: 28px; height: 28px; }
+  .study-team b { min-width: 0; overflow: hidden; font: 700 15px/1.2 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .live-mid { flex: 1 1 0; min-width: 0; min-height: 0; }
   .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }
   /* Linha do coach: a escolha automática e o desligar ficam sempre no mesmo canto. */
   .cast-auto { flex: none; min-height: 32px; margin-left: auto; font-size: 13px; white-space: nowrap; }
+  .taunt-btn { min-width: 132px; }
   .cast-tips { flex: none; min-height: 32px; padding: 0 10px; font-size: 12px; }
   .live-wait { display: grid; align-items: center; justify-items: center; height: 100%; padding: 16px; }
   .live-wait > * { width: 100%; }
@@ -4156,7 +4376,7 @@
   .fone-foot { display: flex; gap: 6px; min-width: 0; }
   .fone-foot > button { height: 50px; min-height: 50px; margin: 0; padding: 0; }
   .fone-foot > .cta:not(.fone-go) { flex: 1 1 auto; font-size: 20px; }
-  .fone-foot > .cta + .secondary-btn { flex: 0 0 40%; font-size: 14px; }
+  .fone-foot > .cta + .secondary-btn { flex: 0 0 40%; font-size: 13px; letter-spacing: 0; }
   .fone-foot .fone-go { display: grid; flex: 0 0 52px; place-items: center; width: 52px; }
   .fone-foot .auto { flex: 1 1 0; gap: 10px; margin: 0; padding: 0 10px; border: 1px solid var(--line); font-size: 12.5px; line-height: 1.2; }
   .fone-foot .fone-skip { flex: 0 0 122px; font-size: 13px; line-height: 1.15; letter-spacing: 0; white-space: normal; }
@@ -4648,7 +4868,8 @@
   .modal.confirm { width: min(460px, 100%); gap: 12px; padding: 24px; }
   .modal.confirm h2 { font-size: 36px; overflow-wrap: anywhere; }
   .modal.confirm p { margin: 0; color: var(--muted); line-height: 1.5; }
-  .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .confirm-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; margin-top: 8px; }
+  .confirm-actions > :is(.secondary-btn, .cta.inline, .danger-btn) { width: 100%; min-height: 52px; margin: 0; }
   .event-sheet { gap: 16px; }
   /* Fechar fica à mão mesmo no fim da ficha. */
   .event-sheet .modal-head { position: sticky; top: -18px; z-index: 2; margin: -18px -18px -8px; padding: 10px 18px; background: var(--surface); }

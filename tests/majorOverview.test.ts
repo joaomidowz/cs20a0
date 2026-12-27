@@ -90,11 +90,11 @@ describe('Major overview series cards', () => {
   it('forwards onSeries from MajorOverview to the Swiss graph and the bracket', () => {
     const overview = read('MajorOverview.svelte');
     expect(overview).toContain('export let onSeries: ((seriesId: string) => void) | null = null;');
-    expect(overview).toContain('<SwissGraph graph={swiss} {userTeamId} {onTeam} {onSeries}');
-    expect(overview).toContain('<PlayoffBracket columns={bracket} {userTeamId} {championId} {onTeam} {onSeries}');
+    expect(overview).toContain('<SwissGraph graph={swiss} {times} {openDone} {userTeamId} {onTeam} {onSeries}');
+    expect(overview).toContain('<PlayoffBracket columns={bracket} {times} {openDone} {userTeamId} {championId} {onTeam} {onSeries}');
   });
 
-  it('opens only live series and keeps team-name clicks from also opening the series card', () => {
+  it('opens only live series, and finished ones just where the screen asks for it (openDone), and keeps team-name clicks from also opening the series card', () => {
     for (const name of ['SwissGraph.svelte', 'PlayoffBracket.svelte']) {
       const source = read(name);
       expect(source).toContain('on:click|stopPropagation={() =>');
@@ -102,7 +102,8 @@ describe('Major overview series cards', () => {
       expect(source).toContain('on:keydown={(event) => watchable(');
       const watchable = source.split('\n').find((line) => line.includes('const watchable')) ?? '';
       expect(watchable).toContain("=== 'live'");
-      expect(watchable).not.toContain("=== 'completed'");
+      expect(source).toContain('export let openDone = false;');
+      expect(watchable).toMatch(/\(openDone && [\w.]+ === 'completed'\)/);
     }
   });
 

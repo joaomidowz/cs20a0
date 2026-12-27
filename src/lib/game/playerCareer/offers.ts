@@ -9,6 +9,7 @@ import { ENGLISH_REQUIRED, LAN_HOUSE, levelIn, offerFrom, seatToTake, starRating
 import { guaranteedUntil, keepsIdentity, MENTOR_ORGS, memberNick, memberRoles, mentorIn, orgIdentity, orgLanguage, sceneOrgs, type SceneOrg, type SceneRosterMember } from './data';
 import { orgIn, topFive, yearOfSeason } from './world';
 import { myFluency, type Language } from './language';
+import { duoOf, friendsAt } from './friends';
 
 /** Um pedaço da janela: os níveis (o primeiro é o principal), quantas propostas no máximo e o ajuste de salário. */
 export interface OfferGroup { levels: number[]; count: number; bump: number }
@@ -113,6 +114,15 @@ const callTaken = (state: PlayerCareerState, org: SceneOrg): boolean => {
 const offeredRecently = (state: PlayerCareerState, orgId: string): boolean =>
   (state.recentOffers ?? []).some((entry) => entry.orgId === orgId && entry.season >= state.seasonNumber - 1);
 
+/** Amigo no time indica você: a dupla mais, os outros um pouco. */
+export const REFERRAL = { duo: 3, friend: 1.6 };
+const referralWeight = (state: PlayerCareerState, orgId: string): number => {
+  if (!state.friends?.length) return 1;
+  const there = friendsAt(state, orgId);
+  const duo = duoOf(state)?.nick;
+  return !there.length ? 1 : duo && there.includes(duo) ? REFERRAL.duo : REFERRAL.friend;
+};
+
 /** O peso de uma org no sorteio da janela. */
 export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: boolean): number {
   const language = orgLanguage(org);
@@ -120,7 +130,8 @@ export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: bo
   return (primary ? 1 : SECOND_LEVEL_WEIGHT)
     * (seatToTake(org, state.role).viaRole ? 1 : OFF_ROLE_WEIGHT)
     * (speaks ? 1 : FOREIGN_CALL_WEIGHT)
-    * (offeredRecently(state, org.id) ? RECENT_OFFER_WEIGHT : 1);
+    * (offeredRecently(state, org.id) ? RECENT_OFFER_WEIGHT : 1)
+    * referralWeight(state, org.id);
 }
 
 /**

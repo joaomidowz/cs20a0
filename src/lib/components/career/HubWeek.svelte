@@ -29,6 +29,10 @@
   /** A escolha fora do treino (stance.ts): até duas por semana, sem gastar bloco. */
   export let onStance: (id: string) => void;
   export let onMap: (map: MapId, tactic?: string) => void;
+  /** Estudar um time da próxima chave com o coach: abre a lista. null: não há chave ou não cabe mais estudo. */
+  export let onStudy: (() => void) | null = null;
+  /** Os times já estudados para a próxima chave. */
+  export let studied: string[] = [];
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
   export let desk = false;
   /** Celular: uma parte por vez (habilidades, atividades, escolhas ou mapa), sem rolar três telas. */
@@ -109,7 +113,7 @@
 
 <section class="week cx-panel" class:desk class:phone data-tour="treino" aria-label="Semana até o próximo campeonato">
   <header class="cx-head">
-    <h2 class="cx-title">Semana de treino</h2>
+    <h2 class="cx-title">Treino do mês</h2>
     {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
     <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
       <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
@@ -148,7 +152,7 @@
   {/if}
   {#if (!phone || part === 'atividades') && !(shared && outside)}
   <div class="acts">
-  {#if shared}{@render swap()}{:else if desk}<div class="lab"><b>Atividades</b><span>Cada quadrado é 1 bloco</span></div>{/if}
+  {#if shared}<div class="left">{@render swap()}{@render studyBtn()}</div>{:else if desk}<div class="lab left"><b>Atividades</b><span>Cada quadrado é 1 bloco</span>{@render studyBtn()}</div>{/if}
   <div class="cards">
     {#each cards as card (card.id)}
       {@const cost = costOf(card)}
@@ -166,6 +170,12 @@
       </button>
     {/each}
   </div>
+  {#if !desk && (onStudy || studied.length)}
+    <div class="study">
+      <p><b>Estudar um time</b><span>{studied.length ? `Estudado: ${studied.join(' e ')}` : 'Vale se vocês caírem contra ele'}</span></p>
+      <button type="button" class="cx-btn" disabled={!onStudy} on:click={() => onStudy?.()} on:mouseenter={() => (preview = onStudy ? 1 : 0)} on:mouseleave={() => (preview = 0)}>{onStudy ? 'Escolher time, 1 bloco' : 'Estudo feito'}</button>
+    </div>
+  {/if}
 
   </div>
   {/if}
@@ -219,6 +229,9 @@
 {#snippet said()}
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
 {/snippet}
+{#snippet studyBtn()}
+  {#if onStudy || studied.length}<button type="button" class="cx-btn study-side" disabled={!onStudy} title={studied.length ? `Estudado: ${studied.join(' e ')}` : 'Com o coach, usa 1 bloco. Vale se vocês caírem contra ele'} on:click={() => onStudy?.()} on:mouseenter={() => (preview = onStudy ? 1 : 0)} on:mouseleave={() => (preview = 0)}>{onStudy ? 'Estudar um time' : studied.length ? 'Time estudado' : 'Estudar um time'}</button>{/if}
+{/snippet}
 {#snippet swap()}
   <div class="swap" role="group" aria-label="Cartas da semana">
     <button type="button" aria-pressed={!outside} on:click={() => (outside = false)}>Atividades</button>
@@ -248,6 +261,13 @@
 {/snippet}
 
 <style>
+  .study { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin-top: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); }
+  .study p { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 0 10px; min-width: 0; margin: 0; }
+  .study b { font: 700 14px/1.3 var(--body); } .study span { color: var(--muted); font: 500 13px/1.3 var(--body); }
+  .study .cx-btn { flex: none; }
+  .left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .study-side { width: 100%; min-height: 44px; margin-top: auto; padding: 4px 6px; font-size: 13px; line-height: 1.2; white-space: normal; text-align: center; }
+  .phone .study { padding: 8px; } .phone .study p { flex-direction: column; }
   .week { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
   .map-news { margin: 10px 0 0; padding: 9px 12px; border-top: 1px solid var(--line); color: var(--muted); font: 500 14px/1.45 var(--body); }
   .map-news b { color: var(--text); font-weight: 700; }

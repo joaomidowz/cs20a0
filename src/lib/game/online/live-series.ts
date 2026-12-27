@@ -173,6 +173,17 @@ export function retuneSeriesTeam(state: LiveSeriesState, side: TeamSide, team: C
   return state;
 }
 
+/** O dia da partida mexe nos dois times (viagem, estudo, reserva): vale até o primeiro mapa começar, com os mesmos sorteios
+ *  da seed. Diferente de `retuneSeriesTeam`, aceita veto já andando: a força não muda a escolha de mapa de ninguém. */
+export function tuneMatchDay(state: LiveSeriesState, teams: { a: CombatTeam; b: CombatTeam }, rosters?: { a?: Roster; b?: Roster }): boolean {
+  if (state.phase === 'finished' || state.maps.length > 0 || state.current) return false;
+  state.config.teamA = teams.a;
+  state.config.teamB = teams.b;
+  if (rosters) state.config.rosters = { ...state.config.rosters, ...rosters };
+  Object.assign(state, matchDayTeams(state.config));
+  return true;
+}
+
 /** Bots never wait: any decision that falls to a bot (or to a human who delegated that kind) is taken immediately. */
 function settleBots(state: LiveSeriesState): void {
   for (;;) {

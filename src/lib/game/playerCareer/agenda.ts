@@ -23,6 +23,8 @@ import { currentLevelOf } from './tiers';
 import { cutRivalStudy, rivalStudyOf, studyCardOpen } from './form';
 import { MAP_NAMES } from '../maps';
 import { changePlaybook, studyDemos } from './playbook';
+import { meetContact } from './friends';
+import { canStudy, studyTeam } from './teamStudy';
 
 /** As 9 categorias originais e as 14 da planilha nova da semana. */
 export type AgendaCategory = 'treino' | 'amigos' | 'bootcamp' | 'stream' | 'coach' | 'externo' | 'time' | 'descanso' | 'mercado'
@@ -298,7 +300,7 @@ function onCooldown(state: PlayerCareerState, action: AgendaAction): boolean {
 }
 
 /** De quem é o contato da carta: um jogador de verdade, de outro time da sua região e de um tier perto do seu. */
-export interface AgendaContact { nick: string; org: string }
+export interface AgendaContact { nick: string; org: string; role?: string }
 const CONTACT_ROLE: Array<[RegExp, PlayerRole | 'mesma' | 'veterano' | 'jovem']> = [
   [/AWPer/i, 'awper'], [/\bentry\b/i, 'entry'], [/\bIGL\b/, 'igl'], [/lurker/i, 'lurker'], [/support/i, 'support'], [/pistol/i, 'rifler'],
   [/mesma posição|mesma área/i, 'mesma'], [/veterano/i, 'veterano'], [/jovem|da base/i, 'jovem']
@@ -327,7 +329,7 @@ export function contactOf(state: PlayerCareerState, action: AgendaAction): Agend
   if (!pool.length) return null;
   const rng = createSeededRng(`${state.seed}:contact:${trainingWindowOf(state) ?? ''}:${action.id}`);
   const pick = pool[Math.floor(rng() * pool.length)];
-  return { nick: memberNick(pick.member), org: pick.org.name };
+  return { nick: memberNick(pick.member), org: pick.org.name, role: memberRoles(pick.member)[0] ?? '' };
 }
 
 /** Cansaço padrão de cada categoria: treinar e viajar cansam, descansar recupera. */
@@ -646,10 +648,14 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
   if (story) next = tellStory(applyEffects(next, { fame: Math.round((base.fame ?? 0) * 0.15) }, chips), 'stream');
   const merged = mergeChips(chips);
   const contact = contactOf(state, action);
+  // Treinou ou conversou com alguém de outro time: pode virar amizade.
+  const met = contact && contact.org !== orgOf(state.orgId, state).name ? meetContact(next, contact.nick, contact.role ?? '', window) : null;
+  if (met) next = met.state;
   const line = [
     tired && action.effects.attrs ? 'Cansado: rendeu metade.' : null,
     contact ? `Com ${contact.nick} (${contact.org}).` : null,
     mentoring === 'nada' ? 'Não encaixou com o seu jogo: desta vez não ajudou em nada.' : mentoring === 'muito' ? `${action.line} Encaixou demais e ajudou muito.` : action.line,
+    met?.line ?? null,
     story ? fillStory(chat[Math.floor(rng() * chat.length)], story) : null,
     book.line,
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
@@ -659,6 +665,16 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
     mediaNote(mediaBlocksOf(state), mediaBlocksOf(next))
   ].filter(Boolean).join(' ');
   return { state: next, action, line, chips: merged, riskHit, overallUp };
+}
+
+/** Estudar um time da próxima chave com o coach: 1 bloco, uma vez por semana. Vale se vocês caírem contra ele. */
+export const TEAM_STUDY = { id: 'estudo-time', cost: 1 } as const;
+export const canStudyWeek = (state: PlayerCareerState): boolean => state.orgId !== 'lan-house' && blocksLeft(state) >= TEAM_STUDY.cost && !pickedThisWeek(state, TEAM_STUDY.id);
+export function studyWeek(state: PlayerCareerState, eventIndex: number, team: { orgId: string; name: string }): { state: PlayerCareerState; line: string } {
+  const window = trainingWindowOf(state);
+  if (!window || !canStudyWeek(state) || !canStudy(state, eventIndex, team.orgId)) return { state, line: 'Não dá para estudar este time agora.' };
+  const next = spend(studyTeam(state, eventIndex, team), window, TEAM_STUDY.id, 'coach', TEAM_STUDY.cost, false, drawAgenda(state).map((card) => card.id));
+  return { state: next, line: `Você e o coach estudaram a ${team.name}. Se vocês caírem contra ela, o time entra pronto.` };
 }
 
 function mergeChips(chips: AgendaChip[]): AgendaChip[] {

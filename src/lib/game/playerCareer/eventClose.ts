@@ -6,9 +6,12 @@ import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerStat
 import { tickLife } from './tick';
 import { settlePromise } from './interviews';
 import { checkPersonalGoal } from './personalGoals';
-import { rivalriesOf, settleRival, trackRivalries } from './rivals';
+import { closeRivalries, rivalriesOf, settleRival, trackRivalries } from './rivals';
+import { settleDays } from './dayEvents';
+import { trackFriends } from './friends';
+import { settleStudies } from './teamStudy';
 import { celebrateResult } from './squad';
-import { stanceAfterEvent } from './stance';
+import { pullTrait, stanceAfterEvent } from './stance';
 
 export interface SettledEvent { state: PlayerCareerState; rivalLine: string | null; goalLine: string | null; notes: string[]; qualifier: boolean }
 
@@ -34,7 +37,13 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   // O seu perfil (stance.ts) muda um pouco o que o campeonato deixa: fãs, coach, moral, pressão.
   const shaped = qualifier || result.benched || result.skipped ? promised.state : stanceAfterEvent(career, promised.state);
   const lifeTick = tickLife(shaped, result.benched ? null : result);
-  return { state: lifeTick.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes], qualifier };
+  // Os dias do campeonato (viagem, descanso, provocação), o estudo que não serviu, os amigos e quem ficou para trás.
+  const days = settleDays(lifeTick.state, career.liveEvent?.eventIndex === index ? career.liveEvent.days : undefined);
+  const proud = days.cocky ? pullTrait(days.state, 'arrogante', days.cocky, 0) : days.state;
+  const studied = settleStudies(proud, index, result);
+  const friends = trackFriends(studied.state, result);
+  const closed = closeRivalries(friends.state);
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...studied.lines, ...friends.lines, ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

@@ -26,9 +26,9 @@ describe('a partida em uma tela', () => {
     const foot = page.slice(page.indexOf('<div class="fone-foot">'), page.indexOf('{:else if phone}', page.indexOf('<div class="fone-foot">')));
     // Um lugar só para o que você aperta: fechar, continuar, a call automática ou a velocidade.
     for (const part of ['over.cta.run', 'continueAfterCall', 'callModePick()', 'skipClutch', 'setSpeed', 'pauseRun', 'askSimulateRest']) expect(foot).toContain(part);
-    // Um toque errado não simula: os três botões perguntam antes.
+    // Um toque errado não simula: todos os botões perguntam antes (três na partida, três no dia do jogo).
     expect(page).not.toContain('on:click={simulateRest}');
-    expect(page.match(/on:click=\{askSimulateRest\}/g)).toHaveLength(3);
+    expect(page.match(/on:click=\{askSimulateRest\}/g)).toHaveLength(6);
     expect(page).toContain('.phone.in-match .central { display: flex; flex-direction: column; gap: 6px; height: 100dvh; }');
   });
 
@@ -36,7 +36,7 @@ describe('a partida em uma tela', () => {
     expect(page.match(/\{@render careerMenu\(\)\}/g)).toHaveLength(2);
     expect(page).toMatch(/\{#if !livePhone\}\s*<header class="topline">/);
     const bar = between(page, '<div class="fone-bar">', '<div class="fone-foot">');
-    for (const part of ['<EventLogo', 'timeoutBtn(', 'overviewOpen = true', 'careerMenu()', '{#if !ending}']) expect(bar).toContain(part);
+    for (const part of ['<EventLogo', 'timeoutBtn(', 'overviewOpen = true', 'careerMenu()', '{:else if !ending && !dayOpen}']) expect(bar).toContain(part);
     expect(page).toContain('.fone-live.ended { grid-template-rows: 54px minmax(0, 1fr) 50px; }');
   });
 

@@ -58,6 +58,8 @@ import { fieldOrg } from './diary';
 import { catchUpDiary } from './living';
 import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
 import { packMatch } from './matchSheet';
+import { DUO_EDGE, duoOf } from './friends';
+import { dayTuner } from './dayEvents';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
@@ -390,7 +392,9 @@ export function chemistryEdge(state: PlayerCareerState): number {
   const mates = matesOf(state);
   if (!mates.length) return 0;
   const average = mates.reduce((sum, mate) => sum + mate.relationship, 0) / mates.length;
-  return Math.max(-1.5, Math.min(1.2, (average - 60) * 0.04));
+  const duo = duoOf(state);
+  const together = Boolean(duo && mates.some((mate) => mate.player.nickname?.toLowerCase() === duo.nick.toLowerCase()));
+  return Math.max(-1.5, Math.min(1.2, (average - 60) * 0.04)) + (together ? DUO_EDGE : 0);
 }
 
 /** Quanto a forma de um campeonato muda a força de cada time (±). */
@@ -952,16 +956,17 @@ export function sceneEventResult(state: PlayerCareerState, eventIndex: number, c
 }
 
 /** Roda o resto do campeonato sem pausas (os rounds seguem sem escolha sua). */
-export function finishSceneEvent(campaign: CampaignMajorState, maxSteps = 8000, calls?: HeadlessCalls): CampaignMajorState {
+export function finishSceneEvent(campaign: CampaignMajorState, maxSteps = 8000, calls?: HeadlessCalls, tune?: (campaign: CampaignMajorState) => void): CampaignMajorState {
   let current = campaign;
   if (!calls || calls.policy === 'none') {
-    for (let guard = 0; guard < maxSteps && !current.finished; guard += 1) current = stepSceneEvent(current).campaign;
+    for (let guard = 0; guard < maxSteps && !current.finished; guard += 1) { tune?.(current); current = stepSceneEvent(current).campaign; }
     return current;
   }
   // Com política: o campeonato para nas suas calls e a política escolhe (medição/calibração, sem tela).
   const used: string[] = [];
   const profile = calls.profile ?? plainProfile(calls.playerOverall, calls.matesOverall, calls.chemistry, calls.role === 'igl');
   for (let guard = 0; guard < maxSteps && !current.finished; guard += 1) {
+    tune?.(current);
     const step = stepSceneEvent(current, { role: calls.role, seed: calls.seed, usedSituationIds: used, profile, autoTimeout: true });
     if (!step.clutch) { current = step.campaign; continue; }
     used.push(step.clutch.situation.id);
@@ -1006,10 +1011,10 @@ export function simulateSceneEvent(now: PlayerCareerState, eventIndex: number, p
   if (entry?.format === 'major') {
     const stage: MajorStageKey | null = fromStage ?? majorEntryStage(state, eventIndex);
     if (!stage) return { ...notQualified(state, eventIndex), campaign: null };
-    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, policy);
+    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, policy, dayTuner(state, eventIndex, stage));
     return { ...sceneEventResult(state, eventIndex, campaign, stage, carry), campaign };
   }
-  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, policy);
+  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, policy, dayTuner(state, eventIndex, null));
   return { ...sceneEventResult(state, eventIndex, campaign), campaign };
 }
 
@@ -1023,11 +1028,12 @@ export function notQualified(state: PlayerCareerState, eventIndex: number): Scen
 }
 
 /** "Só as finais": simula até a sua série da final começar; se você cair antes, o campeonato acaba ali. */
-export function advanceToFinal(campaign: CampaignMajorState, maxSteps = 8000): CampaignMajorState {
+export function advanceToFinal(campaign: CampaignMajorState, maxSteps = 8000, tune?: (campaign: CampaignMajorState) => void): CampaignMajorState {
   let current = campaign;
   for (let guard = 0; guard < maxSteps && !current.finished; guard += 1) {
     const live = currentCampaignSeries(current);
     if (live && live.config.phase === 'final' && isUserSeries(current, live)) return current;
+    tune?.(current);
     current = stepSceneEvent(current).campaign;
   }
   return current;
@@ -1162,9 +1168,9 @@ export function eventDone(campaign: CampaignMajorState, setup: EventSetup): bool
 export const advancedFromSwiss = (campaign: CampaignMajorState): boolean => swissRecord(campaign).wins >= 3;
 
 /** Roda até o fim do stage (suíça) ou do campeonato, sem pausas. */
-export function finishSceneStage(campaign: CampaignMajorState, setup: EventSetup, maxSteps = 12000): CampaignMajorState {
+export function finishSceneStage(campaign: CampaignMajorState, setup: EventSetup, maxSteps = 12000, tune?: (campaign: CampaignMajorState) => void): CampaignMajorState {
   let current = campaign;
-  for (let guard = 0; guard < maxSteps && !eventDone(current, setup); guard += 1) current = stepSceneEvent(current).campaign;
+  for (let guard = 0; guard < maxSteps && !eventDone(current, setup); guard += 1) { tune?.(current); current = stepSceneEvent(current).campaign; }
   return current;
 }
 

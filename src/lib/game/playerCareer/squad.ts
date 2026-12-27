@@ -243,7 +243,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
 export const registerCareerWorld = (state: PlayerCareerState) => {
   // As travas primeiro: elas decidem o mundo de onde as vagas e os membros são lidos.
   registerWorldGates(state);
-  registerSeats(state.seed, seatsWithSeason(state), state.careerMembers ?? []);
+  registerSeats(state.seed, seatsWithSeason(state), state.careerMembers ?? [], state.duoMoves ?? []);
 };
 
 /** A posição (índice no elenco do time atual) de quem está jogando: a do membro da carreira ou a do jogador do mundo. */

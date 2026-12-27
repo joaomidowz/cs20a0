@@ -6,7 +6,7 @@
 // uma semi ou final também vira rival. Quem já é rival provoca mais e lembra do último jogo.
 import { createSeededRng } from '../simulation';
 import { memberNick, memberRoles } from './data';
-import { orgOf, playedCount, type PlayerCareerState, type TournamentResult } from './engine';
+import { levelIn, orgOf, playedCount, type PlayerCareerState, type TournamentResult } from './engine';
 import { sceneEventField } from './live';
 import { orgIn, worldOrgOfNick } from './world';
 
@@ -25,9 +25,16 @@ export interface Rivalry {
   lastEvent: string | null;
   /** Campeonatos jogados na carreira quando ele provocou pela última vez. */
   talkedAt?: number;
+  /** A rivalidade acabou porque um dos dois ficou para trás: quem saiu por cima e o placar daquele dia. Volta se vocês se
+   *  encontrarem no mesmo nível. */
+  over?: { by: 'me' | 'him'; season: number; score: [number, number] };
 }
 
 const MAX_RIVALRIES = 8;
+/** Quantas rivalidades encerradas ficam no histórico. */
+const MAX_OVER = 10;
+/** Quantos degraus de diferença encerram a rivalidade; com até um, ela volta. */
+export const LEFT_BEHIND = 2;
 const HEAT = { provocation: 25, meeting: 20, knockout: 40, coolPerSeason: 20 };
 /** Daqui para cima o confronto vale moral e fãs mesmo sem provocação. */
 export const RIVALRY_AT = 40;
@@ -96,10 +103,10 @@ export const rivalOrgsMet = (state: PlayerCareerState) => [...(state.rivalries ?
 
 /** Grava o rival (o mais quente fica quando passa do limite) e mantém `rivalNicks`, que o noticiário lê. */
 function withRivalry(state: PlayerCareerState, rivalry: Rivalry): PlayerCareerState {
-  const others = rivalriesOf(state).filter((known) => !sameNick(known.nick, rivalry.nick))
-    .sort((a, b) => heatOf(state, b) - heatOf(state, a)).slice(0, MAX_RIVALRIES - 1);
+  const known = rivalriesOf(state).filter((other) => !sameNick(other.nick, rivalry.nick));
+  const others = known.filter((other) => !other.over).sort((a, b) => heatOf(state, b) - heatOf(state, a)).slice(0, MAX_RIVALRIES - 1);
   return {
-    ...state, rivalries: [...others, rivalry],
+    ...state, rivalries: [...known.filter((other) => other.over).slice(-MAX_OVER), ...others, rivalry],
     rivalNicks: [...(state.rivalNicks ?? []).filter((nick) => !sameNick(nick, rivalry.nick)), rivalry.nick].slice(-MAX_RIVALRIES)
   };
 }
@@ -108,7 +115,7 @@ const freshRivalry = (state: PlayerCareerState, nick: string, role: string, orgN
   nick, role, orgName, wins: 0, losses: 0, duelsWon: 0, duelsLost: 0, heat: 0, since: state.year, lastSeason: state.seasonNumber, last: null, lastEvent: null
 });
 
-const heated = (state: PlayerCareerState, rivalry: Rivalry, by: number): Rivalry =>
+const heated = (state: PlayerCareerState, { over: _over, ...rivalry }: Rivalry, by: number): Rivalry =>
   ({ ...rivalry, heat: Math.min(100, heatOf(state, rivalry) + by), lastSeason: state.seasonNumber });
 
 /** Você provocou numa entrevista: a rivalidade esquenta com quem já era rival. */
@@ -133,7 +140,7 @@ export function rollRival(state: PlayerCareerState, eventIndex: number): PlayerC
   const chance = rivalChance(state, eventIndex);
   const at = playedCount(state);
   const quiet = (nick: string) => rivalriesOf(state).some((rivalry) => sameNick(rivalry.nick, nick) && rivalry.talkedAt !== undefined && at - rivalry.talkedAt < TALK_REST);
-  const known = rivalriesOf(state).filter((rivalry) => heatOf(state, rivalry) > 0 && !quiet(rivalry.nick));
+  const known = rivalriesOf(state).filter((rivalry) => !rivalry.over && heatOf(state, rivalry) > 0 && !quiet(rivalry.nick));
   if (roll >= chance + (known.length ? REMATCH_CHANCE : 0)) return state;
   const field = sceneEventField(state, eventIndex).filter((team) => !team.isUser);
   // Um rival conhecido na chave fala primeiro; a chance a mais só vale para ele.
@@ -257,7 +264,7 @@ export function trackRivalries(state: PlayerCareerState, result: TournamentResul
   }
   // Caiu numa semi ou final: o melhor do time que te tirou vira rival.
   const out = result.opponents.at(-1)!;
-  const lit = rivalriesOf(next).filter((rivalry) => heatOf(state, rivalry) >= RIVALRY_AT).length;
+  const lit = rivalriesOf(next).filter((rivalry) => !rivalry.over && heatOf(state, rivalry) >= RIVALRY_AT).length;
   if (lit < ENOUGH_RIVALS && !out.won && KNOCKOUTS.includes(out.phase ?? '') && !metOrgs.has(out.team)) {
     const best = (result.lines ?? []).filter((line) => orgIn(state.seed, state.seasonNumber, line.orgId)?.name === out.team).sort((a, b) => b.rating - a.rating)[0];
     const org = best && orgIn(state.seed, state.seasonNumber, best.orgId);
@@ -274,6 +281,41 @@ export function trackRivalries(state: PlayerCareerState, result: TournamentResul
   return { state: next, line: lines.length ? lines.slice(0, 2).join(' ') : null };
 }
 
+/**
+ * Quem ficou para trás sai da lista. Dois degraus acima dele, você saiu por cima; dois abaixo, foi ele. De volta a no
+ * máximo um degrau de diferença, a rivalidade reabre com o mesmo placar.
+ */
+export function closeRivalries(state: PlayerCareerState): { state: PlayerCareerState; lines: string[] } {
+  if (!state.rivalries?.length || state.orgId === 'lan-house') return { state, lines: [] };
+  const mine = orgOf(state.orgId, state).level;
+  const lines: string[] = [];
+  const rivalries = state.rivalries.map((rivalry): Rivalry => {
+    const org = rivalOrg(state, rivalry.nick);
+    // Sem time, ou jogando com você: a história fica como está.
+    if (!org || org.id === state.orgId || !(rivalry.wins + rivalry.losses)) return rivalry;
+    const gap = levelIn(state, org) - mine;
+    const score = `${rivalry.wins} a ${rivalry.losses}`;
+    if (rivalry.over) {
+      if (Math.abs(gap) >= LEFT_BEHIND) return rivalry;
+      const { over: _over, ...back } = rivalry;
+      lines.push(`${rivalry.nick} está de volta no seu caminho. O placar segue ${score}.`);
+      return { ...back, heat: Math.max(RIVALRY_AT, heatOf(state, rivalry)), lastSeason: state.seasonNumber };
+    }
+    if (Math.abs(gap) < LEFT_BEHIND) return rivalry;
+    const by = gap > 0 ? 'me' as const : 'him' as const;
+    lines.push(by === 'me' ? `${rivalry.nick} ficou para trás. Você saiu por cima: ${score}.` : `${rivalry.nick} subiu e saiu por cima: ${score}.`);
+    return { ...rivalry, over: { by, season: state.seasonNumber, score: [rivalry.wins, rivalry.losses] } };
+  });
+  return lines.length ? { state: { ...state, rivalries }, lines } : { state, lines };
+}
+
+export interface OldRival { nick: string; by: 'me' | 'him'; year: number; score: [number, number]; org: { id: string; name: string } | null }
+/** As rivalidades encerradas, da mais nova para a mais velha. */
+export const oldRivals = (state: PlayerCareerState): OldRival[] => rivalriesOf(state).filter((rivalry) => rivalry.over).map((rivalry) => {
+  const org = rivalOrg(state, rivalry.nick);
+  return { nick: rivalry.nick, by: rivalry.over!.by, year: state.year - (state.seasonNumber - rivalry.over!.season), score: rivalry.over!.score, org: org ? { id: org.id, name: org.name } : null };
+}).sort((a, b) => b.year - a.year);
+
 export interface RivalView {
   nick: string; role: string; stage: 'Provocação' | 'Rivalidade' | 'Clássico'; heat: number;
   /** Vitórias suas primeiro. */
@@ -286,7 +328,7 @@ export interface RivalView {
 
 /** Os rivais que ainda importam, do mais quente para o mais frio. `field`: os times do próximo campeonato. */
 export function rivalViews(state: PlayerCareerState, field: ReadonlySet<string>, limit = 3): RivalView[] {
-  return rivalriesOf(state).map((rivalry) => ({ rivalry, heat: heatOf(state, rivalry), org: rivalOrg(state, rivalry.nick) }))
+  return rivalriesOf(state).filter((rivalry) => !rivalry.over).map((rivalry) => ({ rivalry, heat: heatOf(state, rivalry), org: rivalOrg(state, rivalry.nick) }))
     .filter((item) => item.heat > 0).sort((a, b) => b.heat - a.heat || b.rivalry.wins + b.rivalry.losses - a.rivalry.wins - a.rivalry.losses).slice(0, limit)
     .map(({ rivalry, heat, org }) => {
       const mate = org?.id === state.orgId;
