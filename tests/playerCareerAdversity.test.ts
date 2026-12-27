@@ -39,14 +39,10 @@ describe('cansaço', () => {
     expect(myPlayerOf({ ...career, fatigue: 90 }).overall).toBe(Math.max(40, career.overall - 2));
   });
 
-  it('com 85+ às vezes vem uma pancada leve que derruba a forma', () => {
-    let knocks = 0;
-    for (let index = 0; index < 20; index += 1) {
-      const state = celebrateResult({ ...seasonAt(`knock-${index}`), fatigue: 90 }, 'Quartas');
-      if (state.knock) { knocks += 1; expect(state.form).toBeLessThan(0); }
-    }
-    expect(knocks).toBeGreaterThan(3);
-    expect(knocks).toBeLessThan(18);
+  it('fechar o campeonato cansado não derruba a forma sem aviso (health.ts)', () => {
+    const state = celebrateResult({ ...seasonAt('knock-1'), fatigue: 90 }, 'Quartas');
+    expect(state.knock ?? null).toBeNull();
+    expect(state.form ?? 0).toBe(0);
   });
 });
 

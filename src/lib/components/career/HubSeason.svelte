@@ -61,7 +61,7 @@
         <h2><EventLogo name={shown.name} />{nameOf(shown.name)}</h2>
         <p class="facts">{factsOf(shown).join(' · ')}</p>
         {#if shown.result}
-          <p><b class="badge place-{place?.key}">{place?.label}</b>{shown.result.benched ? 'Você ficou no banco.' : shown.result.skipped ? 'Você não jogou.' : `${plural(shown.result.seriesWins, 'vitória', 'vitórias')}, ${plural(shown.result.seriesLosses, 'derrota', 'derrotas')}. Seu rating: ${shown.result.rating.toFixed(2)}.`}{#if shown.result.mvp}{' '}{shown.result.mvp.you ? 'Você foi o MVP.' : `MVP ${shown.result.mvp.nick} (${shown.result.mvp.team}).`}{/if}</p>
+          <p><b class="badge place-{place?.key}">{place?.label}</b>{shown.result.benched ? (place?.label === 'Descanso' ? 'Você descansou: o staff pediu.' : 'Você ficou no banco.') : shown.result.skipped ? 'Você não jogou.' : `${plural(shown.result.seriesWins, 'vitória', 'vitórias')}, ${plural(shown.result.seriesLosses, 'derrota', 'derrotas')}. Seu rating: ${shown.result.rating.toFixed(2)}.`}{#if shown.result.mvp}{' '}{shown.result.mvp.you ? 'Você foi o MVP.' : `MVP ${shown.result.mvp.nick} (${shown.result.mvp.team}).`}{/if}</p>
         {/if}
       </div>
       {#if onOpen}<button type="button" class="cx-btn" on:click={() => shown && onOpen?.(shown.index)}>{shown.result ? 'Ver chave e jogos' : 'Ver detalhes'}</button>{/if}

@@ -29,6 +29,8 @@
   export let phone = false;
   export let fire = false;
   export let onFile: () => void = () => {};
+  /** Corpo e staff: o estado do punho e quem ajuda; `alert` quando algo pede resposta. */
+  export let bodyDoor: { state: string; staff: string; alert: boolean; run: () => void } | null = null;
   let told: string | null = null;
   $: explained = indicators.find((item) => item.key === told) ?? null;
 </script>
@@ -77,6 +79,9 @@
     {/each}
   </dl>
   {/if}
+  {#if bodyDoor}
+    <button type="button" class="body-door" class:alert={bodyDoor.alert} on:click={bodyDoor.run}><b>Corpo</b><span>{bodyDoor.state}</span><i>{bodyDoor.staff}</i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+  {/if}
 </div>
 
 <style>
@@ -112,6 +117,13 @@
   .doors .cx-btn { padding: 0 6px; }
   /* A porta da ficha é a que mais gente não achava: ela leva a cor. */
   .doors .file { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
+
+  .body-door { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); text-align: left; cursor: pointer; }
+  .body-door b { font-weight: 700; } .body-door span { color: var(--accent); font-weight: 700; } .body-door i { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-style: normal; text-overflow: ellipsis; white-space: nowrap; } .body-door svg { flex: none; }
+  .body-door.alert { border-color: var(--accent-2); } .body-door.alert span { color: var(--accent-2); }
+  .body-door:active { transform: scale(.98); }
+  @media (hover: hover) and (pointer: fine) { .body-door:hover { border-color: var(--accent); } }
+  @media (max-width: 960px), (pointer: coarse) { .body-door { grid-column: 1 / -1; min-height: 46px; font-size: 14px; } }
 
   .phone { gap: 8px; }
   .phone .doors { padding: 2px 0 4px; }

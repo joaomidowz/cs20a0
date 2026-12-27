@@ -13,6 +13,7 @@ import { eventNow } from './circuitLife';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, openSeatsOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
+import { bodyNextYear, injuryShift } from './bodyState';
 import { PHENOM, hypeBar, isPhenom, underHype } from './phenom';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
@@ -505,6 +506,8 @@ export interface PlayerCareerState {
   fame?: number;
   /** Cansaço 0-100: treino e bootcamp cansam, descanso recupera; cansado rende menos e se machuca mais. */
   fatigue?: number;
+  /** O corpo, o tratamento e o descanso do staff (health.ts). Save antigo: sem, corpo bem. */
+  body?: import('./bodyState').BodyState;
   /** Pancada leve por cansaço (vale até o próximo campeonato). */
   knock?: string | null;
   /** Conversas com o coach na janela atual (até 3) e o que ele indicou treinar. */
@@ -1068,7 +1071,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   const seasonRating = results.length ? Number((results.reduce((sum, result) => sum + result.rating, 0) / results.length).toFixed(2)) : 0.9;
 
   // Lesão: a chance e o peso sobem com a idade.
-  const injured = rng() < Math.min(0.6, injuryChance(state.age) + (state.fatigue ?? 0) / 250);
+  const injured = rng() < Math.min(0.6, Math.max(0, injuryChance(state.age) + (state.fatigue ?? 0) / 250 + injuryShift(state.body, state.seasonNumber)));
   const injuryPool = state.age >= 30 ? INJURIES_OLD : INJURIES_YOUNG;
   const injury = injured ? injuryPool[Math.floor(rng() * injuryPool.length)] : null;
 
@@ -1145,6 +1148,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ...(teamOrder ? turnedTiers(promotedState, org.id, newLevel, teamOrder) : {}),
     // Férias na virada da temporada: sobra só um quinto do cansaço.
     fatigue: Math.round((state.fatigue ?? 0) * 0.2),
+    body: bodyNextYear(state.body),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
     // Os membros criados na sua carreira crescem também, em qualquer time em que estejam.
     ...(state.careerMembers ? { careerMembers: state.careerMembers.map((member) => growPlayer(member, state.year + 1, rng)) } : {}),

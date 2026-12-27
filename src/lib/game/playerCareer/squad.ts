@@ -501,9 +501,6 @@ export function celebrateResult(state: PlayerCareerState, placement: string, lev
   // O campeonato cansa (+8 no pico); a semana até o próximo recupera 12 sozinha. Sem treino pesado, o cansaço cai.
   const peak = clamp((state.fatigue ?? 0) + EVENT_FATIGUE, 0, 100);
   const fatigue = clamp(peak - WEEK_RECOVERY, 0, 100);
-  // Corpo no limite (85+ no pico): metade das vezes vem uma pancada leve e a forma cai 2 até o próximo campeonato.
-  const rng = createSeededRng(`${state.seed}:knock:${state.seasonNumber}:${(state.calendar ?? []).filter((entry) => entry.result).length}`);
-  const knocked = peak >= 85 && rng() < 0.5;
   // Imersão: cada campeonato no time ensina um pouco do idioma da call.
   const fit = myLanguageFit(state);
   const languages = fit.fluency < NON_NATIVE_MAX ? learn(state, fit.language, 5) : state.languages;
@@ -513,8 +510,7 @@ export function celebrateResult(state: PlayerCareerState, placement: string, lev
     relationships,
     morale: clamp(Math.round(moraleAfter - (moraleAfter - 60) * 0.15), 0, 100),
     fatigue,
-    fame: (state.fame ?? 0) + fameGain,
-    ...(knocked ? { form: clamp((state.form ?? 0) - 2, -3, 3), knock: 'Dor no punho de tanto treinar: forma −2 no próximo campeonato.' } : {})
+    fame: (state.fame ?? 0) + fameGain
   };
 }
 

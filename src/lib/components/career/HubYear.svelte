@@ -1,6 +1,7 @@
 <script lang="ts">
   // Como foi o ano que fechou: quanto você subiu, onde o time parou em cada campeonato e o que ficou para o próximo.
   import './hub.css';
+  import { moreBelow } from './moreBelow';
   import type { YearNote } from '$lib/game/playerCareer/yearReview';
 
   export let year: number;
@@ -31,7 +32,7 @@
 
 <section class="year cx-panel" class:desk aria-label={`Como foi ${year}`}>
   <header class="cx-head"><h2 class="cx-title">Como foi {year}</h2>{#if onTop}<button type="button" class="cx-link" on:click={onTop}>Ver Top 20 da HLTV</button>{/if}</header>
-  <div class="in">
+  <div class="in" use:moreBelow>
     {#if !desk}
       <div class="swing">
         <p class="big" aria-label={`Overall de ${from} para ${to}`}><span>{from}</span><svg width="22" height="16" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><path d="M2 20h46M34 6l14 14-14 14" /></svg><b class={to > from ? 'cx-good' : to < from ? 'cx-bad' : ''}>{to}</b></p>

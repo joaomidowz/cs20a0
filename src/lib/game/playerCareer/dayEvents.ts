@@ -13,10 +13,12 @@ import { randomNick } from './extraTeams';
 import { friendOf } from './friends';
 import { enginePlayer, type MajorStageKey } from './live';
 import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
-import { applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
+import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
 import { heatAfter, onFire, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
 import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
+import { mateStillTired } from './bodyState';
+import { STAFF, staffMember } from './staff';
 import { orgIn } from './world';
 
 export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out' | 'bus' | 'borrow' | 'net' | 'stage';
@@ -42,6 +44,8 @@ export interface DayLog {
   studied?: boolean;
   /** Um amigo que já enfrentou o adversário neste campeonato deu a dica. */
   tip?: string;
+  /** O analista do seu staff leu o adversário antes do mata-mata do campeonato grande. */
+  analyst?: string;
   /** Foi para o jogo: a tela do dia não abre mais para esta série. */
   gone?: boolean;
   /** Suas provocações dentro da partida (taunts.ts): "mapa:round" → no que deu. */
@@ -68,6 +72,8 @@ export interface DayChoice { key: string; text: Text; us: number; miss?: number;
 /** Chance de ocorrência no dia de cada série, e quantas das ocorrências tiram alguém dela. */
 export const OCCURRENCE_CHANCE = { big: 0.45, small: 0.25 };
 export const OUT_CHANCE = 1 / 20;
+const TRIPS: OccurrenceKind[] = ['trip', 'delay', 'bus'];
+const TIRED_MATE_CHANCE = 0.2;
 /** Força que uma ocorrência tira do adversário. */
 const THEIR_COST: Record<Exclude<OccurrenceKind, 'out'>, number> = { trip: 0.7, delay: 0.5, gear: 0.4, sick: 0.8, wrist: 0.6, mood: 0.5, bus: 0.6, borrow: 0.4, net: 0.4, stage: 0.4 };
 const TAUNT_EDGE = 0.5;
@@ -223,8 +229,14 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   }
   if (rng() < (bigEvent(state, eventIndex) ? OCCURRENCE_CHANCE.big : OCCURRENCE_CHANCE.small)) {
     const occ = drawOccurrence(state, eventIndex, series, mine, against.id, rng, seed);
-    if (occ) log.occ = occ;
+    // Com manager, metade dos problemas de viagem nem acontece.
+    const solved = occ?.side === 'us' && TRIPS.includes(occ.kind) && staffMember(state, 'manager') && createSeededRng(`${seed}:manager`)() < STAFF.trips;
+    if (occ && !solved) log.occ = occ;
   }
+  // O parceiro cansado que ninguém ajudou estoura uma vez ou outra no clima do dia.
+  if (!log.occ && mateStillTired(state.body, trainingWindowOf(state)) && createSeededRng(`${seed}:parceiro`)() < TIRED_MATE_CHANCE) log.occ = { kind: 'mood', side: 'us' };
+  const analyst = bigEvent(state, eventIndex) && series.config.phase === 'quarterfinal' ? staffMember(state, 'analista') : null;
+  if (analyst) log.analyst = analyst.name;
   return log;
 }
 
@@ -357,6 +369,7 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (log.studied) us += STUDY_EDGE;
   else if (log.act?.kind === 'study' && log.act.orgId === log.against) us += LATE_STUDY_EDGE;
   if (log.tip) us += TIP_EDGE;
+  if (log.analyst) us += STAFF.edge;
   if (log.act?.kind === 'rest') us += REST.us;
   if (log.act?.kind === 'train') us += DAY_TRAIN.us;
   us += loadToday(log).us;

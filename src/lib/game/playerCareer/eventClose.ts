@@ -4,6 +4,7 @@
 import { PHENOM, underHype } from './phenom';
 import { entryKind, applyQualifierResult } from './qualifiers';
 import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
+import { settleBody } from './health';
 import { tickLife } from './tick';
 import { settlePromise } from './interviews';
 import { checkPersonalGoal } from './personalGoals';
@@ -24,6 +25,7 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   const qualifier = Boolean(entry && entryKind(entry) === 'qualifier');
   // No banco: nada de moral de título, fãs ou cansaço do jogo para você; só a frustração e o descanso.
   const celebrated = result.benched
+    // Descanso mandado pelo staff não é castigo: a moral volta em settleBody.
     ? { ...recordedOnly, morale: Math.max(0, (recordedOnly.morale ?? 60) - 3), fatigue: Math.max(0, (recordedOnly.fatigue ?? 0) - 10) }
     : celebrateResult(recordedOnly, qualifier ? (result.placement === 'Classificado' ? 'Semis' : 'Quartas') : result.placement, orgOf(career.orgId, career).level, {
         mvp: Boolean(result.mvp?.you), aces: result.plays?.aces, quads: result.plays?.quads, clutches: result.plays?.clutches
@@ -49,8 +51,10 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   // O Fenômeno nos anos de cobrança: imprensa e foto cansam a mais.
   const chased = underHype(career) && !qualifier && !result.skipped && !result.benched
     ? { ...friends.state, fatigue: Math.min(100, (friends.state.fatigue ?? 0) + PHENOM.fatigue) } : friends.state;
-  const closed = closeRivalries(chased);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...closed.lines], qualifier };
+  // O corpo sente o cansaço com que você entrou; o staff ajuda, avisa e pode mandar descansar.
+  const body = settleBody(career, chased, index, result, qualifier);
+  const closed = closeRivalries(body.state);
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

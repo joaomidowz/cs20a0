@@ -23,6 +23,8 @@
   export let arrivals: Record<string, string> = {};
   export let onOpen: (mate: SquadMate) => void;
   export let onChat: (mateId: string) => void;
+  /** O parceiro cansado nesta semana (health.ts): o botão dele abre a ajuda. */
+  export let tired: { id: string; help: () => void } | null = null;
   /** Banco, troca de função e pedido para sair: só o que dá para fazer agora. */
   export let actions: Array<{ key: string; label: string; title: string; tone?: 'bench' | 'leave'; run: () => void }> = [];
 
@@ -59,7 +61,8 @@
             <span class="bond-line"><span class="wide">Relação</span><span class="tight">Rel.</span><b class={bump > 0 ? 'cx-good' : bump < 0 ? 'cx-bad' : ''}>{mate.relationship}{#if bump}<small>{bump > 0 ? '+' : '−'}{Math.abs(bump)}</small>{/if}</b></span>
             <span class="cx-bar {tone}" aria-hidden="true"><i style={`width: ${mate.relationship}%`}></i></span>
           </div>
-          <button type="button" class="cx-btn talk" on:click={() => onChat(mate.player.id)} aria-label={`Conversar com ${mate.player.nickname}`}><span class="wide">Conversar</span><span class="tight">Falar</span></button>
+          {#if tired?.id === mate.player.id}<button type="button" class="cx-btn talk leave" title="Cansado: veja como ajudar" on:click={tired.help} aria-label={`${mate.player.nickname} está cansado: ajudar`}>Cansado</button>
+          {:else}<button type="button" class="cx-btn talk" on:click={() => onChat(mate.player.id)} aria-label={`Conversar com ${mate.player.nickname}`}><span class="wide">Conversar</span><span class="tight">Falar</span></button>{/if}
         </CareerCard>
       </li>
     {/each}
@@ -102,7 +105,7 @@
 
   .desk { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   .desk .cx-head { flex-wrap: nowrap; justify-content: flex-start; }
-  .desk .cx-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk .cx-title { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desk .cx-sub { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desk .actions { flex: none; flex-wrap: nowrap; padding: 0; }
   .desk .actions .cx-btn { min-height: 30px; }

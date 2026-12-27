@@ -577,6 +577,10 @@ function spend(state: PlayerCareerState, window: string, id: string, category: A
   };
 }
 
+/** Gasta blocos da semana com o que não é carta: tratamento, folga do time, dor (health.ts). */
+export const spendBlocks = (state: PlayerCareerState, window: string, id: string, cost: number): PlayerCareerState =>
+  spend(state, window, id, 'descanso', cost, false, drawAgenda(state).map((card) => card.id));
+
 /** O que as duas cartas contra o estudo dos rivais fazem no caderno de táticas, com o recado. */
 function playbookCard(state: PlayerCareerState, actionId: string): { state: PlayerCareerState; line: string | null } {
   if (actionId === 'mudar-playbook') {

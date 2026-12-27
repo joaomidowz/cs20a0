@@ -2,6 +2,7 @@
   // O que aconteceu lá fora: campeões e MVPs, trocas da temporada e o que vem aí (worldView.ts, sem spoiler). Entre
   // temporadas, o mercado da virada e as promessas da cena.
   import './hub.css';
+  import { moreBelow } from './moreBelow';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { circuitProgress } from '$lib/game/playerCareer/circuitRunner';
   import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
@@ -38,7 +39,7 @@
   $: turning = prospects.length > 0 || market.length > 0;
 </script>
 
-<section class="cx-panel" class:desk aria-label="Notícias do mundo">
+<section class="cx-panel" class:desk use:moreBelow aria-label="Notícias do mundo">
   <header class="cx-head"><h2 class="cx-title">{turning ? 'Virada do ano' : 'No mundo'}</h2><button type="button" class="cx-link" on:click={() => onNews()}>Todas as notícias</button></header>
   {#if recap}
     <div class="recap">

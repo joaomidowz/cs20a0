@@ -6,6 +6,7 @@
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import HeatBadge from './HeatBadge.svelte';
+  import { moreBelow } from './moreBelow';
   import { getMapName } from '$lib/game/maps';
   import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
   import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
@@ -57,7 +58,7 @@
       whom: 'Com quem?', which: 'Qual time?', today: 'hoje', back: 'Voltar', soon: 'A seguir', live: 'Ao vivo', over: 'Encerrado',
       crowd: 'A provocação levantou a torcida. Eles não ligaram.', hurt: (n: string) => `A provocação pegou: ${n} entra pressionada.`, woke: (n: string) => `Saiu caro: ${n} entra mordida.`,
       rested: 'Você descansou e chega inteiro.', talked: (n: string) => `Você e ${n} se acertaram.`, studied: (n: string) => `Você e o coach estudaram a ${n}.`, keep: 'Vale se vocês caírem contra ela.',
-      coach: 'O que o coach achou', strong: 'Mapa forte', weak: 'Mapa fraco', opener: 'Abre os rounds', tip: (n: string) => `${n} já jogou contra eles aqui e te passou a letra.`, rival: (n: string) => `Seu rival ${n} está do outro lado.`, friend: (n: string) => `Seu amigo ${n} está do outro lado.`,
+      more: 'Mais embaixo', analyst: (n: string) => `${n}, a análise do staff, separou o ponto fraco deles.`, coach: 'O que o coach achou', strong: 'Mapa forte', weak: 'Mapa fraco', opener: 'Abre os rounds', tip: (n: string) => `${n} já jogou contra eles aqui e te passou a letra.`, rival: (n: string) => `Seu rival ${n} está do outro lado.`, friend: (n: string) => `Seu amigo ${n} está do outro lado.`,
       push: 'Embalo', drive: (r: string) => `Azarão embalado: seu ${r} puxou o time.`, driveLast: (r: string) => `Azarão embalado: você vem de ${r} no último campeonato.`, under: 'Eles são mais fortes. Estudar esse time vale mais.', lit: 'Você está on fire. Uma série ruim apaga.', litThem: (n: string) => `On fire: ${n}`, hot: 'Vocês vêm embalados. Uma derrota corta.', hotThem: (n: string) => `${n} vem embalada.`, scout: (n: string) => `Um olheiro da ${n} veio ver a final. Jogue bem e a chance de proposta cresce.`, and: ' e ',
       good: 'Deu certo.', bad: 'Não deu certo.', none: 'Dia normal, sem problema nenhum.'
     },
@@ -68,7 +69,7 @@
       whom: 'With whom?', which: 'Which team?', today: 'today', back: 'Back', soon: 'Up next', live: 'Live', over: 'Final',
       crowd: 'The trash talk got the crowd going. They did not care.', hurt: (n: string) => `It landed: ${n} comes in under pressure.`, woke: (n: string) => `It backfired: ${n} comes in fired up.`,
       rested: 'You rested and arrive fresh.', talked: (n: string) => `You and ${n} cleared the air.`, studied: (n: string) => `You and the coach studied ${n}.`, keep: 'It counts if you draw them.',
-      coach: 'What the coach found', strong: 'Strong map', weak: 'Weak map', opener: 'Opens rounds', tip: (n: string) => `${n} already played them here and gave you the read.`, rival: (n: string) => `Your rival ${n} is on the other side.`, friend: (n: string) => `Your friend ${n} is on the other side.`,
+      more: 'More below', analyst: (n: string) => `${n} from the analysis staff found their weak spot.`, coach: 'What the coach found', strong: 'Strong map', weak: 'Weak map', opener: 'Opens rounds', tip: (n: string) => `${n} already played them here and gave you the read.`, rival: (n: string) => `Your rival ${n} is on the other side.`, friend: (n: string) => `Your friend ${n} is on the other side.`,
       push: 'Momentum', drive: (r: string) => `Underdog on a roll: your ${r} carried the team.`, driveLast: (r: string) => `Underdog on a roll: you had a ${r} at the last event.`, under: 'They are stronger. Studying them is worth more.', lit: 'You are on fire. One bad series puts it out.', litThem: (n: string) => `On fire: ${n}`, hot: 'Your team is on a run. One loss ends it.', hotThem: (n: string) => `${n} are on a run.`, scout: (n: string) => `A ${n} scout came to see the final. Play well and an offer gets more likely.`, and: ' and ',
       good: 'It worked.', bad: 'It did not work.', none: 'A normal day, no trouble at all.'
     },
@@ -79,7 +80,7 @@
       whom: '¿Con quién?', which: '¿Qué equipo?', today: 'hoy', back: 'Volver', soon: 'A continuación', live: 'En vivo', over: 'Terminada',
       crowd: 'La provocación levantó a la afición. A ellos les dio igual.', hurt: (n: string) => `Les afectó: ${n} entra con presión.`, woke: (n: string) => `Salió caro: ${n} entra con más ganas.`,
       rested: 'Descansaste y llegas entero.', talked: (n: string) => `Tú y ${n} lo hablaron.`, studied: (n: string) => `Tú y el coach estudiaron a ${n}.`, keep: 'Vale si les toca enfrentarlos.',
-      coach: 'Lo que vio el coach', strong: 'Mapa fuerte', weak: 'Mapa débil', opener: 'Abre las rondas', tip: (n: string) => `${n} ya jugó contra ellos aquí y te pasó el dato.`, rival: (n: string) => `Tu rival ${n} está del otro lado.`, friend: (n: string) => `Tu amigo ${n} está del otro lado.`,
+      more: 'Más abajo', analyst: (n: string) => `${n}, del análisis del staff, encontró su punto débil.`, coach: 'Lo que vio el coach', strong: 'Mapa fuerte', weak: 'Mapa débil', opener: 'Abre las rondas', tip: (n: string) => `${n} ya jugó contra ellos aquí y te pasó el dato.`, rival: (n: string) => `Tu rival ${n} está del otro lado.`, friend: (n: string) => `Tu amigo ${n} está del otro lado.`,
       push: 'Impulso', drive: (r: string) => `No favorito en racha: tu ${r} cargó al equipo.`, driveLast: (r: string) => `No favorito en racha: vienes de ${r} en el último torneo.`, under: 'Ellos son más fuertes. Estudiarlos vale más.', lit: 'Estás on fire. Una mala serie lo apaga.', litThem: (n: string) => `On fire: ${n}`, hot: 'Vienen en racha. Una derrota la corta.', hotThem: (n: string) => `${n} viene en racha.`, scout: (n: string) => `Un ojeador de ${n} vino a ver la final. Juega bien y crece la chance de una oferta.`, and: ' y ',
       good: 'Salió bien.', bad: 'No salió bien.', none: 'Un día normal, sin problemas.'
     }
@@ -154,8 +155,8 @@
 
 {#snippet chips(list: Array<{ text: string; bad: boolean }>)}{#if list.length}<span class="chips">{#each list as chip}<i class:bad={chip.bad}>{chip.text}</i>{/each}</span>{/if}{/snippet}
 
-<section class="day" aria-label={`${copy.day} ${view.day}`}>
-  <div class="main">
+<section class="day" use:moreBelow={{ label: copy.more }} aria-label={`${copy.day} ${view.day}`}>
+  <div class="main" use:moreBelow={{ label: copy.more }}>
     <header class="match">
       <div class="club"><TeamBadge id={us.id} orgId={us.id} name={us.name} size="xl" /><b>{us.name}</b>{#if teamHot(push, MINE)}<HeatBadge kind="team" label {language} />{/if}</div>
       <div class="when"><small>{copy.day} {view.day}</small><strong>{clockLabel(mine?.start ?? view.now)}</strong><span>{phase}</span></div>
@@ -192,10 +193,10 @@
       </section>
     {/if}
 
-    {#if finding || log.tip}
+    {#if finding || log.tip || log.analyst}
       <section class="cx-panel">
         <header class="cx-head"><h2 class="cx-title">{copy.coach}</h2></header>
-        {#if log.tip}<p class="told">{copy.tip(log.tip)}</p>{/if}
+        {#if log.tip}<p class="told">{copy.tip(log.tip)}</p>{:else if log.analyst}<p class="told">{copy.analyst(log.analyst)}</p>{/if}
         {#if finding}<dl class="finding"><div><dt>{copy.strong}</dt><dd>{getMapName(finding.strong)}</dd></div><div><dt>{copy.weak}</dt><dd class="weak">{getMapName(finding.weak)}</dd></div><div><dt>{copy.opener}</dt><dd>{finding.opener}</dd></div></dl>{/if}
       </section>
     {/if}
@@ -246,7 +247,7 @@
     {#if go}<button type="button" class="cx-cta go" on:click={onGo}>{copy.go}</button>{/if}
   </div>
 
-  <aside class="side">
+  <aside class="side" use:moreBelow={{ label: copy.more }}>
     {#if ranking || world}
       <nav class="tabs" aria-label={copy.tabs}>
         <button type="button" aria-pressed={tab === 'games'} on:click={() => (tab = 'games')}>{copy.games}</button>
@@ -284,6 +285,7 @@
 
 <style>
   .day { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; height: 100%; min-height: 0; }
+  .main { --more-bottom: 68px; }
   .main, .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; }
   .match { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 18px 12px 16px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 45%, var(--surface) 55%, color-mix(in srgb, var(--accent-2) 14%, var(--surface))); }
   .club { display: grid; justify-items: center; gap: 8px; min-width: 0; text-align: center; }

@@ -92,6 +92,10 @@
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
+  import HubBody from '$lib/components/career/HubBody.svelte';
+  import { moreBelow } from '$lib/components/career/moreBelow';
+  import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
+  import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
   import { PHENOM, hypeBar, underHype } from '$lib/game/playerCareer/phenom';
   import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
@@ -891,6 +895,8 @@
   function focusInside(node: HTMLElement) {
     const target = node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button');
     target?.focus({ preventScroll: true });
+    // Toda janela que não cabe avisa que tem mais embaixo.
+    return moreBelow(node);
   }
 
   function trainFree(skills: TrainedAttribute[]) {
@@ -1186,7 +1192,7 @@
     return {
       skills: TRAINABLE.map((key) => ({ key, value: Math.round(Number(card[key] ?? 60)) })),
       lineups: { us: faces.us.players, them: faces.them.players },
-      them: { id: them.id, name: them.name }, others, finding: studied || log.tip ? studyFinding(state, liveIndex, them.id) : null, foe: tauntWeight(state, them.id),
+      them: { id: them.id, name: them.name }, others, finding: studied || log.tip || log.analyst ? studyFinding(state, liveIndex, them.id) : null, foe: tauntWeight(state, them.id),
       mates: matesOf(state).map((mate) => ({ id: mate.player.id, nick: mate.player.nickname ?? '', relationship: mate.relationship, photo: nickPhoto(mate.player.nickname ?? '', false) })),
       phase: `${series.config.phase === 'stage3' && !liveStage ? 'Suíça' : PHASE_LABEL[series.config.phase] ?? 'Série'} MD${series.config.bestOf}`
     };
@@ -1767,6 +1773,19 @@
   const weeksText = (weeks: number) => (weeks === 1 ? '1 semana' : `${weeks} semanas`);
   const everyWeeks = (look: { need: number }) => (look.need === 1 ? 'A cada semana de treino' : `A cada ${look.need} semanas de treino`);
   $: goal = career ? clubGoal(career) : null;
+  // ── Corpo e staff (health.ts, staff.ts) ──────────────────────────────────────────────────────────────────────────
+  let bodyOpen = false;
+  let bodySeen: string | null = null;
+  $: mateTired = career ? tiredMate(career) : null;
+  $: restAsk = career ? restNow(career) : null;
+  $: bodyDoor = career && career.status === 'ACTIVE' ? {
+    state: restAsk?.ask ? 'O staff quer falar' : PAIN_LABEL[bodyOf(career).pain ?? 0], staff: staffLine(career, career.orgId),
+    alert: Boolean(restAsk?.ask || bodyOf(career).pain), run: () => (bodyOpen = true)
+  } : null;
+  /** Abre sozinho uma vez quando o corpo ou o staff pede resposta, com a mesa vazia. */
+  $: bodyAsk = !career ? null : restAsk?.ask ? `descanso:${career.seasonNumber}:${restAsk.index}` : painAsk(career) ? `punho:${bodyOf(career).ask}` : null;
+  $: if (career && hubOpen && bodyAsk && bodyAsk !== bodySeen && !career.pendingHappening && !career.pendingInterview && !career.pendingTalk && !career.pendingDilemma && !career.pendingRival && !career.pendingMove) { bodySeen = bodyAsk; bodyOpen = true; }
+  $: if (live) bodyOpen = false;
   $: morale = career?.morale ?? 60;
   $: life = career ? lifeOf(career) : null;
   /** Quanto a fase do momento soma ao Mental da carta (−3 a +3). */
@@ -2045,6 +2064,7 @@
     title: langFit.penalty ? 'As conversas também rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.' : 'Você fala o idioma da call.'
   } : null;
   $: squadActions = career ? [
+    { key: 'staff', label: `Staff (${staffOf(career).length})`, title: 'Quem cuida do corpo e da cabeça do time', run: () => (bodyOpen = true) },
     ...(benchReserve ? [{ key: 'banco', label: `Banco: ${benchReserve.nick}, ${ROLE_SHORT[benchReserve.role]} ${benchReserve.overall}`, title: 'Quem está no banco. Clique para pôr no time.', tone: 'bench' as const, run: () => (promoteOpen = true) }] : []),
     ...(canChangeRole(career) ? [{ key: 'funcao', label: 'Trocar de função', title: 'Uma vez por temporada. Pode subir ou derrubar o seu overall.', run: () => (roleSheetOpen = true) }] : []),
     ...(canRequestTransfer(career) ? [{ key: 'sair', label: 'Procurar outro time', title: 'Uma vez por temporada. O elenco não gosta de saber.', tone: 'leave' as const, run: askTransfer }] : [])
@@ -2212,6 +2232,7 @@
           ...(offer.kind === 'loan' ? [{ label: 'Contrato', value: `segue com a ${mine}` }] : offer.years ? [{ label: 'Contrato', value: `até ${yearOfSeason(state, state.seasonNumber + offer.years - 1)} (${offer.years} ${offer.years > 1 ? 'anos' : 'ano'})` }] : []),
           ...(offer.buyoutUsd ? [{ label: offer.kind === 'sale' ? 'Pagou de multa' : 'Paga de multa', value: `US$ ${moneyLabel(offer.buyoutUsd)}` }] : []),
           { label: 'Campeonatos', value: `${eventsFor(offer.orgId, state)} no ano` },
+          { label: 'Staff', value: staffLine(state, offer.orgId).replace('Staff completo', 'Completo').replace('Staff: ', '').replace('Sem staff', 'Não tem') },
           ...leadsTo(state, offer.orgLevel),
           ...(offer.kind === 'renewal' ? [] : friendFact(state, offer.orgId))
         ],
@@ -2232,7 +2253,7 @@
     entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel), ...(entry.format === 'major' ? [] : [FORMAT_SHORT(entry)]), SERIES_SHORT(entry),
     ...(entry.location ? [placePt(entry.location)] : []), ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
   ];
-  const entryPlace = (entry: CalendarEntry) => (entry.result ? { label: entry.result.benched ? 'Banco' : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null);
+  const entryPlace = (entry: CalendarEntry) => (entry.result ? { label: entry.result.benched ? (career && staffRested(career, entry.index) ? 'Descanso' : 'Banco') : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null);
 
   /** O topo da Central em cada fase: propostas na mesa, próximo campeonato, temporada fechando e entre temporadas. */
   function topOf(state: PlayerCareerState, entry: typeof currentEntry, field: typeof nextField, closing: boolean, waiting: boolean, pending: number, banner: string | null, pace: typeof nextPace, stage: MajorStageKey | null) {
@@ -2267,7 +2288,7 @@
         ],
         strength: entry.format === 'major' && !stage ? null : fieldStrength(field),
         trophy: entry.tier === 'Major' || entry.tier === 'S' ? trophyArt('title', entry.tier, entry.name) : null,
-        warn: benched ? 'No banco: o substituto joga no seu lugar neste.' : null,
+        warn: benched ? (restNow(state) ? 'Descanso do staff: um reserva joga, e a vaga continua sua.' : 'No banco: o substituto joga no seu lugar neste.') : null,
         status: waiting ? `O mundo ainda joga ${pending} campeonato${pending === 1 ? '' : 's'} de antes deste. O seu começa sozinho em seguida.` : banner,
         cta: { label: waiting ? 'Já vai começar' : saved ? 'Continuar campeonato' : benched ? 'Ver o time jogar' : PACE_CTA[pace], disabled: waiting, run: () => begin(entry.index, pace === 'live' ? 'live' : 'pace') },
         alt: waiting || benched ? null : pace === 'live' ? { label: 'Só simular', run: () => begin(entry.index, 'sim') } : { label: 'Jogar ao vivo', run: () => begin(entry.index, 'live') }
@@ -2321,7 +2342,7 @@
     const out = placement === 'Não classificado' || result.skipped;
     return {
       place: PLACE_SHORT[placement] ?? placement, placeKey: placeKey(placement), name: eventName(fresh?.name ?? result.name),
-      line: result.benched ? 'Você ficou no banco' : placement === 'Não classificado' ? 'Sem vaga no Major pelo ranking' : out ? 'Você não jogou' : `${result.seriesWins} vitória${result.seriesWins === 1 ? '' : 's'}, ${result.seriesLosses} derrota${result.seriesLosses === 1 ? '' : 's'}`,
+      line: result.benched ? (career && staffRested(career, index) ? 'Você descansou: o staff pediu' : 'Você ficou no banco') : placement === 'Não classificado' ? 'Sem vaga no Major pelo ranking' : out ? 'Você não jogou' : `${result.seriesWins} vitória${result.seriesWins === 1 ? '' : 's'}, ${result.seriesLosses} derrota${result.seriesLosses === 1 ? '' : 's'}`,
       rating: result.benched || out ? null : result.rating.toFixed(2),
       rival: fresh?.rivalLine ?? null,
       goal: fresh?.goalLine ?? null,
@@ -2668,7 +2689,7 @@
       {#snippet you()}
         {#if myPlayer && career}
           <div class="self">
-            <HubPlayer player={myPlayer} fire={onFire(heatNow)} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {phone}>
+            <HubPlayer player={myPlayer} fire={onFire(heatNow)} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {bodyDoor} {phone}>
               {#if phone && coachView && !deciding}<HubCoach coach={coachView} kind="row" tip={tipNow} onTalk={talkCoachCard} />{/if}
             </HubPlayer>
             {#if desk || phone}
@@ -2688,7 +2709,7 @@
       {/snippet}
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
-      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
+      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} tired={mateTired && !mateTired.done ? { id: mateTired.id, help: () => (bodyOpen = true) } : null} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
       {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} hot={hotNow} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
@@ -2737,6 +2758,18 @@
           </div>
         {/if}
       
+        {#if bodyOpen}
+          <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (bodyOpen = false)}>
+            <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="body-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="body-title">Corpo e staff</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (bodyOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              <HubBody {career} teamName={orgOf(career.orgId).name} onChange={(next) => (career = next)} />
+            </div>
+          </div>
+        {/if}
+
         {#if coachOpen && coachView}
           <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (coachOpen = false)}>
             <div class="modal" role="dialog" aria-modal="true" aria-labelledby="coach-title" use:focusInside>
@@ -3054,7 +3087,7 @@
         </div>
         {@render deskDialogs()}
       {:else if phone}
-        <div class="phone-floor">
+        <div class="phone-floor" use:moreBelow={{ page: true }}>
           {#if phoneTab === 'inicio'}
             {#if top}
               <HubNextPhone team={{ orgId: career.orgId, name: orgOf(career.orgId).name }} when={currentEntry ? `${top.mark.top} · ${top.mark.big}` : `${top.mark.top} ${top.mark.big}`} title={top.title} facts={deciding ? [offersTitle(career), offerSub] : top.facts} strength={top.strength} warn={top.warn} status={top.status} onRival={openOpponent} onOpen={currentEntry && career.calendar ? () => career?.calendar && currentEntry && openEvent(career.calendar.indexOf(currentEntry)) : null}>{@render arc()}</HubNextPhone>
@@ -4189,6 +4222,7 @@
   .phone .rail-tools .icon-btn { width: 44px; height: 44px; }
   .phone .menu-pop { min-width: min(300px, calc(100vw - 24px)); }
   .phone-floor { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; padding: 0 10px; }
+  .phone-floor { --more-bottom: calc(136px + env(safe-area-inset-bottom)); }
   .phone-floor .self { gap: 8px; }
   /* Como você chega e o que pedem de você: um bloco só. */
   .phone-floor .self > :global(.pair) { margin-top: -9px; }
