@@ -1,8 +1,8 @@
 // src/lib/game/playerCareer/playbookData.ts
-// As 56 táticas do caderno do time: 8 mapas, 4 de TR e 3 de CT, nas 3 línguas do jogo. Só dados: a regra (domínio,
+// As 77 táticas do caderno do time: 11 mapas, 4 de TR e 3 de CT, nas 3 línguas do jogo. Só dados: a regra (domínio,
 // treino, estudo, manjada) mora em playbook.ts. Cada texto é "português | inglês | espanhol"; em espanhol as posições
 // ficam em inglês, menos medio, rampa e puente. O desenho sai das rotas e das granadas, sobre um esquema do mapa
-// fora de escala. Mapa sem táticas escritas (Train, Vertigo, Cobblestone) não aparece aqui.
+// fora de escala. A Cobblestone é a que voltou ao CS2 em novembro de 2026, com as posições novas.
 import type { Language, MapId } from '../types';
 import type { PlayerRole } from './engine';
 
@@ -81,6 +81,24 @@ export const TACTIC_PLACES: Partial<Record<MapId, Record<string, MapPlace>>> = {
     T: place('TR | T | TR', 62, 94), CT: place('Base CT | CT | CT', 50, 8), A: same('A', 34, 22), B: same('B', 76, 32),
     banheiro: place('Banheiro | Toilets | Toilets', 28, 52), fundo: place('Fundo | A Long | A Long', 12, 38), banco: place('Banco | Bank | Bank', 36, 8), van: same('Van', 18, 14), fonte: place('Fonte | Fountain | Fountain', 40, 82), parque: place('Parque | Playground | Playground', 22, 72),
     balao: place('Balão | Balloons | Balloons', 44, 60), ligacao: place('Ligação | Connector | Connector', 56, 48), sapao: place('Sapão | Monster | Monster', 90, 58), agua: place('Água | Water | Water', 74, 50), areia: place('Areia | Sandbags | Sandbags', 92, 38), pilar: place('Pilar | Pillar | Pillar', 88, 24), varanda: place('Varanda | Heaven | Heaven', 66, 18)
+  },
+  train: {
+    T: place('TR | T | TR', 8, 20), CT: place('Base CT | CT | CT', 92, 72), A: same('A', 60, 32), B: same('B', 58, 80),
+    beco: place('Beco | Alley | Alley', 28, 8), ivy: same('Ivy', 66, 8), amain: same('A Main', 36, 28), popdog: same('Popdog', 38, 46), olof: same('Olof', 48, 16), eletrica: place('Elétrica | E-Box | E-Box', 54, 46),
+    baixo: place('Debaixo do céu | Hell | Hell', 74, 22), ceu: place('Céu | Heaven | Heaven', 80, 40), bombantigo: place('Bomb antigo | Old Bomb | Old Bomb', 90, 18), ligacao: place('Ligação | Z Connector | Z Connector', 76, 58),
+    cozinha: place('Cozinha | Kitchen | Kitchen', 14, 54), corredorb: place('Corredor do B | B Halls | B Halls', 26, 68), bcima: place('B de cima | Upper B | Upper B', 42, 64), rampab: place('Rampa do B | B Ramp | Rampa de B', 36, 84), vagaob: place('Vagão do bomb | Bomb Train | Bomb Train', 66, 70), fundob: place('Fundo do B | Back Site | Back Site', 80, 84)
+  },
+  vertigo: {
+    T: place('TR | T | TR', 10, 78), CT: place('Base CT | CT | CT', 80, 12), A: same('A', 80, 70), B: same('B', 24, 22),
+    rampa: place('Rampa | Ramp | Rampa', 52, 94), toporampa: place('Topo da rampa | Top Ramp | Top Ramp', 74, 86), areia: place('Areia | Sandbags | Sandbags', 92, 95), elevador: place('Elevador | Elevator | Elevator', 72, 46), ceu: place('Céu | Heaven | Heaven', 92, 48), short: same('Short', 62, 66),
+    meio: place('Meio | Mid | Medio', 48, 48), fundomeio: place('Fundo do meio | Bottom Mid | Bottom Mid', 32, 66), gerador: place('Gerador | Generator | Generator', 20, 50), meioct: place('Meio CT | CT Mid | CT Mid', 62, 28), ligacao: place('Ligação | Connector | Connector', 46, 26),
+    tunel: place('Túnel | Tunnels | Tunnels', 34, 86), bmain: same('B Main', 6, 56), escadab: place('Escada do B | B Stairs | B Stairs', 10, 38), quadrado: place('Caixas do B | Quad | Quad', 42, 6), fundob: place('Fundo do B | Back Site | Back Site', 8, 8)
+  },
+  cobblestone: {
+    T: place('TR | T | TR', 50, 94), CT: place('Base CT | CT | CT', 46, 6), A: same('A', 28, 24), B: same('B', 80, 28),
+    patio: place('Pátio | Courtyard | Courtyard', 28, 78), passarela: place('Passarela | Catwalk | Catwalk', 14, 64), fundo: place('Fundo | A Long | A Long', 8, 52), estabulo: place('Estábulo | Stables | Stables', 8, 36), caminhao: place('Caminhão | Truck | Truck', 24, 10),
+    corredor: place('Corredor | Side Hall | Side Hall', 48, 74), meio: place('Meio | Mid | Medio', 46, 56), rampaa: place('Rampa do A | A Ramp | Rampa de A', 34, 42), varanda: place('Varanda | Balcony | Balcony', 46, 26), ligacao: place('Ligação | Connector | Connector', 60, 16),
+    cripta: place('Cripta | Crypt | Crypt', 70, 80), corredorb: place('Corredor do B | B Halls | B Halls', 84, 66), bmain: same('B Main', 82, 48), drop: same('Drop', 64, 42), plat: same('Plat', 92, 14), galinheiro: place('Galinheiro | Chicken | Chicken', 94, 42), fundob: place('Fundo do B | Back of B | Back of B', 76, 8)
   }
 };
 
@@ -805,5 +823,273 @@ export const TACTICS: readonly Tactic[] = [
     awper: 'Cravar o fundo e trocar de ângulo depois do tiro | Hold A long and change angle after the shot | Holdear A long y cambiar de ángulo después del tiro',
     lurker: 'Segurar a varanda e descer só no retake | Hold heaven and drop only on the retake | Holdear heaven y bajar solo en el retake',
     igl: 'Esperar na base CT e rodar para o lado que apertar | Wait in CT and rotate to the side under pressure | Esperar en CT y rotar al lado apretado'
+  }),
+
+  // Train (a versão do CS2)
+  tactic('train-tr-exec-a', 'Exec A completa | Full A execute | Exec de A completa', 'T>amain>A*3, T>beco>ivy>A*2', 'S:ligacao S:ceu F:A M:baixo', [
+    'Três na saída do A Main, dois sobem até a ivy | Three at A main, two move up to ivy | Tres en A main, dos suben a ivy',
+    'Smoke na ligação e no céu | Smoke connector and heaven | Smoke en connector y heaven',
+    'Molotov debaixo do céu e flash por cima dos vagões | Molotov hell and flash over the trains | Molo en hell y flash por encima de los trenes',
+    'A Main e ivy saem juntos e plantam no vagão | A main and ivy go together and plant at the train | A main e ivy salen juntos y plantan en el tren'
+  ], {
+    entry: 'Sair do A Main na flash e limpar o olof | Swing out of A main off the flash and clear olof | Salir de A main con la flash y limpiar olof',
+    support: 'Smokar a ligação e o céu, depois bangar | Smoke connector and heaven, then flash | Smokear connector y heaven, después flashear',
+    rifler: 'Sair colado no entry e limpar a elétrica | Go out behind the entry and clear e-box | Salir pegado al entry y limpiar e-box',
+    awper: 'Cravar o céu até a smoke cair | Hold heaven until the smoke lands | Holdear heaven hasta que caiga la smoke',
+    lurker: 'Subir pela ivy e pegar quem recuar para o bomb antigo | Go through ivy and catch anyone falling back to old bomb | Subir por ivy y agarrar al que retroceda a old bomb',
+    igl: 'Segurar a saída até a ivy estar tomada | Hold the go until ivy is taken | Frenar la salida hasta tener ivy'
+  }),
+  tactic('train-tr-popdog-split', 'Popdog e A Main | Popdog and A main split | Popdog y A main', 'T>cozinha>popdog>A*2, T>amain>A*3', 'S:ceu S:ivy F:popdog F:A', [
+    'Dois descem até o popdog sem barulho | Two move to popdog quietly | Dos van a popdog sin hacer ruido',
+    'Smoke na ivy para fechar um lado | Smoke ivy to close one side | Smoke en ivy para cerrar un lado',
+    'Smoke no céu e flash dos dois lados | Smoke heaven and flash from both sides | Smoke en heaven y flash de los dos lados',
+    'Sair no mesmo tempo e apertar a elétrica | Go at the same time and squeeze e-box | Salir al mismo tiempo y apretar e-box'
+  ], {
+    entry: 'Sair do popdog na flash e brigar na elétrica | Come out of popdog off the flash and fight e-box | Salir de popdog con la flash y pelear e-box',
+    support: 'Smokar a ivy cedo e o céu na saída | Smoke ivy early and heaven on the go | Smokear ivy temprano y heaven a la salida',
+    rifler: 'Entrar pelo A Main e olhar debaixo do céu | Push through A main and watch hell | Entrar por A main y mirar hell',
+    awper: 'Cravar o olof antes de o time sair | Hold olof before the team goes | Holdear olof antes de que salga el equipo',
+    lurker: 'Ficar no corredor do B e segurar a rotação | Stay in B halls and delay the rotation | Quedarse en B halls y demorar la rotación',
+    igl: 'Acertar o tempo do popdog com o A Main | Sync popdog with A main | Sincronizar popdog con A main'
+  }),
+  tactic('train-tr-b-dois-andares', 'B por cima e por baixo | B upper and lower | B por arriba y por abajo', 'T>corredorb>bcima>B*2, T>corredorb>rampab>B*3', 'S:ligacao F:B M:fundob F:rampab', [
+    'O time desce para o corredor do B | The team moves down to B halls | El equipo baja a B halls',
+    'Dois por cima, três pela rampa | Two upper, three through the ramp | Dos por arriba, tres por la rampa',
+    'Smoke na ligação e molotov no fundo do B | Smoke connector and molotov back site | Smoke en connector y molo en back site',
+    'Entrar junto e plantar no vagão do bomb | Go in together and plant at the bomb train | Entrar juntos y plantar en el bomb train'
+  ], {
+    entry: 'Descer a rampa na flash e abrir o vagão do bomb | Go down the ramp off the flash and open the bomb train | Bajar la rampa con la flash y abrir el bomb train',
+    support: 'Smokar a ligação e molotovar o fundo do B | Smoke connector and molly back site | Smokear connector y molotovear back site',
+    rifler: 'Ir pela rampa e tradar o entry | Take the ramp and trade the entry | Ir por la rampa y tradear al entry',
+    awper: 'Ficar no B de cima e cravar o fundo | Stay upper and hold back site | Quedarse en upper B y holdear back site',
+    lurker: 'Fazer barulho no A Main antes da entrada | Make noise at A main before the hit | Hacer ruido en A main antes de la entrada',
+    igl: 'Mandar cruzar de cima e de baixo depois do plant | Set the crossfire from upper and lower after the plant | Mandar cruzar desde arriba y abajo después del plant'
+  }),
+  tactic('train-tr-a-vira-b', 'Pressão no A e vira B | A pressure into B | Presión en A y giro a B', 'T>amain>cozinha>corredorb>B*4, T>beco>ivy', 'S:ivy F:A S:ligacao F:B', [
+    'Quatro mostram a cara no A Main | Four show up at A main | Cuatro se muestran en A main',
+    'Smoke e flash no A para vender a entrada | Smoke and flash A to sell the hit | Smoke y flash en A para vender la entrada',
+    'Voltar pela cozinha sem correr | Go back through kitchen without running | Volver por kitchen sin correr',
+    'Smoke na ligação e entrar no B | Smoke connector and hit B | Smoke en connector y entrar a B'
+  ], {
+    entry: 'Abrir uma troca no A Main e voltar vivo | Take one fight at A main and come back alive | Tomar un duelo en A main y volver vivo',
+    support: 'Gastar uma flash no A e guardar a smoke da ligação | Use one flash on A and save the connector smoke | Gastar una flash en A y guardar la smoke de connector',
+    rifler: 'Ir na frente pelo corredor do B | Lead the way through B halls | Ir adelante por B halls',
+    awper: 'Cravar o A Main até o time descer | Hold A main until the team is down | Holdear A main hasta que baje el equipo',
+    lurker: 'Ficar na ivy e segurar gente no A | Stay in ivy and keep them on A | Quedarse en ivy y retener gente en A',
+    igl: 'Virar só quando o B mandar ajuda | Turn only when B sends help | Girar solo cuando B mande ayuda'
+  }),
+  tactic('train-ct-tres-a', 'Três no A | Three on A | Tres en A', 'baixo, eletrica, ceu, vagaob, fundob', 'S:amain M:ivy F:amain', [
+    'Três no A e dois no B | Three on A and two on B | Tres en A y dos en B',
+    'Molotov na ivy e smoke no A Main | Molotov ivy and smoke A main | Molo en ivy y smoke en A main',
+    'Quem está no céu roda pela ligação | Whoever is in heaven rotates through connector | El de heaven rota por connector'
+  ], {
+    entry: 'Ficar na elétrica e brigar com quem sair do popdog | Fight the popdog exit from e-box | Pelear la salida de popdog desde e-box',
+    support: 'Molotovar a ivy e bangar o A Main | Molly ivy and flash A main | Molotovear ivy y flashear A main',
+    rifler: 'Ficar embaixo e cruzar com o céu | Hold hell and crossfire with heaven | Holdear hell y cruzar con heaven',
+    awper: 'Ficar no céu e cravar o A Main | Hold A main from heaven | Holdear A main desde heaven',
+    lurker: 'Ficar no vagão do B e não dar a cara | Play the B train without peeking | Quedarse en el tren de B sin asomarse',
+    igl: 'Ficar no fundo do B e chamar a rotação | Stay back site B and call the rotation | Quedarse en back site B y llamar la rotación'
+  }),
+  tactic('train-ct-awp-ivy', 'AWP na ivy | AWP on ivy | AWP en ivy', 'bombantigo, eletrica, ceu, vagaob, bcima', 'F:ivy S:amain M:popdog', [
+    'AWP no bomb antigo cravando a ivy | AWP at old bomb holding ivy | AWP en old bomb holdeando ivy',
+    'Smoke no A Main para deixar um lado só | Smoke A main to leave only one side open | Smoke en A main para dejar un solo lado',
+    'Deu um tiro, recua para a base | One shot, then fall back to CT | Un tiro y retrocede a CT'
+  ], {
+    entry: 'Jogar na elétrica e tradar a AWP | Play e-box and trade the AWP | Jugar en e-box y tradear a la AWP',
+    support: 'Smokar o A Main e bangar a ivy | Smoke A main and flash ivy | Smokear A main y flashear ivy',
+    rifler: 'Segurar o céu e olhar o popdog | Hold heaven and watch popdog | Holdear heaven y mirar popdog',
+    awper: 'Cravar a ivy e recuar depois do tiro | Hold ivy and fall back after the shot | Holdear ivy y retroceder después del tiro',
+    lurker: 'Ficar no B de cima em silêncio | Stay quiet in upper B | Quedarse en silencio en upper B',
+    igl: 'Ficar no vagão do B e escutar o corredor | Stay at the B train and listen to B halls | Quedarse en el tren de B y escuchar B halls'
+  }),
+  tactic('train-ct-avanco-b', 'Avanço no B | B halls push | Avance en B', 'CT>ligacao>B>corredorb*2, vagaob, ceu, baixo', 'F:corredorb S:rampab M:bcima', [
+    'Molotov no B de cima para fechar um lado | Molotov upper B to close one side | Molo en upper B para cerrar un lado',
+    'Flash no corredor e dois avançam | Flash halls and two push | Flash en halls y avanzan dos',
+    'Achou alguém, avisa e volta para o bomb | Find someone, call it and go back to site | Si ven a alguien, avisan y vuelven al site'
+  ], {
+    entry: 'Avançar no corredor do B na flash | Push B halls off the flash | Avanzar en B halls con la flash',
+    support: 'Bangar o corredor e molotovar em cima | Flash halls and molly upper | Flashear halls y molotovear arriba',
+    rifler: 'Ir atrás do entry e tradar | Follow the entry and trade | Ir detrás del entry y tradear',
+    awper: 'Ficar no céu e segurar o A | Hold A from heaven | Holdear A desde heaven',
+    lurker: 'Segurar o vagão do B para a volta | Hold the B train for the fallback | Holdear el tren de B para la vuelta',
+    igl: 'Ficar debaixo do céu e mandar voltar na hora certa | Stay in hell and call them back in time | Quedarse en hell y mandar volver a tiempo'
+  }),
+
+  // Vertigo
+  tactic('vertigo-tr-rampa-a', 'Rampa e A | Ramp into A | Rampa y A', 'T>tunel>rampa>toporampa>A*4, T>meio>short', 'S:ceu S:elevador M:areia F:A', [
+    'Dominar a rampa com quatro | Take ramp control with four | Tomar la rampa con cuatro',
+    'Molotov na areia para tirar quem segura o topo | Molotov sandbags to move whoever holds the top | Molo en sandbags para sacar al que holdea arriba',
+    'Smoke no céu e no elevador | Smoke heaven and elevator | Smoke en heaven y elevator',
+    'Flash por cima e entrar no A junto com o short | Flash over and hit A along with short | Flash por encima y entrar a A junto con short'
+  ], {
+    entry: 'Subir a rampa na flash e limpar a areia | Go up ramp off the flash and clear sandbags | Subir la rampa con la flash y limpiar sandbags',
+    support: 'Molotovar a areia e smokar o céu | Molly sandbags and smoke heaven | Molotovear sandbags y smokear heaven',
+    rifler: 'Subir colado no entry e tradar | Go up behind the entry and trade | Subir pegado al entry y tradear',
+    awper: 'Cravar o topo da rampa até o molotov cair | Hold top ramp until the molotov lands | Holdear top ramp hasta que caiga el molo',
+    lurker: 'Ir pelo meio e sair no short na mesma hora | Go through mid and come out short on time | Ir por medio y salir en short al mismo tiempo',
+    igl: 'Não apressar: primeiro a rampa, depois o A | No rush: ramp first, then A | Sin apuro: primero la rampa, después A'
+  }),
+  tactic('vertigo-tr-b-escada', 'B rápido pela escada | Fast B stairs | B rápido por stairs', 'T>bmain>escadab>B*5', 'F:B S:ligacao F:fundob M:quadrado', [
+    'Os cinco correm para o B Main | All five run to B main | Los cinco corren a B main',
+    'Smoke na ligação antes de subir | Smoke connector before going up | Smoke en connector antes de subir',
+    'Duas flashes e subir sem parar | Two flashes and go up without stopping | Dos flashes y subir sin parar'
+  ], {
+    entry: 'Subir a escada na flash e ir até as caixas | Go up stairs off the flash and get to quad | Subir stairs con la flash y llegar a quad',
+    support: 'Smokar a ligação e bangar a subida | Smoke connector and flash the way up | Smokear connector y flashear la subida',
+    rifler: 'Colar no entry e limpar o fundo do B | Stick to the entry and clear back site | Pegarse al entry y limpiar back site',
+    awper: 'Subir por último e cravar a ligação | Go up last and hold connector | Subir último y holdear connector',
+    lurker: 'Entrar junto e olhar as costas no B Main | Go in with the team and watch the flank at B main | Entrar con el equipo y mirar la espalda en B main',
+    igl: 'Plantar rápido e espalhar o time | Plant fast and spread the team | Plantar rápido y repartir al equipo'
+  }),
+  tactic('vertigo-tr-meio-b', 'Meio e escada juntos | Mid and stairs split | Medio y stairs juntos', 'T>fundomeio>meio>ligacao>B*2, T>bmain>escadab>B*3', 'S:meioct F:meio F:B M:fundob', [
+    'Dois tomam o meio, três esperam na escada | Two take mid, three wait at stairs | Dos toman medio, tres esperan en stairs',
+    'Smoke no meio CT para passar até a ligação | Smoke CT mid to get to connector | Smoke en CT mid para pasar a connector',
+    'Molotov no fundo do B e flash dos dois lados | Molotov back site and flash from both sides | Molo en back site y flash de los dos lados',
+    'Entrar no mesmo tempo e fechar a rotação | Go at the same time and cut the rotation | Entrar al mismo tiempo y cortar la rotación'
+  ], {
+    entry: 'Subir a escada quando a ligação abrir | Go up stairs once connector opens | Subir stairs cuando abra connector',
+    support: 'Smokar o meio CT e bangar o meio | Smoke CT mid and flash mid | Smokear CT mid y flashear medio',
+    rifler: 'Tomar a ligação e olhar a base CT | Take connector and watch CT | Tomar connector y mirar CT',
+    awper: 'Pickar o meio do gerador antes da smoke | Peek mid from generator before the smoke | Pickear medio desde generator antes de la smoke',
+    lurker: 'Ir com a dupla do meio e segurar a volta deles | Go with the mid pair and stop their rotation | Ir con la dupla de medio y frenar su vuelta',
+    igl: 'Contar o tempo do meio e soltar a escada | Time mid and release the stairs group | Medir el tiempo de medio y soltar stairs'
+  }),
+  tactic('vertigo-tr-rampa-vira-b', 'Rampa cheia e vira B | Full ramp into B | Rampa llena y giro a B', 'T>rampa>tunel>bmain>escadab>B*4, T>rampa', 'M:areia F:toporampa S:ligacao F:B', [
+    'Encher a rampa e gastar granada | Fill ramp and use utility | Llenar la rampa y gastar granadas',
+    'Deixar um fazendo barulho lá | Leave one making noise there | Dejar uno haciendo ruido ahí',
+    'Quatro voltam pelo túnel sem correr | Four go back through tunnels without running | Cuatro vuelven por tunnels sin correr',
+    'Smoke na ligação e subir a escada | Smoke connector and go up stairs | Smoke en connector y subir stairs'
+  ], {
+    entry: 'Ser o primeiro a voltar e abrir a escada | Be the first back and open stairs | Ser el primero en volver y abrir stairs',
+    support: 'Molotovar a areia e guardar a smoke da ligação | Molly sandbags and save the connector smoke | Molotovear sandbags y guardar la smoke de connector',
+    rifler: 'Voltar atrás do entry e tradar no B | Follow the entry back and trade on B | Volver detrás del entry y tradear en B',
+    awper: 'Dar um tiro na rampa e correr com o time | Take one shot at ramp and run with the team | Tirar una vez en la rampa y correr con el equipo',
+    lurker: 'Ficar na rampa fazendo barulho | Stay at ramp making noise | Quedarse en la rampa haciendo ruido',
+    igl: 'Virar quando a ajuda chegar no A | Turn once help gets to A | Girar cuando llegue la ayuda a A'
+  }),
+  tactic('vertigo-ct-tres-rampa', 'Três na rampa | Three on ramp | Tres en rampa', 'toporampa, areia, elevador, meioct, B', 'M:rampa S:rampa F:toporampa', [
+    'Três olhando a rampa, um no meio e um no B | Three on ramp, one mid and one on B | Tres en rampa, uno en medio y uno en B',
+    'Molotov na rampa assim que ouvir passo | Molotov ramp at the first step | Molo en la rampa al primer paso',
+    'Smoke para segurar a segunda tentativa | Smoke to stop the second try | Smoke para frenar el segundo intento'
+  ], {
+    entry: 'Ficar no topo da rampa e pegar o primeiro | Play top ramp and take the first one | Quedarse en top ramp y agarrar al primero',
+    support: 'Molotovar a rampa e guardar uma smoke | Molly ramp and keep one smoke | Molotovear la rampa y guardar una smoke',
+    rifler: 'Segurar a areia e cruzar com o topo | Hold sandbags and crossfire with top ramp | Holdear sandbags y cruzar con top ramp',
+    awper: 'Ficar no elevador e cravar a entrada do A | Hold the A entrance from elevator | Holdear la entrada de A desde elevator',
+    lurker: 'Segurar o B sozinho e só atrasar | Hold B alone and just slow them down | Holdear B solo y solo demorar',
+    igl: 'Ficar no meio CT e rodar para os dois lados | Stay in CT mid and rotate both ways | Quedarse en CT mid y rotar a los dos lados'
+  }),
+  tactic('vertigo-ct-avanco-meio', 'Avanço no meio | Mid push | Avance en medio', 'CT>meioct>meio>fundomeio*2, B, toporampa, ceu', 'F:meio S:fundomeio M:gerador', [
+    'Flash no meio e dois avançam | Flash mid and two push | Flash en medio y avanzan dos',
+    'Molotov no gerador para tirar o ângulo deles | Molotov generator to remove their angle | Molo en generator para sacarles el ángulo',
+    'Pegou a info, volta para a ligação | Get the info and go back to connector | Con la info, volver a connector'
+  ], {
+    entry: 'Avançar no meio na flash | Push mid off the flash | Avanzar en medio con la flash',
+    support: 'Bangar o meio e molotovar o gerador | Flash mid and molly generator | Flashear medio y molotovear generator',
+    rifler: 'Ir atrás do entry e tradar | Follow the entry and trade | Ir detrás del entry y tradear',
+    awper: 'Ficar no céu e cravar o topo da rampa | Hold top ramp from heaven | Holdear top ramp desde heaven',
+    lurker: 'Segurar o B e escutar a escada | Hold B and listen to stairs | Holdear B y escuchar stairs',
+    igl: 'Ficar no topo da rampa e mandar voltar cedo | Stay top ramp and call them back early | Quedarse en top ramp y mandar volver temprano'
+  }),
+  tactic('vertigo-ct-dois-b', 'Dois no B | Two on B | Dos en B', 'quadrado, fundob, meioct, toporampa, elevador', 'M:escadab S:escadab F:B', [
+    'Dois no B cruzando a escada | Two on B in a crossfire on stairs | Dos en B cruzando stairs',
+    'Molotov na escada para atrasar | Molotov stairs to slow them down | Molo en stairs para demorar',
+    'O A joga recuado e espera a rotação | A plays back and waits for the rotation | A juega atrás y espera la rotación'
+  ], {
+    entry: 'Ficar nas caixas e pegar quem sair da escada | Play quad and take whoever leaves stairs | Quedarse en quad y agarrar al que salga de stairs',
+    support: 'Molotovar a escada e smokar a segunda subida | Molly stairs and smoke the second try | Molotovear stairs y smokear la segunda subida',
+    rifler: 'Segurar o topo da rampa sem brigar demais | Hold top ramp without overfighting | Holdear top ramp sin pelear de más',
+    awper: 'Cravar o meio do meio CT | Hold mid from CT mid | Holdear medio desde CT mid',
+    lurker: 'Ficar no fundo do B e deixar passar um | Stay back site and let one go by | Quedarse en back site y dejar pasar uno',
+    igl: 'Ficar no elevador e chamar a rotação | Stay in elevator and call the rotation | Quedarse en elevator y llamar la rotación'
+  }),
+
+  // Cobblestone (o mapa refeito que voltou ao CS2 no fim de 2026)
+  tactic('cobblestone-tr-fundo-meio', 'Fundo e meio no A | A long and mid split | A long y medio juntos', 'T>patio>fundo>A*3, T>corredor>meio>rampaa>A*2', 'S:varanda S:CT F:A M:estabulo', [
+    'Três vão pelo pátio até o fundo | Three go through courtyard to A long | Tres van por courtyard hasta A long',
+    'Dois tomam o meio e esperam na rampa | Two take mid and wait at the ramp | Dos toman medio y esperan en la rampa',
+    'Smoke na varanda e na base CT | Smoke balcony and CT | Smoke en balcony y CT',
+    'Molotov no estábulo e os dois lados saem juntos | Molotov stables and both sides go together | Molo en stables y los dos lados salen juntos'
+  ], {
+    entry: 'Sair do fundo na flash e limpar o estábulo | Come out of A long off the flash and clear stables | Salir de A long con la flash y limpiar stables',
+    support: 'Smokar a varanda e molotovar o estábulo | Smoke balcony and molly stables | Smokear balcony y molotovear stables',
+    rifler: 'Subir pela rampa do A e tradar | Come up A ramp and trade | Subir por rampa de A y tradear',
+    awper: 'Cravar o fundo antes de o time passar | Hold A long before the team crosses | Holdear A long antes de que pase el equipo',
+    lurker: 'Ficar no meio e pegar quem vem pela ligação | Stay mid and catch anyone from connector | Quedarse en medio y agarrar al que venga de connector',
+    igl: 'Acertar o tempo do fundo com a rampa | Sync A long with the ramp | Sincronizar A long con la rampa'
+  }),
+  tactic('cobblestone-tr-b-main', 'Exec B pelo B Main | B main execute | Exec de B por B main', 'T>cripta>corredorb>bmain>B*4, T>meio>drop', 'S:ligacao S:plat M:galinheiro F:B', [
+    'Quatro passam pela cripta até o corredor do B | Four go through crypt to B halls | Cuatro pasan por crypt hasta B halls',
+    'Smoke na ligação e na plat | Smoke connector and plat | Smoke en connector y plat',
+    'Molotov no galinheiro e flash por cima | Molotov chicken and flash over | Molo en chicken y flash por encima',
+    'Entrar pelo B Main com alguém no drop | Go in through B main with someone at drop | Entrar por B main con alguien en drop'
+  ], {
+    entry: 'Sair do B Main na flash e limpar o galinheiro | Swing out of B main off the flash and clear chicken | Salir de B main con la flash y limpiar chicken',
+    support: 'Smokar a ligação e a plat | Smoke connector and plat | Smokear connector y plat',
+    rifler: 'Sair colado no entry e olhar o fundo do B | Go out behind the entry and watch back of B | Salir pegado al entry y mirar back of B',
+    awper: 'Cravar a plat até a smoke cair | Hold plat until the smoke lands | Holdear plat hasta que caiga la smoke',
+    lurker: 'Ficar no drop e cortar a rotação | Stay at drop and cut the rotation | Quedarse en drop y cortar la rotación',
+    igl: 'Mandar plantar para o B Main e cravar a volta | Call the plant for B main and hold the retake | Mandar plantar para B main y holdear el retake'
+  }),
+  tactic('cobblestone-tr-rush-b', 'Rush pela cripta | Crypt rush | Rush por crypt', 'T>cripta>corredorb>bmain>B*5', 'F:bmain F:B S:ligacao', [
+    'Os cinco correm direto pela cripta | All five run straight through crypt | Los cinco corren directo por crypt',
+    'Duas flashes no B Main, sem parar | Two flashes at B main, no stopping | Dos flashes en B main, sin parar',
+    'Smoke na ligação já entrando | Smoke connector on the way in | Smoke en connector ya entrando'
+  ], {
+    entry: 'Sair correndo do B Main e ir até o fundo do B | Run out of B main and get to back of B | Salir corriendo de B main y llegar a back of B',
+    support: 'Bangar o B Main sem parar de correr | Flash B main without stopping | Flashear B main sin parar de correr',
+    rifler: 'Colar no entry e tradar na hora | Stick to the entry and trade right away | Pegarse al entry y tradear al toque',
+    awper: 'Entrar por último e cravar a ligação | Go in last and hold connector | Entrar último y holdear connector',
+    lurker: 'Entrar junto e olhar o drop | Go in with the team and watch drop | Entrar con el equipo y mirar drop',
+    igl: 'Plantar rápido e espalhar o time | Plant fast and spread the team | Plantar rápido y repartir al equipo'
+  }),
+  tactic('cobblestone-tr-cripta-vira-a', 'Barulho na cripta e vira A | Crypt noise into A | Ruido en crypt y giro a A', 'T>corredor>meio>rampaa>A*4, T>cripta', 'F:bmain S:varanda S:fundo F:A', [
+    'Um faz barulho na cripta | One makes noise in crypt | Uno hace ruido en crypt',
+    'Quatro entram no meio sem correr | Four move into mid without running | Cuatro entran a medio sin correr',
+    'Smoke na varanda e no fundo | Smoke balcony and A long | Smoke en balcony y A long',
+    'Subir a rampa e entrar no A | Go up the ramp and hit A | Subir la rampa y entrar a A'
+  ], {
+    entry: 'Subir a rampa do A na flash | Go up A ramp off the flash | Subir rampa de A con la flash',
+    support: 'Smokar a varanda e bangar o bomb | Smoke balcony and flash the site | Smokear balcony y flashear el site',
+    rifler: 'Subir atrás do entry e limpar o caminhão | Follow the entry up and clear truck | Subir detrás del entry y limpiar truck',
+    awper: 'Cravar o meio enquanto o time junta | Hold mid while the team groups up | Holdear medio mientras se junta el equipo',
+    lurker: 'Fazer barulho na cripta e segurar gente no B | Make noise in crypt and keep them on B | Hacer ruido en crypt y retener gente en B',
+    igl: 'Virar só quando a varanda rodar para o B | Turn only when balcony rotates to B | Girar solo cuando balcony rote a B'
+  }),
+  tactic('cobblestone-ct-awp-fundo', 'AWP no fundo | AWP on A long | AWP en A long', 'estabulo, caminhao, varanda, plat, fundob', 'S:rampaa F:fundo M:fundo', [
+    'AWP no estábulo cravando o fundo | AWP at stables holding A long | AWP en stables holdeando A long',
+    'Smoke na rampa do A para deixar um lado só | Smoke A ramp to leave only one side open | Smoke en rampa de A para dejar un solo lado',
+    'Deu um tiro, recua para o caminhão | One shot, then fall back to truck | Un tiro y retrocede a truck'
+  ], {
+    entry: 'Jogar no caminhão e tradar a AWP | Play truck and trade the AWP | Jugar en truck y tradear a la AWP',
+    support: 'Smokar a rampa do A e bangar o fundo | Smoke A ramp and flash A long | Smokear rampa de A y flashear A long',
+    rifler: 'Segurar a plat e atrasar o B | Hold plat and slow B down | Holdear plat y demorar el B',
+    awper: 'Cravar o fundo e recuar depois do tiro | Hold A long and fall back after the shot | Holdear A long y retroceder después del tiro',
+    lurker: 'Ficar no fundo do B sem dar a cara | Stay back of B without peeking | Quedarse en back of B sin asomarse',
+    igl: 'Ficar na varanda e rodar pela ligação | Stay at balcony and rotate through connector | Quedarse en balcony y rotar por connector'
+  }),
+  tactic('cobblestone-ct-dois-b', 'Dois no B e três perto do A | Two on B, three near A | Dos en B y tres cerca de A', 'plat, galinheiro, ligacao, varanda, estabulo', 'M:bmain S:bmain F:bmain', [
+    'Dois no B cruzando o B Main | Two on B in a crossfire on B main | Dos en B cruzando B main',
+    'Molotov no B Main para atrasar | Molotov B main to slow them down | Molo en B main para demorar',
+    'A ligação decide para que lado ajuda | Connector decides which side gets help | Connector decide a qué lado ayuda'
+  ], {
+    entry: 'Ficar no galinheiro e brigar com quem sair | Fight the exit from chicken | Pelear la salida desde chicken',
+    support: 'Molotovar o B Main e guardar uma smoke | Molly B main and keep one smoke | Molotovear B main y guardar una smoke',
+    rifler: 'Segurar a varanda e olhar a rampa do A | Hold balcony and watch A ramp | Holdear balcony y mirar rampa de A',
+    awper: 'Ficar na plat e cravar o B Main | Hold B main from plat | Holdear B main desde plat',
+    lurker: 'Segurar o estábulo sozinho | Hold stables alone | Holdear stables solo',
+    igl: 'Ficar na ligação e decidir a rotação | Stay in connector and decide the rotation | Quedarse en connector y decidir la rotación'
+  }),
+  tactic('cobblestone-ct-avanco-meio', 'Avanço no meio | Mid push | Avance en medio', 'CT>varanda>rampaa>meio*2, plat, estabulo, ligacao', 'F:meio S:corredor M:cripta', [
+    'Smoke no corredor para fechar um lado | Smoke side hall to close one side | Smoke en side hall para cerrar un lado',
+    'Flash no meio e dois avançam | Flash mid and two push | Flash en medio y avanzan dos',
+    'Achou alguém, avisa e volta para a varanda | Find someone, call it and go back to balcony | Si ven a alguien, avisan y vuelven a balcony'
+  ], {
+    entry: 'Avançar no meio na flash | Push mid off the flash | Avanzar en medio con la flash',
+    support: 'Bangar o meio e smokar o corredor | Flash mid and smoke side hall | Flashear medio y smokear side hall',
+    rifler: 'Ir atrás do entry e tradar | Follow the entry and trade | Ir detrás del entry y tradear',
+    awper: 'Ficar no estábulo e cravar o fundo | Hold A long from stables | Holdear A long desde stables',
+    lurker: 'Segurar o B sozinho na plat | Hold B alone from plat | Holdear B solo desde plat',
+    igl: 'Ficar na ligação e mandar voltar cedo | Stay in connector and call them back early | Quedarse en connector y mandar volver temprano'
   })
 ];

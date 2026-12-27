@@ -9,6 +9,7 @@ import { careerPool } from '../src/lib/game/playerCareer/mapRotation';
 import { ensureSquad, trainMap, trainingWindowOf } from '../src/lib/game/playerCareer/squad';
 import { lifeOf } from '../src/lib/game/playerCareer/life';
 import { TACTIC_PLACES, TACTICS, type Localized } from '../src/lib/game/playerCareer/playbookData';
+import type { MapId } from '../src/lib/game/types';
 import {
   applyNewCoach, applyNewMates, changePlaybook, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, rivalFavorite, sawDemos,
   assignedTactic, studyDemos, studyTactic, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
@@ -27,11 +28,11 @@ const play = (state: PlayerCareerState) => recordEventResult(state, state.calend
 const setPoints = (state: PlayerCareerState, id: string, p: number): PlayerCareerState => ({ ...state, playbook: { ...state.playbook!, tactics: { ...state.playbook!.tactics, [id]: { p } } } });
 const points = (state: PlayerCareerState, id: string) => state.playbook!.tactics[id]?.p ?? 0;
 
-describe('as 56 táticas', () => {
-  it('8 mapas, 4 de TR e 3 de CT, com id único', () => {
-    expect(TACTICS).toHaveLength(56);
-    expect(new Set(TACTICS.map((tactic) => tactic.id)).size).toBe(56);
-    for (const map of ['mirage', 'inferno', 'dust2', 'nuke', 'cache', 'ancient', 'anubis', 'overpass'] as const) {
+describe('as 77 táticas', () => {
+  it('11 mapas, 4 de TR e 3 de CT, com id único', () => {
+    expect(TACTICS).toHaveLength(77);
+    expect(new Set(TACTICS.map((tactic) => tactic.id)).size).toBe(77);
+    for (const map of ['mirage', 'inferno', 'dust2', 'nuke', 'cache', 'ancient', 'anubis', 'overpass', 'train', 'vertigo', 'cobblestone'] as const) {
       expect(tacticsOf(map, 'tr')).toHaveLength(4);
       expect(tacticsOf(map, 'ct')).toHaveLength(3);
     }
@@ -278,6 +279,6 @@ describe('a call para o round', () => {
     const state = setPoints({ ...ready('call-2'), playbook: { ...ready('call-2').playbook!, tactics: {} } }, EXEC_B, 5);
     expect(tacticCall(state, 'inferno', 'tr')!.tactic.id).toBe(EXEC_B);
     expect(tacticCall(markBurned(state, EXEC_B), 'inferno', 'tr')!.tactic.id).not.toBe(EXEC_B);
-    expect(tacticCall(state, 'vertigo', 'tr')).toBeNull();
+    expect(tacticCall(state, 'mapa-novo' as MapId, 'tr')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 // src/lib/game/playerCareer/midround/places.ts
-// As posições dos mapas do rodízio (os 7 de hoje e a Overpass, que abre a carreira), com o nome que cada língua usa e quem pode estar em cada uma. É daqui que a
+// As posições dos mapas do rodízio (os 7 de hoje e a Overpass, a Train, a Vertigo e a Cobblestone, que entram na carreira), com o nome que cada língua usa e quem pode estar em cada uma. É daqui que a
 // cena do round (scene.ts) tira onde você está. Mapa fora desta lista joga só com as situações antigas.
 import type { Language, MapId, MapSide } from '../../types';
 
@@ -135,7 +135,56 @@ sapão|m|monster|in|monster|tp|B
 água|f|water|in|water|tcpr|B
 areia|f|sandbags|at|sandbags|cp|B
 pilar|m|pillar|at|pillar|cp|B
-varanda|f|heaven|in|heaven|cr|B`
+varanda|f|heaven|in|heaven|cr|B`,
+  train: `A main|m|A main|in|A main|tp|A
+ivy|f|ivy|in|ivy|tcpr|A
+popdog|m|popdog|in|popdog|tcp|A
+olof|m|olof|at|olof|cp|A
+elétrica|f|e-box|at|e-box|cp|A
+debaixo do céu|m|hell|in|hell|cr|A
+céu|m|heaven|in|heaven|cr|A
+bomb antigo|m|old bomb|at|old bomb|cr|A
+ligação|f|connector|in|connector|cr|AB
+cozinha|f|kitchen|in|kitchen|t|BM
+beco|m|alley|in|alley|t|AM
+corredor do B|m|B halls|in|B halls|tcp|BM
+B de cima|m|upper B|in|upper B|tcp|B
+rampa do B|f|B ramp|on|rampa de B|tp|B
+vagão do bomb|m|bomb train|at|bomb train|cp|B
+fundo do B|m|back site|in|back site|cpr|B`,
+  vertigo: `rampa|f|ramp|on|rampa|tp|A
+topo da rampa|m|top ramp|on|top ramp|tcp|A
+areia|f|sandbags|at|sandbags|cp|A
+elevador|m|elevator|in|elevator|cr|A
+céu|m|heaven|in|heaven|cpr|A
+short|m|short|on|short|tcr|AM
+meio|m|mid||medio|tc|M
+fundo do meio|m|bottom mid||bottom mid|t|M
+gerador|m|generator|at|generator|t|M
+meio CT|m|CT mid|in|CT mid|cr|AM
+ligação|f|connector|in|connector|tcr|BM
+base CT|f|CT|in|CT|cr|AB
+B main|m|B main|in|B main|tp|B
+escada do B|f|B stairs|on|B stairs|tcp|B
+caixas do B|fp|quad|at|quad|cp|B
+fundo do B|m|back site|in|back site|cp|B`,
+  cobblestone: `fundo|m|A long|on|A long|tcp|A
+estábulo|m|stables|at|stables|cp|A
+caminhão|m|truck|at|truck|cp|A
+rampa do A|f|A ramp|on|rampa de A|tcpr|A
+varanda|f|balcony|on|balcony|cr|A
+base CT|f|CT|in|CT|cr|AB
+pátio|m|courtyard|in|courtyard|t|AM
+corredor|m|side hall|in|side hall|t|M
+meio|m|mid||medio|tc|M
+ligação|f|connector|in|connector|cr|BM
+cripta|f|crypt|in|crypt|t|B
+corredor do B|m|B halls|in|B halls|tp|B
+B main|m|B main|in|B main|tcp|B
+drop|m|drop|at|drop|tcpr|BM
+plat|m|plat|on|plat|cp|B
+galinheiro|m|chicken|at|chicken|cp|B
+fundo do B|m|back of B|at|back of B|cr|B`
 };
 
 const parse = (map: string, text: string): Place[] => text.split('\n').map((line) => {
@@ -179,7 +228,10 @@ const PEEKS: Partial<Record<MapId, { t: string; ct: string; awp: string }>> = {
   cache: { t: 'meio|galpão|miolo', ct: 'meio|galpão|3D', awp: 'meio|galpão' },
   ancient: { t: 'meio|donut|rampa do B', ct: 'meio|caverna|donut', awp: 'meio|rampa do B' },
   anubis: { t: 'ponte|canal|B long', ct: 'ponte|canal|B main', awp: 'ponte|canal' },
-  overpass: { t: 'banheiro|balão|água', ct: 'banheiro|balão|água', awp: 'fundo|banheiro' }
+  overpass: { t: 'banheiro|balão|água', ct: 'banheiro|balão|água', awp: 'fundo|banheiro' },
+  train: { t: 'A main|ivy|corredor do B', ct: 'ivy|popdog|corredor do B', awp: 'ivy|A main' },
+  vertigo: { t: 'meio|topo da rampa|escada do B', ct: 'topo da rampa|meio|short', awp: 'meio|topo da rampa' },
+  cobblestone: { t: 'fundo|meio|B main', ct: 'fundo|meio|B main', awp: 'fundo|meio' }
 };
 
 export const peeksFor = (map: MapId | null, side: MapSide, awp: boolean): Place[] => {
