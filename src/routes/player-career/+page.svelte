@@ -4868,7 +4868,7 @@
   .bracket-games { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
   .bracket-col .label { margin: 0 0 2px; }
   /* A disputa de 3º lugar fica embaixo da final. */
-  @media (min-width: 761px) { .bracket-col.bronze { grid-area: 1 / 3; align-self: end; } }
+  @media (min-width: 561px) { .bracket-col:nth-child(3), .bracket-col.bronze { grid-area: 1 / 3; } .bracket-col.bronze { align-self: end; } }
   .bracket-match { display: grid; border: 1px solid var(--line); background: var(--surface-2); }
   .bracket-match.mine { border-color: var(--accent); }
   .bracket-match > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; color: var(--muted); font-size: 13px; }
