@@ -12,6 +12,7 @@ import { orgOf, type PlayerCareerState, type PlayerRole, type TrainedAttribute }
 import { randomNick } from './extraTeams';
 import { friendOf } from './friends';
 import { enginePlayer, type MajorStageKey } from './live';
+import { deskFor, queueAt, signGain, type DeskView, type SignPick } from './fanDay';
 import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
 import { jetToday, type Jet } from './travel';
@@ -64,6 +65,11 @@ export interface DayLog {
   noise?: Noise;
   /** Véspera de campeonato grande sem entrevista marcada: tem foto e vídeo. */
   mediaDay?: boolean;
+  /** Fila de autógrafos no primeiro dia de arena (fans.ts). */
+  queue?: boolean;
+  /** A mesa de análise: só dado do jogo, e se ela acertou a série anterior. */
+  desk?: DeskView;
+  deskLast?: { team: string; right: boolean };
   /** O embalo de hoje: azarão, on fire e time embalado (push.ts). */
   push?: Push;
   /** O olheiro que veio ver esta final (finalScout.ts). */
@@ -259,6 +265,16 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
     if (!state.press?.log?.some((line) => line.moment === 'pre' && line.season === state.seasonNumber && line.event === event)) log.mediaDay = true;
   }
   const noise = noiseOf(state, eventIndex, series.config.phase, against.id);
+  if (bigEvent(state, eventIndex)) {
+    if (queueAt(state, eventIndex, series.config.phase, log.mediaDay)) log.queue = true;
+    const done = campaign.engine.rounds.flatMap((round) => round.series).filter((item) => item.phase === 'finished' && item.winnerId);
+    const tally = (id: string): [number, number] => { const mineOnly = done.filter((item) => item.config.teamA.id === id || item.config.teamB.id === id); const won = mineOnly.filter((item) => item.winnerId === id).length; return [won, mineOnly.length - won]; };
+    const desk = deskFor(state, eventIndex, against, [...tally(campaign.userTeamId), ...tally(against.id)], { us: series.config.rosters?.[mine]?.players ?? [], them: series.config.rosters?.[mine === 'a' ? 'b' : 'a']?.players ?? [] });
+    if (desk) log.desk = desk;
+    const last = done.filter((item) => sideOf(campaign, item)).at(-1);
+    const said = last && state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.days?.[dayKey(stage, last.config.id)]?.desk : undefined;
+    if (last && said?.fav) log.deskLast = { team: said.team, right: (said.fav === 'us') === (last.winnerId === campaign.userTeamId) };
+  }
   if (noise) log.noise = noise;
   const push = pushOf(state, campaign, start, series, mine, against.id);
   if (Object.keys(push).length) log.push = push;
@@ -411,6 +427,13 @@ export function pickMedia(state: PlayerCareerState, log: DayLog, tone: MediaTone
   if (!log.mediaDay || log.arena?.media) return log;
   const [a, b] = [MEDIA_TONE[tone], MEDIA_POSE[pose]];
   return withLater({ ...log, arena: { ...log.arena, media: { tone, pose } } }, { morale: a.morale + b.morale, bond: a.bond + b.bond, fame: Math.round((FAME_UNIT[orgOf(state.orgId, state).level] ?? 100) * (a.fame + b.fame)) });
+}
+
+/** A sessão de autógrafos: fãs, cansaço e elenco conforme a escolha. */
+export function pickSign(state: PlayerCareerState, log: DayLog, pick: SignPick): DayLog {
+  if (!log.queue || log.arena?.sign) return log;
+  const { fame, fatigue, bond } = signGain(state, pick);
+  return withLater({ ...log, arena: { ...log.arena, sign: pick } }, { fame, fatigue, bond });
 }
 
 /** Quanto a provocação contra este time pesa: mais contra rival, menos contra amigo. */

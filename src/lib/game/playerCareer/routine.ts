@@ -230,11 +230,13 @@ export function takeBreak(state: PlayerCareerState, kind: BreakKind): RoutineRes
 }
 
 /** O que a rotina tem para mostrar agora, na ordem em que aparece. */
-export type RoutineView = 'dia' | 'ritmo' | 'ferias' | 'emenda' | 'viagem';
-export const ROUTINE_TITLE: Record<RoutineView, string> = { dia: 'Dia de treino', ritmo: 'Ritmo da semana', ferias: 'Férias do meio do ano', emenda: 'Entre dois campeonatos', viagem: 'Quando viajar' };
+export type RoutineView = 'dia' | 'ritmo' | 'ferias' | 'emenda' | 'viagem' | 'fa' | 'comentarios';
+export const ROUTINE_TITLE: Record<RoutineView, string> = { dia: 'Dia de treino', ritmo: 'Ritmo da semana', ferias: 'Férias do meio do ano', emenda: 'Entre dois campeonatos', viagem: 'Quando viajar', fa: 'Fã de carteirinha', comentarios: 'Comentários pesados' };
 export function routineDoors(state: PlayerCareerState): Array<{ view: RoutineView; label: string; open: boolean }> {
   const day = dayNow(state);
   return [
+    ...(state.fans?.storm?.open ? [{ view: 'comentarios' as const, label: 'Comentários', open: true }] : []),
+    ...(state.fans?.hard?.open ? [{ view: 'fa' as const, label: 'Seu fã', open: true }] : []),
     ...(breakReady(state) ? [{ view: 'ferias' as const, label: 'Férias', open: true }] : []),
     // Primeiro de onde o time sai; depois, se ainda for longe, quando ele viaja.
     ...(linkReady(state) ? [{ view: 'emenda' as const, label: 'Emendar', open: true }] : whenReady(state) ? [{ view: 'viagem' as const, label: 'Viagem', open: true }] : []),

@@ -548,6 +548,8 @@ export interface PlayerCareerState {
   money?: number;
   /** Compras, empresário e o extrato (purse.ts). */
   wallet?: Wallet;
+  /** A torcida: países, o fã de carteirinha e a semana dos comentários (fans.ts). */
+  fans?: import('./fans').FansState;
   /** Contrato com o time atual (contracts.ts); null na lan house ou livre. */
   contract?: CareerContract | null;
   /** O seu time aceitou a multa de outro e te vendeu: na janela não dá para ficar nem voltar para a lan house. */

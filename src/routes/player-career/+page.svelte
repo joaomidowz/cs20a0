@@ -45,7 +45,7 @@
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
-  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickMedia, pickNoise, pickSleep, sayDay, withLater, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickMedia, pickNoise, pickSign, pickSleep, sayDay, withLater, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
   import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { arenaSpent, momentNow, playMoment, BREAK_PICKS, PAUSE_PICKS, PC_FIXES, PC_RESULT, PC_SECONDS, PC_TEXT, type MediaPose, type MediaTone, type Moment, type NoisePick } from '$lib/game/playerCareer/arena';
@@ -99,6 +99,8 @@
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import HubBody from '$lib/components/career/HubBody.svelte';
   import HubRoutine from '$lib/components/career/HubRoutine.svelte';
+  import { farewell, topCountries } from '$lib/game/playerCareer/fans';
+  import type { SignPick } from '$lib/game/playerCareer/fanDay';
   import HubMoney from '$lib/components/career/HubMoney.svelte';
   import HubBargain from '$lib/components/career/HubBargain.svelte';
   import { askOffer, canAsk, hasSetup, talkLine, type AskKind } from '$lib/game/playerCareer/money';
@@ -1210,6 +1212,7 @@
   function pickDayChoice(pick: string) { if (career && dayOn && dayLog) saveDay(pickDay(career, dayOn, dayLog, pick)); }
   function pickNight(kind: SleepKind) { const start = dayNow?.games.find((game) => game.mine)?.start ?? dayNow?.now; if (dayOn && dayLog && start !== undefined) saveDay(pickSleep(dayLog, kind, start)); }
   function pickHeadset(pick: NoisePick) { if (dayLog) saveDay(pickNoise(dayLog, pick)); }
+  function pickQueue(pick: SignPick) { if (career && dayLog) saveDay(pickSign(career, dayLog, pick)); }
   function doMedia(tone: MediaTone, pose: MediaPose) { if (career && dayLog) saveDay(pickMedia(career, dayLog, tone, pose)); }
   function doDayAct(kind: DayActKind, target?: DayTarget) {
     if (!career || !dayOn || !dayLog) return;
@@ -2574,6 +2577,7 @@
           <p class="eyebrow">{career.verdict.becameCoach ? `Virou coach aos ${career.age}` : 'Pendurou o mouse'} · {seasonSpan}</p>
           <h1 class="display">{career.nick}</h1>
           <p class="verdict">“{career.verdict.line}”</p>
+          {#if farewell(career)}<p class="farewell">{farewell(career)}</p>{/if}
         </div>
         <button class="cta inline retro-btn" on:click={openRetro}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
@@ -2856,6 +2860,7 @@
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (fileOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               {#if coachLine}<p class="modal-note" role="status"><b>Coach:</b> {coachLine}</p>{/if}
+              {#if (career.fame ?? 0) >= 1000}<section class="fan-map"><h3>Onde você é mais querido</h3><ol>{#each topCountries(career) as row (row.country)}<li><span>{countryPt(row.country)}</span><b title={`${row.fans.toLocaleString('pt-BR')} fãs`}>{moneyLabel(row.fans)}</b></li>{/each}</ol></section>{/if}
               <MyPhoto nick={career.nick} language={$game.language} />
               {@render file()}
             </div>
@@ -3048,7 +3053,7 @@
         {#if career && live && dayView && dayNow && dayLog}
           {#if stageBanner && liveStage}<p class="day-banner" role="status">{stageBanner}</p>{/if}
           {#key dayOn}
-            <EventDay view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
+            <EventDay onSign={pickQueue} view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
               home={homeClock(career, career.calendar?.[liveIndex], dayNow.games.find((game) => game.mine)?.start ?? dayNow.now)}
@@ -5110,6 +5115,9 @@
   .ty-year li.major span { color: var(--gold); font-weight: 700; }
   .ty-year li b { color: var(--accent); font-size: 11px; letter-spacing: .08em; }
   @media (max-width: 640px) { .ty-year ul { padding-left: 14px; } }
+  .farewell { margin: 8px 0 0; color: var(--muted); font: 500 15px/1.4 var(--body); }
+  .fan-map { display: grid; gap: 6px; margin: 0; } .fan-map h3 { margin: 0; color: var(--muted); font: 600 13px/1.3 var(--body); }
+  .fan-map ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; border: 1px solid var(--line); list-style: none; } .fan-map li { display: grid; align-content: space-between; gap: 3px; min-width: 0; padding: 7px 8px; font: 600 12px/1.2 var(--body); } .fan-map li + li { border-left: 1px solid var(--line); } .fan-map b { font: 800 20px/1 var(--display); font-variant-numeric: tabular-nums; }
   .verdict { margin: 12px 0 0; color: var(--accent); font: 600 clamp(17px, 2.4vw, 22px)/1.4 var(--body); }
   .retired-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
   .curve { display: grid; grid-template-rows: auto minmax(120px, 1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--line); background: var(--surface-2); }

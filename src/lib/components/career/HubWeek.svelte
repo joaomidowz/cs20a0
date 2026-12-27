@@ -233,7 +233,7 @@
 </section>
 
 {#snippet routine()}
-  <div class="doors" role="group" aria-label="Rotina">{#each doors as door (door.view)}<button type="button" class="cx-btn" class:todo={door.open} on:click={() => onDoor(door.view)}>{door.label}</button>{/each}</div>
+  <div class="doors" class:rows={doors.length > 4} role="group" aria-label="Rotina">{#each doors as door (door.view)}<button type="button" class="cx-btn" class:todo={door.open} on:click={() => onDoor(door.view)}>{door.label}</button>{/each}</div>
 {/snippet}
 {#snippet said()}
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
@@ -273,6 +273,7 @@
   .doors { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; padding: 10px 12px 0; }
   .doors .cx-btn { min-width: 0; min-height: 44px; padding: 4px 8px; line-height: 1.15; white-space: normal; }
   .doors .todo { border-color: var(--accent); }
+  .phone .doors.rows { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .phone .doors { padding: 10px; border-bottom: 1px solid var(--line); }
   .desk .doors { flex: none; gap: 6px; padding: 0; } .desk .doors .cx-btn { min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .study { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin-top: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); }

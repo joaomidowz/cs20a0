@@ -10,6 +10,7 @@
   import { blocksLeft } from '$lib/game/playerCareer/agenda';
   import { baseOf, TRAVEL, type TripLink, type TripWhen } from '$lib/game/playerCareer/travel';
   import { chooseLink, chooseWhen, linkReady, LINKS, WHEN, whenReady } from '$lib/game/playerCareer/tripChoice';
+  import { answerFan, answerStorm, FAN_ANSWERS, FAN_TEXT, STORM_ANSWERS, stormAnswers, type FanAnswer } from '$lib/game/playerCareer/fans';
   import { livesAbroad } from '$lib/game/playerCareer/life';
   import { orgOf } from '$lib/game/playerCareer/engine';
 
@@ -39,6 +40,10 @@
   $: link = linkReady(career);
   $: trip = whenReady(career);
   $: blocks = blocksLeft(career);
+  const FAN_KEYS = Object.keys(FAN_ANSWERS) as FanAnswer[];
+  $: hard = career.fans?.hard;
+  $: storm = career.fans?.storm;
+  $: moment = hard?.open ?? hard?.log.at(-1)?.kind;
   const LINK_KEYS = Object.keys(LINKS) as TripLink[];
   const WHEN_KEYS = Object.keys(WHEN) as TripWhen[];
   const GOAL_KEYS = Object.keys(GOALS) as ScrimGoal[];
@@ -52,7 +57,17 @@
 {/snippet}
 
 <div class="routine">
-  {#if view === 'dia'}
+  {#if view === 'fa' && hard}
+    {#if moment}<p class="lead">{FAN_TEXT[moment](hard, career.nick)}</p>{/if}
+    {@render told()}
+    {#if hard.open}<div class="picks">{#each FAN_KEYS as key (key)}<button type="button" class="pick" on:click={() => apply(answerFan(career, key))}><b>{FAN_ANSWERS[key].text}</b><small>{FAN_ANSWERS[key].hint}</small></button>{/each}</div>
+    {:else}<button type="button" class="cx-btn" on:click={onClose}>Fechar</button>{/if}
+  {:else if view === 'comentarios' && storm}
+    <p class="lead">O time caiu cedo e as suas redes encheram de comentários pesados.{#if storm.mate}&nbsp;{storm.mate.nick} teve a menor nota da última série e também virou assunto.{/if}</p>
+    {@render told()}
+    {#if storm.open}<div class="picks" class:two={stormAnswers(career).length > 3}>{#each stormAnswers(career) as key (key)}<button type="button" class="pick" on:click={() => apply(answerStorm(career, key))}><b>{key === 'defender' ? `Defender ${storm.mate?.nick} em público` : STORM_ANSWERS[key].text}</b><small>{STORM_ANSWERS[key].hint}</small></button>{/each}</div>
+    {:else}<button type="button" class="cx-btn" on:click={onClose}>Fechar</button>{/if}
+  {:else if view === 'dia'}
     <ol class="agenda" aria-label="Agenda do dia">
       {#each agenda as item (item.at)}
         <li class:done={item.done} class:now={item.note === 'Agora'}>
@@ -119,6 +134,7 @@
   .score { display: flex; align-items: baseline; gap: 10px; min-width: 0; text-align: right; }
   .score small { color: var(--muted); font: 600 13px/1.2 var(--body); }
   .score strong { min-width: 62px; color: var(--accent-2); font: 900 22px/1 var(--display); font-variant-numeric: tabular-nums; } .score.won strong { color: var(--accent); }
+  .lead { margin: 0; color: var(--text); font: 600 16px/1.45 var(--body); }
   .said { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent); color: var(--text); } .said b { font: 700 15px/1.35 var(--body); }
   .said span { display: flex; flex-wrap: wrap; gap: 4px; }
   .said i { padding: 3px 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font: 700 13px/1.2 var(--body); font-style: normal; } .said i.bad { background: color-mix(in srgb, var(--accent-2) 15%, transparent); color: var(--accent-2); }

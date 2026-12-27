@@ -5,7 +5,7 @@
 import { createSeededRng } from '../simulation';
 import type { LiveSeriesState } from '../online/live-series';
 import type { TeamSide } from '../types';
-import { BOO_AT, hostCountry } from './crowd';
+import { BOO_AT, hostCountry, lovedIn } from './crowd';
 import { sceneOrgById } from './data';
 import type { PlayerCareerState } from './engine';
 import type { CareerDesk } from './midround/desk';
@@ -24,7 +24,7 @@ export type MediaPose = 'bracos' | 'camera' | 'time';
 export type Reaction = 'good' | 'ok' | 'bad' | 'slow';
 
 /** O que já aconteceu nesta série: a chave é "pc:1:7" (momento, mapa, round); o valor é a escolha ('-' é sem resposta). */
-export interface ArenaLog { picks?: Record<string, string>; noise?: NoisePick; media?: { tone: MediaTone; pose: MediaPose } }
+export interface ArenaLog { picks?: Record<string, string>; noise?: NoisePick; sign?: import('./fanDay').SignPick; media?: { tone: MediaTone; pose: MediaPose } }
 
 /** Chance por mapa. No máximo um dos dois no campeonato inteiro, e nenhum se o dia já teve problema de PC. */
 export const PC_CHANCE = 0.03;
@@ -116,7 +116,7 @@ export function noiseOf(state: PlayerCareerState, eventIndex: number, phase: str
   if (!host) return null;
   if ((state.reputation ?? 50) <= BOO_AT) return 'vaia';
   if (host === state.country || host === sceneOrgById.get(state.orgId)?.country) return 'casa';
-  return host === sceneOrgById.get(againstId)?.country ? 'contra' : 'neutra';
+  return host === sceneOrgById.get(againstId)?.country ? 'contra' : lovedIn(state, host) ? 'casa' : 'neutra';
 }
 /** Fone no máximo corta a torcida, a favor ou contra; abrir o fone traz ela para o jogo. */
 export const NOISE: Record<NoisePick, Record<Noise, number>> = {

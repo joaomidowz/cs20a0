@@ -10,6 +10,7 @@
   import { getMapName } from '$lib/game/maps';
   import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
   import { MEDIA_POSE, MEDIA_TONE, NOISE, NOISE_PICKS, NOISE_TEXT, POSES, TONES, type MediaPose, type MediaTone, type NoisePick } from '$lib/game/playerCareer/arena';
+  import { SIGN, SIGN_PICKS, type SignPick } from '$lib/game/playerCareer/fanDay';
   import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
   import { clockLabel, type EventDayView } from '$lib/game/playerCareer/eventDay';
   import type { StudyFinding } from '$lib/game/playerCareer/teamStudy';
@@ -41,6 +42,7 @@
   export let body: { fatigue: number; mental: number; phase: number; pending: number };
   /** Só no primeiro jogo do campeonato grande: como foi a noite de véspera. */
   export let onSleep: (kind: SleepKind) => void = () => {};
+  export let onSign: (pick: SignPick) => void = () => {};
   export let onNoise: (pick: NoisePick) => void = () => {};
   export let onMedia: (tone: MediaTone, pose: MediaPose) => void = () => {};
   /** Primeiro jogo do mata-mata: a foto do dia de mídia volta no telão. */
@@ -179,6 +181,14 @@
     es: { late: (a: string, b: string) => `El partido anterior se alargó. El tuyo pasó de ${a} a ${b}.`, held: (a: string, b: string) => `La programación se retrasó. Tu partido pasó de ${a} a ${b}.`, noise: 'El ruido de la arena', photo: 'Día de medios: la foto', video: 'Día de medios: el video', done: 'Día de medios listo', took: (p: string, v: string) => `foto ${p}, video ${v}`, step: 'de 2', big: (p: string) => `Tu foto está en la pantalla gigante: ${p}.`, none: 'No cambia la fuerza' }
   } as const;
   $: arena = ARENA[language === 'en' || language === 'es' ? language : 'pt-BR'];
+  const FANS = {
+    'pt-BR': { queue: 'Fila de autógrafos', sub: 'A fila dá a volta no saguão. Você tem uma hora.', desk: 'Mesa de análise', fav: (t: string) => `A mesa aposta em ${t}`, even: 'A mesa não crava ninguém', form: 'Neste campeonato', best: 'Melhor mapa', met: 'Entre vocês', never: 'nunca se enfrentaram', last: (right: boolean, t: string) => `Contra ${t}, a mesa ${right ? 'acertou' : 'errou'}.`, tired: 'Cansaço' },
+    en: { queue: 'Autograph line', sub: 'The line goes around the lobby. You have one hour.', desk: 'Analyst desk', fav: (t: string) => `The desk picks ${t}`, even: 'The desk has no favorite', form: 'This event', best: 'Best map', met: 'Head to head', never: 'first meeting', last: (right: boolean, t: string) => `Against ${t}, the desk got it ${right ? 'right' : 'wrong'}.`, tired: 'Fatigue' },
+    es: { queue: 'Fila de autógrafos', sub: 'La fila da la vuelta al vestíbulo. Tienes una hora.', desk: 'Mesa de análisis', fav: (t: string) => `La mesa elige a ${t}`, even: 'La mesa no ve favorito', form: 'En este torneo', best: 'Mejor mapa', met: 'Entre ustedes', never: 'nunca se enfrentaron', last: (right: boolean, t: string) => `Contra ${t}, la mesa ${right ? 'acertó' : 'falló'}.`, tired: 'Cansancio' }
+  } as const;
+  $: fanCopy = FANS[language === 'en' || language === 'es' ? language : 'pt-BR'];
+  $: desk = log.desk;
+  const signChips = (pick: SignPick) => [...gains({ fame: SIGN[pick].fame / 1.3, morale: 0, bond: SIGN[pick].bond }), ...(SIGN[pick].fatigue ? [{ text: `${fanCopy.tired} +${SIGN[pick].fatigue}`, bad: true }] : [])];
   let pose: MediaPose | null = null;
   const gains = (item: { fame: number; morale: number; bond: number }) => (['fame', 'morale', 'bond'] as const).filter((key) => item[key]).map((key) => ({ text: key === 'fame' ? `${copy.fame} ${'+'.repeat(item.fame > 1 ? 3 : item.fame > 0.5 ? 2 : 1)}` : `${copy[key]} +${item[key]}`, bad: false }));
   const poseName = (key: MediaPose) => sayDay(POSES.find((item) => item.key === key)!.text, language);
@@ -236,6 +246,24 @@
         {:else}
           <div class="options" role="group" aria-label={arena.photo}>{#each POSES as item (item.key)}<button type="button" class="opt" on:click={() => (pose = item.key)}><b>{sayDay(item.text, language)}</b>{@render chips(gains(MEDIA_POSE[item.key]))}</button>{/each}</div>
         {/if}
+      </section>
+    {/if}
+    {#if desk}
+      <section class="cx-panel desk-line">
+        <header class="cx-head"><h2 class="cx-title">{fanCopy.desk}</h2><p class="cx-sub">{desk.fav ? fanCopy.fav(desk.fav === 'us' ? us.name : them.name) : fanCopy.even}</p></header>
+        <dl class="finding">
+          {#if desk.form.some(Boolean)}<div><dt>{fanCopy.form}</dt><dd>{desk.form[0]}-{desk.form[1]} x {desk.form[2]}-{desk.form[3]}</dd></div>{/if}
+          {#if desk.best}<div><dt>{fanCopy.best}</dt><dd>{getMapName(desk.best[0])} x {getMapName(desk.best[1])}</dd></div>{/if}
+          <div><dt>{fanCopy.met}</dt><dd>{desk.met[0] + desk.met[1] ? `${desk.met[0]} x ${desk.met[1]}` : fanCopy.never}</dd></div>
+        </dl>
+        {#if log.deskLast}<p class="told">{fanCopy.last(log.deskLast.right, log.deskLast.team)}</p>{/if}
+      </section>
+    {/if}
+    {#if log.arena?.sign}<p class="fact" role="status">{fanCopy.queue}: {sayDay(SIGN[log.arena.sign].text, language).toLowerCase()}.</p>
+    {:else if log.queue}
+      <section class="cx-panel night">
+        <header class="cx-head"><h2 class="cx-title">{fanCopy.queue}</h2><p class="cx-sub">{fanCopy.sub}</p></header>
+        <div class="options" role="group" aria-label={fanCopy.queue}>{#each SIGN_PICKS as pick (pick)}<button type="button" class="opt" on:click={() => onSign(pick)}><b>{sayDay(SIGN[pick].text, language)}</b>{@render chips(signChips(pick))}</button>{/each}</div>
       </section>
     {/if}
     {#if log.noise}
