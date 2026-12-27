@@ -21,7 +21,7 @@
   import { LAST_ROUND_FEED_FACTOR, getCommittedRounds, getDecidedMaps, shouldCommitInstantly } from '$lib/game/seriesPresentation';
   import { mapImageSrc } from '$lib/game/visuals/maps';
   import { castCells, castLines, COMEBACK, comebackOf, HISTORIC_COMEBACK, mySideOf, streakOf } from '$lib/game/playerCareer/broadcast';
-  import { clockAt, clockText, feedEvents, type FeedEvent, type OpenRound } from '$lib/game/playerCareer/midround/clock';
+  import { clockAt, clockText, defuseNow, feedEvents, type FeedEvent, type OpenRound } from '$lib/game/playerCareer/midround/clock';
   import type { BuyType, Language, RoundDetail, RoundEnding, SeriesResult, TeamSide } from '$lib/game/types';
 
   export let series: SeriesResult;
@@ -106,6 +106,8 @@
   $: waiting = Boolean(opened && !(held.map === activeMap && held.round === opened.number));
   $: asking = decisionOpen && !waiting;
   $: clock = timed && shown && (opened || rolling) ? clockAt(second, shown.bomb?.plantSecond) : null;
+  /** Só depois que o clique na C4 apareceu no feed. */
+  $: defusing = clock && shown && events.slice(0, shownEvents).some((event) => event.mark === 'defusing') ? defuseNow(shown.bomb, second) : null;
   $: committed = finished ? visibleRounds : opened ? opened.number - 1 : getCommittedRounds(visibleRounds, resolved.map === activeMap ? resolved.round : 0, Boolean(shown?.kills.length), shouldCommitInstantly({ delay }));
   $: rolling = !finished && committed < visibleRounds;
   $: last = committed > 0 ? map?.rounds[committed - 1] ?? null : null;
@@ -245,7 +247,9 @@
   }
 
   /** A C4 na hora dela (plantou, explodiu, desarmou, o tempo acabou). */
-  $: markLine = (mark: NonNullable<FeedEvent['mark']>, round: ShownRound) => bombLine({ sideA: round.sideA, bomb: round.bomb, ending: mark === 'plant' ? undefined : mark });
+  $: markLine = (mark: NonNullable<FeedEvent['mark']>, round: ShownRound) => mark === 'defusing'
+    ? { text: copy.bomb.defusing(round.bomb?.defusedByName ?? 'CT', Boolean(round.bomb?.defuseKit)), good: round.sideA === 'ct' ? mine === 'a' : mine === 'b' }
+    : bombLine({ sideA: round.sideA, bomb: round.bomb, ending: mark === 'plant' ? undefined : mark });
 
   let inspected: RoundInspection | null = null;
   let trigger: HTMLElement | null = null;
@@ -350,7 +354,9 @@
       {#if asking}
         <div class="ask">{#if decision}{@render decision()}{/if}</div>
       {:else if rolling}
-        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span class:planted={clock?.planted}>{clock ? copy.clock(clockText(clock.left), clock.planted, visibleRounds) : copy.aliveIn(visibleRounds)}</span></p>
+        <p class="now"><b class="versus">{alive.us}<i>x</i>{alive.them}</b><span class:planted={clock?.planted}>{clock ? copy.clock(clockText(clock.left), clock.planted, visibleRounds) : copy.aliveIn(visibleRounds)}</span>
+          {#if defusing}<span class="defuse" class:kit={defusing.kit}><em>{defusing.name}</em>{copy.bomb.kit(defusing.kit)}<i class="wire" aria-hidden="true"><i style={`transform: scaleX(${defusing.done})`}></i></i></span>{/if}
+        </p>
       {:else if headline}
         <p class="now told" class:good={headline.good} role="status"><b>{headline.title}</b><span>{headline.sub}</span></p>
       {/if}
@@ -501,6 +507,11 @@
   .now b { font: 900 clamp(30px, 13cqh, 84px)/.92 var(--display); font-variant-numeric: tabular-nums; text-transform: uppercase; }
   .now span { color: #ced6da; font: 600 clamp(12.5px, 3cqh, 18px)/1.25 var(--body); }
   .now span.planted { color: #ff9c5a; font-weight: 700; }
+  .now .defuse { display: grid; justify-items: center; gap: 4px; width: min(280px, 70cqw); padding: 6px 10px 8px; background: rgb(8 12 14 / 82%); color: #ffd27a; font-weight: 700; }
+  .now .defuse.kit { color: #8fe3ff; }
+  .defuse em { color: #f4f8f9; font-style: normal; font-weight: 800; }
+  .wire { display: block; width: 100%; height: 6px; background: rgb(255 255 255 / 16%); }
+  .wire i { display: block; width: 100%; height: 100%; background: currentColor; transform-origin: left; transition: transform .1s linear; }
   .now.told b { color: #ff8f86; font-size: clamp(28px, 11cqh, 68px); }
   .now.told.good b { color: #c8ff32; }
   .versus i { margin: 0 .22em; color: #98a2a9; font-size: .62em; font-style: normal; }

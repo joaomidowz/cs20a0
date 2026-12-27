@@ -182,6 +182,9 @@ export interface RoundBomb {
   defusedById?: string;
   defusedByName?: string;
   defuseSecond?: number;
+  /** Carreira: quem desarmou tinha kit (5 s) ou não (10 s), e em que segundo ele clicou. */
+  defuseKit?: boolean;
+  defuseStart?: number;
 }
 
 export interface RoundDetail {

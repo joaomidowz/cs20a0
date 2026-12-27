@@ -23,6 +23,7 @@ import { sceneOf } from './scene';
 import { withRealHp } from './sceneRules';
 import { gunName } from './story';
 import { aliveAfter, BOMB_SECONDS, layTimeline, resumeRound, ROUND_SECONDS, type Plant, type RoundAct, type RoundCut } from './timeline';
+import { timeDefuse } from './clock';
 import { awpersOf, buyRound, freshKit, handsAfter, isRifle, kitValue, LOSS_BONUS, OVERTIME_MONEY, PRICE, settleRound, teamEdge, teamMoney, teamWealth, type Kit, type OwnPlan, type TeamPlan } from './wallet';
 
 const other = (side: TeamSide): TeamSide => (side === 'a' ? 'b' : 'a');
@@ -204,6 +205,11 @@ export class CareerDesk implements RoundRules {
   }
 
   settle(state: MapState, draft: RoundDraft): void {
+    if (draft.ending === 'defuse' && draft.bomb) {
+      const ct = draft.sides.a === 'ct' ? 'a' : 'b';
+      const hands = this.hands(draft.kills);
+      timeDefuse(draft.bomb, aliveAfter(this.rosters[ct], draft.kills).map((player) => ({ id: player.id, nick: player.nickname ?? player.id, kit: Boolean(hands.get(player.id)?.defuser) })), draft.kills);
+    }
     this.steps = settleRound(this.kits, this.steps, {
       winner: draft.winner, ending: draft.ending, sides: draft.sides, kills: draft.kills,
       ...(draft.bomb?.plantedById ? { plantedById: draft.bomb.plantedById } : {}), ...(draft.bomb?.defusedById ? { defusedById: draft.bomb.defusedById } : {})

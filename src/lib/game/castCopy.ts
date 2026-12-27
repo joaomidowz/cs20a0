@@ -33,7 +33,7 @@ export interface CastCopy {
   notNeeded: string;
   decider: string;
   toPick: string;
-  bomb: { exploded: (by?: string) => string; defused: (by?: string) => string; time: string; planted: (by: string) => string };
+  bomb: { exploded: (by?: string) => string; defused: (by?: string) => string; time: string; planted: (by: string) => string; defusing: (by: string, kit: boolean) => string; kit: (has: boolean) => string };
   series: (score: string) => string;
   /** Do ponto de vista do seu time. */
   yours: {
@@ -129,7 +129,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       exploded: (name) => `C4 plantada${by('por', name)}, explodiu`,
       defused: (name) => `C4 desarmada${by('por', name)}`,
       time: 'O tempo acabou, os TR não plantaram',
-      planted: (name) => `C4 plantada por ${name}`
+      planted: (name) => `C4 plantada por ${name}`,
+      defusing: (name, kit) => `${name} clicou na C4, ${kit ? 'com kit' : 'sem kit'}`,
+      kit: (has) => (has ? 'Desarmando com kit, 5 s' : 'Desarmando sem kit, 10 s')
     },
     series: (score) => `Série ${score}`,
     yours: {
@@ -199,7 +201,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       exploded: (name) => `C4 plantada${by('por', name)}, explotó`,
       defused: (name) => `C4 desactivada${by('por', name)}`,
       time: 'Se acabó el tiempo, los TR no plantaron',
-      planted: (name) => `C4 plantada por ${name}`
+      planted: (name) => `C4 plantada por ${name}`,
+      defusing: (name, kit) => `${name} tocó la C4, ${kit ? 'con kit' : 'sin kit'}`,
+      kit: (has) => (has ? 'Desactivando con kit, 5 s' : 'Desactivando sin kit, 10 s')
     },
     series: (score) => `Serie ${score}`,
     yours: {
@@ -269,7 +273,9 @@ export const CAST_COPY: Record<Language, CastCopy> = {
       exploded: (name) => `C4 planted${by('by', name)}, exploded`,
       defused: (name) => `C4 defused${by('by', name)}`,
       time: 'Time ran out, the T side did not plant',
-      planted: (name) => `C4 planted by ${name}`
+      planted: (name) => `C4 planted by ${name}`,
+      defusing: (name, kit) => `${name} is on the bomb, ${kit ? 'with a kit' : 'no kit'}`,
+      kit: (has) => (has ? 'Defusing with a kit, 5 s' : 'Defusing without a kit, 10 s')
     },
     series: (score) => `Series ${score}`,
     yours: {
