@@ -22,7 +22,8 @@ import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './mil
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { moveReasons, moveStory } from './moveStory';
 import { rankOrderAt } from './ranking';
-import { teamNameOf } from './startScene';
+import { orgIdByName, teamNameOf } from './startScene';
+import { flopsOf, flopStage, liveGames, ownUpsets, playedGames, type OwnGame } from './upsets';
 import { LEADERS } from './worldNumbers';
 import { worldMovesView } from './worldView';
 import { seatMovesOf, yearOfSeason } from './world';
@@ -160,6 +161,10 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
           orgId: match.winner, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
         });
       }
+      else if (match.out && rank(match.loser) === 1 && rank(match.winner) > UPSET_LOSER && !teams.includes(mineAt(at))) add(at, {
+        key: `gigante:${event.key}:${match.winner}`, kind: 'zebra', title: `${nameOf(match.winner)} elimina o número 1`, text: `${nameOf(match.loser)} cai ${phase} do ${event.name}: ${scoreText(match.score)}.`,
+        filters: ['resultados'], weight: 82 + (event.tier === 'Major' ? 15 : 0), orgId: match.winner, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
+      });
       // Rivalidade entre os outros: o mesmo time caindo para o mesmo adversário três vezes no ano.
       const pair = `${event.season}:${match.winner}:${match.loser}`;
       if (match.out) knocked.set(pair, (knocked.get(pair) ?? 0) + 1);
@@ -194,6 +199,11 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
         filters: ['resultados'], weight: 65 + step, orgId, numbers: [...base, ['Mapas seguidos', String(now)], ['Ranking', `${rank(orgId)}º`]]
       });
     }
+    for (const flop of flopsOf(event.tier, event.field, event.places, rank)) add(at, {
+      key: `decepcao:${event.key}:${flop.orgId}`, kind: 'sequencia', title: `${nameOf(flop.orgId)} cai cedo ${event.tier === 'Major' ? 'no Major' : `no ${event.name}`}`,
+      text: `Chegou como ${flop.rank}º do mundo e parou ${flopStage(event.tier, flop.place)}${event.tier === 'Major' ? ` do ${event.name}` : ''}.`,
+      filters: ['resultados'], weight: 74 + (event.tier === 'Major' ? 15 : 0) - flop.rank, orgId: flop.orgId, numbers: [...base, ['Ranking', `${flop.rank}º`], ['Parou', sentence(flopStage(event.tier, flop.place)).slice(0, -1)]]
+    });
     // Sem passar de fase: caiu nas quartas de uma chave de 8 ou antes do mata-mata nas outras.
     for (const { orgId, place } of event.places) {
       const early = place >= (event.field <= 8 ? 5 : 9);
@@ -204,6 +214,37 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
         filters: ['resultados'], weight: 60, orgId, numbers: [...base, ['Campeonatos seguidos', String(run)], ['Ranking', `${rank(orgId)}º`]]
       });
     }
+  }
+
+  // O seu time derrubando um dos primeiros do mundo, ou caindo para um azarão: nos encerrados e no que está rolando.
+  const upsets = (at: CircuitClock, event: string, major: boolean, me: string, games: OwnGame[], ranks: Map<string, number>) => {
+    when = at;
+    for (const game of ownUpsets(games, me, (orgId) => ranks.get(orgId) ?? 999)) {
+      // A eliminação que já saiu como zebra não sai de novo.
+      if (items.some((item) => item.kind === 'zebra' && item.season === at.season && item.month === at.month && item.numbers[0]?.[1] === event && [me, game.opponent].includes(item.orgId ?? '') && item.score && item.text.includes(PHASE_TEXT[game.phase as EventMatch['phase']] ?? ' '))) continue;
+      const [us, them] = [nameOf(me), nameOf(game.opponent)];
+      const where = PHASE_TEXT[game.phase as EventMatch['phase']];
+      const place = `${where ? `${where} do` : 'no'} ${event}`;
+      const won = game.kind === 'venceu';
+      add(at, {
+        key: `gigante:${at.season}:${event}:${game.opponent}:${game.kind}`, kind: 'zebra', title: won ? (game.theirs === 1 ? `${us} derruba o número 1` : `${us} vence a ${them}, ${game.theirs}ª do mundo`) : `${them} surpreende a ${us}`,
+        text: won ? `Vitória${game.score ? ` por ${scoreText(game.score)}` : ''} sobre a ${them}, ${place}. Vocês chegaram como ${game.mine}º do ranking.`
+          : `Derrota${game.score ? ` por ${scoreText(game.score.split('-').reverse().join('-'))}` : ''} para o ${game.theirs}º do ranking, ${place}.`,
+        filters: ['resultados'], weight: (won ? (game.theirs === 1 ? 72 : 60) : 48) + (major ? 15 : 0), orgId: won ? me : game.opponent, teams: [me, game.opponent],
+        ...(game.score ? { score: won ? game.score : game.score.split('-').reverse().join('-') } : {}), numbers: [['Campeonato', event], ['Vocês', `${game.mine}º`], [them, `${game.theirs}º`]]
+      });
+    }
+  };
+  for (const { season, orgId, result } of playedEvents(state)) {
+    if (!seasons.includes(season) || !result.opponents?.length || result.skipped) continue;
+    const at = { season, month: result.month ?? 6 };
+    const event = worldEventByName(state, season, result.name);
+    upsets(at, result.name, result.tier === 'Major', canonicalOrgId(result.orgId ?? orgId), playedGames(result, orgIdByName), ranksAt(state, event ? fieldClock(state, event) : { season, month: Math.max(0, at.month - 1) }));
+  }
+  const running = state.liveEvent && state.calendar?.[state.liveEvent.eventIndex];
+  if (running) {
+    const ranks = state.liveEvent!.ranking ? new Map(state.liveEvent!.ranking.map((orgId, index) => [orgId, index + 1])) : ranksAt(state, clock);
+    upsets({ season: state.seasonNumber, month: running.month ?? Math.max(1, clock.month) }, running.name, running.tier === 'Major', canonicalOrgId(state.orgId), liveGames(state), ranks);
   }
 
   when = clock;

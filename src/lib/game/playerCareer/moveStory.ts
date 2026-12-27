@@ -1,7 +1,8 @@
 // src/lib/game/playerCareer/moveStory.ts
 // Por que alguém mudou de time, só com fato desta carreira: o boato que corria, a fase, o contrato e o ranking dos dois
 // times. Sem fato, o texto diz que foi uma troca direta: nada é inventado, e nome real nunca ganha motivo pessoal.
-import { circuitFromOf, type CircuitClock } from './circuit';
+import { circuitFromOf, worldResultsUntil, type CircuitClock } from './circuit';
+import { flopStage, majorFall } from './upsets';
 import { memberBirthYear, memberNick, memberRoles, type SceneRosterMember } from './data';
 import { diaryAt, livingAt, monthOfAt, entryAt, SLUMPS } from './diary';
 import type { PlayerCareerState } from './engine';
@@ -25,6 +26,8 @@ const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'jul
 const ROLE: Record<string, string> = { awper: 'AWPer', entry: 'Entry', igl: 'IGL', lurker: 'Lurker', rifler: 'Rifler', support: 'Suporte' };
 /** Até que posição o ranking serve de motivo: lá embaixo a posição balança sozinha. */
 const RANK_MATTERS = 80;
+/** Até que posição ficar fora do mata-mata do Major é uma decepção. */
+const FALL_MATTERS = 16;
 /** Queda ou salto que conta: 6 posições, ou mais quanto mais longe do topo. */
 const farApart = (from: number, to: number) => Math.abs(to - from) >= Math.max(6, Math.round(Math.min(from, to) * 0.4));
 
@@ -66,6 +69,12 @@ export function moveReasons(state: PlayerCareerState, move: MoveRef, nameOf: (or
   const known = before.season >= circuitFromOf(state);
   const ranks: [number | null, number | null] = known ? [from ? rankAt(state, before, from) : null, to ? rankAt(state, before, to) : null] : [null, null];
   if (known) {
+    // A derrota no Major vem antes da queda no ranking: é dela que todo mundo lembra.
+    const results = worldResultsUntil(state, before.season, before.month);
+    for (const [orgId, now, text] of [[to, ranks[1], 'foi buscar reforço'], [from, ranks[0], 'mexeu no time']] as const) {
+      const fall = orgId && now && now <= FALL_MATTERS ? majorFall(results, orgId, before) : null;
+      if (fall) { reasons.push({ label: 'Queda no Major', text: `A ${nameOf(orgId!)} parou ${flopStage('Major', fall.place)} do ${fall.name} e ${text}.` }); break; }
+    }
     const start: CircuitClock = { season: before.season, month: 0 };
     const fell = (orgId: string | null, now: number | null) => {
       const was = orgId ? rankAt(state, start, orgId) : null;
