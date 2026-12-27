@@ -1,8 +1,15 @@
 {
   "version": "4.6",
-  "total": 460,
-  "generatedAt": "2026-12-26",
+  "total": 461,
+  "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "756c483",
+      "title": "Carreira: on fire, time embalado e a chance do azarão",
+      "summary": "Jogou bem duas séries seguidas, você fica on fire, e os adversários também podem ficar. Time com sequência de vitórias ganha o selo de embalado. Se você estiver voando contra um time mais forte, o seu time joga acima do normal. Nos campeonatos menores, a tela do dia abre na semi e na final, com ônibus de madrugada, PC emprestado, internet caindo e, às vezes, um olheiro na final."
+    },
     {
       "version": "4.6",
       "date": "2026-12-26",
@@ -835,13 +842,6 @@
       "hash": "f5c04fa",
       "title": "Boost legível — estado compartilhado, seção de consumíveis e feedback",
       "summary": "O estoque morava em dois estados locais: comprava na loja e o hub seguia 'Estoque: 0', e usar o boost não mostrava nada acontecendo."
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "efec21b",
-      "title": "Changelog do boost como item",
-      "summary": ""
     }
   ]
 }

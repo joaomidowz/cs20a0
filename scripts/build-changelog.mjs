@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '756c483': {
+      title: 'Carreira: on fire, time embalado e a chance do azarão',
+      summary: 'Jogou bem duas séries seguidas, você fica on fire, e os adversários também podem ficar. Time com sequência de vitórias ganha o selo de embalado. Se você estiver voando contra um time mais forte, o seu time joga acima do normal. Nos campeonatos menores, a tela do dia abre na semi e na final, com ônibus de madrugada, PC emprestado, internet caindo e, às vezes, um olheiro na final.'
+    },
     'ae4023a': {
       title: 'Carreira: a tela do dia do campeonato',
       summary: 'Antes dos seus jogos você treina uma habilidade, estuda um time com o coach, descansa, provoca ou conversa. Tem viagem ruim, gripe e desfalque, e campeonato longo cansa. Dá para provocar no meio da partida, fazer amigos, levar a sua dupla numa proposta e deixar rival para trás.'
