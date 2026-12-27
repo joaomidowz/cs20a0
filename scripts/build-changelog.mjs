@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '8e66893': {
+      title: 'Carreira: o time que cresce com você',
+      summary: 'Joga num time fora da elite? Agora, se você joga bem, seus parceiros evoluem a cada ano ao seu lado, e quem chega depois já entra mais forte. Dá para levar um time menor ao topo segurando o núcleo. Na sala de troféus, toque em qualquer título ou vice, de qualquer ano, para rever a campanha: quem você enfrentou, os placares, a final e a chave. O empurrão de azarão ficou mais justo: só vem contra time bem mais forte, ou contra quem ganhou os três últimos campeonatos. E o resultado do round só aparece depois da última kill.'
+    },
     'ddb7814': {
       title: 'Carreira: a torcida ganhou rosto',
       summary: 'Seus fãs agora têm país. A ficha completa mostra onde você é mais querido, e com muito fã num lugar a arena de lá joga a seu favor. No mata-mata dos grandes tem fila de autógrafos: atender todo mundo cansa, chamar o elenco une o time. Antes da série, a mesa de análise mostra a campanha, o melhor mapa e o retrospecto e aposta num favorito. Ganhar contra a aposta traz mais fãs. Um fã de carteirinha acompanha você da estreia até a despedida. E quando um time famoso cai cedo, os comentários pesam: dá para fechar tudo, deixar com a equipe ou defender um parceiro.'
