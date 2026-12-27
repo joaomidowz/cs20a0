@@ -7,7 +7,7 @@
 // descanso quando passa de 40). As asserções são de ORDEM e de LIMITE, não de ponto; a tabela sai no output.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCHETYPES, ROLE_META, acceptOffer, createPlayerCareer, chooseStartingOrg, finishSeason, orgOf, recordEventResult,
+  ARCHETYPES, PICKABLE_ORIGINS, ROLE_META, acceptOffer, createPlayerCareer, chooseStartingOrg, finishSeason, orgOf, recordEventResult,
   retire, startSeason, type PlayerArchetype, type PlayerCareerState, topPotential } from '../src/lib/game/playerCareer/engine';
 import { ORG_BASE_POWER } from '../src/lib/game/playerCareer/data';
 import { CEILING_BONUS_CAP, countTrainingSession } from '../src/lib/game/playerCareer/growth';
@@ -102,24 +102,22 @@ const atAge = (list: CareerOutcome[], age: number) => {
 describe('distribuição de desfechos por arquétipo (simulação N=' + N + ')', () => {
   const results: Record<Routine, Map<PlayerArchetype, CareerOutcome[]>> = { none: new Map(), weekly: new Map() };
 
-  const run = (routine: Routine) => {
-    const lines: string[] = [];
-    for (const archetype of Object.keys(ARCHETYPES) as PlayerArchetype[]) {
-      const outcomes = Array.from({ length: N }, (_, index) => simulateCareer(archetype, index, routine));
-      results[routine].set(archetype, outcomes);
-      lines.push(
-        `${archetype.padEnd(14)} · pico mediano ${median(peaks(outcomes))} · p90 ${p90(peaks(outcomes))} · 99 ${pct(outcomes.filter((o) => o.peakOverall >= 99).length, N)}` +
-        ` · flop C/B ${pct(outcomes.filter((o) => o.flop).length, N)}` +
-        ` · tier1 ${pct(outcomes.filter((o) => o.tier1).length, N)}` +
-        ` · GOAT ${pct(outcomes.filter((o) => o.goat).length, N)}` +
-        ` · aos 19/21/25 ${[19, 21, 25].map((age) => atAge(outcomes, age)).join('/')}`
-      );
+  // Uma origem por teste: a conta toda num só encostava no limite de tempo.
+  for (const [routine, name] of [['none', 'sem treino'], ['weekly', 'com treino toda semana']] as Array<[Routine, string]>) {
+    for (const archetype of PICKABLE_ORIGINS) {
+      it(`gera a tabela honesta ${name}: ${archetype}`, () => {
+        const outcomes = Array.from({ length: N }, (_, index) => simulateCareer(archetype, index, routine));
+        results[routine].set(archetype, outcomes);
+        console.log(
+          `treino ${routine === 'none' ? 'nenhum' : 'toda semana'} · ${archetype.padEnd(14)} · pico mediano ${median(peaks(outcomes))} · p90 ${p90(peaks(outcomes))} · 99 ${pct(outcomes.filter((o) => o.peakOverall >= 99).length, N)}` +
+          ` · flop C/B ${pct(outcomes.filter((o) => o.flop).length, N)}` +
+          ` · tier1 ${pct(outcomes.filter((o) => o.tier1).length, N)}` +
+          ` · GOAT ${pct(outcomes.filter((o) => o.goat).length, N)}` +
+          ` · aos 19/21/25 ${[19, 21, 25].map((age) => atAge(outcomes, age)).join('/')}`
+        );
+      }, 240000);
     }
-    console.log(`\n=== Desfechos por arquétipo, treino ${routine === 'none' ? 'nenhum' : 'toda semana'} (progressão + mercado reais; resultados amostrados) ===\n` + lines.join('\n'));
-  };
-
-  it('gera a tabela honesta sem treino', () => run('none'), 240000);
-  it('gera a tabela honesta com treino toda semana', () => run('weekly'), 240000);
+  }
 
   it('a ORDEM prometida pelos arquétipos se cumpre nas médias, com e sem treino', () => {
     for (const routine of ['none', 'weekly'] as Routine[]) {
@@ -150,7 +148,7 @@ describe('distribuição de desfechos por arquétipo (simulação N=' + N + ')',
   });
 
   it('treinar toda semana vale (pico mediano +2 ou mais em todo arquétipo) e o 99 continua raro', () => {
-    for (const archetype of Object.keys(ARCHETYPES) as PlayerArchetype[]) {
+    for (const archetype of PICKABLE_ORIGINS) {
       expect(median(peaks(results.weekly.get(archetype)!))).toBeGreaterThanOrEqual(median(peaks(results.none.get(archetype)!)) + 2);
       expect(maxedRate(results.none.get(archetype)!)).toBe(0);
     }

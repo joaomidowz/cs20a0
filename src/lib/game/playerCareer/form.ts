@@ -8,6 +8,7 @@
 import { CROWD_POWER, crowdOf } from './crowd';
 import { createSeededRng } from '../simulation';
 import type { PlayerCareerState, TournamentResult } from './engine';
+import { PHENOM, underHype } from './phenom';
 import { currentLevelOf } from './tiers';
 import { ARC_TUNING, type ArcTuning } from './tuning';
 
@@ -152,13 +153,15 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 /** O estudo antes do corte do playbook, com números escolhidos: o bloco anterior (no 1º bloco, o fim da temporada
  *  passada) e os últimos STUDY_WINDOW campeonatos, cada um acima do seu piso. */
 export function rawRivalStudyWith(state: PlayerCareerState, eventIndex: number, tuning: ArcTuning): number {
-  if (currentLevelOf(state, state.orgId) > STUDY_MAX_LEVEL) return 0;
+  // O Fenômeno já chega com as demos vistas: um pouco de estudo em qualquer nível, nos anos de cobrança.
+  const known = underHype(state) ? PHENOM.study : 0;
+  if (currentLevelOf(state, state.orgId) > STUDY_MAX_LEVEL) return known;
   const block = formBlockOf(state, eventIndex);
   const [start] = blockRange(state, block);
   const previous = block > 0 ? playedIn(state, blockRange(state, block - 1)) : lastSeasonResults(state).slice(-SEASON_TAIL);
   const recent = [...lastSeasonResults(state), ...playedIn(state, [0, start])].slice(-STUDY_WINDOW);
   const value = tuning.studyBlock * Math.max(0, dominanceOf(previous) - tuning.blockFloor) + tuning.studySeason * Math.max(0, dominanceOf(recent) - tuning.seasonFloor);
-  return round1(Math.min(tuning.studyMax, value));
+  return round1(Math.min(tuning.studyMax, value + known));
 }
 
 /** O estudo com o corte do playbook do bloco, com números escolhidos. */

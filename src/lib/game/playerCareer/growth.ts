@@ -10,6 +10,7 @@
 // (advanceRosterLight em engine.ts) seguem no applyAging de career/aging.ts, sem mudança.
 // As suas escolhas também pesam: cada nível de time leva até um ponto (TEAM_CEILING), e mídia demais no ano atrasa o treino
 // e fecha o teto até a virada (MEDIA_FREE_BLOCKS). Nenhuma das duas tira overall.
+import { PHENOM, underHype } from './phenom';
 import { createSeededRng } from '../simulation';
 import { retirementHazard } from '../career/aging';
 import { projectOf } from './contracts';
@@ -87,11 +88,13 @@ type TeamFields = Pick<PlayerCareerState, 'orgId' | 'orgLevels' | 'seed' | 'seas
 /** Até onde o seu time de hoje leva você. */
 export const teamCeilingOf = (state: TeamFields): number => TEAM_CEILING[homeLevelOf(state, state.orgId)] ?? 99;
 
-type MediaFields = Pick<PlayerCareerState, 'seasonMedia' | 'seasonNumber'>;
+type MediaFields = Pick<PlayerCareerState, 'seasonMedia' | 'seasonNumber'> & Partial<Pick<PlayerCareerState, 'archetype'>>;
+/** Blocos de mídia que cabem neste ano: o Fenômeno tem menos nos anos de cobrança. */
+export const mediaFreeOf = (state: MediaFields): number => (state.archetype && underHype({ archetype: state.archetype, seasonNumber: state.seasonNumber }) ? PHENOM.media : MEDIA_FREE_BLOCKS);
 /** Blocos de mídia nesta temporada. */
 export const mediaBlocksOf = (state: MediaFields): number => (state.seasonMedia?.season === state.seasonNumber ? state.seasonMedia.blocks : 0);
 /** Mídia demais neste ano: o treino rende menos. */
-export const mediaHeavy = (state: MediaFields): boolean => mediaBlocksOf(state) > MEDIA_FREE_BLOCKS;
+export const mediaHeavy = (state: MediaFields): boolean => mediaBlocksOf(state) > mediaFreeOf(state);
 /** Soma (ou tira, numa semana fora das redes) blocos de mídia da temporada. */
 export const withMedia = (state: PlayerCareerState, blocks: number): PlayerCareerState =>
   ({ ...state, seasonMedia: { season: state.seasonNumber, blocks: Math.max(0, mediaBlocksOf(state) + blocks) } });
@@ -229,9 +232,13 @@ export interface CareerGrowthInput {
   teamCeiling?: number;
   /** Mídia demais na temporada (mediaHeavy): o que o treino passou do teto não vira teto novo. */
   media?: boolean;
+  /** Fenômeno nos anos de cobrança (phenom.ts hypeBar): temporada abaixo deste rating custa o dobro e baixa o teto. */
+  hype?: number;
 }
 
 export interface CareerGrowthOutcome {
+  /** Quanto o teto do arquétipo baixou nesta temporada (só com `hype`). */
+  potentialLoss: number;
   age: number;
   overall: number;
   ceilingBonus: number;
@@ -263,7 +270,8 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
 
   // 2. Desempenho: o rating da temporada (a lesão pesa nele) pelas faixas, de −2 a +3. Não há crescimento automático.
   const rating = input.seasonRating - (input.injured ? 0.03 + 0.012 * Math.max(0, input.age - 27) : 0);
-  const performance = seasonPerformance(rating);
+  const missed = input.hype !== undefined && below(input.seasonRating, input.hype);
+  const performance = missed ? Math.min(-1, seasonPerformance(rating)) * 2 : seasonPerformance(rating);
 
   let delta: number;
   let decline = 0;
@@ -280,6 +288,7 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   const injuryLoss = input.injured && input.age >= 30 ? 1 : 0;
   return {
     age,
+    potentialLoss: missed ? PHENOM.ceilingLoss : 0,
     overall: clamp(input.overall + delta - injuryLoss, 40, 99),
     ceilingBonus,
     ceilingGain,

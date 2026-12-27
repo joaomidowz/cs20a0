@@ -7,8 +7,9 @@
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { countryPt } from './hubView';
   import { orgLanguage, sceneCountries, sceneOrgById } from '$lib/game/playerCareer/data';
-  import { ARCHETYPES, ROLE_META, START_AGES, drawStartingOptions, originsFor, type PlayerArchetype, type PlayerRole } from '$lib/game/playerCareer/engine';
+  import { ARCHETYPES, ROLE_META, START_AGES, createPlayerCareer, drawStartingOptions, originsFor, type PlayerArchetype, type PlayerRole } from '$lib/game/playerCareer/engine';
   import { LANGUAGE_LABEL, flagOf, nativeLanguage } from '$lib/game/playerCareer/language';
+  import { PHENOM, bornPhenom } from '$lib/game/playerCareer/phenom';
   import { teamTierLabel } from '$lib/game/playerCareer/tiers';
 
   export let nick = '';
@@ -46,7 +47,10 @@
 
   const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   $: found = COUNTRIES.filter((item) => plain(item.label).includes(plain(search.trim())));
-  $: teams = country && role && age !== null ? drawStartingOptions(seed, country, role, age) : [];
+  // 1 em 20 dos que começam aos 16 ou 17: a origem escolhida dá lugar ao Fenômeno, e quem chama é time maior.
+  $: phenom = age !== null && bornPhenom(seed, age);
+  $: born = phenom && role && age !== null ? createPlayerCareer({ nick, country, role, archetype: 'fenomeno', age, seed }).overall : 0;
+  $: teams = country && role && age !== null ? drawStartingOptions(seed, country, role, age, phenom) : [];
   $: team = teams.find((option) => option.orgId === orgId) ?? null;
   $: origins = age === null ? [] : originsFor(age);
   // O que mudou numa página anterior derruba só o que deixou de valer.
@@ -54,7 +58,7 @@
 
   $: ready = [Boolean(nick.trim()), Boolean(country), Boolean(role), age !== null, Boolean(archetype), Boolean(team)];
   $: last = step === STEPS.length - 1;
-  $: chosen = [nick.trim(), country && countryPt(country), role && ROLE_META[role].label, age !== null && `${age} anos`, archetype && ARCHETYPES[archetype].label, team?.name];
+  $: chosen = [nick.trim(), country && countryPt(country), role && ROLE_META[role].label, age !== null && `${age} anos`, archetype && ARCHETYPES[last && phenom ? 'fenomeno' : archetype].label, team?.name];
   $: soFar = chosen.slice(0, step + 1).filter(Boolean).join(', ');
 
   const ceilingOf = (key: PlayerArchetype) => {
@@ -68,7 +72,7 @@
   function advance() {
     if (!ready[step]) return;
     if (!last) { go(step + 1); return; }
-    if (role && archetype && age !== null && team) onStart({ nick, country, role, archetype, age, seed, orgId });
+    if (role && archetype && age !== null && team) onStart({ nick, country, role, archetype: phenom ? 'fenomeno' : archetype, age, seed, orgId });
   }
 </script>
 
@@ -130,6 +134,17 @@
         {/each}
       </div>
     {:else}
+      {#if phenom}
+        <section class="phenom" aria-label="Você nasceu Fenômeno">
+          <b class="ovr">{born}</b>
+          <div>
+            <p class="odds">1 em 20</p>
+            <h2>Você nasceu Fenômeno</h2>
+            <p>Começa com {born} de overall, teto de lenda e time grande na porta.</p>
+            <p>Agora segura: nos {PHENOM.seasons} primeiros anos, temporada ruim derruba o dobro, os rivais já viram as suas demos e a imprensa cansa.</p>
+          </div>
+        </section>
+      {/if}
       <p class="lede">As propostas para {nick.trim()}, {age} anos. Em time de outra língua vocês rendem menos até você aprender.</p>
       <div class="grid teams">
         {#each teams as option (option.orgId)}
@@ -188,6 +203,13 @@
   .pick .foreign { color: var(--accent-2); }
   .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .facts i { font-style: normal; }
+  .phenom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 24px; box-sizing: border-box; width: 100%; padding: 18px 22px; border: 1px solid var(--gold, #e3b341); background: color-mix(in srgb, var(--gold, #e3b341) 9%, var(--surface-2)); }
+  .phenom .ovr { color: var(--gold, #e3b341); font: 900 clamp(72px, 10vw, 112px)/.85 var(--display); font-variant-numeric: tabular-nums; }
+  .phenom h2 { margin: 2px 0 8px; font: 900 clamp(26px, 3.4vw, 38px)/1 var(--display); text-transform: uppercase; }
+  .phenom p { max-width: 62ch; margin: 0; color: var(--text); font: 500 15px/1.45 var(--body); }
+  .phenom p + p { margin-top: 4px; color: var(--muted); }
+  .phenom .odds { color: var(--gold, #e3b341); font-weight: 700; }
+
   .lan { border-style: dashed; }
   .lan.on { border-style: solid; }
 
@@ -209,6 +231,7 @@
     .age b { grid-row: span 2; align-self: center; }
     .team { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
     .team :global(.team-badge) { grid-row: span 4; align-self: center; }
+    .phenom { gap: 12px 14px; padding: 14px; }
     .team.lan { grid-template-columns: minmax(0, 1fr); }
     /* O botão fica preso embaixo: a escolha acontece com ele sempre à vista. */
     footer { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }

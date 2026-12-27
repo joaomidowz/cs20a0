@@ -1,6 +1,7 @@
 // src/lib/game/playerCareer/eventClose.ts
 // O que um campeonato fechado muda na carreira, numa conta só: o caixa, a moral, os fãs, o rival, a meta e a vida fora do
 // servidor. Quem fecha o campeonato e a tela que mostra "o que você leva" usam esta mesma função.
+import { PHENOM, underHype } from './phenom';
 import { entryKind, applyQualifierResult } from './qualifiers';
 import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
 import { tickLife } from './tick';
@@ -45,8 +46,11 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   const scouted = settleScout(proud, log, result);
   const studied = settleStudies(scouted.state, index, result);
   const friends = trackFriends(studied.state, result);
-  const closed = closeRivalries(friends.state);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...closed.lines], qualifier };
+  // O Fenômeno nos anos de cobrança: imprensa e foto cansam a mais.
+  const chased = underHype(career) && !qualifier && !result.skipped && !result.benched
+    ? { ...friends.state, fatigue: Math.min(100, (friends.state.fatigue ?? 0) + PHENOM.fatigue) } : friends.state;
+  const closed = closeRivalries(chased);
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

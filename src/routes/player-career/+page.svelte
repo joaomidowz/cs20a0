@@ -92,6 +92,7 @@
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
+  import { PHENOM, hypeBar, underHype } from '$lib/game/playerCareer/phenom';
   import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
@@ -954,6 +955,7 @@
   const signed = (value: number) => `${value > 0 ? '+' : '−'}${Math.abs(value).toLocaleString('pt-BR')}`;
   const phaseTip = (arc: EventArc) => `${PHASE_TIP[arc.phase]}${arc.phasePower ? `: ${signed(arc.phasePower)} de força em cada jogo` : ': sem bônus nem desconto'}. A fase pode continuar no bloco seguinte ou mudar; bloco bom ajuda a subir.`;
   const studyTip = (study: number) => `Depois de uma fase dominante, os rivais estudaram as demos de vocês: ${signed(study)} de força para eles em cada série contra vocês. Some quando vocês param de ganhar. Na semana, Mudar o playbook ou Estudar as demos deles cortam o estudo deste bloco.`;
+  const hypeTip = () => `Rating abaixo de ${hypeBar(career!.role).toFixed(2).replace('.', ',')} no ano derruba o dobro e baixa o seu teto. Cada campeonato cansa ${PHENOM.fatigue} a mais, só cabem ${PHENOM.media} blocos de mídia por ano, e os rivais já viram as suas demos: ${signed(PHENOM.study)} para eles.`;
   const chipText = (chip: AgendaChip) => `${chip.value > 0 ? '+' : '−'}${Math.abs(chip.value).toLocaleString('pt-BR')} ${chip.label}`;
 
   /** A criação já traz o time escolhido: assina na hora, sem a tela de sorteio (ela segue para saves antigos). */
@@ -2110,7 +2112,8 @@
     if (log.trainingGain) add('treino', 'good', `Treino: +${log.trainingGain} de overall`, `Em ${log.trainingSessions ?? log.trainingGain} semanas de treino.`);
     if (log.ceilingGain) add('teto', 'good', `Teto conquistado: +${log.ceilingGain}`, `Muito treino e nenhuma lesão. Total +${state.ceilingBonus ?? 0} de ${CEILING_BONUS_CAP}.`);
     else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
-    else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${MEDIA_FREE_BLOCKS} blocos de mídia.`);
+    else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${underHype({ archetype: state.archetype, seasonNumber: log.seasonNumber }) ? PHENOM.media : MEDIA_FREE_BLOCKS} blocos de mídia.`);
+    if (log.hypeMiss) add('cobranca', 'bad', 'A cobrança pesou', `Rating abaixo de ${hypeBar(state.role).toFixed(2).replace('.', ',')} num ano de Fenômeno: a queda vale o dobro e o seu teto baixou.`);
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
     if (log.retireHint) add('corpo', 'bad', 'O corpo pede para parar', 'Você pode seguir até os 40 ou pendurar o mouse agora.');
@@ -2634,9 +2637,10 @@
         {#if arcNow && currentEntry && (arcNow.phase !== 'normal' || arcNow.study > 0)}
           <button type="button" class="arc-line" aria-expanded={arcHelp} on:click={() => (arcHelp = !arcHelp)}>
             {#if arcNow.phase !== 'normal'}<span class="phase-{arcNow.phase}">Fase {arcNow.phase} do time</span>{/if}
+            {#if career && underHype(career)}<span class="study">Cobrança de Fenômeno: ano {career.seasonNumber} de {PHENOM.seasons}</span>{/if}
             {#if arcNow.study > 0}<span class="study">Rivais estudando vocês: +{arcNow.study.toLocaleString('pt-BR')}</span>{/if}
           </button>
-          {#if arcHelp}<p class="arc-help">{phaseTip(arcNow)}{#if arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>{/if}
+          {#if arcHelp}<p class="arc-help">{#if career && underHype(career)}{hypeTip()}{#if arcNow.phase !== 'normal'}{' '}{phaseTip(arcNow)}{/if}{#if arcNow.study > PHENOM.study}{' '}{studyTip(arcNow.study)}{/if}{:else}{phaseTip(arcNow)}{/if}{#if !(career && underHype(career)) && arcNow.study > 0}{' '}{studyTip(arcNow.study)}{/if}</p>{/if}
         {/if}
       {/snippet}
       {#if top && desk && !career.calendar}

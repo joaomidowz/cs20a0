@@ -13,6 +13,7 @@ import { eventNow } from './circuitLife';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, openSeatsOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
+import { PHENOM, hypeBar, isPhenom, underHype } from './phenom';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
 import { nextOrgTiers } from './orgLife';
@@ -45,7 +46,7 @@ export type PlayerRole = 'awper' | 'rifler' | 'entry' | 'igl' | 'lurker' | 'supp
 
 /** Origem do jogador criado: define idade de entrada, começo, teto e ritmo — a distribuição de desfechos
  *  (flop no C/B, salto pro tier 1, pico GOAT) é medida por simulação em playerCareerSimulation.test.ts. */
-export type PlayerArchetype = 'prodigio' | 'talento-bruto' | 'solido' | 'tardio';
+export type PlayerArchetype = 'prodigio' | 'talento-bruto' | 'solido' | 'tardio' | 'fenomeno';
 
 export interface ArchetypeMeta {
   label: string;
@@ -59,6 +60,8 @@ export interface ArchetypeMeta {
   /** Poucos nascem com um teto bem acima dos outros da mesma origem: a chance e a faixa deles. */
   rare?: { chance: number; potential: [number, number] };
   devRate: [number, number];
+  /** Só por sorte (phenom.ts): a criação não oferece. */
+  luck?: boolean;
 }
 
 export const ARCHETYPES: Record<PlayerArchetype, ArchetypeMeta> = {
@@ -81,8 +84,16 @@ export const ARCHETYPES: Record<PlayerArchetype, ArchetypeMeta> = {
     label: 'Estreia tardia',
     blurb: 'Chega mais velho e pronto. Janela curta: sobe logo ou fica no Tier B.',
     entryAge: [19, 20], pickAge: [19, 20], startOverall: [68, 73], potential: [74, 89], devRate: [1.0, 1.15]
+  },
+  fenomeno: {
+    label: 'Fenômeno',
+    blurb: 'Nasce pronto e já na mira de time grande. Difícil é manter: dois anos de cobrança em dobro.',
+    entryAge: [16, 17], pickAge: [16, 17], startOverall: [82, 85], potential: [93, 99], devRate: [1.0, 1.3], luck: true
   }
 };
+
+/** As origens que a criação oferece (o Fenômeno só vem no sorteio). */
+export const PICKABLE_ORIGINS = (Object.keys(ARCHETYPES) as PlayerArchetype[]).filter((key) => !ARCHETYPES[key].luck);
 
 /** O maior teto que a origem pode sortear. */
 export const topPotential = (archetype: PlayerArchetype): number => Math.max(ARCHETYPES[archetype].potential[1], ARCHETYPES[archetype].rare?.potential[1] ?? 0);
@@ -99,7 +110,7 @@ export function potentialFor({ potential, rare }: ArchetypeMeta, roll: number): 
 export const START_AGES = [16, 17, 18, 19, 20] as const;
 /** As origens possíveis para quem começa com esta idade. */
 export const originsFor = (age: number): PlayerArchetype[] =>
-  (Object.keys(ARCHETYPES) as PlayerArchetype[]).filter((key) => age >= ARCHETYPES[key].pickAge[0] && age <= ARCHETYPES[key].pickAge[1]);
+  PICKABLE_ORIGINS.filter((key) => age >= ARCHETYPES[key].pickAge[0] && age <= ARCHETYPES[key].pickAge[1]);
 
 /** Trade-offs de função: viés de rating, oscilação e o quanto carrega o time (filosofia do artifact + ROLE_WEIGHTS). */
 export const ROLE_META: Record<PlayerRole, { label: string; ratingBias: number; variance: number; teamImpact: number; blurb: string }> = {
@@ -343,6 +354,8 @@ export interface SeasonLog {
   titles: number;
   injury: string | null;
   agingNote: string | null;
+  /** Fenômeno: a temporada ficou abaixo do que cobravam, e o teto baixou. */
+  hypeMiss?: boolean;
   /** Idade ao fim da temporada e quanto a idade tirou de overall (declínio de veterano). */
   age?: number;
   ageDecline?: number;
@@ -723,11 +736,26 @@ export function seatToTake(org: SceneOrg, role: PlayerRole): SeatTaken {
   return { orgId: org.id, orgName: org.name, nick: chosen ? memberNick(chosen) : 'a definir', viaRole: Boolean(byRole), role };
 }
 
+/** Quem chama um Fenômeno: um time de Tier S, um de Tier A e um de Tier B. Do seu país, se der; depois da sua região. */
+function drawPhenomOptions(seed: string, country: string, role: PlayerRole): StartingOption[] {
+  const rng = createSeededRng(`${seed}:draw-fenomeno`);
+  const region = regionOf(country);
+  const near = (org: SceneOrg) => (org.country?.toLowerCase() === country.toLowerCase() ? 0 : !nationFits(org.roster, country) ? 3 : (org.region ?? null) === region ? 1 : 2);
+  const ranked = (level: number) => sceneOrgs.filter((org) => org.level === level && near(org) < 3)
+    .map((org) => ({ org, near: near(org), roll: rng() })).sort((a, b) => a.near - b.near || a.roll - b.roll).map((entry) => entry.org);
+  const picked = [1, 2, 3].flatMap((level) => ranked(level).slice(0, 1));
+  return picked.map((org) => ({
+    orgId: org.id, name: org.name, level: org.level, country: org.country, density: eventsFor(org.id),
+    rosterPreview: org.roster.slice(0, 5).map((member) => memberNick(member)), seat: seatToTake(org, role), kind: 'real' as const
+  }));
+}
+
 /** Sorteio inicial: 3 orgs reais do nível CCT/GC (preferindo o país do jogador) + a opção Lan House. */
 /** Até essa idade o sorteio oferece também a base de um time principal. */
 export const ACADEMY_MAX_START_AGE = 18;
 
-export function drawStartingOptions(seed: string, country: string, role: PlayerRole, age: number | null = null): StartingOption[] {
+export function drawStartingOptions(seed: string, country: string, role: PlayerRole, age: number | null = null, phenom = false): StartingOption[] {
+  if (phenom) return drawPhenomOptions(seed, country, role);
   const rng = createSeededRng(`${seed}:draw`);
   const level4 = sceneOrgs.filter((org) => org.level === 4);
   const sameCountry = level4.filter((org) => org.country?.toLowerCase() === country.toLowerCase());
@@ -784,7 +812,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
   // A idade sai primeiro (a mesma ordem de sorteio de antes): o sorteio do começo precisa dela para a base.
   const rolledAge = roll(meta.entryAge);
   // A idade escolhida vale se a origem existe nela; o sorteio acima continua saindo para o resto não mudar.
-  const age = input.age !== undefined && originsFor(input.age).includes(archetype) ? input.age : rolledAge;
+  const age = input.age !== undefined && input.age >= meta.pickAge[0] && input.age <= meta.pickAge[1] ? input.age : rolledAge;
   return {
     version: 1,
     seed,
@@ -813,7 +841,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     history: [],
     calendar: null,
     liveEvent: null,
-    pendingDraw: drawStartingOptions(seed, input.country, input.role, age),
+    pendingDraw: drawStartingOptions(seed, input.country, input.role, age, Boolean(meta.luck)),
     seatsTaken: [],
     relationships: {},
     talks: {},
@@ -824,7 +852,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     trainProgress: 0,
     morale: 60,
     form: 0,
-    fame: 0,
+    fame: meta.luck ? PHENOM.fame : 0,
     fatigue: 0,
     pendingOffers: null,
     circuitFrom: 1,
@@ -865,7 +893,7 @@ export function ensureDraw(state: PlayerCareerState): PlayerCareerState {
   if (state.pendingDraw || state.history.length || state.status !== 'ACTIVE') return state;
   if (state.drawDone || state.calendar || state.liveEvent || state.seatsTaken.length) return state;
   // A carreira começa agora, então já é da cena nova.
-  return { ...state, realSceneFrom: state.realSceneFrom ?? 1, pendingDraw: drawStartingOptions(state.seed, state.country, state.role, state.age) };
+  return { ...state, realSceneFrom: state.realSceneFrom ?? 1, pendingDraw: drawStartingOptions(state.seed, state.country, state.role, state.age, isPhenom(state)) };
 }
 
 const baseOrgOf = (orgId: string) => {
@@ -1049,7 +1077,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   const before = state.overall;
   const grown = careerGrowth({
     seed: state.seed, seasonNumber: state.seasonNumber, age: state.age, overall: state.overall, truePotential: state.truePotential,
-    ceilingBonus: ceilingBonusOf(state), seasonRating, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state)
+    ceilingBonus: ceilingBonusOf(state), seasonRating, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state), ...(underHype(state) ? { hype: hypeBar(state.role) } : {})
   });
   // O risco de aposentadoria pela idade vira AVISO (o corpo pede para parar); quem decide é você.
   const retireHint = grown.retireHint;
@@ -1080,6 +1108,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ...(training.sessions ? { trainingSessions: training.sessions } : {}),
     ...(grown.ceilingGain ? { ceilingGain: grown.ceilingGain } : {}),
     ...(grown.ceilingBlocked ? { ceilingBlocked: true } : {}),
+    ...(grown.potentialLoss ? { hypeMiss: true } : {}),
     ...(state.seasonMoves?.length ? { moves: state.seasonMoves } : {})
   };
   // Prêmios da temporada: Top 20 HLTV e Rookie of the Year (estreia em Major).
@@ -1122,6 +1151,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     age: grown.age,
     overall: finalOverall,
     ceilingBonus: grown.ceilingBonus,
+    ...(grown.potentialLoss ? { truePotential: state.truePotential - grown.potentialLoss } : {}),
     seasonTrain: null,
     seasonNumber: state.seasonNumber + 1,
     year: state.year + 1,
