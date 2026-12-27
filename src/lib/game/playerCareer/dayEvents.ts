@@ -14,6 +14,7 @@ import { friendOf } from './friends';
 import { enginePlayer, type MajorStageKey } from './live';
 import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
+import { zoneGains, zoneQuote, type ZoneTalk } from './pressZone';
 import { heatAfter, onFire, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
 import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
@@ -58,6 +59,9 @@ export interface DayLog {
   push?: Push;
   /** O olheiro que veio ver esta final (finalScout.ts). */
   scout?: { orgId: string; name: string };
+  /** A entrevista sobre o jogo anterior, e se ela já passou (com ou sem resposta). */
+  press?: ZoneTalk;
+  pressDone?: boolean;
 }
 
 type Text = readonly [pt: string, en: string, es: string];
@@ -502,12 +506,14 @@ export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: Ma
 /** O campeonato fechou: o que os dias deixaram entra na carreira de uma vez. */
 export function settleDays(state: PlayerCareerState, days: Record<string, DayLog> | undefined, eventIndex = -1): { state: PlayerCareerState; note: string | null; cocky: number } {
   const unit = Math.round((FAME_UNIT[orgOf(state.orgId, state).level] ?? 100) / 2);
+  const talks = Object.values(days ?? {}).flatMap((log) => (log.press?.answer ? [log.press] : []));
+  const said = zoneGains(state, talks);
   const total = Object.values(days ?? {}).reduce<DayLater | undefined>((sum, log) => {
     const taunts = Object.keys(log.taunts ?? {}).length;
     // Jogar on fire também traz fã.
     const lit = onFire(log.push) ? unit : 0;
     return addLater(addLater(sum, log.later), taunts || lit ? { morale: taunts, fame: taunts * unit + lit } : undefined);
-  }, undefined);
+  }, talks.length ? { fame: said.fame, bond: said.bond } : undefined);
   if (!total) return { state, note: null, cocky: 0 };
   // Treinar é dado certo: a mesma habilidade várias vezes conta uma só.
   const trained = { ...(state.trained ?? {}) };
@@ -521,10 +527,14 @@ export function settleDays(state: PlayerCareerState, days: Record<string, DayLog
     if (by) relationships[mate.player.id] = clamp(relationshipOf(state, mate.player.id) + by, 0, 100);
   }
   const signed = (value: number) => `${value > 0 ? '+' : '−'}${Math.abs(value).toLocaleString('pt-BR')}`;
-  const parts = [total.fatigue ? `cansaço ${signed(total.fatigue)}` : '', total.morale ? `moral ${signed(total.morale)}` : '', total.bond ? `elenco ${signed(total.bond)}` : '', total.fame ? `fãs ${signed(total.fame)}` : '', ...sharper.map((skill) => `${skill === 'igl' || skill === 'awp' ? SKILL_TEXT[skill][0] : SKILL_TEXT[skill][0].toLowerCase()} +1`), cocky ? `lado arrogante +${cocky}` : ''].filter(Boolean);
+  const parts = [total.fatigue ? `cansaço ${signed(total.fatigue)}` : '', total.morale ? `moral ${signed(total.morale)}` : '', total.bond ? `elenco ${signed(total.bond)}` : '', total.fame ? `fãs ${signed(total.fame)}` : '', said.rep ? `reputação ${signed(said.rep)}` : '', ...sharper.map((skill) => `${skill === 'igl' || skill === 'awp' ? SKILL_TEXT[skill][0] : SKILL_TEXT[skill][0].toLowerCase()} +1`), cocky ? `lado arrogante +${cocky}` : ''].filter(Boolean);
+  // A última resposta do campeonato vira notícia.
+  const event = state.calendar?.[eventIndex];
+  const quote = talks.length ? zoneQuote(state, talks.at(-1)!) : null;
+  const press = quote && event ? { press: { ...(state.press ?? { last: '' }), log: [...(state.press?.log ?? []), { season: state.seasonNumber, month: event.month ?? 1, event: event.name, moment: 'mid' as const, topic: 'zona' as const, tone: talks.at(-1)!.answer!, quote, orgId: state.orgId }].slice(-24) } } : {};
   return {
     state: {
-      ...state, relationships, ...(sharper.length ? { trained } : {}), ...(Object.values(days ?? {}).some((log) => onFire(log.push)) ? { lit: `${state.seasonNumber}:${eventIndex}` } : {}),
+      ...state, ...press, ...(said.rep ? { reputation: clamp((state.reputation ?? 50) + said.rep, 0, 100) } : {}), relationships, ...(sharper.length ? { trained } : {}), ...(Object.values(days ?? {}).some((log) => onFire(log.push)) ? { lit: `${state.seasonNumber}:${eventIndex}` } : {}),
       fatigue: clamp((state.fatigue ?? 0) + (total.fatigue ?? 0), 0, 100),
       morale: clamp((state.morale ?? 60) + (total.morale ?? 0), 0, 100),
       fame: Math.max(0, (state.fame ?? 0) + (total.fame ?? 0))

@@ -93,6 +93,7 @@
   import { answerTalk, decisiveLine, dismissTalk, markLineUsed, momentTalk, openDialogue, opensDialogue, quickTalk, seasonTalk, speakerOf, startTalk, withTalk, MOMENT_LABEL, SITUATION_LABEL, type TalkChip, type TalkMoment } from '$lib/game/playerCareer/talks';
   import { careerLog } from '$lib/game/playerCareer/careerLog';
   import { DILEMMA_BY_ID, resolveDilemma, rollDilemma } from '$lib/game/playerCareer/dilemmas';
+  import { rollZone, zoneView, type ZoneTone } from '$lib/game/playerCareer/pressZone';
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import HubBody from '$lib/components/career/HubBody.svelte';
@@ -539,6 +540,7 @@
     const queued = queuedStart;
     queuedStart = null;
     if (queued && career?.calendar?.[queued.index]?.status === 'UPCOMING') launchEntry(queued.index, queued.mode);
+    else if (career?.status === 'ACTIVE' && career.calendar?.length && career.calendar.every((entry) => entry.status === 'PLAYED')) closeSeason(career);
   }
 
   function closeTalk() {
@@ -1169,10 +1171,28 @@
     if (!days[key] && bigEvent(career, liveIndex)) log = { ...log, load: loadOf(days) };
     const stops = dayStops(career, liveIndex, log, waiting.series.config.phase);
     if (!stops && !log.gone) log = { ...log, gone: true };
+    // O jogo anterior acabou: quase sempre tem repórter esperando (pressZone.ts).
+    if (!days[key]) {
+      const talk = rollZone(career, live, `${career.seed}:${career.seasonNumber}:${liveIndex}:${key}`, Object.values(days).flatMap((one) => (one.press ? [one.press] : [])), bigEvent(career, liveIndex), Object.keys(days).length > 0);
+      if (talk) log = { ...log, press: talk };
+    }
     if (days[key] !== log) { days = { ...days, [key]: log }; persistLive(); }
+    if (log.press && !log.pressDone) { pressOn = key; return true; }
     if (stops) { dayOn = key; return true; }
     applyDay(career, live, log);
     return false;
+  }
+  /** A entrevista aberta: sobre o jogo que acabou, antes de a tela do próximo dia abrir. */
+  let pressOn: string | null = null;
+  $: if (!live && pressOn) pressOn = null;
+  $: zoneNow = live && career && pressOn && days[pressOn]?.press ? zoneView(career, days[pressOn].press!, $game.language) : null;
+  function answerZone(tone: ZoneTone | null) {
+    const log = pressOn ? days[pressOn] : null;
+    if (!pressOn || !log?.press) return;
+    days = { ...days, [pressOn]: { ...log, pressDone: true, press: { ...log.press, ...(tone ? { answer: tone } : {}) } } };
+    pressOn = null;
+    persistLive();
+    void run();
   }
   function saveDay(log: DayLog) { if (dayOn) { days = { ...days, [dayOn]: log }; persistLive(); } }
   function pickDayChoice(pick: string) { if (career && dayOn && dayLog) saveDay(pickDay(career, dayOn, dayLog, pick)); }
@@ -1471,7 +1491,9 @@
     coachLine = null;
     lastTalk = null;
     if (recorded.calendar?.every((entry) => entry.status === 'PLAYED')) {
-      closeSeason(recorded);
+      // Último do ano: o repórter fala com você antes de a temporada fechar.
+      career = rollInterview(recorded, 'post', index, result);
+      if (!career.pendingInterview) closeSeason(career);
     } else {
       // Entre campeonatos o time pode cortar (fase ruim + clima pesado) ou um time de cima pode chamar.
       const mates = matesOf(recorded);
@@ -3999,8 +4021,23 @@
               <button class="happening-choice" data-autofocus={answerIndex === 0 ? '' : undefined} on:click={() => chooseInterview(answer.tone)}><b class="tone">{answer.label}</b><span>“{answer.quote}”</span><small>{answer.hint}</small></button>
             {/each}
           </div>
-          <button class="link-btn talk-skip" on:click={closeInterview}>Passar sem falar</button>
+          <button class="secondary-btn talk-skip" on:click={closeInterview}>Passar sem falar</button>
         {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if zoneNow}
+    <div class="modal-backdrop" role="presentation">
+      <div class="modal wide happening interview" role="alertdialog" aria-modal="true" aria-labelledby="zone-title" use:focusInside>
+        <span class="eyebrow">{L('Entrevista', 'Interview', 'Entrevista')} · {zoneNow.won ? L('depois da vitória', 'after the win', 'después de la victoria') : L('depois da derrota', 'after the loss', 'después de la derrota')}</span>
+        <h2 class="display" id="zone-title">{zoneNow.question}</h2>
+        <div class="happening-choices">
+          {#each zoneNow.answers as answer, answerIndex (answer.tone)}
+            <button class="happening-choice" data-autofocus={answerIndex === 0 ? '' : undefined} on:click={() => answerZone(answer.tone)}><b class="tone">{answer.label}</b><span>“{answer.quote}”</span><small>{answer.hint}</small></button>
+          {/each}
+        </div>
+        <button class="secondary-btn talk-skip" on:click={() => answerZone(null)}>{L('Passar sem falar', 'Walk past', 'Pasar sin hablar')}</button>
       </div>
     </div>
   {/if}

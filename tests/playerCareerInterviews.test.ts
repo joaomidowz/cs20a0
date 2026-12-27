@@ -1,5 +1,5 @@
 // tests/playerCareerInterviews.test.ts
-// Entrevistas: uma por campeonato, nunca com outra janela, só sobre o que aconteceu. A frase é sua e a promessa é cobrada.
+// Entrevistas: uma antes e uma depois do campeonato, sem atropelar outra janela (MVP, título e final esperam a vez), só sobre o que aconteceu. A frase é sua e a promessa é cobrada.
 import { describe, expect, it } from 'vitest';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import type { PlayerCareerState, TournamentResult } from '../src/lib/game/playerCareer/engine';
@@ -56,16 +56,28 @@ describe('quando o repórter aparece', () => {
     expect([...topicsOf(roll(false, me))]).toEqual(['campanha']);
   });
 
-  it('no máximo uma por campeonato, e nunca com outra janela esperando', () => {
+  it('uma depois do campeonato; com outra janela esperando, só MVP, título e final perdida seguram a vez', () => {
     const result = mine('Copa A', { placement: 'Campeão' });
     const first = asked((seed) => rollInterview(after(seed, result), 'post', 0, result));
     const closed = answerInterview(first, 'time').state;
     expect(rollInterview(closed, 'post', 0, result).pendingInterview).toBeNull();
     const busy: Array<Partial<PlayerCareerState>> = [
-      { pendingDilemma: { id: 'dilema-001', eventIndex: 0 } }, { pendingHappening: { id: 'E001', trigger: 'post', eventIndex: 0 } }, { pendingTalk: {} as never }, { pendingRival: {} as never }, { pendingMove: {} as never }
+      { pendingDilemma: { id: 'dilema-001', eventIndex: 0 } }, { pendingHappening: { id: 'E001', trigger: 'post', eventIndex: 0 } }, { pendingTalk: {} as never }, { pendingRival: {} as never }
     ];
-    for (const patch of busy) expect([...topicsOf((seed) => rollInterview(after(seed, result, patch), 'post', 0, result))]).toEqual([]);
+    for (const patch of busy) {
+      expect([...topicsOf((seed) => rollInterview(after(seed, result, patch), 'post', 0, result))]).toEqual(['titulo']);
+      expect([...topicsOf((seed) => rollInterview(after(seed, mine('Copa A'), patch), 'post', 0, mine('Copa A')))]).toEqual([]);
+    }
+    expect([...topicsOf((seed) => rollInterview(after(seed, result, { pendingMove: {} as never }), 'post', 0, result))]).toEqual([]);
     expect([...topicsOf((seed) => rollInterview(after(seed, { ...result, benched: true }), 'post', 0, { ...result, benched: true }))]).toEqual([]);
+  });
+
+  it('falar na chegada não tira a entrevista do título, e o MVP sempre fala', () => {
+    const result = mine('Copa A', { placement: 'Campeão' });
+    const talked = (seed: string) => rollInterview(after(seed, result, { press: { last: 'Copa A', log: [] } }), 'post', 0, result).pendingInterview;
+    expect(Array.from({ length: 60 }, (_, index) => talked(`press-${index}`)).filter(Boolean).length).toBeGreaterThan(50);
+    const best = mine('Copa A', { placement: 'Semis', mvp: { nick: 'x', team: 'y', rating: 1.4, you: true } });
+    for (let index = 0; index < 40; index += 1) expect(rollInterview(after(`press-${index}`, best), 'post', 0, best).pendingInterview?.topic).toBe('mvp');
   });
 
   it('antes do campeonato: ex-time na chave vira pergunta', () => {
