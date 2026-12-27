@@ -14,6 +14,7 @@ import { friendOf } from './friends';
 import { enginePlayer, type MajorStageKey } from './live';
 import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
+import { jetToday, type Jet } from './travel';
 import { zoneGains, zoneQuote, type ZoneTalk } from './pressZone';
 import { heatAfter, onFire, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
@@ -59,6 +60,8 @@ export interface DayLog {
   push?: Push;
   /** O olheiro que veio ver esta final (finalScout.ts). */
   scout?: { orgId: string; name: string };
+  /** O fuso que cada lado ainda sente hoje (travel.ts). */
+  jet?: Jet;
   /** A entrevista sobre o jogo anterior, e se ela já passou (com ou sem resposta). */
   press?: ZoneTalk;
   pressDone?: boolean;
@@ -245,6 +248,8 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   if (bigEvent(state, eventIndex) && !alreadyThere(state, eventIndex, campaign, stage)) log.eve = true;
   const push = pushOf(state, campaign, start, series, mine, against.id);
   if (Object.keys(push).length) log.push = push;
+  const jet = jetToday(state, eventIndex, campaign, stage, against.id);
+  if (jet) log.jet = jet;
   if (!bigEvent(state, eventIndex) && series.config.phase === 'final') {
     const scout = scoutAt(state, `${eventIndex}:${series.config.id}`);
     if (scout) log.scout = scout;
@@ -338,10 +343,12 @@ export function loadToday(log: DayLog): { load: number; step: 0 | 1 | 2; us: num
   return { load, step, us: step ? LOAD_STEPS[step - 1].us : 0 };
 }
 
+/** Daqui para cima o fuso abre a tela do dia em qualquer campeonato: quem perde força precisa saber por quê. */
+const JET_SHOWS = 0.4;
 /** A tela do dia para antes desta série? Major e Tier S sempre; nos outros, semi e final sempre, e antes disso só com
- *  ocorrência ou estudo que valeu. */
+ *  ocorrência, estudo que valeu ou fuso que pesa de verdade. */
 export const dayStops = (state: PlayerCareerState, eventIndex: number, log: DayLog, phase = ''): boolean =>
-  !log.gone && (bigEvent(state, eventIndex) || phase === 'semifinal' || phase === 'final' || Boolean(log.occ) || Boolean(log.studied));
+  !log.gone && (bigEvent(state, eventIndex) || phase === 'semifinal' || phase === 'final' || Boolean(log.occ) || Boolean(log.studied) || (log.jet?.us ?? 0) >= JET_SHOWS);
 
 const addLater = (a: DayLater | undefined, b: DayLater | undefined): DayLater | undefined => {
   if (!b) return a;
@@ -431,7 +438,8 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (log.sleep) us += log.sleep.us;
   if (log.act?.kind === 'rest') us += REST.us;
   if (log.act?.kind === 'train') us += DAY_TRAIN.us;
-  us += loadToday(log).us;
+  us += loadToday(log).us - (log.jet?.us ?? 0);
+  them -= log.jet?.them ?? 0;
   const push = pushEdges(log.push, log.against, Boolean(log.studied || (log.act?.kind === 'study' && log.act.orgId === log.against)));
   us += push.us;
   them += push.them;
@@ -499,7 +507,8 @@ export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: Ma
     if (!waiting || waiting.series.config.id === done) return;
     done = waiting.series.config.id;
     const { series, mine, against } = waiting;
-    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), push: pushOf(state, campaign, start, series, mine, against.id) });
+    const jet = jetToday(state, eventIndex, campaign, stage, against.id);
+    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(jet ? { jet } : {}), ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), push: pushOf(state, campaign, start, series, mine, against.id) });
   };
 }
 

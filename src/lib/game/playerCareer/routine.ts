@@ -11,6 +11,7 @@ import { lifeOf } from './life';
 import { careerPool } from './mapRotation';
 import { assignedTactic, playbookOf, tacticById, trainTactic } from './playbook';
 import { entryKind } from './qualifiers';
+import { linkReady, whenReady } from './tripChoice';
 import { matesOf, relationshipOf, trainingWindowOf, TRAIN_CAP } from './squad';
 import { sceneFor } from './startScene';
 import { currentLevelOf } from './tiers';
@@ -228,11 +229,14 @@ export function takeBreak(state: PlayerCareerState, kind: BreakKind): RoutineRes
 }
 
 /** O que a rotina tem para mostrar agora, na ordem em que aparece. */
-export type RoutineView = 'dia' | 'ritmo' | 'ferias';
+export type RoutineView = 'dia' | 'ritmo' | 'ferias' | 'emenda' | 'viagem';
+export const ROUTINE_TITLE: Record<RoutineView, string> = { dia: 'Dia de treino', ritmo: 'Ritmo da semana', ferias: 'Férias do meio do ano', emenda: 'Entre dois campeonatos', viagem: 'Quando viajar' };
 export function routineDoors(state: PlayerCareerState): Array<{ view: RoutineView; label: string; open: boolean }> {
   const day = dayNow(state);
   return [
     ...(breakReady(state) ? [{ view: 'ferias' as const, label: 'Férias', open: true }] : []),
+    // Primeiro de onde o time sai; depois, se ainda for longe, quando ele viaja.
+    ...(linkReady(state) ? [{ view: 'emenda' as const, label: 'Emendar', open: true }] : whenReady(state) ? [{ view: 'viagem' as const, label: 'Viagem', open: true }] : []),
     ...(paceReady(state) ? [{ view: 'ritmo' as const, label: 'Ritmo', open: true }] : []),
     ...(day || dayReady(state) ? [{ view: 'dia' as const, label: day?.block && day.home !== 'espera' ? 'Ver o treino' : 'Dia de treino', open: !day?.block || day.home === 'espera' }] : [])
   ];

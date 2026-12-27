@@ -157,6 +157,8 @@ export interface TournamentResult {
   /** O time pelo qual você jogou (troca no meio da temporada) e o mês do campeonato. Saves antigos: sem. */
   orgId?: string;
   month?: number;
+  /** Onde foi (travel.ts): o ano em viagens. Saves antigos: sem. */
+  location?: string;
   /** Os melhores do campeonato pelo kill feed (até 8), como no circuito do mundo. */
   topPlayers?: Array<{ nick: string; orgId: string; rating: number }>;
   /** A linha de todos que jogaram (rating e rounds): o rating da temporada no ranking. Saves antigos: sem; o histórico
@@ -589,6 +591,8 @@ export interface PlayerCareerState {
   pickem?: import('./pickem').MajorPick[];
   /** Entrevista esperando a sua resposta (interviews.ts). */
   pendingInterview?: import('./interviews').Interview | null;
+  /** Quando viajar e se emendou campeonatos (travel.ts), por "temporada:campeonato". */
+  trips?: Record<string, import('./travel').Trip>;
   /** O que você já disse à imprensa e a promessa em aberto. */
   press?: import('./interviews').PressMemory;
   /** O diário do mundo (worldLog.ts): um resumo por temporada fechada. Save antigo: sem, começa no próximo fim de ano. */
@@ -981,11 +985,12 @@ export function prizeShare(entry: Pick<CalendarEntry, 'prizePool' | 'tier'> | un
 export const playedCount = (state: Pick<PlayerCareerState, 'history' | 'calendar'>) =>
   state.history.reduce((sum, log) => sum + log.tournaments.length, 0) + (state.calendar ?? []).filter((entry) => entry.status === 'PLAYED').length;
 
-export function recordEventResult(before: PlayerCareerState, index: number, result: TournamentResult): PlayerCareerState {
+export function recordEventResult(before: PlayerCareerState, index: number, played: TournamentResult): PlayerCareerState {
   // O diário do mundo fica em dia antes de o relógio andar (na página ele já está).
   const state = catchUpDiary(before);
   if (!state.calendar) return state;
   const entry = state.calendar.find((candidate) => candidate.index === index);
+  const result = entry?.location ? { ...played, location: entry.location } : played;
   const calendar = state.calendar.map((candidate) => (candidate.index === index ? { ...candidate, status: 'PLAYED' as const, result } : candidate));
   // Campeonato jogado: a janela de conversas fecha, o treino libera de novo.
   // A forma da semana valia só para este campeonato. A premiação cai no caixa.

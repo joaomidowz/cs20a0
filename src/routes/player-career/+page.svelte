@@ -98,7 +98,8 @@
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import HubBody from '$lib/components/career/HubBody.svelte';
   import HubRoutine from '$lib/components/career/HubRoutine.svelte';
-  import { routineDoors, type RoutineView } from '$lib/game/playerCareer/routine';
+  import { homeClock, travelText, travelYear } from '$lib/game/playerCareer/travel';
+  import { routineDoors, ROUTINE_TITLE, type RoutineView } from '$lib/game/playerCareer/routine';
   import { moreBelow } from '$lib/components/career/moreBelow';
   import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
   import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
@@ -2188,6 +2189,8 @@
     if (wanted) add('projeto', '', `A ${wanted.orgName} procura um ${ROLE_META[state.role].label} para formar com o ${wanted.mentor}`, `Pede ${wanted.need} de overall (você tem ${state.overall}), rating médio de ${wanted.rating?.toFixed(2)} no ano (o seu foi ${log.seasonRating.toFixed(2)}) e um título.`);
     const moves = squadChanges(state);
     if (moves && (moves.arrived.length || moves.left.length)) add('elenco', '', `${orgOf(state.orgId, state).name} para ${state.year}`, squadMovesText(moves));
+    const trips = travelText(travelYear(state, log.seasonNumber, log.tournaments, log.orgId));
+    if (trips) add('viagens', '', 'Seu ano em viagens', trips);
     if (log.moves?.length) add('trocas', '', 'Trocas na temporada', `${log.moves.join('. ')}.`);
     return notes;
   }
@@ -2829,7 +2832,7 @@
           <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (routineOpen = null)}>
             <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="routine-title" use:focusInside>
               <header class="modal-head">
-                <span class="eyebrow" id="routine-title">{routineOpen === 'dia' ? 'Dia de treino' : routineOpen === 'ritmo' ? 'Ritmo da semana' : 'Férias do meio do ano'}</span>
+                <span class="eyebrow" id="routine-title">{ROUTINE_TITLE[routineOpen]}</span>
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (routineOpen = null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               <HubRoutine {career} view={routineOpen} onChange={(next) => (career = next)} onClose={() => (routineOpen = null)} />
@@ -2954,6 +2957,7 @@
             <EventDay view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
+              home={homeClock(career, career.calendar?.[liveIndex], dayNow.games.find((game) => game.mine)?.start ?? dayNow.now)}
               language={$game.language} go={!livePhone} onPick={pickDayChoice} onSleep={pickNight} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
           {/key}
         {/if}

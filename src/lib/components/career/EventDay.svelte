@@ -40,6 +40,8 @@
   export let body: { fatigue: number; mental: number; phase: number; pending: number };
   /** Só no primeiro jogo do campeonato grande: como foi a noite de véspera. */
   export let onSleep: (kind: SleepKind) => void = () => {};
+  /** Que horas são em casa, quando não é a mesma. */
+  export let home: number | null = null;
   export let onGo: () => void;
   export let onGame: (id: string) => void;
   /** Os dez de hoje, com foto. */
@@ -92,6 +94,14 @@
     en: { title: 'The night before', early: 'It is an early match: the night matters.', late: 'It is a late match: any routine works.', none: 'No change', cedo: 'Sleep early', normal: 'Usual routine', servidor: 'Stay on the server' },
     es: { title: 'La noche anterior', early: 'El partido es temprano: la noche pesa.', late: 'El partido es tarde: cualquier rutina sirve.', none: 'Nada cambia', cedo: 'Dormir temprano', normal: 'Rutina de siempre', servidor: 'Quedarse en el servidor' }
   };
+  const JET = {
+    'pt-BR': { home: (time: string) => `${time} em casa`, title: 'Fuso', us: (zones: number, left: number) => `Vocês ainda sentem os ${zones} fusos da viagem. ${left === 1 ? 'Passa amanhã' : `Passa em ${left} dias`}.`, them: (n: string) => `${n} também sente a viagem.`, only: (n: string) => `${n} veio de longe e ainda sente o fuso. Vocês não.` },
+    en: { home: (time: string) => `${time} at home`, title: 'Jet lag', us: (zones: number, left: number) => `You still feel the ${zones} time zones of the trip. ${left === 1 ? 'Gone tomorrow' : `Gone in ${left} days`}.`, them: (n: string) => `${n} feel the trip too.`, only: (n: string) => `${n} came from far away and still feel it. You do not.` },
+    es: { home: (time: string) => `${time} en casa`, title: 'Jet lag', us: (zones: number, left: number) => `Todavía sienten los ${zones} husos del viaje. ${left === 1 ? 'Se pasa mañana' : `Se pasa en ${left} días`}.`, them: (n: string) => `${n} también siente el viaje.`, only: (n: string) => `${n} vino de lejos y todavía lo siente. Ustedes no.` }
+  };
+  $: jetCopy = JET[language];
+  $: jet = log.jet;
+  $: jetLine = !jet ? '' : jet.us ? [jetCopy.us(Math.round(Math.abs(jet.zones ?? 0)), jet.left ?? 1), ...(jet.them ? [jetCopy.them(them.name)] : [])].join(' ') : jetCopy.only(them.name);
   $: copy = COPY[language];
   $: night = NIGHT[language];
   $: kickoff = mine?.start ?? view.now;
@@ -173,7 +183,7 @@
   <div class="main" use:moreBelow={{ label: copy.more }}>
     <header class="match">
       <div class="club"><TeamBadge id={us.id} orgId={us.id} name={us.name} size="xl" /><b>{us.name}</b>{#if teamHot(push, MINE)}<HeatBadge kind="team" label {language} />{/if}</div>
-      <div class="when"><small>{copy.day} {view.day}</small><strong>{clockLabel(mine?.start ?? view.now)}</strong><span>{phase}</span></div>
+      <div class="when"><small>{copy.day} {view.day}</small><strong>{clockLabel(mine?.start ?? view.now)}</strong>{#if home !== null}<small class="home">{jetCopy.home(clockLabel(home))}</small>{/if}<span>{phase}</span></div>
       <div class="club"><TeamBadge id={them.id} orgId={them.id} name={them.name} size="xl" /><b>{them.name}</b>{#if teamHot(push, them.id)}<HeatBadge kind="team" label {language} />{/if}</div>
     </header>
     <dl class="body" class:three={log.load !== undefined} aria-label={copy.you}>
@@ -184,6 +194,7 @@
     {#if stages.length}<ol class="stages">{#each stages as stage (stage.label)}<li class:now={stage.now} class:done={stage.done} aria-current={stage.now ? 'step' : undefined}>{stage.label}</li>{/each}</ol>{/if}
     {#if foe.rival}<p class="fact hot">{copy.rival(foe.rival)}</p>{:else if foe.friend}<p class="fact">{copy.friend(foe.friend)}</p>{/if}
 
+    {#if jet}<div class="fact jet"><p><b>{jetCopy.title}.</b> {jetLine}</p>{@render chips([...(jet.us ? [{ text: `${us.name} ${signed(-jet.us)}`, bad: true }] : []), ...(jet.them ? [{ text: `${them.name} ${signed(-jet.them)}`, bad: false }] : [])])}</div>{/if}
     {#if log.scout}<p class="fact seen">{copy.scout(log.scout.name)}</p>{/if}
     {#if pushLines.length}
       <section class="cx-panel">
@@ -314,6 +325,7 @@
   .club :global(.team-badge) { width: 72px; height: 72px; }
   .club b { max-width: 100%; font: 800 22px/1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
   .when { display: grid; justify-items: center; gap: 4px; text-align: center; }
+  .jet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; } .jet p { flex: 1 1 220px; margin: 0; }
   .when small { color: var(--muted); font: 700 13px/1.2 var(--body); }
   .when strong { font: 900 64px/.86 var(--display); font-variant-numeric: tabular-nums; }
   .when span { font: 700 14px/1.2 var(--body); }

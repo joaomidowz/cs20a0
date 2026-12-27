@@ -67,7 +67,7 @@ export const MAJOR_LOCATIONS = [...MAJOR_HOSTS.map(([, location]) => location), 
 
 export function majorsOf(year: number): EventTemplate[] {
   const major = (name: string, month: number, location: string) => E(name, 'Major', month, 'major', 5, { location, prizePool: 1250000 });
-  if (year <= 2026) return [E('IEM Cologne Major', 'Major', 6, 'major', 5), major('PGL Major Singapore', 11, 'Singapura')];
+  if (year <= 2026) return [E('IEM Cologne Major', 'Major', 6, 'major', 5, { location: 'Colônia, Alemanha' }), major('PGL Major Singapore', 11, 'Singapura')];
   if (year === 2027) return [major('FiReSPORTS Major Buenos Aires', 6, 'Buenos Aires, Argentina'), major('Perfect World Shanghai Major', 11, 'Xangai, China')];
   const rng = createSeededRng(`majors:${year}`);
   const first = Math.floor(rng() * MAJOR_HOSTS.length);
@@ -80,13 +80,13 @@ export function majorsOf(year: number): EventTemplate[] {
 function elitePool(year: number): EventTemplate[] {
   return [
     E('BLAST Bounty Winter', 'A', 1),
-    E('Intel Extreme Masters Kraków', 'S', 2, 'swiss16', 5),
+    E('Intel Extreme Masters Kraków', 'S', 2, 'swiss16', 5, { location: 'Cracóvia, Polônia' }),
     E('BLAST Open Spring', 'S', 3, 'swiss16', 5),
     E('ESL Pro League', 'S', 3, 'swiss16', 5, { location: 'Katowice, Polônia', prizePool: 1000000, organizer: 'ESL' }),
     E('PGL Bucharest', 'A', 4),
-    E('Intel Extreme Masters Rio', 'A', 4),
+    E('Intel Extreme Masters Rio', 'A', 4, 'bracket8', 3, { location: 'Rio de Janeiro, Brasil' }),
     E('Stake Ranked', 'A', 5, 'bracket8', 5, { location: 'Barcelona, Espanha (online)', prizePool: 100000, organizer: 'Stake' }),
-    E('Intel Extreme Masters Atlanta', 'A', 5),
+    E('Intel Extreme Masters Atlanta', 'A', 5, 'bracket8', 3, { location: 'Atlanta, EUA' }),
     E('XSE Pro League', 'A', 7, 'bracket8', 5, { location: 'Guangzhou, China', prizePool: 1000000 }),
     E('Esports World Cup', 'S', 8, 'swiss16', 5, { location: 'Paris, França', prizePool: 2000000 }),
     // Colônia é o Major de 2026; dali em diante volta a ser IEM Tier S em agosto (guia).

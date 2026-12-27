@@ -7,6 +7,9 @@
   import { getMapName } from '$lib/game/maps';
   import { tacticById } from '$lib/game/playerCareer/playbook';
   import { aloneSkill, answerHome, BLOCKS, BREAKS, choosePace, dayNow, GOALS, PACES, pickBlock, startDay, takeBreak, type BreakKind, type OwnBlock, type Pace, type RoutineResult, type RoutineView, type ScrimGoal } from '$lib/game/playerCareer/routine';
+  import { blocksLeft } from '$lib/game/playerCareer/agenda';
+  import { baseOf, TRAVEL, type TripLink, type TripWhen } from '$lib/game/playerCareer/travel';
+  import { chooseLink, chooseWhen, linkReady, LINKS, WHEN, whenReady } from '$lib/game/playerCareer/tripChoice';
   import { livesAbroad } from '$lib/game/playerCareer/life';
   import { orgOf } from '$lib/game/playerCareer/engine';
 
@@ -33,6 +36,11 @@
     { at: '15:00', name: 'Scrim da tarde', scrim: day?.scrims[1], done: Boolean(day) },
     { at: '18:00', name: 'Revisão e seu horário', note: day?.block ? BLOCKS[day.block].text : day ? 'Agora' : '', done: Boolean(day?.block) }
   ];
+  $: link = linkReady(career);
+  $: trip = whenReady(career);
+  $: blocks = blocksLeft(career);
+  const LINK_KEYS = Object.keys(LINKS) as TripLink[];
+  const WHEN_KEYS = Object.keys(WHEN) as TripWhen[];
   const GOAL_KEYS = Object.keys(GOALS) as ScrimGoal[];
   const BLOCK_KEYS = Object.keys(BLOCKS) as OwnBlock[];
   const PACE_KEYS = Object.keys(PACES) as Pace[];
@@ -81,6 +89,15 @@
       <p>{igl ? 'Vem campeonato grande. Você é o IGL: quanto o time treina nesta semana?' : 'Vem campeonato grande. Dê a sua opinião: a palavra final é do coach.'}</p>
       <div class="picks">{#each PACE_KEYS as key (key)}<button type="button" class="pick" on:click={() => apply(choosePace(career, key))}><b>{PACES[key].text}</b><small>{PACES[key].hint}</small></button>{/each}</div>
       <p>Não gasta bloco. Se você não escolher, a semana é normal.</p>
+    {:else if view === 'emenda' && link}
+      <p>Vocês foram longe em <b>{link.from.name}</b> e o próximo já é em <b>{link.to.name}</b>. Como você passa esses dias?</p>
+      <div class="picks">{#each LINK_KEYS as key (key)}<button type="button" class="pick" disabled={key === 'livre' && blocks < TRAVEL.cost.livre} on:click={() => apply(chooseLink(career, key))}><b>{LINKS[key].text}</b><small>{key === 'casa' && !away ? 'Descansar a cabeça em casa. Cansaço +4' : key === 'direto' && !away ? 'O corpo já sai de lá, sem voltar ao fuso de casa' : LINKS[key].hint}</small></button>{/each}</div>
+      <p>Se você não escolher, o time volta para casa e nada muda.</p>
+    {:else if view === 'viagem' && trip}
+      <p class="route"><b>{trip.from.name}</b><span>{Math.abs(trip.zones).toLocaleString('pt-BR')} fusos para {trip.zones > 0 ? 'leste' : 'oeste'}</span><b>{trip.to.name}</b></p>
+      <p>{trip.zones > 0 ? 'Para leste o corpo demora mais para acertar.' : 'Para oeste o corpo acerta mais rápido.'} O fuso pesa nos primeiros jogos e some com os dias.</p>
+      <div class="picks">{#each WHEN_KEYS as key (key)}<button type="button" class="pick" disabled={key === 'cedo' && blocks < TRAVEL.cost.cedo} on:click={() => apply(chooseWhen(career, key))}><b>{key === 'casa' && trip.from.name !== baseOf(career.orgId).name ? `Treinar em ${trip.from.name} até o fim` : WHEN[key].text}</b><small>{WHEN[key].hint}</small></button>{/each}</div>
+      <p>Se você não escolher, vocês vão na data normal.</p>
     {:else}
       <p>O calendário parou. É uma vez por ano, e vale até o próximo campeonato.</p>
       <div class="picks">{#each BREAK_KEYS as key (key)}<button type="button" class="pick" on:click={() => apply(takeBreak(career, key))}><b>{key === 'casa' && !away ? 'Ficar com a família' : BREAKS[key].text}</b><small>{key === 'casa' && !away ? 'Cansaço −20, moral +3' : BREAKS[key].hint}</small></button>{/each}</div>
@@ -106,6 +123,8 @@
   .said span { display: flex; flex-wrap: wrap; gap: 4px; }
   .said i { padding: 3px 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font: 700 13px/1.2 var(--body); font-style: normal; } .said i.bad { background: color-mix(in srgb, var(--accent-2) 15%, transparent); color: var(--accent-2); }
   .coach { display: grid; gap: 6px; } .coach p:first-of-type { color: var(--text); font-size: 15px; }
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); } .route b { font: 800 20px/1.1 var(--display); text-transform: uppercase; } .route span { flex: 1; min-width: 110px; padding: 2px 0; border-block: 1px solid var(--line); text-align: center; }
+  .pick:disabled { opacity: .5; cursor: not-allowed; }
   .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .picks.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pick { display: grid; align-content: start; gap: 6px; min-width: 0; min-height: 72px; padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms ease-out; }
   .pick b { font: 700 16px/1.2 var(--body); } .pick small { color: var(--muted); font: 500 13px/1.35 var(--body); }
