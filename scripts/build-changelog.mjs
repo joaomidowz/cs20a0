@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '361f86f': {
+      title: 'Carreira: dia de jogo e arena',
+      summary: 'Agora acontece coisa dentro da arena. Seu PC pode dar problema no meio da partida e você tem 5 segundos para reagir: cada problema tem um jeito certo de resolver. A produção pode parar o jogo e esfriar quem vinha embalado. Entre um mapa e outro dá para comer, rever o mapa com o coach ou aquecer a mão. No mata-mata dos grandes você escolhe se corta a torcida no fone ou deixa ela entrar. Na véspera tem dia de mídia, com foto e vídeo. E se o jogo antes do seu demorar, o seu horário anda de verdade.'
+    },
     'f109a18': {
       title: 'Carreira: viagem e fuso',
       summary: 'Viajar agora pesa. Longe de casa o corpo demora uns dias para acostumar, e o time do outro lado também sente. Antes do campeonato você escolhe quando viajar: mais cedo, na data normal ou treinando em casa até o fim. Com dois campeonatos perto, dá para voltar para casa, ir direto ou tirar uns dias livres. A tela do dia mostra que horas são em casa e quanto do fuso falta, e o fim de ano conta quantos quilômetros e horas de voo você fez. O IEM Rio agora tem torcida a favor de quem é do Brasil.'

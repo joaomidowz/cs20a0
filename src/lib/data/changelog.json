@@ -1,8 +1,15 @@
 {
   "version": "4.7",
-  "total": 473,
+  "total": 474,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "361f86f",
+      "title": "Carreira: dia de jogo e arena",
+      "summary": "Agora acontece coisa dentro da arena. Seu PC pode dar problema no meio da partida e você tem 5 segundos para reagir: cada problema tem um jeito certo de resolver. A produção pode parar o jogo e esfriar quem vinha embalado. Entre um mapa e outro dá para comer, rever o mapa com o coach ou aquecer a mão. No mata-mata dos grandes você escolhe se corta a torcida no fone ou deixa ela entrar. Na véspera tem dia de mídia, com foto e vídeo. E se o jogo antes do seu demorar, o seu horário anda de verdade."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "63228f0",
       "title": "Funções secundárias respeitadas",
       "summary": "O jogo agora considera as funções secundárias registradas para cada jogador."
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-24",
-      "hash": "6597df2",
-      "title": "Nevasca do Agressivo e o antídoto da zebra (em testes)",
-      "summary": "Ajustes competitivos em desenvolvimento: o Agressivo que engata 5+ rounds seguidos ganha o dobro de pressão, e um mapa vencido com 6+ seguidos carrega bônus para o próximo mapa da série — menos sorte, mais sequência construída. O Equilibrado virou o antídoto do Resiliente: contra ele, os trunfos de comeback (zebra, clutch, decididor e momentum) não disparam."
     }
   ]
 }
