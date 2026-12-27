@@ -508,6 +508,8 @@ export interface PlayerCareerState {
   fatigue?: number;
   /** O corpo, o tratamento e o descanso do staff (health.ts). Save antigo: sem, corpo bem. */
   body?: import('./bodyState').BodyState;
+  /** O dia de treino, o ritmo da semana e as férias (routine.ts). Save antigo: sem. */
+  routine?: import('./routine').RoutineState;
   /** Pancada leve por cansaço (vale até o próximo campeonato). */
   knock?: string | null;
   /** Conversas com o coach na janela atual (até 3) e o que ele indicou treinar. */

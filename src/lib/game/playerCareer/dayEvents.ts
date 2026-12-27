@@ -46,6 +46,9 @@ export interface DayLog {
   tip?: string;
   /** O analista do seu staff leu o adversário antes do mata-mata do campeonato grande. */
   analyst?: string;
+  /** Primeiro jogo do campeonato grande: dá para escolher como foi a noite de véspera. */
+  eve?: boolean;
+  sleep?: { kind: SleepKind; us: number };
   /** Foi para o jogo: a tela do dia não abre mais para esta série. */
   gone?: boolean;
   /** Suas provocações dentro da partida (taunts.ts): "mapa:round" → no que deu. */
@@ -235,6 +238,7 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   if (studiedTeam(state, eventIndex, against.id)) log.studied = true;
   const tip = tipFrom(state, campaign, against);
   if (tip) log.tip = tip;
+  if (bigEvent(state, eventIndex) && !alreadyThere(state, eventIndex, campaign, stage)) log.eve = true;
   const push = pushOf(state, campaign, start, series, mine, against.id);
   if (Object.keys(push).length) log.push = push;
   if (!bigEvent(state, eventIndex) && series.config.phase === 'final') {
@@ -348,6 +352,23 @@ export function pickDay(state: PlayerCareerState, key: string, log: DayLog, pick
   return withLater({ ...log, pick, ...(lucky === undefined ? {} : { lucky }) }, choice.later ?? {});
 }
 
+// ── A noite de véspera ──────────────────────────────────────────────────────────────────────────────────────────
+export type SleepKind = 'cedo' | 'normal' | 'servidor';
+export const SLEEPS: SleepKind[] = ['cedo', 'normal', 'servidor'];
+/** Jogo antes das 15h é cedo: aí a noite pesa. Mais tarde, qualquer rotina serve. */
+export const EARLY_BEFORE = 15 * 60;
+export function sleepEffect(kind: SleepKind, start: number): { us: number; later: DayLater } {
+  const early = start < EARLY_BEFORE;
+  if (kind === 'cedo') return { us: early ? 0.2 : 0, later: { fatigue: -2 } };
+  if (kind === 'servidor') return { us: early ? -0.3 : 0, later: { fatigue: 2, morale: 1, bond: 1 } };
+  return { us: 0, later: {} };
+}
+export function pickSleep(log: DayLog, kind: SleepKind, start: number): DayLog {
+  if (!log.eve || log.sleep) return log;
+  const { us, later } = sleepEffect(kind, start);
+  return withLater({ ...log, sleep: { kind, us } }, later);
+}
+
 /** Quanto a provocação contra este time pesa: mais contra rival, menos contra amigo. */
 export function tauntWeight(state: PlayerCareerState, orgId: string): { weight: number; rival: string | null; friend: string | null } {
   const nicks = orgIn(state.seed, state.seasonNumber, orgId)?.roster.map(memberNick) ?? [];
@@ -396,6 +417,7 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   else if (log.act?.kind === 'study' && log.act.orgId === log.against) us += LATE_STUDY_EDGE;
   if (log.tip) us += TIP_EDGE;
   if (log.analyst) us += STAFF.edge;
+  if (log.sleep) us += log.sleep.us;
   if (log.act?.kind === 'rest') us += REST.us;
   if (log.act?.kind === 'train') us += DAY_TRAIN.us;
   us += loadToday(log).us;

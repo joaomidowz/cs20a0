@@ -44,7 +44,7 @@
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
-  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, openDay, pickDay, sayDay, tauntWeight, waitingSeries, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, openDay, pickDay, pickSleep, sayDay, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
   import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
@@ -93,6 +93,8 @@
   import { answerInterview, interviewView, pressFirst, rollInterview, skipInterview, type InterviewTone } from '$lib/game/playerCareer/interviews';
   import { lifeOf, livesAbroad, mindBump } from '$lib/game/playerCareer/life';
   import HubBody from '$lib/components/career/HubBody.svelte';
+  import HubRoutine from '$lib/components/career/HubRoutine.svelte';
+  import { routineDoors, type RoutineView } from '$lib/game/playerCareer/routine';
   import { moreBelow } from '$lib/components/career/moreBelow';
   import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
   import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
@@ -886,6 +888,8 @@
     else if (eventSheet !== null) closeEventSheet();
     else if (detailsPlayer) closeSheet();
     else if (coachOpen) coachOpen = false;
+    else if (routineOpen) routineOpen = null;
+    else if (bodyOpen) bodyOpen = false;
     else if (goalsOpen) goalsOpen = false;
     else if (fileOpen) fileOpen = false;
     else if (menuOpen) menuOpen = false;
@@ -1166,6 +1170,7 @@
   }
   function saveDay(log: DayLog) { if (dayOn) { days = { ...days, [dayOn]: log }; persistLive(); } }
   function pickDayChoice(pick: string) { if (career && dayOn && dayLog) saveDay(pickDay(career, dayOn, dayLog, pick)); }
+  function pickNight(kind: SleepKind) { const start = dayNow?.games.find((game) => game.mine)?.start ?? dayNow?.now; if (dayOn && dayLog && start !== undefined) saveDay(pickSleep(dayLog, kind, start)); }
   function doDayAct(kind: DayActKind, target?: DayTarget) {
     if (!career || !dayOn || !dayLog) return;
     const done = actDay(career, liveIndex, dayOn, dayLog, kind, target);
@@ -1775,6 +1780,9 @@
   $: goal = career ? clubGoal(career) : null;
   // ── Corpo e staff (health.ts, staff.ts) ──────────────────────────────────────────────────────────────────────────
   let bodyOpen = false;
+  /** Dia de treino, ritmo da semana e férias (routine.ts). */
+  let routineOpen: RoutineView | null = null;
+  $: if (live) routineOpen = null;
   let bodySeen: string | null = null;
   $: mateTired = career ? tiredMate(career) : null;
   $: restAsk = career ? restNow(career) : null;
@@ -2710,7 +2718,7 @@
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} tired={mateTired && !mateTired.done ? { id: mateTired.id, help: () => (bodyOpen = true) } : null} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
-      {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
+      {#snippet week()}{#if career}<HubWeek {career} {outlook} doors={live ? [] : routineDoors(career)} onDoor={(view) => (routineOpen = view)} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} hot={hotNow} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
         <div class="world-links" role="group" aria-label="Abrir uma parte do Mundo">
@@ -2766,6 +2774,18 @@
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (bodyOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               <HubBody {career} teamName={orgOf(career.orgId).name} onChange={(next) => (career = next)} />
+            </div>
+          </div>
+        {/if}
+
+        {#if routineOpen}
+          <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (routineOpen = null)}>
+            <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="routine-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="routine-title">{routineOpen === 'dia' ? 'Dia de treino' : routineOpen === 'ritmo' ? 'Ritmo da semana' : 'Férias do meio do ano'}</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (routineOpen = null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              <HubRoutine {career} view={routineOpen} onChange={(next) => (career = next)} onClose={() => (routineOpen = null)} />
             </div>
           </div>
         {/if}
@@ -2887,7 +2907,7 @@
             <EventDay view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
-              language={$game.language} go={!livePhone} onPick={pickDayChoice} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
+              language={$game.language} go={!livePhone} onPick={pickDayChoice} onSleep={pickNight} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
           {/key}
         {/if}
       {/snippet}

@@ -8,7 +8,7 @@
   import HeatBadge from './HeatBadge.svelte';
   import { moreBelow } from './moreBelow';
   import { getMapName } from '$lib/game/maps';
-  import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
+  import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
   import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
   import { clockLabel, type EventDayView } from '$lib/game/playerCareer/eventDay';
   import type { StudyFinding } from '$lib/game/playerCareer/teamStudy';
@@ -38,6 +38,8 @@
   export let skills: Array<{ key: TrainedAttribute; value: number }> = [];
   /** Como você chega: os mesmos números da Central. `pending`: o que os dias já somaram no cansaço e entra no fim. */
   export let body: { fatigue: number; mental: number; phase: number; pending: number };
+  /** Só no primeiro jogo do campeonato grande: como foi a noite de véspera. */
+  export let onSleep: (kind: SleepKind) => void = () => {};
   export let onGo: () => void;
   export let onGame: (id: string) => void;
   /** Os dez de hoje, com foto. */
@@ -85,7 +87,14 @@
       good: 'Salió bien.', bad: 'No salió bien.', none: 'Un día normal, sin problemas.'
     }
   };
+  const NIGHT = {
+    'pt-BR': { title: 'A noite de véspera', early: 'O jogo é cedo: a noite pesa.', late: 'O jogo é tarde: qualquer rotina serve.', none: 'Nada muda', cedo: 'Dormir cedo', normal: 'Rotina de sempre', servidor: 'Ficar no servidor' },
+    en: { title: 'The night before', early: 'It is an early match: the night matters.', late: 'It is a late match: any routine works.', none: 'No change', cedo: 'Sleep early', normal: 'Usual routine', servidor: 'Stay on the server' },
+    es: { title: 'La noche anterior', early: 'El partido es temprano: la noche pesa.', late: 'El partido es tarde: cualquier rutina sirve.', none: 'Nada cambia', cedo: 'Dormir temprano', normal: 'Rutina de siempre', servidor: 'Quedarse en el servidor' }
+  };
   $: copy = COPY[language];
+  $: night = NIGHT[language];
+  $: kickoff = mine?.start ?? view.now;
   let tab: 'games' | 'ranking' | 'world' = 'games';
   let asking: 'train' | 'study' | 'talk' | null = null;
   let broken: Record<string, boolean> = {};
@@ -115,6 +124,11 @@
     ...(choice.odds && choice.miss ? [{ text: `${copy.bad.replace('.', '')}: ${signed(choice.miss)}`, bad: true }] : []),
     ...laterChips(choice.later)
   ];
+  const nightChips = (kind: SleepKind, start: number) => {
+    const { us: force, later } = sleepEffect(kind, start);
+    const list = [...(force ? [{ text: `${copy.force} ${signed(force)}`, bad: force < 0 }] : []), ...laterChips(later)];
+    return list.length ? list : [{ text: night.none, bad: false }];
+  };
   $: push = log.push;
   $: studiedToday = Boolean(log.studied || (act?.kind === 'study' && act.orgId === log.against));
   $: edges = pushEdges(push, log.against, studiedToday);
@@ -175,6 +189,14 @@
       <section class="cx-panel">
         <header class="cx-head"><h2 class="cx-title">{copy.push}</h2>{@render chips([...(edges.us ? [{ text: `${us.name} ${signed(edges.us)}`, bad: false }] : []), ...(edges.them ? [{ text: `${them.name} ${signed(edges.them)}`, bad: true }] : [])])}</header>
         <div class="push">{#each [pushLines.filter((line) => !line.foe), pushLines.filter((line) => line.foe)] as side, index}{#if side.length}<ul class:foe={index === 1}>{#each side as line (line.text)}<li>{#if line.kind}<HeatBadge kind={line.kind} {language} />{/if}<span>{line.text}</span></li>{/each}</ul>{/if}{/each}</div>
+      </section>
+    {/if}
+
+    {#if log.sleep}<p class="fact" role="status">{night.title}: {night[log.sleep.kind].toLowerCase()}.</p>
+    {:else if log.eve}
+      <section class="cx-panel night">
+        <header class="cx-head"><h2 class="cx-title">{night.title}</h2><p class="cx-sub">{kickoff < EARLY_BEFORE ? night.early : night.late}</p></header>
+        <div class="options" role="group" aria-label={night.title}>{#each SLEEPS as kind (kind)}<button type="button" class="opt" on:click={() => onSleep(kind)}><b>{night[kind]}</b>{@render chips(nightChips(kind, kickoff))}</button>{/each}</div>
       </section>
     {/if}
 
@@ -394,7 +416,7 @@
     .side { margin-top: 8px; } .main { gap: 8px; }
     .match { gap: 6px; padding: 12px 8px; } .club :global(.team-badge) { width: 52px; height: 52px; } .club b { font-size: 17px; } .when strong { font-size: 46px; } .when span { font-size: 13px; }
     .lineups { grid-template-rows: repeat(2, minmax(0, 1fr)); height: 190px; min-height: 0; gap: 4px; } .lineups ul { gap: 4px; } .lineups b { padding: 4px 2px; font-size: 12px; } .lineups img, .lineups .blank { inset-block-end: 22px; height: calc(100% - 22px); }
-    .options { grid-template-columns: minmax(0, 1fr); } .opt { min-height: 60px; gap: 6px; }
+    .options { grid-template-columns: minmax(0, 1fr); } .opt { min-height: 60px; gap: 6px; } .night .options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .acts { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } .act { grid-column: span 2; } .act:nth-child(n + 4) { grid-column: span 3; min-height: 88px; }
     .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .body > div { padding: 8px 8px 9px; } .body dd { display: grid; align-content: start; min-height: 44px; }

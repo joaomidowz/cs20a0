@@ -11,6 +11,7 @@
   import { trainingWindowOf } from '$lib/game/playerCareer/squad';
   import { assignedTactic, levelOfPoints, playbookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
   import { STANCE_PICKS, TRAIT_LABEL, TRAIT_STEP, drawStance, profileOf, stanceChips, stancesPicked, traitsOf } from '$lib/game/playerCareer/stance';
+  import type { RoutineView } from '$lib/game/playerCareer/routine';
   import HubShape from './HubShape.svelte';
   import type { MapId } from '$lib/game/types';
 
@@ -31,6 +32,9 @@
   export let onMap: (map: MapId, tactic?: string) => void;
   /** Estudar um time da próxima chave com o coach: abre a lista. null: não há chave ou não cabe mais estudo. */
   export let onStudy: (() => void) | null = null;
+  /** Dia de treino, ritmo e férias (routine.ts): cada um só aparece quando dá. */
+  export let doors: Array<{ view: RoutineView; label: string; open: boolean }> = [];
+  export let onDoor: (view: RoutineView) => void = () => {};
   /** Os times já estudados para a próxima chave. */
   export let studied: string[] = [];
   /** Central em uma tela: nome de cada parte à esquerda, a escolha no meio e o botão à direita; as atividades enchem a sobra. */
@@ -114,6 +118,7 @@
 <section class="week cx-panel" class:desk class:phone data-tour="treino" aria-label="Semana até o próximo campeonato">
   <header class="cx-head">
     <h2 class="cx-title">Treino do mês</h2>
+    {#if desk && doors.length}{@render routine()}{/if}
     {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
     <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
       <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
@@ -121,6 +126,7 @@
     </div>
   </header>
 
+  {#if !desk && doors.length}{@render routine()}{/if}
   {#if !desk && !(phone && !line && !alarm && open)}{@render said()}{/if}
 
 
@@ -226,6 +232,9 @@
   {@render foot?.()}
 </section>
 
+{#snippet routine()}
+  <div class="doors" role="group" aria-label="Rotina">{#each doors as door (door.view)}<button type="button" class="cx-btn" class:todo={door.open} on:click={() => onDoor(door.view)}>{door.label}</button>{/each}</div>
+{/snippet}
 {#snippet said()}
   <p class="message" class:done={Boolean(line)} class:alarm aria-live="polite"><span>{message}</span>{#if chips.length}<span class="chips">{#each chips as chip}<i class:neg={chipBad(chip)}>{chipText(chip)}</i>{/each}</span>{/if}</p>
 {/snippet}
@@ -261,6 +270,11 @@
 {/snippet}
 
 <style>
+  .doors { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; padding: 10px 12px 0; }
+  .doors .cx-btn { min-width: 0; min-height: 44px; padding: 4px 8px; line-height: 1.15; white-space: normal; }
+  .doors .todo { border-color: var(--accent); }
+  .phone .doors { padding: 10px; border-bottom: 1px solid var(--line); }
+  .desk .doors { flex: none; gap: 6px; padding: 0; } .desk .doors .cx-btn { min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .study { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin-top: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); }
   .study p { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 0 10px; min-width: 0; margin: 0; }
   .study b { font: 700 14px/1.3 var(--body); } .study span { color: var(--muted); font: 500 13px/1.3 var(--body); }
