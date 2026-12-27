@@ -2852,6 +2852,7 @@
           {#if stageBanner && liveStage}<p class="day-banner" role="status">{stageBanner}</p>{/if}
           {#key dayOn}
             <EventDay view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
+              body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
               language={$game.language} go={!livePhone} onPick={pickDayChoice} onAct={doDayAct} onGo={goToMatch} onGame={openSeriesSheet} lineups={dayView.lineups} ranking={liveStage ? ranks : null} world={liveStage ? world : null} />
           {/key}

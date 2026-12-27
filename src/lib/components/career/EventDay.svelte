@@ -35,6 +35,8 @@
   export let onAct: (kind: DayActKind, target?: DayTarget) => void;
   /** As habilidades que dá para afiar hoje, com quanto você tem em cada uma. */
   export let skills: Array<{ key: TrainedAttribute; value: number }> = [];
+  /** Como você chega: os mesmos números da Central. `pending`: o que os dias já somaram no cansaço e entra no fim. */
+  export let body: { fatigue: number; mental: number; phase: number; pending: number };
   export let onGo: () => void;
   export let onGame: (id: string) => void;
   /** Os dez de hoje, com foto. */
@@ -50,8 +52,8 @@
   const COPY = {
     'pt-BR': {
       day: 'Dia', yours: 'Seu jogo', go: 'Ir pro jogo', what: 'O que você faz?', done: 'Resolvido', act: 'Sua ação do dia', one: 'Uma por dia', games: 'Jogos do dia', inFor: (n: string) => `no lugar de ${n}`, ranking: 'Ranking', world: 'Mundo', tabs: 'Partes do dia',
-      force: 'Força', fatigue: 'Cansaço', morale: 'Moral', bond: 'Elenco', fame: 'Fãs', odds: (n: number) => `${n}% de dar certo`, later: 'Força vale neste jogo. O resto entra no fim do campeonato.',
-      train: 'Treinar', study: 'Estudar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: 'Afiar o quê?', sharp: 'Afia hoje', team: 'Time à escolha', risk: 'Pode dar ruim', relation: 'Relação', trained: (n: string) => `Treinou ${n} para o jogo de hoje.`, load: 'Cansaço no campeonato', loads: ['Inteiro', 'Cansado', 'Moído'], heavy: 'hoje',
+      force: 'Força', fatigue: 'Cansaço', mental: 'Mental', morale: 'Moral', bond: 'Elenco', fame: 'Fãs', odds: (n: number) => `${n}% de dar certo`, later: 'Força vale neste jogo. O resto entra no fim do campeonato.',
+      train: 'Treinar', study: 'Estudar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: 'Afiar o quê?', sharp: 'Afia hoje', team: 'Time à escolha', risk: 'Pode dar ruim', relation: 'Relação', trained: (n: string) => `Treinou ${n} para o jogo de hoje.`, you: 'Como você chega', all: 'Cansaço geral', load: 'No campeonato', loads: ['Inteiro', 'Cansado', 'Moído'], heavy: 'hoje', worn: ['Descansado', 'Rodando', 'Cansado', 'Exausto'], phases: ['Fase ruim', 'Fase normal', 'Fase boa'], ovr: 'Overall', end: 'no fim',
       whom: 'Com quem?', which: 'Qual time?', today: 'hoje', back: 'Voltar', soon: 'A seguir', live: 'Ao vivo', over: 'Encerrado',
       crowd: 'A provocação levantou a torcida. Eles não ligaram.', hurt: (n: string) => `A provocação pegou: ${n} entra pressionada.`, woke: (n: string) => `Saiu caro: ${n} entra mordida.`,
       rested: 'Você descansou e chega inteiro.', talked: (n: string) => `Você e ${n} se acertaram.`, studied: (n: string) => `Você e o coach estudaram a ${n}.`, keep: 'Vale se vocês caírem contra ela.',
@@ -61,8 +63,8 @@
     },
     en: {
       day: 'Day', yours: 'Your match', go: 'Go to the match', what: 'What do you do?', done: 'Handled', act: 'Your move today', one: 'One per day', games: 'Matches today', inFor: (n: string) => `in for ${n}`, ranking: 'Ranking', world: 'World', tabs: 'Parts of the day',
-      force: 'Strength', fatigue: 'Fatigue', morale: 'Morale', bond: 'Squad', fame: 'Fans', odds: (n: number) => `${n}% to work`, later: 'Strength counts in this match. The rest lands when the event ends.',
-      train: 'Train', study: 'Study', rest: 'Rest', taunt: 'Taunt', talk: 'Talk', skill: 'Sharpen what?', sharp: 'Sharp today', team: 'Pick a team', risk: 'May backfire', relation: 'Bond', trained: (n: string) => `${n} sharpened for today's match.`, load: 'Event fatigue', loads: ['Fresh', 'Tired', 'Worn out'], heavy: 'today',
+      force: 'Strength', fatigue: 'Fatigue', mental: 'Mental', morale: 'Morale', bond: 'Squad', fame: 'Fans', odds: (n: number) => `${n}% to work`, later: 'Strength counts in this match. The rest lands when the event ends.',
+      train: 'Train', study: 'Study', rest: 'Rest', taunt: 'Taunt', talk: 'Talk', skill: 'Sharpen what?', sharp: 'Sharp today', team: 'Pick a team', risk: 'May backfire', relation: 'Bond', trained: (n: string) => `${n} sharpened for today's match.`, you: 'How you arrive', all: 'Career fatigue', load: 'This event', loads: ['Fresh', 'Tired', 'Worn out'], heavy: 'today', worn: ['Rested', 'Rolling', 'Tired', 'Exhausted'], phases: ['Bad spell', 'Normal spell', 'Good spell'], ovr: 'Overall', end: 'at the end',
       whom: 'With whom?', which: 'Which team?', today: 'today', back: 'Back', soon: 'Up next', live: 'Live', over: 'Final',
       crowd: 'The trash talk got the crowd going. They did not care.', hurt: (n: string) => `It landed: ${n} comes in under pressure.`, woke: (n: string) => `It backfired: ${n} comes in fired up.`,
       rested: 'You rested and arrive fresh.', talked: (n: string) => `You and ${n} cleared the air.`, studied: (n: string) => `You and the coach studied ${n}.`, keep: 'It counts if you draw them.',
@@ -72,8 +74,8 @@
     },
     es: {
       day: 'Día', yours: 'Tu partida', go: 'Ir a la partida', what: '¿Qué haces?', done: 'Resuelto', act: 'Tu acción del día', one: 'Una por día', games: 'Partidas del día', inFor: (n: string) => `por ${n}`, ranking: 'Ranking', world: 'Mundo', tabs: 'Partes del día',
-      force: 'Fuerza', fatigue: 'Cansancio', morale: 'Moral', bond: 'Equipo', fame: 'Fans', odds: (n: number) => `${n}% de que salga bien`, later: 'La fuerza vale en esta partida. El resto entra al terminar el torneo.',
-      train: 'Entrenar', study: 'Estudiar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: '¿Afinar qué?', sharp: 'Afina hoy', team: 'Equipo a elegir', risk: 'Puede salir mal', relation: 'Relación', trained: (n: string) => `Entrenaste ${n} para la partida de hoy.`, load: 'Cansancio en el torneo', loads: ['Entero', 'Cansado', 'Molido'], heavy: 'hoy',
+      force: 'Fuerza', fatigue: 'Cansancio', mental: 'Mental', morale: 'Moral', bond: 'Equipo', fame: 'Fans', odds: (n: number) => `${n}% de que salga bien`, later: 'La fuerza vale en esta partida. El resto entra al terminar el torneo.',
+      train: 'Entrenar', study: 'Estudiar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: '¿Afinar qué?', sharp: 'Afina hoy', team: 'Equipo a elegir', risk: 'Puede salir mal', relation: 'Relación', trained: (n: string) => `Entrenaste ${n} para la partida de hoy.`, you: 'Cómo llegas', all: 'Cansancio general', load: 'En el torneo', loads: ['Entero', 'Cansado', 'Molido'], heavy: 'hoy', worn: ['Descansado', 'En ritmo', 'Cansado', 'Agotado'], phases: ['Mala racha', 'Racha normal', 'Buena racha'], ovr: 'Overall', end: 'al final',
       whom: '¿Con quién?', which: '¿Qué equipo?', today: 'hoy', back: 'Volver', soon: 'A continuación', live: 'En vivo', over: 'Terminada',
       crowd: 'La provocación levantó a la afición. A ellos les dio igual.', hurt: (n: string) => `Les afectó: ${n} entra con presión.`, woke: (n: string) => `Salió caro: ${n} entra con más ganas.`,
       rested: 'Descansaste y llegas entero.', talked: (n: string) => `Tú y ${n} lo hablaron.`, studied: (n: string) => `Tú y el coach estudiaron a ${n}.`, keep: 'Vale si les toca enfrentarlos.',
@@ -127,6 +129,8 @@
     ...(litNames.length ? [{ kind: 'fire' as const, text: copy.litThem(litNames.length > 1 ? `${litNames.slice(0, -1).join(', ')}${copy.and}${litNames.at(-1)}` : litNames[0]), foe: true }] : [])
   ];
   $: tired = loadToday(log);
+  /** Os degraus da Central (hubView.ts): 60 tira 1 de overall, 80 tira 2. */
+  $: worn = body.fatigue >= 80 ? 3 : body.fatigue >= 60 ? 2 : body.fatigue >= 30 ? 1 : 0;
   $: perks = {
     train: [{ text: copy.sharp, bad: false }, { text: `${copy.fatigue} ${signed(DAY_TRAIN.fatigue)}`, bad: true }],
     study: [{ text: copy.team, bad: false }],
@@ -157,6 +161,11 @@
       <div class="when"><small>{copy.day} {view.day}</small><strong>{clockLabel(mine?.start ?? view.now)}</strong><span>{phase}</span></div>
       <div class="club"><TeamBadge id={them.id} orgId={them.id} name={them.name} size="xl" /><b>{them.name}</b>{#if teamHot(push, them.id)}<HeatBadge kind="team" label {language} />{/if}</div>
     </header>
+    <dl class="body" class:three={log.load !== undefined} aria-label={copy.you}>
+      <div class:bad={worn >= 2}><dt>{copy.all}</dt><dd><strong>{body.fatigue}</strong><span>{copy.worn[worn]}</span></dd><i class="bar" aria-hidden="true"><i style:width={`${body.fatigue}%`}></i></i>{#if worn >= 2}<small>{copy.ovr} {signed(worn === 3 ? -2 : -1)}</small>{:else if body.pending}<small class="plain">{signed(body.pending)} {copy.end}</small>{/if}</div>
+      <div class:bad={body.phase < 0}><dt>{copy.mental}</dt><dd><strong>{body.mental}</strong><span>{copy.phases[Math.sign(body.phase) + 1]}</span></dd><i class="bar" aria-hidden="true"><i style:width={`${body.mental}%`}></i></i></div>
+      {#if log.load !== undefined}<div class:warm={tired.step === 1} class:bad={tired.step === 2}><dt>{copy.load}</dt><dd><b>{copy.loads[tired.step]}</b></dd><i class="bar" aria-hidden="true"><i style:width={`${Math.min(100, (tired.load / (LOAD_STEPS[1].from + 4)) * 100)}%`}></i></i>{#if tired.us}<small>{copy.force} {signed(tired.us)} {copy.heavy}</small>{/if}</div>{/if}
+    </dl>
     {#if stages.length}<ol class="stages">{#each stages as stage (stage.label)}<li class:now={stage.now} class:done={stage.done} aria-current={stage.now ? 'step' : undefined}>{stage.label}</li>{/each}</ol>{/if}
     {#if foe.rival}<p class="fact hot">{copy.rival(foe.rival)}</p>{:else if foe.friend}<p class="fact">{copy.friend(foe.friend)}</p>{/if}
 
@@ -193,9 +202,6 @@
 
     <section class="cx-panel">
       <header class="cx-head"><h2 class="cx-title">{act || !asking ? copy.act : asking === 'train' ? copy.skill : asking === 'study' ? copy.which : copy.whom}</h2>{#if asking && !act}<button type="button" class="cx-btn" on:click={() => (asking = null)}>{copy.back}</button>{:else if !act}<p class="cx-sub">{copy.one}</p>{/if}</header>
-      {#if log.load !== undefined}
-        <div class="load" class:warm={tired.step === 1} class:hot={tired.step === 2}><span>{copy.load}</span><i class="bar" aria-hidden="true"><i style:width={`${Math.min(100, (tired.load / (LOAD_STEPS[1].from + 4)) * 100)}%`}></i></i><b>{copy.loads[tired.step]}</b>{#if tired.us}<small>{copy.force} {signed(tired.us)} {copy.heavy}</small>{/if}</div>
-      {/if}
       {#if result}
         <p class="result" class:good={result.tone === 'good'} class:bad={result.tone === 'bad'} role="status">{result.text}</p>
       {:else if asking === 'train'}
@@ -305,10 +311,15 @@
   .skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 12px; }
   .skill strong i { margin: 0 5px; color: var(--muted); font-style: normal; } .skill strong em { color: var(--accent); font-style: normal; }
   .skill { justify-content: space-between; } .skill strong { font: 900 22px/1 var(--display); font-variant-numeric: tabular-nums; }
-  .load { display: flex; align-items: center; gap: 10px; padding: 10px 12px 0; font: 600 13px/1.2 var(--body); } .load span { color: var(--muted); }
-  .load b { font-weight: 700; } .load small { color: var(--accent-2); font: 700 13px/1.2 var(--body); }
-  .bar { display: block; flex: 1 1 60px; max-width: 220px; height: 6px; background: var(--surface-2); } .bar i { display: block; height: 100%; background: var(--accent); transition: width 240ms ease-out; }
-  .warm .bar i { background: var(--warn, #e0a030); } .hot .bar i { background: var(--accent-2); } .hot b { color: var(--accent-2); }
+  .body { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); background: var(--surface); }
+  .body.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .body > div { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 9px 12px 10px; } .body > div + div { border-left: 1px solid var(--line); }
+  .body dt { color: var(--muted); font: 600 13px/1.2 var(--body); }
+  .body dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 26px; margin: 0; font: 600 13px/1.2 var(--body); }
+  .body strong { font: 900 28px/.92 var(--display); font-variant-numeric: tabular-nums; } .body dd b { font: 800 22px/1.18 var(--display); text-transform: uppercase; }
+  .body small { color: var(--accent-2); font: 700 13px/1.2 var(--body); } .body small.plain { color: var(--muted); }
+  .bar { display: block; height: 6px; background: var(--surface-2); } .bar i { display: block; height: 100%; background: var(--accent); transition: width 240ms ease-out; }
+  .warm .bar i { background: var(--warn, #e0a030); } .bad > .bar i { background: var(--accent-2); } .body .bad strong, .body .bad b { color: var(--accent-2); }
   .opt, .act, .person { min-width: 0; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: border-color 160ms ease, transform 160ms ease-out; }
   .opt { display: grid; align-content: space-between; gap: 10px; min-height: 84px; padding: 10px; }
   .opt b, .act b { font: 700 15px/1.25 var(--body); }
@@ -383,7 +394,8 @@
     .lineups { grid-template-rows: repeat(2, minmax(0, 1fr)); height: 190px; min-height: 0; gap: 4px; } .lineups ul { gap: 4px; } .lineups b { padding: 4px 2px; font-size: 12px; } .lineups img, .lineups .blank { inset-block-end: 22px; height: calc(100% - 22px); }
     .options { grid-template-columns: minmax(0, 1fr); } .opt { min-height: 60px; gap: 6px; }
     .acts { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } .act { grid-column: span 2; } .act:nth-child(n + 4) { grid-column: span 3; min-height: 88px; }
-    .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); } .load { flex-wrap: wrap; gap: 6px 8px; }
+    .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .body > div { padding: 8px 8px 9px; } .body dd { display: grid; align-content: start; min-height: 44px; }
     .people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     li { grid-template-columns: 52px minmax(0, 1fr); } time { padding-left: 8px; font-size: 18px; } li > div { padding-right: 6px; }
     .game { grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); padding: 4px 6px; } .team { gap: 5px; } .team b { font-size: 13px; }
