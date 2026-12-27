@@ -48,6 +48,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'ae4023a': {
+      title: 'Carreira: a tela do dia do campeonato',
+      summary: 'Antes dos seus jogos você treina uma habilidade, estuda um time com o coach, descansa, provoca ou conversa. Tem viagem ruim, gripe e desfalque, e campeonato longo cansa. Dá para provocar no meio da partida, fazer amigos, levar a sua dupla numa proposta e deixar rival para trás.'
+    },
+    'aa4aa2e': {
+      title: 'Carreira: chave sem spoiler e ficha das partidas',
+      summary: 'A chave só mostra o que já passou na tela, com horário e foto dos jogadores. Depois do campeonato, toque numa partida sua para ver mapas, placar e números dos dez. Simular o resto pede confirmação, e a sua kill brilha no placar.'
+    },
     'ee76b92': {
       title: 'Carreira: propostas com imagem e ícones de jogador',
       summary: 'As propostas mostram escudo, elenco com você dentro, região e língua da call. Quem não tem foto ganhou ícone no lugar das letras. O fim de campeonato ficou mais limpo no celular, e cada escolha fora do treino puxa mais o hexágono.'

@@ -1,8 +1,22 @@
 {
-  "version": "4.5",
-  "total": 458,
+  "version": "4.6",
+  "total": 460,
   "generatedAt": "2026-12-26",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-26",
+      "hash": "ae4023a",
+      "title": "Carreira: a tela do dia do campeonato",
+      "summary": "Antes dos seus jogos você treina uma habilidade, estuda um time com o coach, descansa, provoca ou conversa. Tem viagem ruim, gripe e desfalque, e campeonato longo cansa. Dá para provocar no meio da partida, fazer amigos, levar a sua dupla numa proposta e deixar rival para trás."
+    },
+    {
+      "version": "4.5",
+      "date": "2026-12-26",
+      "hash": "aa4aa2e",
+      "title": "Carreira: chave sem spoiler e ficha das partidas",
+      "summary": "A chave só mostra o que já passou na tela, com horário e foto dos jogadores. Depois do campeonato, toque numa partida sua para ver mapas, placar e números dos dez. Simular o resto pede confirmação, e a sua kill brilha no placar."
+    },
     {
       "version": "4.5",
       "date": "2026-12-26",
@@ -827,20 +841,6 @@
       "date": "2026-09-22",
       "hash": "efec21b",
       "title": "Changelog do boost como item",
-      "summary": ""
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "9318998",
-      "title": "Boost de Farm agora é item da Loja, com interruptor no Solo",
-      "summary": "Compre o item Boost de Farm na Loja por 4.500 coins (quantos quiser, fica de estoque) e ligue o interruptor abaixo dos botões de Solo: aí cada Major que você iniciar resolve 10 na hora, sem assistir, gastando 1 item. Time forte lucra mais do que gasta; o uso tem teto diário de 30 majors."
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "9337723",
-      "title": "Changelog do boost de farm",
       "summary": ""
     }
   ]
