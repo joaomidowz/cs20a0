@@ -195,7 +195,7 @@ describe('arco congelado no campeonato em andamento', () => {
     const plain = startSceneEvent(state, end0, undefined, null, { phase: 'normal', phasePower: 0, study: 0 }).campaign;
     let campaign = startSceneEvent(state, end0, undefined, null, arc).campaign;
     const atStart = userPower(campaign);
-    expect(atStart).toBeCloseTo(userPower(plain) + arc.phasePower - arc.study, 6);
+    expect(atStart).toBeCloseTo(userPower(plain) + arc.phasePower - arc.study + arc.bond!, 6);
     for (let guard = 0; guard < 6000 && Object.keys(serializeSceneEvent(campaign)).length < 1; guard += 1) campaign = stepSceneEvent(campaign).campaign;
     const played = serializeSceneEvent(campaign);
     expect(Object.keys(played).length).toBeGreaterThan(0);
