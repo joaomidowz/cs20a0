@@ -48,6 +48,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'f109a18': {
+      title: 'Carreira: viagem e fuso',
+      summary: 'Viajar agora pesa. Longe de casa o corpo demora uns dias para acostumar, e o time do outro lado também sente. Antes do campeonato você escolhe quando viajar: mais cedo, na data normal ou treinando em casa até o fim. Com dois campeonatos perto, dá para voltar para casa, ir direto ou tirar uns dias livres. A tela do dia mostra que horas são em casa e quanto do fuso falta, e o fim de ano conta quantos quilômetros e horas de voo você fez. O IEM Rio agora tem torcida a favor de quem é do Brasil.'
+    },
+    'c60daab': {
+      title: 'Carreira: táticas de Train, Vertigo e Cobblestone',
+      summary: 'Os três mapas entram no caderno com sete jogadas cada: execuções, viradas de bomb, avanços e defesas. Agora são 11 mapas e 77 táticas, com desenho, nas três línguas. A Cobblestone já usa o layout novo.'
+    },
     'c4d1c0c': {
       title: 'Carreira: entrevista depois do jogo',
       summary: 'Ganhou o Major e ninguém te entrevistou? Corrigido. Agora quase todo jogo de campeonato grande tem repórter esperando, na vitória e na derrota, e nos menores também aparece. MVP sempre fala e título quase sempre. Quanto mais fãs você tem, e quanto mais famoso é perto dos seus parceiros, mais te chamam. A torcida brasileira também entra na conversa, e dá para falar direto com ela.'

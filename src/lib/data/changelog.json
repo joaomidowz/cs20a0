@@ -1,8 +1,22 @@
 {
   "version": "4.7",
-  "total": 471,
+  "total": 473,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "f109a18",
+      "title": "Carreira: viagem e fuso",
+      "summary": "Viajar agora pesa. Longe de casa o corpo demora uns dias para acostumar, e o time do outro lado também sente. Antes do campeonato você escolhe quando viajar: mais cedo, na data normal ou treinando em casa até o fim. Com dois campeonatos perto, dá para voltar para casa, ir direto ou tirar uns dias livres. A tela do dia mostra que horas são em casa e quanto do fuso falta, e o fim de ano conta quantos quilômetros e horas de voo você fez. O IEM Rio agora tem torcida a favor de quem é do Brasil."
+    },
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "c60daab",
+      "title": "Carreira: táticas de Train, Vertigo e Cobblestone",
+      "summary": "Os três mapas entram no caderno com sete jogadas cada: execuções, viradas de bomb, avanços e defesas. Agora são 11 mapas e 77 táticas, com desenho, nas três línguas. A Cobblestone já usa o layout novo."
+    },
     {
       "version": "4.7",
       "date": "2026-12-27",
@@ -828,20 +842,6 @@
       "hash": "6597df2",
       "title": "Nevasca do Agressivo e o antídoto da zebra (em testes)",
       "summary": "Ajustes competitivos em desenvolvimento: o Agressivo que engata 5+ rounds seguidos ganha o dobro de pressão, e um mapa vencido com 6+ seguidos carrega bônus para o próximo mapa da série — menos sorte, mais sequência construída. O Equilibrado virou o antídoto do Resiliente: contra ele, os trunfos de comeback (zebra, clutch, decididor e momentum) não disparam."
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-24",
-      "hash": "5b94a05",
-      "title": "Changelog: nota do rebalance dos planos (2026-09-23)",
-      "summary": ""
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-24",
-      "hash": "63613fd",
-      "title": "Planos de jogo rebalanceados: o meta fica plano",
-      "summary": "Todos os seis planos de jogo foram recalibrados no motor real: o Tático voltou a ser opção (o coach agora define o estudo e a pausa tática forte vale em qualquer fila), o Agressivo tem dia bom em ~43% dos dias e não desmorona mais no dia ruim, o Equilibrado joga melhor as pistolas e converte a começada, e o Resiliente continua mortal em série longa — sem dominar tudo: nenhum confronto entre planos passa de 55% de chance."
     }
   ]
 }
