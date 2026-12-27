@@ -387,7 +387,11 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
         released: `${move.fromName} → sem time`,
         faSigned: `Sem time → ${move.orgName}`,
         retired: move.orgName ? `Banco da ${move.orgName}` : 'Sem time',
-        contractEnd: `${move.orgName} → sem time`
+        contractEnd: `${move.orgName} → sem time`,
+        academyUp: `${move.fromName} → ${move.orgName}`,
+        loaned: `${move.fromName} → ${move.orgName}`,
+        loanBack: `${move.fromName} → ${move.orgName}`,
+        loanBought: `${move.fromName} → ${move.orgName}`
       };
       const note: Record<typeof move.kind, string> = {
         promoted: `Voltou ao time${move.swappedNick ? ` no lugar do ${move.swappedNick}` : ''}.`,
@@ -396,16 +400,22 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
         released: 'Dispensado: virou free agent.',
         faSigned: `Free agent contratado${move.swappedNick ? `; ${move.swappedNick} vai para o banco` : ''}.`,
         retired: 'Pendurou o mouse fora dos titulares.',
-        contractEnd: `O contrato acabou e não renovaram${move.swappedNick ? `; entra ${move.swappedNick}` : ''}.`
+        contractEnd: `O contrato acabou e não renovaram${move.swappedNick ? `; entra ${move.swappedNick}` : ''}.`,
+        academyUp: `Subiu para o time principal${move.swappedNick ? ` no lugar do ${move.swappedNick}` : ''}.`,
+        loaned: `Emprestado pela ${move.fromName} por um ano.`,
+        loanBack: 'O empréstimo acabou e ele voltou para a base.',
+        loanBought: `Estava emprestado pela ${move.fromName} e ficou de vez.`
       };
       const title: Record<typeof move.kind, string | null> = {
         promoted: null, benched: `${move.nick} vai para o banco`, signed: `${move.nick} fecha com ${move.orgName}`, released: `${move.nick} fica sem time`,
-        faSigned: `${move.nick} fecha com ${move.orgName}`, retired: `${move.nick} se aposenta`, contractEnd: `${move.nick} fica sem time`
+        faSigned: `${move.nick} fecha com ${move.orgName}`, retired: `${move.nick} se aposenta`, contractEnd: `${move.nick} fica sem time`,
+        academyUp: `${move.nick} sobe para a ${move.orgName}`, loaned: `${move.fromName} empresta ${move.nick} à ${move.orgName}`,
+        loanBack: `${move.nick} volta do empréstimo`, loanBought: `${move.orgName} fica com ${move.nick}`
       };
       return {
         key: `banco:${move.kind}:${move.nick}:${move.orgId ?? move.fromId ?? ''}`, nick: move.nick, orgId: move.orgId ?? move.fromId ?? null, orgName: move.orgName ?? move.fromName ?? 'Sem time',
         detail: detail[move.kind], note: note[move.kind], rank: best(move.orgId, move.fromId ?? null), title: title[move.kind] ?? `${move.nick} volta a ser titular da ${move.orgName}`,
-        move: { fromId: move.fromId ?? (move.kind === 'faSigned' ? null : move.orgId), toId: move.kind === 'signed' || move.kind === 'faSigned' ? move.orgId : null, with: move.swappedNick },
+        move: { fromId: move.fromId ?? (move.kind === 'faSigned' ? null : move.orgId), toId: ['signed', 'faSigned', 'academyUp', 'loaned', 'loanBack', 'loanBought'].includes(move.kind) ? move.orgId : null, with: move.swappedNick },
         ...(title[move.kind] ? news(move.nick, title[move.kind]!, move.orgId, move.fromId) : {})
       };
     })],

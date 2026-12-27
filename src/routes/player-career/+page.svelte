@@ -3,6 +3,7 @@
   // (modo controlado: o motor anda round a round e o feed/strip/placar são os componentes de sempre); no round
   // decisivo do mapa a simulação PARA e a decisão é sua — situação da matriz da sua função (decisions.ts),
   // 3 alternativas, edge na probabilidade e o RNG do motor decide o round. Estado local, sem servidor.
+  import { teamTags } from '$lib/game/playerCareer/core';
   import { orgIdByName as orgIdInScene } from '$lib/game/playerCareer/startScene';
   import { onDestroy, onMount, tick } from 'svelte';
   import '../../app.css';
@@ -1743,6 +1744,8 @@
   $: opponentRoster = career && opponentOrg
     ? viewingOwn ? userEnginePlayers(career) : sceneOrgEnginePlayers(rivalOrgOf(career, opponentOrg, currentEntry?.index ?? -1), `${career.seed}:season:${career.seasonNumber}`)
     : [];
+  $: oppTags = career && opponentOrg ? teamTags(career, opponentOrg.id) : [];
+  $: sheetTag = career && sheetMate ? teamTags(career, career.orgId).find((entry) => entry.nick === sheetMate?.player.nickname) ?? null : null;
   $: oppStatus = career && opponentOrg ? teamStatusOf(career, opponentOrg.id) : [];
   $: oppRecord = career && opponentOrg && !viewingOwn ? headToHead(career).find((head) => head.team === opponentOrg?.name) ?? null : null;
   $: oppFormer = Boolean(career && opponentOrg && !viewingOwn && formerTeams(career).has(opponentOrg.name));
@@ -3262,6 +3265,7 @@
                 <span>sinergia {synergyBump(sheetMate.relationship) >= 0 ? '+' : '−'}{Math.abs(synergyBump(sheetMate.relationship))} de overall em quadra</span>
               </div>
               <div class="bond-bar"><i class:high={sheetMate.relationship >= 70} class:low={sheetMate.relationship < 35} style={`width:${sheetMate.relationship}%`}></i></div>
+              {#if sheetTag}<ul class="team-tags"><li class:loan={sheetTag.tag === 'Emprestado'}><b>{sheetTag.nick}</b><span>{sheetTag.tag}</span><small>{sheetTag.text}</small></li></ul>{/if}
               <button class="cta sheet-talk" on:click={() => { if (!career || !sheetMate) return; const mateId = sheetMate.player.id; chat(mateId); sheetMate = matesOf(career).find((mate) => mate.player.id === mateId) ?? sheetMate; }}>Conversar com {detailsPlayer.nickname}</button>
               {#if lastTalk && lastTalk.mateId === sheetMate.player.id}<p class="sheet-talk-line">{lastTalk.line}</p>{/if}
               {#if career && career.orgId !== 'lan-house' && career.status === 'ACTIVE'}
@@ -3471,6 +3475,9 @@
             <CareerCard {player} me={player.id === `${career.seed}:me`} roleLabel={ROLE_SHORT[player.role as PlayerRole] ?? ''} profile={oppCardInfo?.(player) ?? null} honors={honorsFor(honorIndex, player.nickname)} caption={oppCardInfo ? '' : player.id === `${career.seed}:me` ? `Você · ${opponentOrg.name}` : opponentOrg.name} />
           {/each}
         </div>
+        {#if oppTags.length}
+          <ul class="team-tags" aria-label="Intocáveis e emprestados">{#each oppTags as entry (entry.nick)}<li class:loan={entry.tag === 'Emprestado'}><b>{entry.nick}</b><span>{entry.tag}</span><small>{entry.text}</small></li>{/each}</ul>
+        {/if}
         {#if oppStatus.length}
           <ul class="opp-status" aria-label="Como o time está agora">{#each oppStatus as line (line.nick)}<li class:worse={line.tone === 'risk'}><b>{line.nick}</b> {line.text}</li>{/each}</ul>
         {/if}
@@ -4554,6 +4561,11 @@
   .scout-hit.status-livre { border-left-color: var(--muted); }
   .scout-recruit { justify-self: start; }
   .scout-recruit-note { margin: 0; color: var(--muted); font-size: .74rem; }
+  .team-tags { display: grid; gap: 1px; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--line); list-style: none; }
+  .team-tags li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 10px; padding: 9px 12px; background: var(--surface); }
+  .team-tags b { font: 800 15px/1.2 var(--body); } .team-tags small { grid-column: 1 / -1; color: var(--muted); font: 500 13px/1.35 var(--body); }
+  .team-tags span { justify-self: start; padding: 3px 7px; background: var(--accent); color: var(--bg); font: 800 12px/1.1 var(--body); }
+  .team-tags .loan span { background: var(--surface-2); color: var(--text); }
   .opp-status { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--muted); font: 500 14px/1.45 var(--body); }
   .opp-status b { color: var(--accent); }
   .opp-status .worse b { color: var(--accent-2); }

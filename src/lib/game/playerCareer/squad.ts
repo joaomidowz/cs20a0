@@ -8,7 +8,9 @@ import { applyTraining } from '../dynasty/training';
 import type { Coach, Player, TrainingFocus } from '../types';
 import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, memberNick, memberRoles, nationOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, type SceneOrg, type SceneRosterMember } from './data';
 import { sceneOrgIn, usesRealScene } from './startScene';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerRealYear, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { careerMonth } from './mapRotation';
+import { CORE_PERKS, youAreCore } from './core';
+import { benchIn, coreNicksIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBases, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerRealYear, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { registerCircuitLife } from './circuitLife';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
@@ -102,6 +104,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     orgLifeFrom: state.orgLifeFrom ?? state.seasonNumber + 1,
     // Save de antes do entrosamento: ele mexe nos campeonatos dos outros a partir da próxima temporada.
     bondsFrom: state.bondsFrom ?? state.seasonNumber + 1,
+    // Save de antes das bases: subida, empréstimo e intocável começam na próxima virada.
+    basesFrom: state.basesFrom ?? state.seasonNumber + 1,
     // Save que ainda está em 2026: o elenco garantido até 2027 fica na virada. Quem já virou o ano segue com o mundo que viu.
     ...(state.guaranteedFrom === undefined && state.seasonNumber === 1 ? { guaranteedFrom: 2 } : {})
   }));
@@ -229,6 +233,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerTransferWindow(state.seed, state.windowFrom, state.squadHolds);
   registerGuaranteed(state.seed, state.guaranteedFrom);
   registerOrgLife(state.seed, state.orgLifeFrom);
+  registerBases(state.seed, state.basesFrom);
   registerCircuitLife(state.seed, state.orgLifeFrom === undefined ? undefined : yearOfSeason(state.orgLifeFrom));
   registerSceneLevels(state.seed, state.orgTiers);
   registerRealYear(state.seed, state.realYear ? realMonthOf(state) : undefined, [state.orgId, ...(state.seatsTaken ?? []).filter((seat) => (seat.season ?? 1) === 1).map((seat) => seat.orgId)]);
@@ -638,7 +643,8 @@ export function kickMate(state: PlayerCareerState, mateId: string): { state: Pla
   if (slot < 0) return { state, accepted: false, line: '' };
   const rng = createSeededRng(`${state.seed}:kick:${state.seasonNumber}:${mateId}`);
   const fame = state.fame ?? 0;
-  const chance = clamp(0.3 + (state.overall - Number(mate.player.overall ?? 70)) / 30 + ((state.reputation ?? 50) - 50) / 150 + (fame >= 50000 ? 0.15 : fame >= 10000 ? 0.07 : 0) - mate.relationship / 400, 0.08, 0.85);
+  const chance = clamp(0.3 + (state.overall - Number(mate.player.overall ?? 70)) / 30 + ((state.reputation ?? 50) - 50) / 150 + (fame >= 50000 ? 0.15 : fame >= 10000 ? 0.07 : 0) - mate.relationship / 400
+    + (youAreCore(state) ? CORE_PERKS.voice : 0) - (coreNicksIn(state.seed, state.seasonNumber, state.orgId, careerMonth(state)).includes(mate.player.nickname ?? '') ? CORE_PERKS.mate : 0), 0.08, 0.85);
   const accepted = rng() < chance;
   const nick = mate.player.nickname ?? 'parceiro';
   const base = { ...state, kickRequestedSeason: state.seasonNumber };

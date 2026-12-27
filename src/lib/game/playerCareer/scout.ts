@@ -142,6 +142,10 @@ export function benchMoveLine(move: SceneBenchMove): string {
   if (move.kind === 'released') return `Foi dispensado pela ${move.fromName} e ficou sem time (free agent).`;
   if (move.kind === 'faSigned') return `Estava sem time e assinou com a ${move.orgName}${move.swappedNick ? ` no lugar do ${move.swappedNick}` : ''}.`;
   if (move.kind === 'contractEnd') return `O contrato com a ${move.orgName} acabou, não renovaram e ele ficou sem time (free agent).`;
+  if (move.kind === 'academyUp') return `Subiu da ${move.fromName} para a ${move.orgName}${move.swappedNick ? ` no lugar do ${move.swappedNick}` : ''}.`;
+  if (move.kind === 'loaned') return `Saiu emprestado da ${move.fromName} para a ${move.orgName} por um ano.`;
+  if (move.kind === 'loanBack') return `O empréstimo na ${move.fromName} acabou e ele voltou para a ${move.orgName}.`;
+  if (move.kind === 'loanBought') return `Estava emprestado pela ${move.fromName} e a ${move.orgName} ficou com ele.`;
   return `Pendurou o mouse${move.orgName ? ` no banco da ${move.orgName}` : ' sem time'}.`;
 }
 

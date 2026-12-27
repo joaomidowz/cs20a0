@@ -39,6 +39,7 @@ import type { DecisionLog } from './decisions';
 import { diaryAt, type WorldDiary } from './diary';
 import { catchUpDiary, closeDiaryYear, settleYourRumour, yourRumourOf } from './living';
 import { lifeOf, type CareerLife } from './life';
+import { CORE_PERKS, youAreCore } from './core';
 import type { Talk, TalkMemory } from './talks';
 import type { MapId } from '../types';
 import type { EventArc, StudyCut } from './form';
@@ -626,6 +627,8 @@ export interface PlayerCareerState {
   /** Temporada a partir da qual o entrosamento dos times conta nos campeonatos do mundo (circuit.ts): carreira nova na 2;
    *  save de antes, na seguinte à em que abriu esta versão. */
   bondsFrom?: number;
+  /** Temporada a partir da qual valem as bases, os empréstimos e os intocáveis (world.ts, registerBases). */
+  basesFrom?: number;
   /** Os times que mudaram de nível em cada virada, pelo ranking do fim do ano (orgLife.ts): temporada que começa -> time ->
    *  nível novo. Só entra quem mudou; vale daquela temporada em diante. */
   orgTiers?: SceneLevels;
@@ -846,6 +849,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     guaranteedFrom: 1,
     orgLifeFrom: 2,
     bondsFrom: 2,
+    basesFrom: 2,
     year: 2026,
     history: [],
     calendar: null,
@@ -1140,7 +1144,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   const blockedOffers: BlockedOffer[] = [];
   const offers = withProject(state, withRumoured(state, buildOffers(state, seasonRating, titles, rng, blockedOffers)), seasonRating, titles, blockedOffers);
   // Temporada ruim sem título numa org real: rescindem (sob contrato) ou não renovam. Sem "Ficar"; sobram as ofertas ou a Lan House.
-  const rescinded = org.id !== LAN_HOUSE.id && !projectOf(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - RESCIND_MARGIN;
+  const rescinded = org.id !== LAN_HOUSE.id && !projectOf(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level) - rescindMargin(state);
   const market = contractWindow(state, org, offers, seasonRating, titles, rescinded);
   if (market.salaryPaid) log.salaryPaid = market.salaryPaid;
   if (market.note) log.contractNote = market.note;
@@ -1239,7 +1243,7 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
       return { pendingOffers: [...youth, ...buyers], released: false, sold: false, underContract: true, salaryPaid, contract: mine, note };
     }
     // Temporada fraca sob contrato: às vezes o time aceita a multa de alguém do mesmo nível ou de baixo e te vende.
-    const weak = !projectOf(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
+    const weak = !projectOf(state) && !youAreCore(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
     const saleRng = createSeededRng(`${state.seed}:sale:${state.seasonNumber}`);
     if (weak && saleRng() < SALE_CHANCE) {
       const [buyer] = pickOffers(state, saleRng, [{ levels: [org.level, org.level + 1], count: 1, bump: -0.03 }], { season: state.seasonNumber + 1 }).filter((offer) => offer.orgId !== org.id);
@@ -1487,12 +1491,15 @@ export interface ClubGoal {
   warning: { target: number; left: number; average: number | null } | null;
 }
 
+/** Intocável aguenta uma fase pior antes de o clube desistir. */
+const rescindMargin = (state: PlayerCareerState): number => RESCIND_MARGIN + (youAreCore(state) ? CORE_PERKS.margin : 0);
+
 /** A meta do clube na temporada: os mesmos números que o fim do ano usa para renovar ou dispensar (finishSeason). */
 export function clubGoal(state: PlayerCareerState): ClubGoal | null {
   if (state.orgId === LAN_HOUSE.id || !state.calendar) return null;
   const decent = decentRatingFor(state.role, orgOf(state.orgId, state).level);
   const target = Number((decent - RENEW_MARGIN).toFixed(2));
-  const floor = Number((decent - RESCIND_MARGIN).toFixed(2));
+  const floor = Number((decent - rescindMargin(state)).toFixed(2));
   const all = recentRating(state, Infinity);
   const titles = state.calendar.filter((entry) => entry.result && !entry.result.skipped && entryKind(entry) === 'event' && entry.result.placement === 'Campeão').length;
   const average = all?.average ?? null;
@@ -1528,8 +1535,9 @@ export function midSeasonCheck(state: PlayerCareerState, relationshipAverage = 5
   const rng = createSeededRng(`${state.seed}:move:${state.seasonNumber}:${recent.played}`);
   const decent = decentRatingFor(state.role, org.level);
   const morale = state.morale ?? 60;
-  const struggling = recent.average < decent - 0.10;
-  const tense = morale < 50 || relationshipAverage < 45 || recent.average < decent - 0.18;
+  const slack = youAreCore(state) ? CORE_PERKS.margin : 0;
+  const struggling = recent.average < decent - 0.10 - slack;
+  const tense = morale < 50 || relationshipAverage < 45 || recent.average < decent - 0.18 - slack;
   const warning = activeWarning(state);
   // Quem chegou para aprender com o veterano tem a vaga segura enquanto o projeto dura.
   // Sem organização não há quem avise nem quem corte.
