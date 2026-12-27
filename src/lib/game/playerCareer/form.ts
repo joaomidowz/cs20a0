@@ -6,6 +6,7 @@
 // cartas "Mudar o playbook" e "Estudar as demos deles" cortam no bloco do próximo campeonato. Tudo sai do save
 // (calendário, histórico e o corte do playbook): o mesmo save dá sempre o mesmo arco.
 import { CROWD_POWER, crowdOf } from './crowd';
+import { ERA, eraNow, squadBond } from './cohesion';
 import { createSeededRng } from '../simulation';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { PHENOM, underHype } from './phenom';
@@ -178,16 +179,19 @@ export function rivalStudyOf(state: PlayerCareerState, eventIndex: number): numb
 
 /** O arco de um campeonato, congelado do começo ao fim (vai no save do evento em andamento): a fase, a força que ela
  *  vale e o estudo dos rivais. */
-export interface EventArc { phase: FormPhase; phasePower: number; study: number; /** A arena (crowd.ts). Campeonato começado antes disto: sem. */ crowd?: number }
+export interface EventArc { phase: FormPhase; phasePower: number; study: number; /** A arena (crowd.ts). Campeonato começado antes disto: sem. */ crowd?: number; /** O entrosamento do seu elenco (cohesion.ts); com ele, o dos adversários também vale. Campeonato começado antes disto: sem. */ bond?: number }
 
 export function eventArcOf(state: PlayerCareerState, eventIndex: number, tuning: ArcTuning = ARC_TUNING): EventArc {
   const phase = formPhaseWith(state, eventIndex, tuning);
   const crowd = crowdOf(state, eventIndex);
-  return { ...(crowd ? { crowd: CROWD_POWER[crowd] } : {}), phase, phasePower: phase === 'alta' ? tuning.phasePower : phase === 'baixa' ? -tuning.phasePower : 0, study: rivalStudyWith(state, eventIndex, tuning) };
+  const bond = squadBond(state, state.calendar?.[eventIndex]?.month).power;
+  // Quem está numa dinastia é o time que todo mundo quer derrubar.
+  const chased = eraNow(state) ? ERA.study : 0;
+  return { bond, ...(crowd ? { crowd: CROWD_POWER[crowd] } : {}), phase, phasePower: phase === 'alta' ? tuning.phasePower : phase === 'baixa' ? -tuning.phasePower : 0, study: round1(Math.min(Math.max(tuning.studyMax, rivalStudyWith(state, eventIndex, tuning)), rivalStudyWith(state, eventIndex, tuning) + chased)) };
 }
 
 /** O que o arco faz com a força do seu time no campeonato: a fase soma, o estudo dos rivais tira, a arena empurra. */
-export const arcPowerOf = (arc: EventArc): number => arc.phasePower - arc.study + (arc.crowd ?? 0);
+export const arcPowerOf = (arc: EventArc): number => arc.phasePower - arc.study + (arc.crowd ?? 0) + (arc.bond ?? 0);
 
 /** O corte do estudo no bloco do próximo campeonato: o fator que sobra e as cartas já usadas no bloco. */
 export interface StudyCut { key: string; factor: number; cards: string[] }

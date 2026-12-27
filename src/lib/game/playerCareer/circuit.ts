@@ -10,6 +10,7 @@ import { calculateHistoricalTeamPower, createSeededRng } from '../simulation';
 import { createNeutralMapStrategy, type MapSimulationContext } from '../map-veto';
 import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
 import { dynastySwissBestOf } from '../dynasty/format';
+import { orgBondPower } from './cohesion';
 import type { HistoricalTeam, Player } from '../types';
 import { worldCircuitOf, type EventFormat, type EventTemplate, type EventTier } from './calendar';
 import { circuitStamp, worldCircuitIn } from './circuitLife';
@@ -377,9 +378,12 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const rankOf = new Map(order.map((orgId, index) => [orgId, index + 1]));
   const teams: HistoricalTeam[] = orgs.map((org) => sceneOrgToEngineTeam(org, rosters.get(org.id) ?? [], levelFromRank(rankOf.get(org.id) ?? null, homeLevelOf(state, org.id))));
   const formOf = (orgId: string) => (createSeededRng(`${seed}:form:${orgId}`)() - 0.5) * 2 * EVENT_FORM_SWING;
+  // O entrosamento de cada elenco (cohesion.ts), só nas temporadas em que ele já vale: o que você já viu não muda.
+  const bonded = state.bondsFrom !== undefined && event.season >= state.bondsFrom;
+  const bondOf = (orgId: string) => (bonded ? orgBondPower(state.seed, orgId, event.season, event.month, worldOrgIn) : 0);
   const organizations: TournamentOrganization[] = teams.map((team, index) => {
     const combat = calculateHistoricalTeamPower(team, allPlayers);
-    return { id: team.id, name: combat.name, seed: index + 1, team: { ...combat, power: combat.power + formOf(team.id) }, human: false, sourceTeamId: team.id };
+    return { id: team.id, name: combat.name, seed: index + 1, team: { ...combat, power: combat.power + formOf(team.id) + bondOf(team.id) }, human: false, sourceTeamId: team.id };
   });
   // Supertime não ganha tudo: o que o mais forte abre acima do segundo conta só em parte.
   const ranked = [...organizations].sort((a, b) => b.team.power - a.team.power);

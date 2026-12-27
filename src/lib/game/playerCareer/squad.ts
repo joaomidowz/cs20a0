@@ -100,6 +100,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     livingWorldFrom: state.livingWorldFrom ?? state.seasonNumber + 1,
     // Save de antes das organizações vivas: elas valem a partir da próxima temporada.
     orgLifeFrom: state.orgLifeFrom ?? state.seasonNumber + 1,
+    // Save de antes do entrosamento: ele mexe nos campeonatos dos outros a partir da próxima temporada.
+    bondsFrom: state.bondsFrom ?? state.seasonNumber + 1,
     // Save que ainda está em 2026: o elenco garantido até 2027 fica na virada. Quem já virou o ano segue com o mundo que viu.
     ...(state.guaranteedFrom === undefined && state.seasonNumber === 1 ? { guaranteedFrom: 2 } : {})
   }));

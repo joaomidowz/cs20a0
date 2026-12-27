@@ -623,6 +623,9 @@ export interface PlayerCareerState {
   /** Temporada a partir da qual as organizações vivas valem (parte 4: time grande repõe no nível dele): carreira nova na 2;
    *  save de antes, na seguinte à em que abriu esta versão. */
   orgLifeFrom?: number;
+  /** Temporada a partir da qual o entrosamento dos times conta nos campeonatos do mundo (circuit.ts): carreira nova na 2;
+   *  save de antes, na seguinte à em que abriu esta versão. */
+  bondsFrom?: number;
   /** Os times que mudaram de nível em cada virada, pelo ranking do fim do ano (orgLife.ts): temporada que começa -> time ->
    *  nível novo. Só entra quem mudou; vale daquela temporada em diante. */
   orgTiers?: SceneLevels;
@@ -842,6 +845,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     realYear: true,
     guaranteedFrom: 1,
     orgLifeFrom: 2,
+    bondsFrom: 2,
     year: 2026,
     history: [],
     calendar: null,

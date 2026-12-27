@@ -50,7 +50,9 @@
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
   import { canStudy, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
   import HubSeason from '$lib/components/career/HubSeason.svelte';
+  import HubBond from '$lib/components/career/HubBond.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
+  import { erasOf, eraYears, BOND_LABEL, squadBond } from '$lib/game/playerCareer/cohesion';
   import HubPlaybook from '$lib/components/career/HubPlaybook.svelte';
   import { afterTacticChoice, canVetoMaps, playbookOf, levelOfPoints, syncPlaybook, tacticBookOf, tacticsOf } from '$lib/game/playerCareer/playbook';
   import VetoBoard from '$lib/components/live/VetoBoard.svelte';
@@ -358,7 +360,7 @@
     if (!career || !canKickMate(career)) return;
     askConfirm({
       title: `Pedir a saída de ${nick}?`,
-      body: 'A diretoria decide pela sua força contra a dele, sua reputação, seus fãs e a relação de vocês. Se aceitar, entra um substituto (pode ser melhor ou pior) e o elenco sente. Se recusar, ele fica sabendo. Uma vez por temporada.',
+      body: `A diretoria decide pela sua força contra a dele, sua reputação, seus fãs e a relação de vocês. Se aceitar, entra um substituto (pode ser melhor ou pior), o elenco sente e o entrosamento volta para ${BOND_LABEL[squadBond(career, undefined, mateId).phase].toLowerCase()}. Se recusar, ele fica sabendo. Uma vez por temporada.`,
       confirmLabel: 'Pedir a saída',
       danger: true,
       run: () => {
@@ -890,6 +892,7 @@
     else if (coachOpen) coachOpen = false;
     else if (routineOpen) routineOpen = null;
     else if (bodyOpen) bodyOpen = false;
+    else if (bondOpen) bondOpen = false;
     else if (goalsOpen) goalsOpen = false;
     else if (fileOpen) fileOpen = false;
     else if (menuOpen) menuOpen = false;
@@ -1780,6 +1783,7 @@
   $: goal = career ? clubGoal(career) : null;
   // ── Corpo e staff (health.ts, staff.ts) ──────────────────────────────────────────────────────────────────────────
   let bodyOpen = false;
+  let bondOpen = false;
   /** Dia de treino, ritmo da semana e férias (routine.ts). */
   let routineOpen: RoutineView | null = null;
   $: if (live) routineOpen = null;
@@ -1793,7 +1797,7 @@
   /** Abre sozinho uma vez quando o corpo ou o staff pede resposta, com a mesa vazia. */
   $: bodyAsk = !career ? null : restAsk?.ask ? `descanso:${career.seasonNumber}:${restAsk.index}` : painAsk(career) ? `punho:${bodyOf(career).ask}` : null;
   $: if (career && hubOpen && bodyAsk && bodyAsk !== bodySeen && !career.pendingHappening && !career.pendingInterview && !career.pendingTalk && !career.pendingDilemma && !career.pendingRival && !career.pendingMove) { bodySeen = bodyAsk; bodyOpen = true; }
-  $: if (live) bodyOpen = false;
+  $: if (live) bodyOpen = bondOpen = false;
   $: morale = career?.morale ?? 60;
   $: life = career ? lifeOf(career) : null;
   /** Quanto a fase do momento soma ao Mental da carta (−3 a +3). */
@@ -2043,6 +2047,7 @@
   $: shelf = career && (trophiesOpen || career.status === 'RETIRED') ? trophyShelf(career) : [];
   $: marks = career && trophiesOpen && roomTab === 'historia' ? milestonesOf(career).reverse() : [];
   $: lifeLog = career && trophiesOpen && roomTab === 'historia' ? careerLog(career) : null;
+  $: eras = career && trophiesOpen ? erasOf(career).reverse() : [];
   $: playReel = career && trophiesOpen ? careerPlays(career) : [];
   $: lastLog = career?.history[career.history.length - 1] ?? null;
   $: currentSeat = career?.seatsTaken[career.seatsTaken.length - 1] ?? null;
@@ -2072,6 +2077,7 @@
     title: langFit.penalty ? 'As conversas também rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.' : 'Você fala o idioma da call.'
   } : null;
   $: squadActions = career ? [
+    { key: 'entrosamento', label: `Entrosamento: ${BOND_LABEL[squadBond(career).phase].toLowerCase()}`, title: 'Há quanto tempo vocês jogam juntos e o que isso vale', run: () => (bondOpen = true) },
     { key: 'staff', label: `Staff (${staffOf(career).length})`, title: 'Quem cuida do corpo e da cabeça do time', run: () => (bodyOpen = true) },
     ...(benchReserve ? [{ key: 'banco', label: `Banco: ${benchReserve.nick}, ${ROLE_SHORT[benchReserve.role]} ${benchReserve.overall}`, title: 'Quem está no banco. Clique para pôr no time.', tone: 'bench' as const, run: () => (promoteOpen = true) }] : []),
     ...(canChangeRole(career) ? [{ key: 'funcao', label: 'Trocar de função', title: 'Uma vez por temporada. Pode subir ou derrubar o seu overall.', run: () => (roleSheetOpen = true) }] : []),
@@ -2774,6 +2780,18 @@
                 <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (bodyOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </header>
               <HubBody {career} teamName={orgOf(career.orgId).name} onChange={(next) => (career = next)} />
+            </div>
+          </div>
+        {/if}
+
+        {#if bondOpen}
+          <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (bondOpen = false)}>
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bond-title" use:focusInside>
+              <header class="modal-head">
+                <span class="eyebrow" id="bond-title">Entrosamento do elenco</span>
+                <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={() => (bondOpen = false)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </header>
+              <HubBond {career} teamName={orgOf(career.orgId).name} />
             </div>
           </div>
         {/if}
@@ -3694,6 +3712,9 @@
 
         {#if roomTab === 'titulos'}
           {#if shelf.length}<CareerTrophyShelf items={shelf} />{/if}
+          {#each eras as era (`${era.orgId}:${era.from}`)}
+            <section class="era-plate"><p class="label">Dinastia, {eraYears(era)}</p><h3>A era {orgOf(era.orgId).name}</h3><p>{era.titles} títulos grandes{era.majors ? `, ${era.majors} ${era.majors > 1 ? 'Majors' : 'Major'}` : ''}. {era.five.join(', ')}.</p></section>
+          {/each}
           <CareerSouvenirs stickers={majorStickers(career)} medals={medalCount(career)} nick={career.nick} />
           <dl class="trophy-tiers">
             {#each TROPHY_TIERS as tier (tier)}
@@ -4660,6 +4681,9 @@
   .tag.major { border-color: var(--gold); color: var(--text); }
   .muted-line { margin: 0; color: var(--muted); font-size: 14px; }
   .trophy-room { display: grid; gap: 12px; }
+  .era-plate { display: grid; gap: 4px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .era-plate h3 { margin: 0; color: var(--accent); font: 900 28px/1 var(--display); text-transform: uppercase; }
+  .era-plate p { margin: 0; font: 600 14px/1.4 var(--body); }
   .marks ul { display: grid; margin: 0; padding: 0; list-style: none; }
   .marks li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
   .marks b { font: 800 16px/1.2 var(--body); }

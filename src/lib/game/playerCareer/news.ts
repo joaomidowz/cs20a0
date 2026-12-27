@@ -17,6 +17,7 @@ import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
 import { dynastyNews, livingNews, realNews, tierNews, whereNews } from './livingNews';
 import { MEDAL_LABEL, PICKS } from './pickem';
+import { ERA, erasOf } from './cohesion';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { moveReasons, moveStory } from './moveStory';
@@ -459,6 +460,11 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
   for (const pick of state.pickem ?? []) if (pick.medal && seasons.includes(pick.season)) found.push({
     at: { season: pick.season, month: pick.month }, key: `palpite:${pick.key}`, kind: 'palpite', title: `Palpite de ${MEDAL_LABEL[pick.medal].toLowerCase()} no Major`, text: `Você acertou ${pick.hits} dos ${PICKS} semifinalistas do ${pick.event}${pick.champ ? ', e o campeão' : ''}.`,
     filters: ['premios'], weight: 45, orgId: pick.champion, you: true, numbers: [['Seu campeão', nameOf(pick.champion)], ['Semifinalistas certos', `${pick.hits} de ${PICKS}`]]
+  });
+  for (const era of erasOf(state)) if (seasons.includes(era.sealed.season)) found.push({
+    at: { season: era.sealed.season, month: era.sealed.month }, key: `era:${era.orgId}:${era.from}`, kind: 'marco', title: `${nameOf(era.orgId)} vira dinastia`,
+    text: `O elenco se manteve e já são ${ERA.titles} títulos grandes em dois anos. O ${era.sealed.event} confirmou a dinastia: agora todo mundo quer derrubar vocês.`, filters: ['premios', 'resultados'], weight: 106,
+    orgId: sceneOrgById.has(era.orgId) ? era.orgId : null, nick: state.nick, you: true, numbers: [['Títulos grandes', String(ERA.titles)], ['Campeonato', era.sealed.event]]
   });
   for (const mark of milestonesOf(state)) if (seasons.includes(mark.season)) found.push({
     at: { season: mark.season, month: mark.month }, key: `marco:${mark.kind}:${mark.value}`, kind: 'marco', title: milestoneTitle(mark), text: milestoneText(mark), filters: ['premios'], weight: 65,

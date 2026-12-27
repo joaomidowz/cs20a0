@@ -51,6 +51,7 @@ import type { BracketLine, CalendarEntry, EventMvp, EventPlays, PlayerCareerStat
 import { levelIn, orgOf } from './engine';
 import { careerMonth, careerPool } from './mapRotation';
 import { arcPowerOf, eventArcOf, type EventArc } from './form';
+import { orgBondPower } from './cohesion';
 import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAJOR_WEIGHT, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
 import { coachOfOrg } from './coaches';
@@ -483,7 +484,7 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
   // Forma do campeonato: cada time (o seu também) chega um pouco acima ou abaixo, fixo pela seed. Gera zebra e
   // impede que o mais forte ganhe sempre.
   const formOf = (teamId: string) => (createSeededRng(`${seed}:form:${teamId}`)() - 0.5) * 2 * EVENT_FORM_SWING;
-  for (const org of campaign.engine.byId.values()) org.team = { ...org.team, power: org.team.power + formOf(org.id) };
+  for (const org of campaign.engine.byId.values()) org.team = { ...org.team, power: org.team.power + formOf(org.id) + (arc.bond === undefined || org.id === campaign.userTeamId ? 0 : orgBondPower(state.seed, org.id, state.seasonNumber, entry?.month ?? careerMonth(state))) };
   // Supertime não ganha tudo: o que o mais forte abre acima de 2 pontos sobre o segundo conta pela metade
   // (vale para qualquer time, o seu ou um da cena).
   const ranked = [...campaign.engine.byId.values()].sort((a, b) => b.team.power - a.team.power);
