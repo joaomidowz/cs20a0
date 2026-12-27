@@ -1,8 +1,15 @@
 {
   "version": "4.6",
-  "total": 467,
+  "total": 468,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "ee40bdd",
+      "title": "Carreira: tabela do campeonato e C4",
+      "summary": "Em \"Os melhores até agora\" todos os times contam os mesmos jogos: antes só entravam os mapas deles contra você. Os jogos dos outros também abrem com os números dos dez jogadores. No celular, o Swing não fica mais embaixo do rating. Na partida, a tela mostra quem está desarmando a C4 e se tem kit: com kit são 5 segundos, sem kit são 10."
+    },
     {
       "version": "4.6",
       "date": "2026-12-27",
@@ -834,13 +841,6 @@
       "date": "2026-09-23",
       "hash": "9e82ee4",
       "title": "Specify upgrader coach details",
-      "summary": ""
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-23",
-      "hash": "371edd8",
-      "title": "Reconcile sold cards in lineup editor",
       "summary": ""
     }
   ]

@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'ee40bdd': {
+      title: 'Carreira: tabela do campeonato e C4',
+      summary: 'Em "Os melhores até agora" todos os times contam os mesmos jogos: antes só entravam os mapas deles contra você. Os jogos dos outros também abrem com os números dos dez jogadores. No celular, o Swing não fica mais embaixo do rating. Na partida, a tela mostra quem está desarmando a C4 e se tem kit: com kit são 5 segundos, sem kit são 10.'
+    },
     '6cad4ba': {
       title: 'Carreira: entrosamento e dinastia',
       summary: 'Agora conta há quanto tempo os cinco jogam juntos. O primeiro ano é de encaixe, do segundo em diante vem o auge, e depois de uns três anos o time desgasta. Elenco unido cresce mais rápido e segura o auge por mais tempo; trocar gente refaz parte do caminho. Vale para os outros times também. Sete títulos de Major ou Tier S em dois anos seguidos, com o elenco mantido, viram dinastia: tem notícia, lugar na sala de troféus e rivais estudando mais vocês. Veja no botão Entrosamento, na aba Time.'
