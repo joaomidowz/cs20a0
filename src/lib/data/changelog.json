@@ -1,8 +1,15 @@
 {
   "version": "4.6",
-  "total": 461,
+  "total": 462,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "2bea4f6",
+      "title": "Carreira: nasceu um Fenômeno",
+      "summary": "Quem começa a carreira aos 16 ou 17 anos tem 1 chance em 20 de nascer Fenômeno: overall de 82 a 85, teto de lenda e proposta de time Tier S. Difícil é manter. Nos dois primeiros anos cobram rating alto, temporada abaixo disso derruba o dobro e baixa o teto, a imprensa cansa e os rivais já conhecem as suas demos."
+    },
     {
       "version": "4.6",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "6811a24",
       "title": "Modal de resultado do boost com as coins em destaque",
       "summary": "runBoost agora mede o ganho real (delta da wallet: prêmio + awards) e devolve as 10 colocações."
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-22",
-      "hash": "f5c04fa",
-      "title": "Boost legível — estado compartilhado, seção de consumíveis e feedback",
-      "summary": "O estoque morava em dois estados locais: comprava na loja e o hub seguia 'Estoque: 0', e usar o boost não mostrava nada acontecendo."
     }
   ]
 }

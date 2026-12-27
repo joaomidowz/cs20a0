@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '2bea4f6': {
+      title: 'Carreira: nasceu um Fenômeno',
+      summary: 'Quem começa a carreira aos 16 ou 17 anos tem 1 chance em 20 de nascer Fenômeno: overall de 82 a 85, teto de lenda e proposta de time Tier S. Difícil é manter. Nos dois primeiros anos cobram rating alto, temporada abaixo disso derruba o dobro e baixa o teto, a imprensa cansa e os rivais já conhecem as suas demos.'
+    },
     '756c483': {
       title: 'Carreira: on fire, time embalado e a chance do azarão',
       summary: 'Jogou bem duas séries seguidas, você fica on fire, e os adversários também podem ficar. Time com sequência de vitórias ganha o selo de embalado. Se você estiver voando contra um time mais forte, o seu time joga acima do normal. Nos campeonatos menores, a tela do dia abre na semi e na final, com ônibus de madrugada, PC emprestado, internet caindo e, às vezes, um olheiro na final.'
