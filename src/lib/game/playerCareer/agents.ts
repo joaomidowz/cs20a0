@@ -9,16 +9,16 @@ import { myFluency } from './language';
 import { lifeOf } from './life';
 import { AGENT_CUTS, dollars, moveMoney, SPONSOR, walletOf, type AgentKind, type Wallet } from './purse';
 
-export interface Agent { name: string; style: string; /** O que ele faz de bom. */ good: string; /** O defeito, dito antes de contratar. */ bad: string; /** Como ele chega em você. */ came: string; /** O que falta para ele aparecer. */ need: string }
+export interface Agent { name: string; style: string; /** O que ele faz de bom. */ good: string; /** O defeito, dito antes de contratar. */ bad: string; /** Como ele chega em você. */ came: string; /** Desenho de mulher no ícone. */ woman?: boolean; /** O que falta para ele aparecer. */ need: string }
 export const AGENTS: Record<AgentKind, Agent> = {
-  amigo: { name: 'Duda Ferraz', style: 'De casa, desde a lan', good: 'Caiu cedo no campeonato, segura a sua moral', bad: 'Não sabe cobrar: os pedidos passam menos', came: 'Está com você desde a lan house', need: 'Assine com o seu primeiro time' },
+  amigo: { name: 'Duda Ferraz', woman: true, style: 'De casa, desde a lan', good: 'Caiu cedo no campeonato, segura a sua moral', bad: 'Não sabe cobrar: os pedidos passam menos', came: 'Está com você desde a lan house', need: 'Assine com o seu primeiro time' },
   calmo: { name: 'Otto Brandt', style: 'O calmo', good: 'Consegue multa menor e contrato mais curto', bad: 'Não traz proposta nem patrocínio', came: 'Te procurou porque você ficou conhecido', need: '20 mil fãs ou um time de Tier A' },
   ambicioso: { name: 'Caio Severo', style: 'O ambicioso', good: 'Mais proposta de time de cima e salário maior', bad: 'Só pensa em subir: não ajuda em multa nem em prazo', came: 'Te procurou porque você ficou conhecido', need: '20 mil fãs ou um time de Tier A' },
-  midia: { name: 'Lia Monteiro', style: 'A de mídia', good: `Patrocínio certo a cada campeonato, até ${dollars(SPONSOR.max)}, e bônus melhor`, bad: 'Sem fã não tem patrocínio', came: 'Te procurou porque você ficou conhecido', need: '20 mil fãs ou um time de Tier A' },
+  midia: { name: 'Lia Monteiro', woman: true, style: 'A de mídia', good: `Patrocínio certo a cada campeonato, até ${dollars(SPONSOR.max)}, e bônus melhor`, bad: 'Sem fã não tem patrocínio', came: 'Te procurou porque você ficou conhecido', need: '20 mil fãs ou um time de Tier A' },
   exjogador: { name: 'Marcus Lindh', style: 'O ex-jogador', good: 'Caiu cedo, ele acerta a sua cabeça. Contrato mais curto também', bad: 'Tem vergonha de falar de salário', came: 'Viu você jogar dois anos inteiros', need: 'Complete duas temporadas' },
   enrolado: { name: 'Raul Pimenta', style: 'O enrolado', good: 'Cobra pouco e às vezes arruma um patrocínio', bad: 'Às vezes esquece um prazo e quem paga é você', came: 'Te achou jogando de Tier B para cima', need: 'Jogue num time de Tier B' },
   festas: { name: 'Nico Ramallo', style: 'O das festas', good: 'Patrocínio alto, mas não é todo campeonato', bad: 'Às vezes te leva em evento demais: cansaço e cabeça', came: 'Viu a sua torcida crescer', need: '10 mil fãs' },
-  gringo: { name: 'Hannah Keller', style: 'A das ligas de fora', good: 'Mais proposta de time de outra região e salário melhor', bad: 'Morando fora, a saudade cresce mais rápido', came: 'Gostou do seu inglês', need: 'Inglês muito bom e um time de Tier B' },
+  gringo: { name: 'Hannah Keller', woman: true, style: 'A das ligas de fora', good: 'Mais proposta de time de outra região e salário melhor', bad: 'Morando fora, a saudade cresce mais rápido', came: 'Gostou do seu inglês', need: 'Inglês muito bom e um time de Tier B' },
   tubarao: { name: 'Viktor Halász', style: 'O tubarão', good: 'Todo pedido tem mais chance de passar', bad: 'Se o time disser não, a proposta cai 8%. E ele briga com o coach', came: 'Ligou no dia seguinte ao seu título grande', need: 'Ganhe um Major ou um Tier S' }
 };
 export const AGENT_KINDS = Object.keys(AGENTS) as AgentKind[];
@@ -65,7 +65,7 @@ export function dropAgent(state: PlayerCareerState): { state: PlayerCareerState;
   const { agent, ...wallet } = walletOf(state);
   if (!agent) return null;
   const next: Wallet = { ...wallet, agentYear: wallet.agentYear ?? agent.since, agentsSeen: [...new Set([...(wallet.agentsSeen ?? []), agent.kind])] };
-  return { state: { ...state, wallet: next }, line: `${AGENTS[agent.kind].name} não cuida mais da sua carreira. Contrato já assinado segue com a comissão dele.` };
+  return { state: { ...state, wallet: next }, line: `${AGENTS[agent.kind].name} não cuida mais da sua carreira. Contrato já assinado segue com a comissão combinada.` };
 }
 
 const EARLY = (result: TournamentResult) => !['Quartas', 'Semis', 'Vice', 'Campeão'].includes(result.placement);

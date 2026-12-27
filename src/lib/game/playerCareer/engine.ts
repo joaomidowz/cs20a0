@@ -264,7 +264,7 @@ export function trophyShelf(state: PlayerCareerState): ShelfTrophy[] {
 
 export interface EventMvp { nick: string; team: string; rating: number; you?: boolean }
 export interface EventPlays { aces: number; quads: number; clutches: number }
-export interface BracketLine { phase: 'quarterfinal' | 'semifinal' | 'final'; a: string; b: string; scoreA: number; scoreB: number; aWon: boolean; /** Lado do seu time na série, quando é sua. */ you?: 'a' | 'b' }
+export interface BracketLine { phase: 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final'; a: string; b: string; scoreA: number; scoreB: number; aWon: boolean; /** Lado do seu time na série, quando é sua. */ you?: 'a' | 'b' }
 
 /** Um campeonato da temporada, disputado um a um no motor de Major. */
 export interface CalendarEntry {
@@ -988,7 +988,13 @@ export function startSeason(state: PlayerCareerState): PlayerCareerState {
 /** Registra o resultado de um campeonato jogado no motor (rating vem do kill feed real). */
 /** Premiação de referência quando o catálogo não traz a do evento (regionais, qualificatórias, lan house). */
 const DEFAULT_POOL: Record<string, number> = { Major: 1250000, S: 1000000, A: 60000, B: 20000, C: 4000 };
-const PRIZE_SHARE: Record<string, number> = { 'Campeão': 0.4, Vice: 0.16, Semis: 0.08, Quartas: 0.04, 'Fase suíça': 0.02, 'Stage 1': 0.01, 'Stage 2': 0.015 };
+const PRIZE_SHARE: Record<string, number> = { 'Campeão': 0.4, Vice: 0.16, Semis: 0.08, '3º lugar': 0.1, '4º lugar': 0.06, Quartas: 0.04, 'Fase suíça': 0.02, 'Stage 1': 0.01, 'Stage 2': 0.015 };
+
+/** A colocação como se fala: quem jogou a disputa de 3º lugar é 3º ou 4º; nos outros campeonatos fica a semi. */
+export function placeOf(result: Pick<TournamentResult, 'placement' | 'bracket'>): string {
+  const match = result.placement === 'Semis' ? result.bracket?.find((line) => line.phase === 'thirdPlace' && line.you) : undefined;
+  return match ? (match.aWon === (match.you === 'a') ? '3º lugar' : '4º lugar') : result.placement;
+}
 
 /** A sua parte do prêmio (a do time dividida por 5). Lan house paga só o simbólico. */
 export function prizeShare(entry: Pick<CalendarEntry, 'prizePool' | 'tier'> | undefined, placement: string, orgId: string): number {
@@ -1010,7 +1016,7 @@ export function recordEventResult(before: PlayerCareerState, index: number, play
   const calendar = state.calendar.map((candidate) => (candidate.index === index ? { ...candidate, status: 'PLAYED' as const, result } : candidate));
   // Campeonato jogado: a janela de conversas fecha, o treino libera de novo.
   // A forma da semana valia só para este campeonato. A premiação cai no caixa.
-  const pay = payday(state, entry, result, result.skipped ? 0 : prizeShare(entry, result.placement, state.orgId));
+  const pay = payday(state, entry, result, result.skipped ? 0 : prizeShare(entry, placeOf(result), state.orgId));
   const paid = moveMoney(state, [{ label: `Prêmio: ${result.name}`, usd: pay.prize }, { label: 'Adesivos do Major', usd: pay.sticker }, { label: 'Bônus por título', usd: pay.bonus }, { label: 'Patrocínio', usd: pay.sponsor }]);
   const benchedEvents = result.benched ? Math.max(0, (state.benchedEvents ?? 0) - 1) : state.benchedEvents;
   // Passou o Major que tirou um mapa: o treino nele se perde.

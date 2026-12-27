@@ -12,7 +12,7 @@ import {
 import { circuitChanges } from './circuitLife';
 import { sceneOrgById } from './data';
 import { MONTH_WORDS } from './diary';
-import { orgOf, type PlayerCareerState, type TournamentResult } from './engine';
+import { orgOf, type PlayerCareerState, type TournamentResult, placeOf } from './engine';
 import type { EventFacts, EventMatch } from './eventStats';
 import { pressNews } from './interviews';
 import { dynastyNews, livingNews, realNews, tierNews, whereNews } from './livingNews';
@@ -69,11 +69,13 @@ export const SLUMP_EVENTS = 5;
 export const NEMESIS_AT = 3;
 /** Quantas trocas da virada do ano viram notícia: as mais pesadas. As do seu time entram sempre. */
 export const MARKET_KEPT = 20;
+/** No Major, a queda de quem está até aqui no ranking sempre sai. */
+const MAJOR_FALL = 10;
 /** Virada de time que não é o seu: a comum só vira notícia numa final com time deste tamanho; a histórica, em qualquer fase. */
 const KNOWN_TEAM = 30;
 
 const TIER_WEIGHT: Record<EventTier, number> = { Major: 120, S: 80, A: 55, B: 30, C: 15 };
-const PHASE_TEXT: Record<EventMatch['phase'], string> = { quarterfinal: 'nas quartas', semifinal: 'na semifinal', final: 'na final', stage1: 'no Stage 1', stage2: 'no Stage 2', stage3: 'na fase suíça' };
+const PHASE_TEXT: Record<EventMatch['phase'], string> = { quarterfinal: 'nas quartas', semifinal: 'na semifinal', thirdPlace: 'na disputa de 3º lugar', final: 'na final', stage1: 'no Stage 1', stage2: 'no Stage 2', stage3: 'na fase suíça' };
 const MONTH_NAME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const scoreText = (score: string) => score.replace('-', ' a ');
 const whenOf = ({ season, month }: CircuitClock) => (month < 1 ? `Virada de ${yearOfSeason(season)}` : `${MONTH_LABEL[month - 1]} ${yearOfSeason(season)}`);
@@ -153,6 +155,13 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
     }
     for (const match of event.facts?.matches ?? []) {
       const phase = PHASE_TEXT[match.phase];
+      if (match.phase === 'thirdPlace') {
+        add(at, {
+          key: `terceiro:${event.key}`, kind: 'sequencia', title: `${nameOf(match.winner)} fica em 3º no ${event.name}`, text: `Venceu a ${nameOf(match.loser)} por ${scoreText(match.score)} na disputa de 3º lugar.`,
+          filters: ['resultados'], weight: 45 + (event.tier === 'Major' ? 15 : 0), orgId: match.winner, teams: [match.winner, match.loser], score: match.score, numbers: [...base, ['3º lugar', ranked(match.winner)], ['4º lugar', ranked(match.loser)]]
+        });
+        continue;
+      }
       const teams = [match.winner, match.loser];
       if (match.out && rank(match.loser) <= UPSET_LOSER && rank(match.winner) > UPSET_WINNER) {
         add(at, {
@@ -164,6 +173,11 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
       else if (match.out && rank(match.loser) === 1 && rank(match.winner) > UPSET_LOSER && !teams.includes(mineAt(at))) add(at, {
         key: `gigante:${event.key}:${match.winner}`, kind: 'zebra', title: `${nameOf(match.winner)} elimina o número 1`, text: `${nameOf(match.loser)} cai ${phase} do ${event.name}: ${scoreText(match.score)}.`,
         filters: ['resultados'], weight: 82 + (event.tier === 'Major' ? 15 : 0), orgId: match.winner, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
+      });
+      // Major: a queda de cada grande, fase a fase, mesmo sem zebra. As quedas na suíça já saem como decepção.
+      else if (match.out && event.tier === 'Major' && rank(match.loser) <= MAJOR_FALL && !match.phase.startsWith('stage') && match.phase !== 'final' && !teams.includes(mineAt(at))) add(at, {
+        key: `queda:${event.key}:${match.loser}`, kind: 'sequencia', title: `${nameOf(match.loser)} está fora do Major`, text: `${rank(match.loser)}º do mundo, caiu ${phase} para a ${nameOf(match.winner)}: ${scoreText(match.score)}.`,
+        filters: ['resultados'], weight: 70 - rank(match.loser), orgId: match.loser, teams, score: match.score, numbers: [...base, ['Quem passou', ranked(match.winner)], ['Quem caiu', ranked(match.loser)]]
       });
       // Rivalidade entre os outros: o mesmo time caindo para o mesmo adversário três vezes no ano.
       const pair = `${event.season}:${match.winner}:${match.loser}`;
@@ -514,7 +528,7 @@ function yourNews(state: PlayerCareerState, seasons: number[], nameOf: (orgId: s
   return found;
 }
 
-const numbersOf = (result: TournamentResult): Array<[string, string]> => [['Campeonato', result.name], ['Colocação', result.placement], ['Rating', result.rating.toFixed(2)], ['Séries', `${result.seriesWins} a ${result.seriesLosses}`]];
+const numbersOf = (result: TournamentResult): Array<[string, string]> => [['Campeonato', result.name], ['Colocação', placeOf(result)], ['Rating', result.rating.toFixed(2)], ['Séries', `${result.seriesWins} a ${result.seriesLosses}`]];
 
 /** A capa: a notícia mais pesada dos dois meses mais novos. */
 export function coverOf(items: NewsItem[]): NewsItem | null {

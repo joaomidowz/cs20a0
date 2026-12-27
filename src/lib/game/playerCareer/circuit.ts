@@ -12,14 +12,14 @@ import { aggregatePlayerLines, computeMajorAwards } from '../majorAwards';
 import { dynastySwissBestOf } from '../dynasty/format';
 import { orgBondPower } from './cohesion';
 import type { HistoricalTeam, Player } from '../types';
-import { worldCircuitOf, type EventFormat, type EventTemplate, type EventTier } from './calendar';
+import { worldCircuitOf, type EventFormat, type EventTemplate, type EventTier, hasThirdPlace } from './calendar';
 import { circuitStamp, worldCircuitIn } from './circuitLife';
 import { mapProfile } from './careerMaps';
 import { sceneOrgById } from './data';
 import { orgIdByName } from './startScene';
 import type { CalendarEntry, EventLine, PlayerCareerState, TournamentResult } from './engine';
 import { careerPool } from './mapRotation';
-import { ENGINE_PLACE, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
+import { ENGINE_PLACE, fourthOf, EVENT_FORM_SWING, pickEventMvp, SCENE_EVENT_FORMAT, sceneOrgEnginePlayers, sceneOrgToEngineTeam, SUPERTEAM_DAMPING, SUPERTEAM_EDGE } from './live';
 import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
 import { majorChasers, majorInvited, majorSlotsOf } from './majorSlots';
@@ -169,7 +169,7 @@ export function placementsOf(result: TournamentResult, userOrgId: string): Array
   if (mine) places.set(userOrgId, mine);
   for (const line of result.bracket ?? []) {
     const loser = orgIdByName(line.aWon ? line.b : line.a);
-    if (loser && !places.has(loser)) places.set(loser, line.phase === 'final' ? 2 : line.phase === 'semifinal' ? 3 : 5);
+    if (loser && !places.has(loser)) places.set(loser, line.phase === 'final' ? 2 : line.phase === 'thirdPlace' ? 4 : line.phase === 'semifinal' ? 3 : 5);
   }
   const champion = result.champion ? orgIdByName(result.champion) : undefined;
   if (champion && !places.has(champion)) places.set(champion, 1);
@@ -398,7 +398,7 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
     strategies.set(org.id, strategy);
   }
   const mapContext: MapSimulationContext = { mode: 'premier', seed: `${seed}:offline-maps`, strategies, rosters: new Map(organizations.map((org) => [org.id, { players: rosters.get(org.id) ?? [] }])) };
-  const common = { seed: `${seed}:engine`, mapContext, swissBestOf: 3 as const, swissBestOfFor: dynastySwissBestOf };
+  const common = { seed: `${seed}:engine`, mapContext, swissBestOf: 3 as const, swissBestOfFor: dynastySwissBestOf, thirdPlace: hasThirdPlace(event) };
   // Major: a chave já vem na ordem dos stages (8 no Stage 3, 8 no Stage 2, o resto abre no Stage 1).
   const engine = event.format === 'major'
     ? createTournamentEngine({ ...common, organizations: [], botPool: [], entryStage: 'stage1', stageFields: { stage3: organizations.slice(0, 8), stage2: organizations.slice(8, 16), stage1: organizations.slice(16, 32) } })
@@ -435,6 +435,7 @@ function finishWorldRun(run: WorldRun): WorldEventResult {
   const champion = result.championId ?? '';
   const final = result.rounds.flatMap((round) => round.series).find((series) => series.phase === 'final');
   const runnerUp = final ? (final.winnerId === final.teamA.id ? final.teamB.id : final.teamA.id) : '';
+  const fourth = fourthOf(result.rounds);
   const awards = computeMajorAwards(result.rounds, result.championId);
   const ranked = awards?.topPlayers ?? [];
   const pick = pickEventMvp(ranked, champion, runnerUp) ?? awards?.mvp ?? null;
@@ -443,7 +444,7 @@ function finishWorldRun(run: WorldRun): WorldEventResult {
   const packed = packStats(series, lines);
   return {
     key: event.key, season: event.season, name: event.name, tier: event.tier, month: event.month, field,
-    placements: result.campaigns.map((entry) => ({ orgId: entry.organizationId, place: ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId)),
+    placements: result.campaigns.map((entry) => ({ orgId: entry.organizationId, place: entry.organizationId === fourth ? 4 : ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId)),
     champion, runnerUp,
     mvp: pick ? { nick: pick.name, orgId: pick.teamId, rating: round2(pick.rating) } : null,
     topPlayers: ranked.map((award) => ({ nick: award.name, orgId: award.teamId, rating: round2(award.rating) })),

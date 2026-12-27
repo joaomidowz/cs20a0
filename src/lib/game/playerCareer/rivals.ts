@@ -263,7 +263,7 @@ export function trackRivalries(state: PlayerCareerState, result: TournamentResul
     lines.push(won ? `Rival batido: ${rivalry.nick}. Moral +${MEETING.wonMorale}, placar ${score}.` : `${rivalry.nick} levou a melhor. Moral −${MEETING.lostMorale}, placar ${score}.`);
   }
   // Caiu numa semi ou final: o melhor do time que te tirou vira rival.
-  const out = result.opponents.at(-1)!;
+  const out = result.opponents.filter((game) => game.phase !== 'thirdPlace').at(-1)!;
   const lit = rivalriesOf(next).filter((rivalry) => !rivalry.over && heatOf(state, rivalry) >= RIVALRY_AT).length;
   if (lit < ENOUGH_RIVALS && !out.won && KNOCKOUTS.includes(out.phase ?? '') && !metOrgs.has(out.team)) {
     const best = (result.lines ?? []).filter((line) => orgIn(state.seed, state.seasonNumber, line.orgId)?.name === out.team).sort((a, b) => b.rating - a.rating)[0];

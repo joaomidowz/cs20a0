@@ -8,7 +8,7 @@
   export let userTeamId = '';
   export let userTeamName: string | undefined = undefined;
   export let championId: string | null = null;
-  export let labels: { quarterfinal: string; semifinal: string; final: string; tbd: string; live: string; pending: string };
+  export let labels: { quarterfinal: string; semifinal: string; thirdPlace?: string; final: string; tbd: string; live: string; pending: string };
   export let onTeam: (teamId: string) => void = () => {};
   /** When provided, live matches become buttons that open that series. */
   export let onSeries: ((seriesId: string) => void) | null = null;
@@ -65,11 +65,11 @@
   .bracket-column>header{display:none}
   .bracket-match{--rail:var(--line);position:relative;display:grid;grid-template-rows:20px 1fr 1fr;box-sizing:border-box;min-width:0;padding:3px 10px 4px;border:1px solid var(--line);background:var(--surface-2)}
   .quarterfinal .bracket-match{grid-column:1/75}.semifinal .bracket-match{grid-column:13/88}.final .bracket-match{grid-column:26/101}
-  .quarterfinal .at-0{grid-row:1}.semifinal .at-0{grid-row:2}.quarterfinal .at-1{grid-row:3}.final .at-0{grid-row:4}.quarterfinal .at-2{grid-row:5}.semifinal .at-1{grid-row:6}.quarterfinal .at-3{grid-row:7}
+  .thirdPlace .bracket-match{grid-column:26/101;grid-row:8;border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}.quarterfinal .at-0{grid-row:1}.semifinal .at-0{grid-row:2}.quarterfinal .at-1{grid-row:3}.final .at-0{grid-row:4}.quarterfinal .at-2{grid-row:5}.semifinal .at-1{grid-row:6}.quarterfinal .at-3{grid-row:7}
 
   /* Ligação: sai do meio do jogo e desce (ou sobe) até o jogo que ele alimenta. */
-  .bracket-column:not(.final) .bracket-match::after{content:'';position:absolute;top:50%;left:calc(100% + 1px);box-sizing:border-box;width:6cqw;height:var(--fall);border:solid var(--rail);border-width:2px 2px 0 0;pointer-events:none}
-  .bracket-column:not(.final) .bracket-match.low::after{top:auto;bottom:50%;border-width:0 2px 2px 0}
+  .bracket-column:not(.final):not(.thirdPlace) .bracket-match::after{content:'';position:absolute;top:50%;left:calc(100% + 1px);box-sizing:border-box;width:6cqw;height:var(--fall);border:solid var(--rail);border-width:2px 2px 0 0;pointer-events:none}
+  .bracket-column:not(.final):not(.thirdPlace) .bracket-match.low::after{top:auto;bottom:50%;border-width:0 2px 2px 0}
   .bracket-match.through{--rail:var(--accent)}
 
   .bracket-match.mine{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface-2))}
@@ -99,9 +99,10 @@
     .quarterfinal>header{grid-column:1}.semifinal>header{grid-column:2}.final>header{grid-column:3;border-color:var(--gold);color:var(--gold)}
     .quarterfinal .bracket-match{grid-column:1}.semifinal .bracket-match{grid-column:2}.final .bracket-match{grid-column:3}
     .quarterfinal .at-0{grid-row:2/span 2}.quarterfinal .at-1{grid-row:4/span 2}.quarterfinal .at-2{grid-row:6/span 2}.quarterfinal .at-3{grid-row:8/span 2}
+    .thirdPlace .bracket-match{grid-column:3;grid-row:8/span 2}.thirdPlace.bracket-column .bracket-match,.thirdPlace .bracket-match.quiet{grid-template-rows:18px 1fr 1fr;padding-block:3px 4px}.thirdPlace .bracket-top,.thirdPlace .quiet .bracket-top{display:flex;justify-content:space-between}.thirdPlace .bracket-top .phase{display:inline}.thirdPlace>header{display:none!important}
     .semifinal .at-0{grid-row:3/span 2}.semifinal .at-1{grid-row:7/span 2}.final .at-0{grid-row:5/span 2}
     .bracket-top{justify-content:flex-end}.bracket-top .phase,.quiet .bracket-top{display:none}.bracket-match.quiet{grid-template-rows:1fr 1fr;padding-block:7px}
-    .bracket-column:not(.final) .bracket-match::after{width:calc(var(--col-gap) / 2)}
+    .bracket-column:not(.final):not(.thirdPlace) .bracket-match::after{width:calc(var(--col-gap) / 2)}
     .bracket-column{--fall:calc(var(--step) / 2 + 1px)}.bracket-column.semifinal{--fall:calc(var(--step) + 1px)}
     .semifinal .bracket-match::before,.final .bracket-match::before{content:'';position:absolute;top:50%;right:calc(100% + 1px);width:calc(var(--col-gap) / 2);height:2px;background:var(--rail-in,var(--line));pointer-events:none}
     .bracket-match.mine{--rail-in:var(--accent)}

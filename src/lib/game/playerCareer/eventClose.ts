@@ -7,7 +7,7 @@ import { settleFans } from './fans';
 import { settleFamily } from './money';
 import { settleAgent } from './agents';
 import { payday } from './purse';
-import { orgOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
+import { orgOf, placeOf, prizeShare, recordEventResult, trophyCase, type PlayerCareerState, type TournamentResult } from './engine';
 import { settleBody } from './health';
 import { tickLife } from './tick';
 import { settlePromise } from './interviews';
@@ -79,7 +79,7 @@ export function eventGains(career: PlayerCareerState, index: number, result: Tou
   if (qualifier) add('vaga', 'Vaga no campeonato', result.placement === 'Classificado' ? 'Conquistada' : 'Não veio', result.placement === 'Classificado' ? 'good' : 'bad');
   else {
     const entry = career.calendar?.[index];
-    const pay = payday(career, entry, result, result.skipped ? 0 : prizeShare(entry, result.placement, career.orgId));
+    const pay = payday(career, entry, result, result.skipped ? 0 : prizeShare(entry, placeOf(result), career.orgId));
     add('premio', pay.club ? 'Seu prêmio, já sem os 20% do clube' : 'Prêmio no seu bolso', usd(pay.prize), pay.prize ? 'good' : 'plain');
     if (pay.sticker) add('adesivo', 'Sua parte dos adesivos', usd(pay.sticker), 'good');
     if (pay.bonus) add('bonus', 'Bônus por título', usd(pay.bonus), 'good');

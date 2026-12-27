@@ -15,6 +15,7 @@ export const SANDBOX_PHASE_LABELS: Record<SeriesResult['phase'], string> = {
   stage3: 'STAGE 3',
   quarterfinal: 'QUARTAS DE FINAL',
   semifinal: 'SEMIFINAIS',
+  thirdPlace: 'DISPUTA DE 3º LUGAR',
   final: 'GRANDE FINAL'
 };
 

@@ -101,6 +101,10 @@ function elitePool(year: number): EventTemplate[] {
   ];
 }
 
+/** Quem perde a semi joga pelo 3º lugar, como na vida real: PGL (inclusive o Major), Esports World Cup, IEM Beijing e FISSURE Playground. */
+const THIRD_PLACE = /^(PGL |Esports World Cup|Intel Extreme Masters Beijing|FISSURE Playground)/;
+export const hasThirdPlace = (event: { name: string; kind?: string } | null | undefined): boolean => Boolean(event && event.kind !== 'qualifier' && !event.name.includes('·') && THIRD_PLACE.test(event.name));
+
 export type Region = 'sa' | 'na' | 'eu' | 'asia' | 'oce';
 const REGION_OF: Record<string, Region> = {
   Brazil: 'sa', Argentina: 'sa', Chile: 'sa', Uruguay: 'sa', Peru: 'sa', Colombia: 'sa', Paraguay: 'sa', Bolivia: 'sa', Venezuela: 'sa', Ecuador: 'sa',

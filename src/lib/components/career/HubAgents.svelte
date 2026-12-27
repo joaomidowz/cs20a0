@@ -18,13 +18,13 @@
 </script>
 
 <div class="agents">
-  <p class="rule">Ele fica com uma parte do salário dos contratos que você assinar com ele. {swap ? 'Dá para contratar uma vez por ano.' : 'Neste ano você já contratou: outro, só no ano que vem.'}</p>
+  <p class="rule">A comissão sai do salário dos contratos que você assinar com seu empresário. {swap ? 'Dá para contratar uma vez por ano.' : 'Neste ano você já contratou: outro, só no ano que vem.'}</p>
   {#if list.length}
     <ul>
       {#each list as kind (kind)}
         {@const agent = AGENTS[kind]}
         <li class:mine={kind === mine}>
-          <span class="face" aria-hidden="true"><PlayerIcon nick={agent.name} /></span>
+          <span class="face" aria-hidden="true"><PlayerIcon nick={agent.name} woman={agent.woman} /></span>
           <p class="who"><b>{agent.name}</b><span>{agent.style}</span></p>
           <p class="cut"><b>{agentPercent(kind)}</b><span>do salário</span></p>
           <p class="pro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span><span class="read">Bom: </span>{agent.good}</span></p>

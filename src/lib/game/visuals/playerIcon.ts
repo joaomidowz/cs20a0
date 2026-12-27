@@ -3,7 +3,9 @@
  * mesmo ícone, em qualquer tela. É desenho genérico: não tenta parecer com ninguém.
  */
 export const HAIR = ['curto', 'raspado', 'franja', 'cacheado', 'comprido', 'bone', 'touca', 'topete'] as const;
-export type Hair = (typeof HAIR)[number];
+/** Os cabelos do ícone de mulher. */
+export const HAIR_WOMAN = ['longo', 'rabo', 'coque', 'chanel', 'ondas', 'franjinha'] as const;
+export type Hair = (typeof HAIR)[number] | (typeof HAIR_WOMAN)[number];
 export interface PlayerIconParts { hair: Hair; headset: boolean; beard: boolean; glasses: boolean }
 
 function hash(text: string): number {
@@ -13,7 +15,8 @@ function hash(text: string): number {
   return (value ^ (value >>> 13)) >>> 0;
 }
 
-export function playerIcon(nick: string | null | undefined): PlayerIconParts {
+export function playerIcon(nick: string | null | undefined, woman = false): PlayerIconParts {
   const seed = hash((nick ?? '').trim().toLowerCase());
+  if (woman) return { hair: HAIR_WOMAN[seed % HAIR_WOMAN.length], headset: (seed >>> 5) % 5 < 2, beard: false, glasses: (seed >>> 13) % 4 === 0 };
   return { hair: HAIR[seed % HAIR.length], headset: (seed >>> 5) % 5 < 2, beard: (seed >>> 9) % 4 === 0, glasses: (seed >>> 13) % 6 === 0 };
 }

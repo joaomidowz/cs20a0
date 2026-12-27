@@ -102,6 +102,10 @@
   import { farewell, topCountries } from '$lib/game/playerCareer/fans';
   import type { SignPick } from '$lib/game/playerCareer/fanDay';
   import HubMoney from '$lib/components/career/HubMoney.svelte';
+  import EventHeadlines from '$lib/components/career/EventHeadlines.svelte';
+  import { eventHeadlines } from '$lib/game/playerCareer/eventNews';
+  import { hasThirdPlace } from '$lib/game/playerCareer/calendar';
+  import { placeOf } from '$lib/game/playerCareer/engine';
   import AgentCall from '$lib/components/career/AgentCall.svelte';
   import { AGENTS, agentPercent, agentsCalling, agentsFor, seeAgents } from '$lib/game/playerCareer/agents';
   import HubBargain from '$lib/components/career/HubBargain.svelte';
@@ -195,7 +199,7 @@
   ];
   const PACE_CTA = { live: 'Jogar campeonato', sim: 'Simular campeonato', final: 'Simular até a final' } as const;
   /** Colocação curta pro quadradinho do calendário. */
-  const PLACE_SHORT: Record<string, string> = { Quartas: 'Quartas', Semis: 'Semi', Vice: 'Vice', 'Campeão': 'Título', 'Fase suíça': 'Suíça', 'Stage 1': 'Stage 1', 'Stage 2': 'Stage 2', 'Não classificado': 'Fora', Folga: 'Folga', Classificado: 'Classif.', Eliminado: 'Fora', Convidado: 'Convite' };
+  const PLACE_SHORT: Record<string, string> = { Quartas: 'Quartas', Semis: 'Semi', '3º lugar': '3º', '4º lugar': '4º', Vice: 'Vice', 'Campeão': 'Título', 'Fase suíça': 'Suíça', 'Stage 1': 'Stage 1', 'Stage 2': 'Stage 2', 'Não classificado': 'Fora', Folga: 'Folga', Classificado: 'Classif.', Eliminado: 'Fora', Convidado: 'Convite' };
   /** Colocação → chave de CSS sem espaço nem acento. */
   const PLACE_KEY: Record<string, string> = { Quartas: 'Quartas', Semis: 'Semis', Vice: 'Vice', 'Campeão': 'Campeão', 'Fase suíça': 'Suica', 'Stage 1': 'Stage', 'Stage 2': 'Stage', 'Não classificado': 'Fora', Folga: 'Fora', Classificado: 'Semis', Eliminado: 'Fora', Convidado: 'Semis' };
   const REGION_LABEL: Record<string, string> = { sa: 'América do Sul', na: 'América do Norte', eu: 'Europa', asia: 'Ásia', oce: 'Oceania' };
@@ -389,7 +393,7 @@
       }
     });
   }
-  const PHASE_LABEL: Record<string, string> = { stage1: 'Stage 1', stage2: 'Stage 2', stage3: 'Stage 3', quarterfinal: 'Quartas', semifinal: 'Semis', final: 'Final' };
+  const PHASE_LABEL: Record<string, string> = { stage1: 'Stage 1', stage2: 'Stage 2', stage3: 'Stage 3', quarterfinal: 'Quartas', semifinal: 'Semis', thirdPlace: '3º lugar', final: 'Final' };
   /** O que aconteceu na semana (escolha feita) e o último retorno do coach. */
   let weekLine: string | null = null;
   let weekChips: AgendaChip[] = [];
@@ -778,7 +782,7 @@
 
   /** O mata-mata de um evento, fase a fase (quartas, semis, final). */
   const BRACKET_PHASES: Array<{ phase: BracketLine['phase']; label: string }> = [
-    { phase: 'quarterfinal', label: 'Quartas' }, { phase: 'semifinal', label: 'Semis' }, { phase: 'final', label: 'Final' }
+    { phase: 'quarterfinal', label: 'Quartas' }, { phase: 'semifinal', label: 'Semis' }, { phase: 'final', label: 'Final' }, { phase: 'thirdPlace', label: '3º lugar' }
   ];
   const TROPHY_TIERS: EventTier[] = ['Major', 'S', 'A', 'B', 'C'];
   const ROOM_TABS = [{ key: 'titulos', label: 'Títulos' }, { key: 'premios', label: 'Prêmios e HLTV' }, { key: 'jogadas', label: 'Jogadas' }, { key: 'historia', label: 'Histórico' }] as const;
@@ -2042,6 +2046,15 @@
   $: dayNow = live?.run.tournament && liveUserSeries
     ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { held: tauntKey ? days[tauntKey]?.occ?.wait : undefined, firstDay: liveStage ? firstDayOf(live.run.tournament, liveStage) : 1, done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
     : null;
+  /** As notícias de dentro do campeonato, até o minuto da tela. */
+  $: eventNews = career && live && dayNow ? eventHeadlines(dayNow.tournament, {
+    firstDay: dayNow.day - (dayNow.tournament.rounds.length - 1), rankOf: rankIn(career, live.userTeamId), myId: live.userTeamId, myName: orgOf(career.orgId).name,
+    language: $game.language, third: hasThirdPlace(career.calendar?.[liveIndex]), staged: Boolean(liveStage)
+  }) : [];
+  function rankIn(state: PlayerCareerState, me: string) {
+    const ranks = new Map((state.liveEvent?.ranking ?? []).map((orgId, index) => [orgId, index + 1]));
+    return (teamId: string) => ranks.get(teamId === me ? state.orgId : teamId) ?? 999;
+  }
   $: dayTimes = new Map(dayNow?.games.filter((game) => game.status === 'next').map((game) => [game.id, clockLabel(game.start)]) ?? []);
   $: dayCursor = dayNow ? {
     liveSeriesId: null, upcoming: true, liveSeriesIds: dayNow.games.filter((game) => game.status === 'live').map((game) => game.id),
@@ -2130,7 +2143,7 @@
       ending = { outcome, view: endingOf(career, live, outcome) };
     }, 30);
   }
-  const STOPPED: Record<string, string> = { Vice: 'Vocês pararam na final', Semis: 'Vocês pararam na semifinal', Quartas: 'Vocês pararam nas quartas', 'Fase suíça': 'Vocês pararam na fase suíça', 'Stage 1': 'Vocês pararam no Stage 1', 'Stage 2': 'Vocês pararam no Stage 2' };
+  const STOPPED: Record<string, string> = { Vice: 'Vocês pararam na final', Semis: 'Vocês pararam na semifinal', '3º lugar': 'Vocês ficaram em 3º', '4º lugar': 'Vocês ficaram em 4º', Quartas: 'Vocês pararam nas quartas', 'Fase suíça': 'Vocês pararam na fase suíça', 'Stage 1': 'Vocês pararam no Stage 1', 'Stage 2': 'Vocês pararam no Stage 2' };
   function endingOf(state: PlayerCareerState, event: NonNullable<typeof live>, outcome: SceneEventOutcome | null) {
     const entry = state.calendar?.[liveIndex];
     const result = outcome?.result ?? null;
@@ -2163,7 +2176,7 @@
     }) : null;
     return {
       mood,
-      headline: mood === 'title' ? 'Título de vocês' : mood === 'pass' ? 'Vaga conquistada' : qualifier ? 'A vaga não veio' : STOPPED[result?.placement ?? placementLabel(event.run.placement)] ?? 'Fim de campeonato',
+      headline: mood === 'title' ? 'Título de vocês' : mood === 'pass' ? 'Vaga conquistada' : qualifier ? 'A vaga não veio' : STOPPED[(result && placeOf(result)) ?? placementLabel(event.run.placement)] ?? 'Fim de campeonato',
       title: eventName(entry?.name ?? 'Campeonato'),
       story: turned?.from ? `${getMapName(turned.map.mapId)}: de ${turned.from[0]}-${turned.from[1]} para ${turned.map[mine === 'a' ? 'scoreA' : 'scoreB']}-${turned.map[other === 'a' ? 'scoreA' : 'scoreB']}` : null,
       trophy: mood === 'title' && entry?.tier ? trophyArt('title', entry.tier, entry.name) : null,
@@ -2432,7 +2445,7 @@
     entryKind(entry) === 'qualifier' ? 'Qualificatória' : eventTierLabel(entry.tier, currentLevel), ...(entry.format === 'major' ? [] : [FORMAT_SHORT(entry)]), SERIES_SHORT(entry),
     ...(entry.location ? [placePt(entry.location)] : []), ...(entry.prizePool ? [prizeLabel(entry.prizePool)] : [])
   ];
-  const entryPlace = (entry: CalendarEntry) => (entry.result ? { label: entry.result.benched ? (career && staffRested(career, entry.index) ? 'Descanso' : 'Banco') : PLACE_SHORT[entry.result.placement] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null);
+  const entryPlace = (entry: CalendarEntry) => (entry.result ? { label: entry.result.benched ? (career && staffRested(career, entry.index) ? 'Descanso' : 'Banco') : PLACE_SHORT[placeOf(entry.result)] ?? entry.result.placement, key: placeKey(entry.result.placement) } : null);
 
   /** O topo da Central em cada fase: propostas na mesa, próximo campeonato, temporada fechando e entre temporadas. */
   function topOf(state: PlayerCareerState, entry: typeof currentEntry, field: typeof nextField, closing: boolean, waiting: boolean, pending: number, banner: string | null, pace: typeof nextPace, stage: MajorStageKey | null) {
@@ -2520,7 +2533,7 @@
     const placement = fresh?.placement ?? result.placement;
     const out = placement === 'Não classificado' || result.skipped;
     return {
-      place: PLACE_SHORT[placement] ?? placement, placeKey: placeKey(placement), name: eventName(fresh?.name ?? result.name),
+      place: PLACE_SHORT[placeOf(result)] ?? placement, placeKey: placeKey(placement), name: eventName(fresh?.name ?? result.name),
       line: result.benched ? (career && staffRested(career, index) ? 'Você descansou: o staff pediu' : 'Você ficou no banco') : placement === 'Não classificado' ? 'Sem vaga no Major pelo ranking' : out ? 'Você não jogou' : `${result.seriesWins} vitória${result.seriesWins === 1 ? '' : 's'}, ${result.seriesLosses} derrota${result.seriesLosses === 1 ? '' : 's'}`,
       rating: result.benched || out ? null : result.rating.toFixed(2),
       rival: fresh?.rivalLine ?? null,
@@ -3116,7 +3129,7 @@
         {#if career && live && dayView && dayNow && dayLog}
           {#if stageBanner && liveStage}<p class="day-banner" role="status">{stageBanner}</p>{/if}
           {#key dayOn}
-            <EventDay onSign={pickQueue} view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
+            <EventDay news={eventNews} onSign={pickQueue} view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
               home={homeClock(career, career.calendar?.[liveIndex], dayNow.games.find((game) => game.mine)?.start ?? dayNow.now)}
@@ -3510,7 +3523,7 @@
         <div class="ev-mine">
         <dl class="event-facts">
           {#if sheetEntry.result}
-            <div class="place-{placeKey(sheetEntry.result.placement)}"><dt>Sua colocação</dt><dd class="placed">{sheetEntry.result.placement}</dd></div>
+            <div class="place-{placeKey(sheetEntry.result.placement)}"><dt>Sua colocação</dt><dd class="placed">{placeOf(sheetEntry.result)}</dd></div>
             <div><dt>Séries</dt><dd>{sheetEntry.result.seriesWins}V · {sheetEntry.result.seriesLosses}D</dd></div>
             <div><dt>Seu rating</dt><dd class:hot={sheetEntry.result.rating >= 1.1}>{sheetEntry.result.rating.toFixed(2)}</dd></div>
             {#if sheetEntry.prizePool}<div><dt>Premiação</dt><dd>{prizeLabel(sheetEntry.prizePool)}</dd></div>{/if}
@@ -3574,8 +3587,8 @@
         {#if sheetEntry.result?.bracket?.length}
           {@const bracket = sheetEntry.result.bracket}
           <div class="bracket" class:logos={sheetLogos} aria-label="Mata-mata do campeonato">
-            {#each BRACKET_PHASES as column (column.phase)}
-              <div class="bracket-col">
+            {#each BRACKET_PHASES.filter((column) => column.phase !== 'thirdPlace' || bracket.some((line) => line.phase === 'thirdPlace')) as column (column.phase)}
+              <div class="bracket-col" class:bronze={column.phase === 'thirdPlace'}>
                 <p class="label">{column.label}</p>
                 <div class="bracket-games">
                 {#each bracket.filter((line) => line.phase === column.phase) as line, lineIndex (`${column.phase}-${lineIndex}`)}
@@ -3855,7 +3868,8 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <MajorOverview hot={hotBracket} tournament={dayNow?.tournament ?? live.run.tournament} cursor={dayCursor} times={dayTimes} showLiveScores openDone onSeries={openSeriesSheet} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
+        <MajorOverview thirdPlace={hasThirdPlace(career.calendar?.[liveIndex])} hot={hotBracket} tournament={dayNow?.tournament ?? live.run.tournament} cursor={dayCursor} times={dayTimes} showLiveScores openDone onSeries={openSeriesSheet} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
+        {#if eventNews.length}<div class="overview-awards"><EventHeadlines items={eventNews} us={{ id: career.orgId, name: orgOf(career.orgId).name }} teamId={live.userTeamId} language="pt-BR" /></div>{/if}
         {#if liveAwards?.mvp}
           <div class="overview-awards">
             <p class="label">Os melhores até agora</p>
@@ -4074,7 +4088,7 @@
     <div class="modal-backdrop" role="presentation" on:click|self={closeStats}>
       <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="stats-title" use:focusInside>
         <header class="modal-head">
-          <span class="eyebrow" id="stats-title">{eventName(lastEventReport.name)} · {lastEventReport.placement}</span>
+          <span class="eyebrow" id="stats-title">{eventName(lastEventReport.name)} · {placeOf(lastEventReport)}</span>
           <button class="icon-btn" aria-label="Fechar" data-autofocus on:click={closeStats}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -4853,6 +4867,8 @@
   .bracket-col { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
   .bracket-games { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
   .bracket-col .label { margin: 0 0 2px; }
+  /* A disputa de 3º lugar fica embaixo da final. */
+  @media (min-width: 761px) { .bracket-col.bronze { grid-area: 1 / 3; align-self: end; } }
   .bracket-match { display: grid; border: 1px solid var(--line); background: var(--surface-2); }
   .bracket-match.mine { border-color: var(--accent); }
   .bracket-match > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; color: var(--muted); font-size: 13px; }

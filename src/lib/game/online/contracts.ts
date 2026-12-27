@@ -157,7 +157,7 @@ export interface PublicStanding {
 
 export interface PublicRound {
   number: number;
-  phase: 'swiss' | 'quarterfinal' | 'semifinal' | 'final';
+  phase: 'swiss' | 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final';
   /** Swiss stage of the round; only sent by Majors with three stages (never by online rooms today). */
   stage?: MajorStage;
   series: SeriesResult[];

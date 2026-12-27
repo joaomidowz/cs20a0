@@ -313,7 +313,7 @@ function rankingOf(state: PlayerCareerState, at: RankingPoint | undefined, sourc
       if (line.phase === 'final') {
         other(winner, 0);
         other(loser, 1);
-      } else other(loser, line.phase === 'semifinal' ? 2 : 3);
+      } else if (line.phase !== 'thirdPlace') other(loser, line.phase === 'semifinal' ? 2 : 3);
     }
     if (result.mvp) award(event, result.mvp.you ? state.nick : result.mvp.nick, tier, weight, false);
     // Os EVPs saem do mesmo topPlayers do circuito do mundo (você com o nick da carreira).

@@ -61,6 +61,8 @@ export interface TournamentEngineOptions {
   }) => 1 | 3;
   /** Playoff series formats. Defaults to BO3 quarterfinals, BO3 semifinals and a BO5 final (every mode but the Dinastia circuit). */
   playoffBestOf?: { quarterfinal: 1 | 3; semifinal: 1 | 3; final: 3 | 5 };
+  /** The semifinal losers meet in a BO3 before the final. Only career events ask for it. */
+  thirdPlace?: boolean;
   /** Who takes the decisions of an organization. Defaults to humans → 'human', bots → 'bot'. */
   controllerFor?: (organization: TournamentOrganization) => Controller;
   /** Whether a series waits for the two organizations to veto by hand. Defaults to human vs human only. */
@@ -194,7 +196,7 @@ export const calculateCampaigns = (organizations: TournamentOrganization[], roun
     const placement = championId === organization.id
       ? 'placementChampion'
       : last?.phase === 'final' ? 'placementRunnerUp'
-        : last?.phase === 'semifinal' ? 'placement3to4'
+        : last?.phase === 'semifinal' || last?.phase === 'thirdPlace' ? 'placement3to4'
           : last?.phase === 'quarterfinal' ? 'placement5to8'
             : stagePlacement;
     return { organizationId: organization.id, seriesWon, seriesLost: matches.length - seriesWon, mapsWon, mapsLost, roundsWon, roundsLost, placement };
@@ -345,9 +347,10 @@ export function startNextRound(state: TournamentEngineState): TournamentRoundSta
     if (!state.playoffField) throw new Error('Playoffs cannot start before the Swiss stage resolves');
     const playoffRounds = state.rounds.filter((item) => item.phase !== 'swiss').length;
     const formats = state.options.playoffBestOf ?? { quarterfinal: 3, semifinal: 3, final: 5 };
-    const definitions: Array<{ phase: 'quarterfinal' | 'semifinal' | 'final'; bestOf: 1 | 3 | 5 }> = [
+    const definitions: Array<{ phase: 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final'; bestOf: 1 | 3 | 5 }> = [
       { phase: 'quarterfinal', bestOf: formats.quarterfinal },
       { phase: 'semifinal', bestOf: formats.semifinal },
+      ...(state.options.thirdPlace ? [{ phase: 'thirdPlace' as const, bestOf: 3 as const }] : []),
       { phase: 'final', bestOf: formats.final }
     ];
     const definition = definitions[playoffRounds];
@@ -356,6 +359,9 @@ export function startNextRound(state: TournamentEngineState): TournamentRoundSta
     if (playoffRounds === 0) {
       const seeded = [...state.playoffField].sort((a, b) => a.seed - b.seed);
       pairings = [[seeded[0], seeded[7]], [seeded[3], seeded[4]], [seeded[1], seeded[6]], [seeded[2], seeded[5]]];
+    } else if (definition.phase === 'thirdPlace') {
+      const losers = state.rounds.at(-1)!.series.map((series) => state.byId.get(series.winnerId === series.config.teamA.id ? series.config.teamB.id : series.config.teamA.id)!);
+      pairings = [[losers[0], losers[1]]];
     } else {
       pairings = [];
       for (let index = 0; index < state.bracketWinners.length; index += 2) {
@@ -416,7 +422,7 @@ export function completeRound(state: TournamentEngineState): void {
         state.playoffField = qualified.map((standing, index) => ({ ...state.byId.get(standing.organizationId)!, seed: index + 1 }));
       }
     }
-  } else {
+  } else if (round.phase !== 'thirdPlace') {
     const winners: TournamentOrganization[] = [];
     for (const series of round.series) {
       const winnerId = series.winnerId;

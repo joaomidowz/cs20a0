@@ -14,8 +14,8 @@
 </script>
 
 <section class="call cx-panel" class:floating role="status">
-  <span class="faces" aria-hidden="true">{#each kinds.slice(0, 3) as kind (kind)}<i><PlayerIcon nick={AGENTS[kind].name} /></i>{/each}</span>
-  <p><b>{kinds.length > 1 ? `${kinds.length} empresários te procuraram` : `${first.name} te procurou`}</b><span>{kinds.length > 1 ? 'Eles querem cuidar da sua carreira.' : `Quer ser seu empresário. ${first.came}.`}</span></p>
+  <span class="faces" aria-hidden="true">{#each kinds.slice(0, 3) as kind (kind)}<i><PlayerIcon nick={AGENTS[kind].name} woman={AGENTS[kind].woman} /></i>{/each}</span>
+  <p><b>{kinds.length > 1 ? `${kinds.length} empresários te procuraram` : `${first.name} te procurou`}</b><span>{kinds.length > 1 ? 'Eles querem cuidar da sua carreira.' : `Quer cuidar da sua carreira. ${first.came}.`}</span></p>
   <div><button type="button" class="cx-btn" on:click={onLater}>Agora não</button><button type="button" class="cx-btn go" on:click={onOpen}>{kinds.length > 1 ? 'Ver empresários' : 'Ver empresário'}</button></div>
 </section>
 

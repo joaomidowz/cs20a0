@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HAIR, playerIcon } from '../src/lib/game/visuals/playerIcon';
+import { HAIR, HAIR_WOMAN, playerIcon } from '../src/lib/game/visuals/playerIcon';
 
 describe('ícone de jogador sem foto', () => {
   it('o mesmo nick dá sempre o mesmo ícone, sem ligar para maiúscula', () => {
     expect(playerIcon('Flick01')).toEqual(playerIcon(' flick01 '));
     expect(playerIcon(null)).toEqual(playerIcon(''));
+  });
+
+  it('mulher tem busto e cabelos próprios, sem barba', () => {
+    const looks = Array.from({ length: 300 }, (_, index) => playerIcon(`nome${index}`, true));
+    expect([...new Set(looks.map((look) => look.hair))].sort()).toEqual([...HAIR_WOMAN].sort());
+    expect(looks.some((look) => look.beard)).toBe(false);
   });
 
   it('elencos ficam variados: todos os cabelos aparecem e nenhum domina', () => {

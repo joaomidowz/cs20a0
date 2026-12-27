@@ -42,7 +42,7 @@ import { orgIn } from './world';
 import { canonicalOrgId, circuitClock, worldEventByKey, worldEventOfEntry, worldFieldOf } from './circuit';
 import { QUALIFIER_FORMAT, asQualifierResult, entryKind, qualifierField, userQualifierRegion } from './qualifiers';
 import { rankOrderAt } from './ranking';
-import { regionOf, type Region } from './calendar';
+import { regionOf, type Region, hasThirdPlace } from './calendar';
 import { npcLanguagePenalty } from './language';
 import { randomNick } from './extraTeams';
 import { applyCareerMapProfiles } from './careerMaps';
@@ -455,6 +455,7 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
     // Qualificatória: quartas em MD1, semi e final em MD3.
     ...(setup.swiss ? {} : { playoffEntry: entry && entryKind(entry) === 'qualifier' ? { ...QUALIFIER_FORMAT } : { ...SCENE_EVENT_FORMAT, final: setup.finalBestOf } }),
     ...(isMajor ? { dynastyEntryStage: setup.stage! } : {}),
+    ...(hasThirdPlace(entry) ? { thirdPlace: true } : {}),
     dynastyRules: 2,
     dynastyPlan: { style: 'balanced', tactic: 'standard', study: false },
     // Os 7 mapas do competitivo no mês do campeonato (mapRotation.ts).
@@ -609,7 +610,7 @@ export function deskOf(campaign: CampaignMajorState): { desk: CareerDesk; map: M
 
 /** Final, ou jogo da suíça que classifica ou elimina: é onde cabem mais escolhas. */
 export function isBigMatch(campaign: CampaignMajorState, live: LiveSeriesState): boolean {
-  if (live.config.phase === 'final') return true;
+  if (live.config.phase === 'final' || live.config.phase === 'thirdPlace') return true;
   const stage = userStage(campaign);
   if (!stage || live.config.phase !== stage) return false;
   const { wins, losses } = swissRecord(campaign, stage);
@@ -826,6 +827,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
   const series = result.rounds.flatMap((round) => round.series);
   const final = series.find((item) => item.phase === 'final');
   const championId = final ? final.winnerId : null;
+  const fourth = fourthOf(result.rounds);
   const awards = computeMajorAwards(result.rounds, championId);
   const me = `${state.seed}:me`;
   const plays = countPlays(series, me);
@@ -849,7 +851,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
     }))
   }));
   const bracket: BracketLine[] = series
-    .filter((item): item is typeof item & { phase: BracketLine['phase'] } => item.phase === 'quarterfinal' || item.phase === 'semifinal' || item.phase === 'final')
+    .filter((item): item is typeof item & { phase: BracketLine['phase'] } => item.phase === 'quarterfinal' || item.phase === 'semifinal' || item.phase === 'thirdPlace' || item.phase === 'final')
     .map((item) => ({
       phase: item.phase, a: nameOf(item.teamA), b: nameOf(item.teamB), scoreA: item.scoreA, scoreB: item.scoreB,
       aWon: item.winnerId === item.teamA.id,
@@ -864,7 +866,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
   // A colocação de cada time (o seu com o id da sua org): o ranking usa a chave inteira dos seus campeonatos.
   const orgOfTeam = (teamId: string) => (isUserTeam(campaign, teamId) ? state.orgId : teamId);
   const placements = final
-    ? result.campaigns.map((entry) => ({ orgId: orgOfTeam(entry.organizationId), place: ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId))
+    ? result.campaigns.map((entry) => ({ orgId: orgOfTeam(entry.organizationId), place: entry.organizationId === fourth ? 4 : ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId))
     : [];
   const topPlayers = final ? ranked.map((award) => ({ nick: award.playerId === me ? state.nick : award.name, orgId: orgOfTeam(award.teamId), rating: Math.round(award.rating * 100) / 100 })) : [];
   // Todos que jogaram, na régua do MVP (o mesmo campo inteiro): o rating da temporada no ranking de jogadores.
@@ -896,9 +898,15 @@ function bigGamesOf(state: PlayerCareerState, campaign: CampaignMajorState, seri
     const mine = aggregatePlayerLines(games, { baseline }).find((entry) => entry.playerId === me);
     return mine?.rounds ? [mine.rounds, Math.round(mine.rating * 100) / 100] : undefined;
   };
-  const playoff = line(yours.filter((item) => item.phase === 'quarterfinal' || item.phase === 'semifinal' || item.phase === 'final'));
+  const playoff = line(yours.filter((item) => item.phase === 'quarterfinal' || item.phase === 'semifinal' || item.phase === 'thirdPlace' || item.phase === 'final'));
   const top5 = line(yours.filter((item) => top.has(item.teamA.id) || top.has(item.teamB.id)));
   return { all: line(yours) ?? [0, 0], ...(playoff ? { playoff } : {}), ...(top5 ? { top5 } : {}) };
+}
+
+/** Quem perdeu a disputa de 3º lugar, onde ela existe. */
+export function fourthOf(rounds: Array<{ series: SeriesResult[] }>): string | null {
+  const match = rounds.flatMap((round) => round.series).find((series) => series.phase === 'thirdPlace');
+  return match?.winnerId ? (match.winnerId === match.teamA.id ? match.teamB.id : match.teamA.id) : null;
 }
 
 /** Colocação do motor → posição (1, 2, 3-4, 5-8, 9-16, 17-24, 25-32). */
@@ -1066,7 +1074,7 @@ export function advanceToFinal(campaign: CampaignMajorState, maxSteps = 8000, tu
   return current;
 }
 
-export type BracketStage = 'swiss' | 'quarterfinal' | 'semifinal' | 'final';
+export type BracketStage = 'swiss' | 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final';
 export interface BracketStep {
   stage: BracketStage;
   label: string;
@@ -1076,7 +1084,7 @@ export interface BracketStep {
   score: string | null;
 }
 
-const STAGE_LABEL: Record<BracketStage, string> = { swiss: 'Suíça', quarterfinal: 'Quartas', semifinal: 'Semis', final: 'Final' };
+const STAGE_LABEL: Record<BracketStage, string> = { swiss: 'Suíça', quarterfinal: 'Quartas', semifinal: 'Semis', thirdPlace: '3º lugar', final: 'Final' };
 
 /** Onde você está na chave: as 3 fases com adversário, placar e o que já passou. */
 export function userBracketPath(campaign: CampaignMajorState): BracketStep[] {
@@ -1126,7 +1134,9 @@ export function userBracketPath(campaign: CampaignMajorState): BracketStep[] {
       });
     }
   }
-  return [...swissSteps, ...(['quarterfinal', 'semifinal', 'final'] as BracketStage[]).map((stage): BracketStep => {
+  // Perdeu a semi num campeonato com disputa de 3º lugar: é ela que entra no lugar da final.
+  const bronze = campaign.engine.options.thirdPlace && done.has('semifinal') && !isUserTeam(campaign, done.get('semifinal')!.winnerId);
+  return [...swissSteps, ...(['quarterfinal', 'semifinal', bronze ? 'thirdPlace' : 'final'] as BracketStage[]).map((stage): BracketStep => {
     const series = done.get(stage);
     if (series) {
       const userIsA = isUserTeam(campaign, series.teamA.id);
@@ -1146,7 +1156,7 @@ export function userBracketPath(campaign: CampaignMajorState): BracketStep[] {
         score: userIsA ? `${live.scoreA}-${live.scoreB}` : `${live.scoreB}-${live.scoreA}`
       };
     }
-    return { stage, label: STAGE_LABEL[stage], status: eliminated ? 'out' : 'next', opponent: null, score: null };
+    return { stage, label: STAGE_LABEL[stage], status: eliminated && stage !== 'thirdPlace' ? 'out' : 'next', opponent: null, score: null };
   })];
 }
 
@@ -1166,7 +1176,9 @@ export function userOut(campaign: CampaignMajorState): boolean {
   const live = currentCampaignSeries(campaign);
   if (live && isUserSeries(campaign, live) && live.phase !== 'finished') return false;
   const mine = campaign.run.matches.filter((series) => series.winnerId && (isUserTeam(campaign, series.teamA.id) || isUserTeam(campaign, series.teamB.id)));
-  if (mine.some((series) => !SWISS_PHASES.includes(series.phase as MajorStageKey) && !isUserTeam(campaign, series.winnerId))) return true;
+  // Quem perde a semi ainda joga pelo 3º lugar, onde ele existe.
+  if (campaign.engine.options.thirdPlace && mine.at(-1)?.phase === 'semifinal' && !isUserTeam(campaign, mine.at(-1)!.winnerId)) return false;
+  if (mine.some((series) => series.phase === 'thirdPlace' || (!SWISS_PHASES.includes(series.phase as MajorStageKey) && !isUserTeam(campaign, series.winnerId)))) return true;
   const stage = userStage(campaign);
   return stage ? swissRecord(campaign, stage).losses >= 3 : false;
 }

@@ -114,7 +114,7 @@ export interface EventMatch {
 export interface EventFacts { matches: EventMatch[]; maps: Record<string, string> }
 
 const SWISS_LOSSES_OUT = 3;
-const isPlayoff = (phase: SeriesResult['phase']) => phase === 'quarterfinal' || phase === 'semifinal' || phase === 'final';
+const isPlayoff = (phase: SeriesResult['phase']) => phase === 'quarterfinal' || phase === 'semifinal' || phase === 'thirdPlace' || phase === 'final';
 
 /** Os fatos do campeonato, com o id de cada time passado por `orgOf` (o seu time tem outro id dentro do motor). Só
  *  entram as séries que eliminaram alguém ou tiveram virada; o resto não vira notícia. */

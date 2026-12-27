@@ -381,7 +381,7 @@ const JET_SHOWS = 0.4;
 /** A tela do dia para antes desta série? Major e Tier S sempre; nos outros, semi e final sempre, e antes disso só com
  *  ocorrência, estudo que valeu ou fuso que pesa de verdade. */
 export const dayStops = (state: PlayerCareerState, eventIndex: number, log: DayLog, phase = ''): boolean =>
-  !log.gone && (bigEvent(state, eventIndex) || phase === 'semifinal' || phase === 'final' || Boolean(log.occ) || Boolean(log.studied) || (log.jet?.us ?? 0) >= JET_SHOWS);
+  !log.gone && (bigEvent(state, eventIndex) || phase === 'semifinal' || phase === 'thirdPlace' || phase === 'final' || Boolean(log.occ) || Boolean(log.studied) || (log.jet?.us ?? 0) >= JET_SHOWS);
 
 const addLater = (a: DayLater | undefined, b: DayLater | undefined): DayLater | undefined => {
   if (!b) return a;

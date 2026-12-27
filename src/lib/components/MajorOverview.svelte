@@ -8,6 +8,8 @@
   import { buildBracket, buildSwissGraph, computeStandings, countCompletedRounds, revealRounds, swissRoundsOf, type RevealCursor } from '$lib/game/majorOverview';
   import type { Language, MajorStage, MajorTournament } from '$lib/game/types';
 
+  /** O campeonato tem disputa de 3º lugar (Carreira). */
+  export let thirdPlace = false;
   export let tournament: MajorTournament | null = null;
   export let cursor: RevealCursor = { liveSeriesId: null };
   export let userTeamId = '';
@@ -49,12 +51,12 @@
   // Once every team has qualified or been eliminated the Swiss stage folds away so the bracket takes the stage; it stays expandable.
   $: if (swissFinal && !autoCollapsed) { swissCollapsed = true; autoCollapsed = true; }
   $: if (!swissFinal && autoCollapsed) { swissCollapsed = false; autoCollapsed = false; }
-  $: bracket = showBracket ? buildBracket(playoffRounds, { liveScores: showLiveScores }) : [];
+  $: bracket = showBracket ? buildBracket(playoffRounds, { liveScores: showLiveScores, thirdPlace }) : [];
   $: standings = tournament ? computeStandings(tournament, countCompletedRounds(revealed), activeStage) : [];
   // Mata-mata puro não tem campanha para comparar: a chave já diz quem está vivo e a tabela só repetiria 0–0.
   $: showStandings = !tournament || tournament.rounds.some((round) => round.phase === 'swiss');
   $: championId = cursor.complete ? tournament?.championId ?? null : (bracket.find((column) => column.phase === 'final')?.matches[0]?.status === 'completed' ? tournament?.championId ?? null : null);
-  $: phaseLabel = (phase: 'quarterfinal' | 'semifinal' | 'final') => (phase === 'final' ? (language === 'en' ? 'Grand final' : language === 'es' ? 'Gran final' : 'Grande final') : t(phase));
+  $: phaseLabel = (phase: 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final') => phase === 'thirdPlace' ? (language === 'en' ? 'Third place' : language === 'es' ? '3.er puesto' : 'Disputa de 3º lugar') : (phase === 'final' ? (language === 'en' ? 'Grand final' : language === 'es' ? 'Gran final' : 'Grande final') : t(phase));
 </script>
 
 {#if tournament}
@@ -72,7 +74,7 @@
     {#if showBracket}
       <section class="panel overview-panel">
         {#if showStandings}<span class="eyebrow">{t('overviewBracket')}</span>{/if}
-        <PlayoffBracket columns={bracket} {times} {openDone} {hot} {userTeamId} {championId} {onTeam} {onSeries} {userTeamName} labels={{ quarterfinal: phaseLabel('quarterfinal'), semifinal: phaseLabel('semifinal'), final: phaseLabel('final'), tbd: t('overviewTbd'), live: t('live'), pending: t('pending') }} />
+        <PlayoffBracket columns={bracket} {times} {openDone} {hot} {userTeamId} {championId} {onTeam} {onSeries} {userTeamName} labels={{ quarterfinal: phaseLabel('quarterfinal'), thirdPlace: phaseLabel('thirdPlace'), semifinal: phaseLabel('semifinal'), final: phaseLabel('final'), tbd: t('overviewTbd'), live: t('live'), pending: t('pending') }} />
       </section>
     {/if}
     {#if showStandings}<section class="panel overview-panel">

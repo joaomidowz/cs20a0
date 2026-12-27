@@ -390,7 +390,8 @@ export interface MapResult {
 
 export interface SeriesResult {
   id: string;
-  phase: MajorStage | 'quarterfinal' | 'semifinal' | 'final';
+  /** 'thirdPlace': só na Carreira, nos campeonatos que têm a disputa de 3º lugar. */
+  phase: MajorStage | 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final';
   bestOf: 1 | 3 | 5;
   teamA: CombatTeam;
   teamB: CombatTeam;
@@ -432,7 +433,7 @@ export interface MajorStanding {
 
 export interface MajorRound {
   number: number;
-  phase: 'swiss' | 'quarterfinal' | 'semifinal' | 'final';
+  phase: 'swiss' | 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final';
   /** Swiss stage this round belongs to; only present in Majors with three stages (Dinastia). */
   stage?: MajorStage;
   series: SeriesResult[];

@@ -152,18 +152,19 @@ export interface BracketMatch {
 }
 
 export interface BracketColumn {
-  phase: 'quarterfinal' | 'semifinal' | 'final';
+  phase: 'quarterfinal' | 'semifinal' | 'thirdPlace' | 'final';
   matches: BracketMatch[];
 }
 
 const emptySlot = (): BracketSlot => ({ id: null, name: null, score: null, winner: false });
 
 /** Builds the eight-team single-elimination bracket. Unrevealed rounds show slots derived from earlier winners or "TBD". */
-export function buildBracket(rounds: OverviewRound[], options: { liveScores?: boolean } = {}): BracketColumn[] {
-  const phases: BracketColumn['phase'][] = ['quarterfinal', 'semifinal', 'final'];
-  const sizes = { quarterfinal: 4, semifinal: 2, final: 1 };
+export function buildBracket(rounds: OverviewRound[], options: { liveScores?: boolean; thirdPlace?: boolean } = {}): BracketColumn[] {
+  const phases: BracketColumn['phase'][] = ['quarterfinal', 'semifinal', 'final', ...(options.thirdPlace || rounds.some((round) => round.phase === 'thirdPlace') ? ['thirdPlace' as const] : [])];
+  const sizes = { quarterfinal: 4, semifinal: 2, thirdPlace: 1, final: 1 };
   const columns: BracketColumn[] = [];
   let previous: BracketMatch[] = [];
+  let semis: BracketMatch[] = [];
   for (const phase of phases) {
     const round = rounds.find((item) => item.phase === phase);
     const matches: BracketMatch[] = [];
@@ -179,17 +180,21 @@ export function buildBracket(rounds: OverviewRound[], options: { liveScores?: bo
         });
         continue;
       }
-      const feederA = previous[index * 2];
-      const feederB = previous[index * 2 + 1];
+      const feeders = phase === 'thirdPlace' ? semis : previous;
+      const feederA = feeders[index * 2];
+      const feederB = feeders[index * 2 + 1];
       const winnerOf = (feeder?: BracketMatch): BracketSlot => {
         if (!feeder || feeder.status !== 'completed') return emptySlot();
-        const winner = feeder.a.winner ? feeder.a : feeder.b.winner ? feeder.b : null;
+        const first = feeder.a.winner ? feeder.a : feeder.b.winner ? feeder.b : null;
+        // Para a disputa de 3º lugar vai quem perdeu a semi.
+        const winner = first && phase === 'thirdPlace' ? (first === feeder.a ? feeder.b : feeder.a) : first;
         return winner ? { id: winner.id, name: winner.name, score: null, winner: false } : emptySlot();
       };
       matches.push({ id: null, status: 'tbd', a: winnerOf(feederA), b: winnerOf(feederB) });
     }
     columns.push({ phase, matches });
     previous = matches;
+    if (phase === 'semifinal') semis = matches;
   }
   return columns;
 }
@@ -224,7 +229,7 @@ export function computeStandings(tournament: MajorTournament, revealedRounds: nu
         loser.losses += 1;
         if (winner.wins === 3) winner.status = 'qualified';
         if (loser.losses === 3) loser.status = 'eliminated';
-      } else {
+      } else if (round.phase !== 'thirdPlace') {
         loser.status = 'eliminated';
         loser.placement = round.phase === 'quarterfinal' ? '5to8' : round.phase === 'semifinal' ? '3to4' : 'runnerUp';
         winner.status = round.phase === 'final' ? 'champion' : 'qualified';

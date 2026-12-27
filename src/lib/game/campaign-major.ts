@@ -79,6 +79,7 @@ export interface CampaignMajorOptions {
   /** Career events: the veto runs on this neutral pool instead of the lineup's historical maps. */
   neutralMapPool?: readonly MapId[];
   /** Skips the Swiss and starts straight at an eight-team playoff bracket (circuit events). */
+  thirdPlace?: boolean;
   playoffEntry?: { quarterfinal: 1 | 3; semifinal: 1 | 3; final: 3 | 5 };
 }
 
@@ -109,6 +110,7 @@ export function createCampaignMajor(
     entryStage: options.playoffEntry ? 'playoffs' : options.dynastyEntryStage ?? 'stage3',
     ...(options.playoffEntry ? { playoffBestOf: options.playoffEntry } : {}),
     ...(stageFields ? { stageFields } : {}),
+    ...(options.thirdPlace ? { thirdPlace: true } : {}),
     seed: tournamentSeed,
     mapContext,
     // 13a0: every offline series is BO3 except the BO5 final.

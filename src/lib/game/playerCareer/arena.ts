@@ -111,7 +111,7 @@ export type Noise = 'casa' | 'vaia' | 'contra' | 'neutra';
 /** De que lado está a arena do mata-mata. Null fora de campeonato com torcida. */
 export function noiseOf(state: PlayerCareerState, eventIndex: number, phase: string, againstId: string): Noise | null {
   const entry = state.calendar?.[eventIndex];
-  if (!entry || (entry.tier !== 'Major' && entry.tier !== 'S') || !['quarterfinal', 'semifinal', 'final'].includes(phase)) return null;
+  if (!entry || (entry.tier !== 'Major' && entry.tier !== 'S') || !['quarterfinal', 'semifinal', 'thirdPlace', 'final'].includes(phase)) return null;
   const host = hostCountry(entry.location);
   if (!host) return null;
   if ((state.reputation ?? 50) <= BOO_AT) return 'vaia';

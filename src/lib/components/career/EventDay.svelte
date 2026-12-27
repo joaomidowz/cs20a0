@@ -6,6 +6,8 @@
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import HeatBadge from './HeatBadge.svelte';
+  import EventHeadlines from './EventHeadlines.svelte';
+  import type { Headline } from '$lib/game/playerCareer/eventNews';
   import { moreBelow } from './moreBelow';
   import { getMapName } from '$lib/game/maps';
   import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
@@ -49,6 +51,8 @@
   export let shown: MediaPose | null = null;
   /** Que horas são em casa, quando não é a mesma. */
   export let home: number | null = null;
+  /** O que já aconteceu no campeonato: quem caiu, quem passou. */
+  export let news: Headline[] = [];
   export let onGo: () => void;
   export let onGame: (id: string) => void;
   /** Os dez de hoje, com foto. */
@@ -377,6 +381,7 @@
           {/each}
         </ol>
       </section>
+      <EventHeadlines items={news} {us} {teamId} {language} />
     {/if}
   </aside>
 </section>
