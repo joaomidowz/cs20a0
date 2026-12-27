@@ -12,6 +12,9 @@
   import SegmentedControl from '$lib/components/SegmentedControl.svelte';
   import SeriesViewer from '$lib/components/SeriesViewer.svelte';
   import MajorOverview from '$lib/components/MajorOverview.svelte';
+  import MatchSheet from '$lib/components/career/MatchSheet.svelte';
+  import { clockLabel, eventDayOf } from '$lib/game/playerCareer/eventDay';
+  import { sheetOf, unpackMatch, type MatchSheet as MatchSheetData } from '$lib/game/playerCareer/matchSheet';
   import MajorAwardsPanel from '$lib/components/MajorAwardsPanel.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import CareerEventReport from '$lib/components/CareerEventReport.svelte';
@@ -253,7 +256,28 @@
   let eventSheet: number | null = null;
   let eventError: string | null = null;
   /** Ação destrutiva esperando confirmação (apagar a carreira, pendurar o mouse). */
-  let confirming: { title: string; body: string; confirmLabel: string; danger: boolean; run: () => void } | null = null;
+  /** A ficha de uma partida aberta por cima de tudo (chave, dia do campeonato, campeonato encerrado). */
+  let matchOpen: { title: string; live: boolean; sheet: MatchSheetData } | null = null;
+  const nickPhoto = (nick: string, me: boolean): string | null => {
+    const photo = me ? ownPhotoFor(nick) : careerPhotoFor({ nickname: nick });
+    return (me ? $myPhoto : null) ?? (photo ? licensedImageSrc(photo) : null);
+  };
+  const awardPhoto = (award: { name: string; playerId: string }) => nickPhoto(award.name, award.playerId === `${career?.seed}:me`);
+  /** Um jogo da chave: os que já passaram inteiros, e os que rolam até o minuto da tela. */
+  function openSeriesSheet(seriesId: string) {
+    if (!career || !live) return;
+    const today = dayNow?.games.find((game) => game.id === seriesId);
+    if (today?.status === 'next') return;
+    const series = today?.series ?? dayNow?.tournament.rounds.flatMap((round) => round.series).find((item) => item.id === seriesId);
+    if (!series) return;
+    matchOpen = { title: PHASE_LABEL[series.phase] ?? 'Série', live: today?.status === 'live', sheet: sheetOf(series, { me: `${career.seed}:me`, nick: career.nick, names: { [live.userTeamId]: { id: career.orgId, name: orgOf(career.orgId).name } } }) };
+  }
+  /** Uma partida sua de campeonato encerrado. O lado de vocês leva o time daquele resultado. */
+  function openPastMatch(game: NonNullable<TournamentResult['opponents']>[number], phase: string) {
+    if (!career || !game.sheet) return;
+    matchOpen = { title: phase, live: false, sheet: unpackMatch(game.sheet, { id: career.orgId, name: orgOf(career.orgId).name }, { id: orgIdByName(game.team), name: game.team }) };
+  }
+  let confirming: { title: string; body: string; confirmLabel: string; danger: boolean; run: () => void; cancelLabel?: string; onCancel?: () => void } | null = null;
   let lastTalk: { mateId: string; line: string; delta: number } | null = null;
   let sheetStageTab: string | null = null;
   /** Id da org pelo nome (para o escudo certo nas listas que guardam só o nome). */
@@ -758,13 +782,19 @@
   }
 
   function closeConfirm() {
+    const back = confirming?.onCancel;
+    dropConfirm();
+    back?.();
+  }
+
+  function dropConfirm() {
     confirming = null;
     if (!detailsPlayer && !opponentOrgId) document.body.classList.remove('modal-open');
   }
 
   function confirmNow() {
     const action = confirming?.run;
-    closeConfirm();
+    dropConfirm();
     action?.();
   }
 
@@ -832,6 +862,7 @@
   function onKey(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
     if (confirming) closeConfirm();
+    else if (matchOpen) matchOpen = null;
     else if (statsOpen) closeStats();
     else if (trophiesOpen) closeTrophies();
     else if (worldOpen) closeWorld();
@@ -1153,6 +1184,7 @@
 
   /** O kill feed do round da sua call acabou de tocar: segura um instante no último kill e mostra o resultado. */
   function onViewerRoundResolved(map: number, round: number) {
+    if (liveUserSeries) shownRound = { id: liveUserSeries.config.id, map, round };
     if (!resolving || !frozenView || map !== frozenView.map || round < frozenView.round) return;
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
     resolveFallback = window.setTimeout(showOutcome, 1100);
@@ -1300,6 +1332,19 @@
       console.error('[carreira] não simulou o campeonato', error);
       eventError = 'Não deu para simular este campeonato. Tente de novo.';
     }
+  }
+
+  /** Um toque errado não pode custar o campeonato: pausa e pergunta antes. */
+  function askSimulateRest() {
+    if (!live) return;
+    const wasRunning = running;
+    pauseRun();
+    askConfirm({
+      title: L('Simular o resto?', 'Simulate the rest?', '¿Simular el resto?'),
+      body: L('Os próximos rounds e jogos deste campeonato rolam sozinhos, sem você escolher nada. Não dá para voltar.', 'The remaining rounds and matches of this event play out on their own, with no choices for you. There is no going back.', 'Las próximas rondas y partidas de este torneo se juegan solas, sin que elijas nada. No hay vuelta atrás.'),
+      confirmLabel: L('Simular o resto', 'Simulate the rest', 'Simular el resto'), cancelLabel: L('Voltar pro jogo', 'Back to the match', 'Volver a la partida'), danger: false, run: simulateRest,
+      onCancel: () => { if (wasRunning) void run(); }
+    });
   }
 
   /** Durante o jogo: o resto do campeonato roda sozinho, sem parar nas calls. */
@@ -1573,7 +1618,7 @@
   })();
   /** Mata-mata puro só tem a chave; com fase suíça tem tabela também. */
   $: overviewLabel = liveStage ? 'Visão do Major' : live?.run.tournament?.rounds.some((round) => round.phase === 'swiss') ? 'Tabela e chave' : 'Ver a chave';
-  $: liveAwards = overviewOpen && live ? awardsSoFar(live) : null;
+  $: liveAwards = overviewOpen && dayNow ? awardsSoFar(dayNow.tournament) : null;
   $: liveOver = live ? eventDone(live, liveSetup) && !(liveSetup.swissOnly && advancedFromSwiss(live) && liveStage && NEXT_STAGE[liveStage]) : false;
   $: sheetEntry = career && eventSheet !== null ? career.calendar?.[eventSheet] ?? null : null;
   $: sheetStars = career && sheetEntry?.result ? eventStarsOf(career, sheetEntry.result) : null;
@@ -1629,11 +1674,31 @@
   $: viewerSeries = liveUserSeries ? toSeriesResult(liveUserSeries) : null;
   $: viewerActiveMap = frozenView ? frozenView.map : liveUserSeries ? (liveUserSeries.current ? liveUserSeries.current.index : Math.max(0, liveUserSeries.maps.length - 1)) : 0;
   $: viewerRounds = frozenView ? frozenView.round : openRound && liveFixed ? openRound.number : liveUserSeries?.current ? liveUserSeries.current.state.rounds.length : liveUserSeries?.maps.at(-1)?.rounds.length ?? 0;
-  $: viewerFinished = frozenView ? false : liveUserSeries?.phase === 'finished';
+  /** O último round que já passou inteiro na tela. O motor anda na frente: nada depois dele pode aparecer em lugar nenhum. */
+  let shownRound: { id: string; map: number; round: number } | null = null;
+  $: feedDone = viewerRounds === 0 || Boolean(shownRound && shownRound.id === liveUserSeries?.config.id && (shownRound.map > viewerActiveMap || (shownRound.map === viewerActiveMap && shownRound.round >= viewerRounds)));
+  $: viewerFinished = frozenView ? false : liveUserSeries?.phase === 'finished' && feedDone;
+  /** O campeonato até o minuto que está na tela: os outros jogos do dia andam no relógio da sua partida (eventDay.ts). */
+  $: eventSeed = career ? `${career.seed}:${career.seasonNumber}:${liveIndex}:${liveStage ?? ''}` : '';
+  $: dayNow = live?.run.tournament && liveUserSeries
+    ? eventDayOf(live.run.tournament, liveUserSeries.config.id, eventSeed, { done: viewerFinished, seen: viewerRounds > 0 ? { seriesId: liveUserSeries.config.id, map: viewerActiveMap, rounds: feedDone ? viewerRounds : viewerRounds - 1 } : null })
+    : null;
+  $: dayTimes = new Map(dayNow?.games.filter((game) => game.status === 'next').map((game) => [game.id, clockLabel(game.start)]) ?? []);
+  $: dayCursor = dayNow ? {
+    liveSeriesId: null, upcoming: true, liveSeriesIds: dayNow.games.filter((game) => game.status === 'live').map((game) => game.id),
+    isResolved: (id: string) => dayNow?.games.find((game) => game.id === id)?.status === 'done' || !dayNow?.games.some((game) => game.id === id)
+  } : { liveSeriesId: liveUserSeries?.config.id ?? null };
   /** O resultado da call só cabe dentro do viewer enquanto o mapa está ao vivo; fora disso vai embaixo dele. */
   $: outcomeOutside = Boolean(callOutcome && (viewerFinished || !viewerSeries));
   /** A fase de agora numa linha. A caminhada inteira fica em Tabela e chave. */
-  $: stepNow = bracketPath.find((step) => step.status === 'live') ?? bracketPath.filter((step) => step.status === 'won' || step.status === 'lost').at(-1) ?? null;
+  $: stepNow = (() => {
+    const step = bracketPath.find((item) => item.status === 'live') ?? bracketPath.filter((item) => item.status === 'won' || item.status === 'lost').at(-1) ?? null;
+    if (!step || viewerFinished || !viewerSeries || !castTeams) return step;
+    // A série da tela ainda não acabou nela: o placar é o dos mapas que você já viu fechar.
+    const shown = dayNow?.games.find((game) => game.mine)?.series;
+    const [ours, theirs] = castTeams.mine === 'a' ? [shown?.scoreA ?? 0, shown?.scoreB ?? 0] : [shown?.scoreB ?? 0, shown?.scoreA ?? 0];
+    return { ...step, status: 'live' as const, score: `${ours}-${theirs}` };
+  })();
   /** O fim do campeonato na partida em uma tela: entra depois que você leu a sua última call. */
   $: overInside = Boolean(liveFixed && over && !callOutcome && !resolving && !clutch);
 
@@ -1847,7 +1912,7 @@
   $: nextField = career && currentEntry && !live ? sceneEventField(career, currentEntry.index, currentEntry.format === 'major' ? nextMajorStage ?? 'stage1' : null) : [];
   $: rivalList = career && !live ? rivalViews(career, new Set(nextField.map((team) => team.orgId))) : [];
   $: top = career && !live ? topOf(career, currentEntry, nextField, seasonClosing, Boolean(waitingCircuit), $circuitProgress.pending, stageBanner, nextPace, nextMajorStage) : null;
-  $: over = career && live && liveOver ? overOf(career, live, bracketPath) : null;
+  $: over = career && live && liveOver && feedDone ? overOf(career, live, bracketPath) : null;
   /** O ano que fechou em uma lista só, do que mais pesa para o que é detalhe. Vale na tela de propostas e na de virada. */
   function yearNotesOf(state: PlayerCareerState, log: NonNullable<typeof lastLog>): YearNote[] {
     const notes: YearNote[] = [];
@@ -2732,7 +2797,7 @@
                 <button class="secondary-btn live-go" disabled={!running} on:click={pauseRun}>Pausar</button>
               {/if}
               {@render timeoutBtn('secondary-btn')}
-              <button class="secondary-btn" disabled={Boolean(over)} on:click={simulateRest}>Simular o resto</button>
+              <button class="secondary-btn" disabled={Boolean(over)} on:click={askSimulateRest}>Simular o resto</button>
             {/if}
           </div>
           <div class="live-mid">{@render cast()}</div>
@@ -2778,7 +2843,7 @@
               {:else}
                 <button class="secondary-btn fone-go" aria-label="Pausar" disabled={!running} on:click={pauseRun}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg></button>
               {/if}
-              <button class="secondary-btn fone-sim" disabled={Boolean(over)} on:click={simulateRest}>Simular o resto</button>
+              <button class="secondary-btn fone-sim" disabled={Boolean(over)} on:click={askSimulateRest}>Simular o resto</button>
             {/if}
           </div>
         </div>
@@ -2849,7 +2914,7 @@
                 <button class="cta inline" on:click={() => void run()}>{lastCall ? 'Continuar' : 'Jogar'}</button>
               {/if}
               {@render timeoutBtn('secondary-btn')}
-              <button class="secondary-btn" on:click={simulateRest}>Simular o resto</button>
+              <button class="secondary-btn" on:click={askSimulateRest}>Simular o resto</button>
               {@render callModePick()}
             </div>
           {/if}
@@ -2987,12 +3052,16 @@
           <p class="label">Seus jogos</p>
           <ol class="my-games">
             {#each sheetEntry.result.opponents as game, gameIndex (gameIndex)}
+              {@const phase = sheetEntry.format !== 'major' && game.phase === 'stage3' ? 'Suíça' : PHASE_LABEL[game.phase ?? ''] ?? 'Série'}
               <li class:won={game.won} class:lost={!game.won}>
-                <span class="mg-phase">{sheetEntry.format !== 'major' && game.phase === 'stage3' ? 'Suíça' : PHASE_LABEL[game.phase ?? ''] ?? 'Série'}</span>
-                <TeamBadge id={orgIdByName(game.team)} orgId={orgIdByName(game.team)} name={game.team} size="sm" />
-                <b class="mg-team">{game.team}</b>
-                <span class="mg-score">{game.score ?? ''}</span>
-                <span class="mg-result">{game.won ? 'Venceu' : 'Perdeu'}</span>
+                <svelte:element this={game.sheet ? 'button' : 'div'} class="mg-row" type={game.sheet ? 'button' : undefined} role={game.sheet ? 'button' : undefined} on:click={() => openPastMatch(game, phase)}>
+                  <span class="mg-phase">{phase}</span>
+                  <TeamBadge id={orgIdByName(game.team)} orgId={orgIdByName(game.team)} name={game.team} size="sm" />
+                  <b class="mg-team">{game.team}</b>
+                  <span class="mg-score">{game.score ?? ''}</span>
+                  <span class="mg-result">{game.won ? 'Venceu' : 'Perdeu'}</span>
+                  {#if game.sheet}<svg class="mg-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M9 5l7 7l-7 7" /></svg>{/if}
+                </svelte:element>
               </li>
             {/each}
           </ol>
@@ -3304,11 +3373,11 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <MajorOverview tournament={live.run.tournament} cursor={{ liveSeriesId: liveUserSeries?.config.id ?? null }} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
+        <MajorOverview tournament={dayNow?.tournament ?? live.run.tournament} cursor={dayCursor} times={dayTimes} showLiveScores openDone onSeries={openSeriesSheet} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
         {#if liveAwards?.mvp}
           <div class="overview-awards">
             <p class="label">Os melhores até agora</p>
-            <MajorAwardsPanel awards={liveAwards} soFar language="pt-BR" userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} />
+            <MajorAwardsPanel awards={liveAwards} photoOf={awardPhoto} soFar language="pt-BR" userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} />
           </div>
         {/if}
       </div>
@@ -3700,13 +3769,27 @@
     </div>
   {/if}
 
+  {#if matchOpen}
+    <div class="modal-backdrop" role="presentation" on:click|self={() => (matchOpen = null)}>
+      <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="match-title" use:focusInside>
+        <header class="modal-head">
+          <h2 class="display match-title" id="match-title">{matchOpen.title}</h2>
+          <button class="icon-btn" aria-label={L('Fechar', 'Close', 'Cerrar')} data-autofocus on:click={() => (matchOpen = null)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <MatchSheet sheet={matchOpen.sheet} live={matchOpen.live} photoOf={nickPhoto} language={$game.language} />
+      </div>
+    </div>
+  {/if}
+
   {#if confirming}
     <div class="modal-backdrop" role="presentation" on:click|self={closeConfirm}>
       <div class="modal confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body" use:focusInside>
         <h2 class="display" id="confirm-title">{confirming.title}</h2>
         <p id="confirm-body">{confirming.body}</p>
         <div class="confirm-actions">
-          <button class="secondary-btn" data-autofocus on:click={closeConfirm}>Cancelar</button>
+          <button class="secondary-btn" data-autofocus on:click={closeConfirm}>{confirming.cancelLabel ?? 'Cancelar'}</button>
           <button class={confirming.danger ? 'danger-btn solid' : 'cta inline'} on:click={confirmNow}>{confirming.confirmLabel}</button>
         </div>
       </div>
@@ -4581,7 +4664,7 @@
     .event-sheet.two .event-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .event-sheet.two .event-facts div { gap: 4px; padding: 8px 12px; }
     .event-sheet.two .my-games, .event-sheet.two .stage-table { margin-bottom: 0; }
-    .event-sheet.two .my-games li { grid-template-columns: 62px auto minmax(0, 1fr) 34px 58px; gap: 8px; }
+    .event-sheet.two .mg-row { grid-template-columns: 62px auto minmax(0, 1fr) 34px 58px 16px; gap: 8px; }
     .event-sheet.two .stage-tabs { margin: 0; }
     .event-sheet.two .stage-table li { padding-block: 4px; }
     .event-sheet.two .bracket-match > span { padding-block: 5px; }
@@ -4624,7 +4707,11 @@
   .rival-tag { border-color: var(--accent-2); color: var(--accent-2); }
   /* Campeonato jogado: os seus jogos, a tabela de cada stage (Major) e a chave. */
   .my-games, .stage-table { display: grid; gap: 3px; margin: 0 0 10px; padding: 0; list-style: none; }
-  .my-games li { display: grid; grid-template-columns: 78px auto minmax(0, 1fr) 48px 64px; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-left-width: 3px; background: var(--surface-2); font-size: 14px; }
+  .my-games li { border: 1px solid var(--line); border-left-width: 3px; background: var(--surface-2); }
+  .mg-row { display: grid; grid-template-columns: 78px auto minmax(0, 1fr) 48px 64px 16px; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; background: none; color: var(--text); font: 500 14px/1.2 var(--body); text-align: left; }
+  button.mg-row { min-height: 44px; cursor: pointer; } button.mg-row:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .mg-go { color: var(--accent); }
+  .match-title { margin: 0; font-size: 28px; }
   .my-games li.won { border-left-color: var(--accent); }
   .my-games li.lost { border-left-color: var(--accent-2); }
   .mg-phase { color: var(--muted); font: 800 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; }
@@ -4645,7 +4732,7 @@
   .sg-rank { color: var(--muted); font: 800 14px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; }
   .st-record { font: 800 14px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .st-status { color: var(--muted); font: 700 10px/1 var(--body); letter-spacing: .06em; text-align: right; text-transform: uppercase; }
-  @media (max-width: 640px) { .stage-table { grid-template-columns: minmax(0, 1fr); } .my-games li { grid-template-columns: 64px auto minmax(0, 1fr) 40px; } .mg-result { display: none; } }
+  @media (max-width: 640px) { .stage-table { grid-template-columns: minmax(0, 1fr); } .mg-row { grid-template-columns: 64px auto minmax(0, 1fr) 40px 16px; } .mg-result { display: none; } }
   /* Acontecimento: a situação, 3 caminhos e o resultado. */
   .happening { display: grid; gap: 14px; }
   .happening h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.05; }

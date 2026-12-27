@@ -128,7 +128,7 @@ export interface TournamentResult {
   /** O mata-mata inteiro: quem passou, quem caiu e os placares. */
   bracket?: BracketLine[];
   /** Todos os times que você enfrentou no evento, a fase, o placar (seu lado primeiro) e se ganhou a série. */
-  opponents?: Array<{ team: string; won: boolean; phase?: string; score?: string }>;
+  opponents?: Array<{ team: string; won: boolean; phase?: string; score?: string; /** Mapas e números dos dez (matchSheet.ts). Só na temporada em curso e na anterior; save antigo: sem. */ sheet?: import('./matchSheet').PackedMatch }>;
   /** Major: a tabela final de cada stage (time, campanha e se passou). */
   stages?: Array<{ stage: string; standings: Array<{ name: string; wins: number; losses: number; status: string; you?: boolean }> }>;
   /** Suas jogadas do evento com mapa, round e adversário (as melhores, até 8). */
@@ -163,8 +163,8 @@ export interface TrophyCase { byTier: Record<EventTier, number>; /** Vices (fina
 
 /** A temporada sem as linhas de todos os jogadores dos campeonatos (o resto do resultado fica). */
 function withoutLines(log: SeasonLog): SeasonLog {
-  if (!log.tournaments.some((result) => result.lines || result.facts)) return log;
-  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, facts: _facts, ...result }) => result) };
+  if (!log.tournaments.some((result) => result.lines || result.facts || result.opponents?.some((game) => game.sheet))) return log;
+  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, facts: _facts, ...result }) => (result.opponents ? { ...result, opponents: result.opponents.map(({ sheet: _sheet, ...game }) => game) } : result)) };
 }
 
 /** EVP: os 4 melhores do campeonato depois do MVP (pelo rating de quadra), no seu campeonato e no circuito do mundo. */

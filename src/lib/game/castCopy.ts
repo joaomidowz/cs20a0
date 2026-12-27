@@ -17,6 +17,8 @@ export interface CastCopy {
   killsDeaths: string;
   inRound: (kills: number) => string;
   outOfRound: string;
+  /** Carreira: quem te matou neste round. */
+  killedBy: (nick: string) => string;
   money: string;
   moneyInHand: string;
   perPlayer: string;
@@ -109,6 +111,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     killsDeaths: 'matou / morreu',
     inRound: (kills) => `${kills} no round`,
     outOfRound: 'fora do round',
+    killedBy: (nick) => `morto por ${nick}`,
     money: 'Dinheiro médio por jogador',
     moneyInHand: 'na mão',
     perPlayer: 'por jogador',
@@ -178,6 +181,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     killsDeaths: 'mató / murió',
     inRound: (kills) => `${kills} en la ronda`,
     outOfRound: 'fuera de la ronda',
+    killedBy: (nick) => `te mató ${nick}`,
     money: 'Dinero medio por jugador',
     moneyInHand: 'en mano',
     perPlayer: 'por jugador',
@@ -247,6 +251,7 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     killsDeaths: 'kills / deaths',
     inRound: (kills) => `${kills} this round`,
     outOfRound: 'out of the round',
+    killedBy: (nick) => `killed by ${nick}`,
     money: 'Average money per player',
     moneyInHand: 'in hand',
     perPlayer: 'per player',

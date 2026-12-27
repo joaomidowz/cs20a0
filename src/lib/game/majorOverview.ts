@@ -21,6 +21,8 @@ export interface RevealCursor {
   liveSeriesIds?: Iterable<string>;
   /** Optional per-series resolution; defaults to "everything before the live round is done". */
   isResolved?: (seriesId: string) => boolean;
+  /** Mostra a rodada de agora mesmo com nenhum jogo dela começado (Carreira: o dia antes do seu jogo). */
+  upcoming?: boolean;
   /** Reveal the whole tournament (results screen). */
   complete?: boolean;
 }
@@ -38,7 +40,7 @@ export function revealRounds(rounds: MajorRound[], cursor: RevealCursor): Overvi
   for (const [index, round] of rounds.entries()) {
     if (liveRoundIndex >= 0 && index > liveRoundIndex) break;
     const isLiveRound = index === liveRoundIndex;
-    if (liveRoundIndex < 0 && cursor.isResolved && !round.series.some((series) => cursor.isResolved!(series.id))) break;
+    if (liveRoundIndex < 0 && cursor.isResolved && !cursor.upcoming && !round.series.some((series) => cursor.isResolved!(series.id))) break;
     const series = round.series.map((item): OverviewSeries => {
       if (liveIds.has(item.id)) return { series: item, status: 'live' };
       if (cursor.isResolved) return { series: item, status: cursor.isResolved(item.id) ? 'completed' : 'pending' };

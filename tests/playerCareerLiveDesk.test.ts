@@ -25,7 +25,10 @@ describe('a partida em uma tela', () => {
     expect(page).toContain('if (liveFixed) return;');
     const foot = page.slice(page.indexOf('<div class="fone-foot">'), page.indexOf('{:else if phone}', page.indexOf('<div class="fone-foot">')));
     // Um lugar só para o que você aperta: fechar, continuar, a call automática ou a velocidade.
-    for (const part of ['over.cta.run', 'continueAfterCall', 'callModePick()', 'skipClutch', 'setSpeed', 'pauseRun', 'simulateRest']) expect(foot).toContain(part);
+    for (const part of ['over.cta.run', 'continueAfterCall', 'callModePick()', 'skipClutch', 'setSpeed', 'pauseRun', 'askSimulateRest']) expect(foot).toContain(part);
+    // Um toque errado não simula: os três botões perguntam antes.
+    expect(page).not.toContain('on:click={simulateRest}');
+    expect(page.match(/on:click=\{askSimulateRest\}/g)).toHaveLength(3);
     expect(page).toContain('.phone.in-match .central { display: flex; flex-direction: column; gap: 6px; height: 100dvh; }');
   });
 

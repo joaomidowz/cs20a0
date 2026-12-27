@@ -13,6 +13,9 @@
   /** Campeonato em andamento: ninguém tem colocação nem é o MVP ainda. Troca o rótulo e esconde a colocação. */
   export let soFar = false;
   export let onTeam: ((teamId: string) => void) | null = null;
+  /** Carreira: a foto de cada jogador. Com ela, a lista e os destaques ganham rosto (sem foto, o ícone). */
+  export let photoOf: ((award: MajorPlayerAward) => string | null) | null = null;
+  let broken: Record<string, boolean> = {};
 
   $: t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const isUser = (teamId: string) => userTeamId !== null && teamId === userTeamId;
@@ -25,6 +28,11 @@
   const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 </script>
 
+{#snippet face(award: MajorPlayerAward)}
+  {@const photo = photoOf?.(award) ?? null}
+  {#if photo && !broken[award.playerId]}<img src={photo} alt="" loading="lazy" decoding="async" on:error={() => (broken = { ...broken, [award.playerId]: true })} />{:else}<PlayerIcon nick={award.name} />{/if}
+{/snippet}
+
 <section class="major-awards" aria-label={t('majorMvp')}>
   {#if !awards || !awards.mvp}
     <p class="awards-empty">{t('awardsUnavailable')}</p>
@@ -34,7 +42,7 @@
       <article class="award-card mvp-card reveal" class:so-far={soFar} class:is-user={isUser(mvp.teamId)}>
         <span class="award-eyebrow">{soFar ? 'Melhor jogador' : t('majorMvp')}</span>
         <div class="award-player">
-          <div class="avatar large"><PlayerIcon nick={mvp.name} /></div>
+          <div class="avatar large">{@render face(mvp)}</div>
           <div class="award-identity">
             <h2>{mvp.name}</h2>
             {#if onTeam}
@@ -85,6 +93,7 @@
           {@const king = awards.clutchKing}
           <article class="award-mini reveal" class:is-user={isUser(king.teamId)} style="--lineup-delay:120ms">
             <span class="award-eyebrow">{t('clutchKing')}</span>
+            {#if photoOf}<i class="pic" aria-hidden="true">{@render face(king)}</i>{/if}
             <strong>{king.name}</strong>
             <small>{teamName(king, language)}</small>
             <b>{king.clutches} <i>CLUTCHES</i></b>
@@ -94,6 +103,7 @@
           {@const reel = awards.highlightReel}
           <article class="award-mini reveal" class:is-user={isUser(reel.teamId)} style="--lineup-delay:180ms">
             <span class="award-eyebrow">{t('highlightReel')}</span>
+            {#if photoOf}<i class="pic" aria-hidden="true">{@render face(reel)}</i>{/if}
             <strong>{reel.name}</strong>
             <small>{teamName(reel, language)}</small>
             <b>{reel.multiKills.ace} <i>ACE</i> · {reel.multiKills.quad} <i>4K</i> · {reel.multiKills.triple} <i>3K</i></b>
@@ -107,8 +117,9 @@
         <span class="award-eyebrow">{t('topPlayers')}</span>
         <ol>
           {#each awards.topPlayers as award, index (award.playerId + award.teamId)}
-            <li class="reveal" class:is-user={isUser(award.teamId)} class:is-mvp={index === 0} class:has-swing={award.swing !== undefined} style={`--lineup-delay:${240 + Math.min(index, 7) * 60}ms`}>
+            <li class="reveal" class:is-user={isUser(award.teamId)} class:is-mvp={index === 0} class:has-swing={award.swing !== undefined} class:has-pic={photoOf} style={`--lineup-delay:${240 + Math.min(index, 7) * 60}ms`}>
               <span class="rank">{index + 1}</span>
+              {#if photoOf}<i class="pic" aria-hidden="true">{@render face(award)}</i>{/if}
               <span class="who"><strong>{award.name}</strong><small>{teamName(award, language)}</small></span>
               <span class="line"><small>K–D</small>{award.kills}–{award.deaths}</span>
               {#if award.swing !== undefined}<span class="line"><small>{t('statSwing').toUpperCase()}</small>{signed(award.swing)}</span>{/if}
@@ -187,6 +198,10 @@
   .award-list li{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);background:var(--surface-2)}
   .award-list li.has-swing{grid-template-columns:auto 1fr auto auto auto}
   .award-list li.is-mvp{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+  .avatar :global(img),.pic :global(img){display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+  .pic{display:block;width:40px;height:40px;overflow:hidden;background:#2b373f;color:#a9b6be;font-style:normal}
+  .award-mini{position:relative}.award-mini .pic{position:absolute;right:14px;top:14px;width:64px;height:64px}
+  .award-list li.has-pic{grid-template-columns:auto 40px 1fr auto auto;padding-block:5px}.award-list li.has-pic.has-swing{grid-template-columns:auto 40px 1fr auto auto auto}
   .award-list .rank{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);color:var(--muted);font:900 .75rem var(--body)}
   .award-list li.is-mvp .rank{border-color:var(--accent);color:var(--accent)}
   .award-list .who{display:grid;min-width:0}
@@ -216,6 +231,10 @@
     .award-list .who strong{flex:none;max-width:65%}.award-list .who small{font-weight:600;letter-spacing:0;text-transform:none}
     .award-list .line{grid-row:2;grid-column:2;display:flex;gap:5px;justify-self:start}.award-list .line+.line{grid-column:3}
     .award-list .line small{font-weight:600;letter-spacing:0}
+    .award-list li.has-pic,.award-list li.has-pic.has-swing{grid-template-columns:22px 42px auto minmax(0,1fr) auto}
+    .has-pic .pic{grid-row:1/span 2;grid-column:2;width:42px;height:42px}.award-list .has-pic .rank{width:22px}.award-list .has-pic .who{grid-column:3/5}
+    .award-list .has-pic .line{grid-column:3}.award-list .has-pic .line+.line{grid-column:4}.award-list li.has-pic>b{grid-column:5}
+    .award-mini .pic{position:static;width:48px;height:48px}
     .award-list li>b{grid-column:4;grid-row:1/span 2}
     .placement{display:none}th,td{padding-inline:4px}td.left{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
   }

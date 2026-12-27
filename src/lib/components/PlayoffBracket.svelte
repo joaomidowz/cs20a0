@@ -12,7 +12,11 @@
   /** When provided, live matches become buttons that open that series. */
   export let onSeries: ((seriesId: string) => void) | null = null;
 
-  const watchable = (match: BracketColumn['matches'][number]) => Boolean(onSeries) && match.id !== null && match.status === 'live';
+  /** Horário de quem ainda vai jogar, e se jogo encerrado também abre (Carreira). */
+  export let times: ReadonlyMap<string, string> | null = null;
+  export let openDone = false;
+
+  const watchable = (match: BracketColumn['matches'][number]) => Boolean(onSeries) && match.id !== null && (match.status === 'live' || (openDone && match.status === 'completed'));
   const openSeries = (match: BracketColumn['matches'][number]) => { if (match.id) onSeries?.(match.id); };
   const onSeriesKey = (event: KeyboardEvent, match: BracketColumn['matches'][number]) => {
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -33,7 +37,7 @@
           {@const through = match.status === 'completed' && ((match.a.id === userTeamId && match.a.winner) || (match.b.id === userTeamId && match.b.winner))}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <article class="bracket-match at-{index}" class:low={index % 2 === 1} class:live={match.status === 'live'} class:tbd={match.status === 'tbd'} class:quiet={match.status === 'completed' || match.status === 'tbd'} class:mine class:through class:watchable={watchable(match)} role={watchable(match) ? 'button' : undefined} tabindex={watchable(match) ? 0 : undefined} aria-label={watchable(match) ? `${match.a.name ? slotName(match.a.id, match.a.name, userTeamId, userTeamName) : labels.tbd} x ${match.b.name ? slotName(match.b.id, match.b.name, userTeamId, userTeamName) : labels.tbd}` : undefined} on:click={() => watchable(match) && openSeries(match)} on:keydown={(event) => watchable(match) && onSeriesKey(event, match)}>
-            <p class="bracket-top"><span class="phase">{labels[column.phase]}</span>{#if match.status === 'live'}<b>{labels.live}</b>{:else if match.status === 'pending'}<span>{labels.pending}</span>{/if}</p>
+            <p class="bracket-top"><span class="phase">{labels[column.phase]}</span>{#if match.status === 'live'}<b>{labels.live}</b>{:else if match.status === 'pending'}<span>{(match.id && times?.get(match.id)) || labels.pending}</span>{/if}</p>
             {#each [match.a, match.b] as slot}
               {#if slot.id}
                 <button type="button" class="bracket-slot" class:winner={slot.winner} class:loser={match.status === 'completed' && !slot.winner} class:user={slot.id === userTeamId} class:champion={column.phase === 'final' && slot.id === championId} disabled={slot.id === userTeamId} on:click|stopPropagation={() => slot.id && onTeam(slot.id)}>

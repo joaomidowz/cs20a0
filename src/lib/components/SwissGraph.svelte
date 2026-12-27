@@ -13,8 +13,12 @@
   /** When provided, live series cards become buttons that open that series. */
   export let onSeries: ((seriesId: string) => void) | null = null;
 
+  /** Horário de quem ainda vai jogar, e se jogo encerrado também abre (Carreira). */
+  export let times: ReadonlyMap<string, string> | null = null;
+  export let openDone = false;
+
   const clickable = (teamId: string) => teamId !== userTeamId;
-  const watchable = (status: 'completed' | 'live' | 'pending') => Boolean(onSeries) && status === 'live';
+  const watchable = (status: 'completed' | 'live' | 'pending') => Boolean(onSeries) && (status === 'live' || (openDone && status === 'completed'));
   const openSeries = (seriesId: string) => onSeries?.(seriesId);
   const onSeriesKey = (event: KeyboardEvent, seriesId: string) => {
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -47,7 +51,7 @@
                     <TeamBadge id={entry.series.teamB.id} name={entry.series.teamB.name} highlight={entry.series.teamB.id === userTeamId} /><span>{slotName(entry.series.teamB.id, entry.series.teamB.name, userTeamId, userTeamName)}</span>
                     {#if entry.status === 'completed' || (showLiveScores && entry.status === 'live')}<b>{entry.series.scoreB}</b>{/if}
                   </button>
-                  <small>{entry.status === 'live' ? labels.live : entry.status === 'pending' ? labels.pending : `MD${entry.series.bestOf}`}</small>
+                  <small>{entry.status === 'live' ? labels.live : entry.status === 'pending' ? times?.get(entry.series.id) ?? labels.pending : `MD${entry.series.bestOf}`}</small>
                 </div>
               {/each}
             </article>

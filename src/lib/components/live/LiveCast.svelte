@@ -265,6 +265,15 @@
 
   let broken: Record<string, boolean> = {};
 
+  // O seu impacto, discreto: a kill acende o seu nome e o placar por um instante; jogada grande acende mais forte e fica.
+  $: self = timed ? us.players.find((player) => player.me) ?? null : null;
+  $: onScreen = shown && !board ? events.slice(0, shownEvents).flatMap((event) => (event.kill ? [event.kill] : [])) : [];
+  $: myKills = self ? onScreen.filter((kill) => kill.killerId === self?.id) : [];
+  $: myEnd = self ? onScreen.find((kill) => kill.victimId === self?.id) ?? null : null;
+  $: myFeat = Boolean(self && !rolling && shown && lastDetail?.number === shown.number && lastDetail.highlight?.playerId === self.id && (lastDetail.highlight.kind !== 'clutch' || lastDetail.ending !== 'time'));
+  $: plastic = myKills.length >= 3 || myKills.some((kill) => killFlags(kill).includes('noscope')) || myFeat;
+  $: sparkKey = myKills.length ? `${activeMap}:${shown?.number}:${myKills.length}:${myFeat}` : '';
+
   onDestroy(stopFeed);
 </script>
 
@@ -272,14 +281,15 @@
   <ul class="roster" class:foe aria-label={team.name}>
     {#each team.players as player (player.id)}
       {@const stat = lines.get(player.id)}
-      <li class:me={player.me} class:dead={stat?.dead}>
+      <li class:me={player.me} class:dead={stat?.dead} class:hot={player.me && plastic}>
+        {#if player.me && sparkKey}{#key sparkKey}<i class="spark" class:big={plastic} aria-hidden="true"></i>{/key}{/if}
         <span class="face" aria-hidden="true">
           {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b><PlayerIcon nick={player.nick} /></b>{/if}
         </span>
         <span class="tag" style={`--len: ${Math.max(6, player.nick.length)}`}>
           <b class="nick">{player.nick}</b>
           <span class="kd">{#if counted}<b>{stat?.kills ?? 0}<i>/</i><i>{stat?.deaths ?? 0}</i></b><small>{copy.killsDeaths}</small>{/if}</span>
-          <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
+          <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if player.me && myEnd}<em class="by">{copy.killedBy(myEnd.killerName)}</em>{:else if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
         </span>
       </li>
     {/each}
@@ -301,7 +311,7 @@
     <header class="score">
       <button type="button" class="crest" aria-label={copy.see(us.name)} on:mouseenter={() => onTeamHover('us')} on:mouseleave={onTeamHoverEnd} on:click={() => onTeam('us')}><TeamBadge id={us.crest} name={us.name} size="xl" /></button>
       {@render purse(cash?.us, side, us.name)}
-      <b class="points" class:up={score.us >= score.them}>{score.us}</b>
+      <b class="points" class:up={score.us >= score.them}>{score.us}{#if sparkKey}{#key sparkKey}<i class="spark" class:big={plastic} aria-hidden="true"></i>{/key}{/if}</b>
       <span class="round"><small>{copy.round}</small><b>{roundNow || 1}</b><small class="maps-won">{copy.maps} {wins.us}-{wins.them}</small></span>
       <b class="points" class:up={score.them > score.us}>{score.them}</b>
       <span class="purse-right">{@render purse(cash?.them, side ? (side === 'ct' ? 't' : 'ct') : null, them.name)}</span>
@@ -395,6 +405,13 @@
   .roster li { display: flex; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--line); background: var(--surface); container-type: inline-size; transition: opacity .2s ease; }
   .roster li.me { border-color: #8ff2ff; }
   .roster li.dead { opacity: .42; }
+  .roster li.me { position: relative; }
+  .roster li.me.dead { opacity: 1; } .roster li.me.dead > :not(.spark) { opacity: .5; } .roster li.me.dead > .tag { opacity: 1; } .me.dead .nick, .me.dead .kd { opacity: .5; }
+  .roster li.me.hot { border-color: var(--gold, #d9a441); box-shadow: inset 0 0 0 1px var(--gold, #d9a441); }
+  .now-kills em.by { overflow: hidden; color: color-mix(in srgb, var(--loss) 74%, var(--text)); font-weight: 700; text-overflow: ellipsis; }
+  .spark { position: absolute; inset: 0; z-index: 1; background: #8ff2ff; opacity: 0; pointer-events: none; animation: spark .45s ease-out; }
+  .spark.big { background: var(--gold, #d9a441); animation-duration: 1.4s; }
+  @keyframes spark { from { opacity: .42; } to { opacity: 0; } }
   .foe li { flex-direction: row-reverse; }
   .face { position: relative; flex: none; width: clamp(64px, 32%, 104px); overflow: hidden; background: #2b373f; }
   .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
@@ -431,7 +448,7 @@
   .purse small.poor { color: var(--accent-2); }
   .side { font: 800 13px/1 var(--body); letter-spacing: .08em; }
   .side.ct { color: var(--ct); } .side.t { color: var(--t); }
-  .points { min-width: 1.02em; color: var(--muted); font: 900 clamp(58px, 10vh, 108px)/.86 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
+  .points { position: relative; min-width: 1.02em; color: var(--muted); font: 900 clamp(58px, 10vh, 108px)/.86 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
   .points.up { color: var(--text); }
   .points.up:nth-of-type(1) { color: var(--accent); }
   /* Fora da Carreira o nome do time entra no lugar do lado, e o lado desce para a linha da compra. */
@@ -531,7 +548,7 @@
   .maps .live strong, .maps .live small { color: #ff8c5a; }
 
   @media (max-width: 1499px) { .kd small { display: none; } .cast { gap: 8px; } .roster { gap: 6px; } .tag { padding: 0 9px; } }
-  @media (max-height: 719px) { .now-kills em { display: none; } .round .maps-won { display: none; } }
+  @media (max-height: 719px) { .now-kills em:not(.by) { display: none; } .round .maps-won { display: none; } }
 
   /* Janela estreita de computador e tablet deitado: a Carreira não chega aqui. */
   @media (min-width: 1024px) and (max-width: 1239px) { .cast { grid-template-columns: 196px minmax(0, 1fr) 196px; } .score { gap: 8px; padding: 0 8px; } .points { font-size: clamp(46px, 7vh, 72px); } .round { min-width: 58px; } .named .nick { font-size: min(21px, calc((100cqw - 30px) * .68 / var(--len) / .56)); } }
@@ -559,7 +576,7 @@
     .face { width: 25px; }
     .tag { display: flex; align-items: center; gap: 6px; padding: 0 7px; } .foe .tag { flex-direction: row-reverse; }
     .nick { flex: 1 1 0; min-width: 0; font-size: 15.5px; }
-    .kd b { font-size: 16px; } .kd small, .now-kills em { display: none; }
+    .kd b { font-size: 16px; } .kd small, .now-kills em:not(.by) { display: none; } .now-kills em.by { max-width: 74px; margin-inline: 2px; font-size: 11px; }
     .now-kills { gap: 2px; order: 1; } .foe .now-kills { order: 0; } .now-kills i { width: 4px; height: 10px; }
     .maps { grid-area: 5 / 1 / auto / -1; gap: 4px; }
     .maps li { padding: 0 7px; } .maps small { display: none; } .maps span b { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } .maps strong { font-size: 17px; }
@@ -593,5 +610,5 @@
   /* Telas de 360: o dinheiro não encosta no escudo, nem com US$ 16.000. */
   @media (max-width: 379px) { .score { gap: 4px; padding: 0 4px; } .crest :global(.team-badge) { width: 28px; height: 28px; } .points { font-size: 36px; } .round { min-width: 38px; } .round small { font-size: 11px; } .purse b, .named.purse b { font-size: 13px; } }
 
-  @media (prefers-reduced-motion: reduce) { .feed li { animation: none; } .roster li { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .feed li { animation: none; } .roster li { transition: none; } .spark { animation: none; } }
 </style>

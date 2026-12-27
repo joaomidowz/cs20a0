@@ -1,26 +1,71 @@
 // tests/careerAwardsSoFar.test.ts
-// "Os melhores até agora" conta só o que a chave já mostra: com a sua série em andamento, os outros jogos da rodada ainda
-// estão "A disputar" e não podem aparecer nos números.
+// O campeonato em dias: os outros jogos têm horário e só aparecem até o minuto em que a sua partida está na tela. "Os
+// melhores até agora" conta só isso.
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, startSeason, type CalendarEntry } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
-import { awardsSoFar, serializeSceneEvent, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
+import { awardsSoFar, startSceneEvent, stepSceneEvent } from '../src/lib/game/playerCareer/live';
+import { cutSeries, eventDayOf, seriesAt, seriesMinutes } from '../src/lib/game/playerCareer/eventDay';
+import { packMatch, sheetOf, unpackMatch } from '../src/lib/game/playerCareer/matchSheet';
 
-describe('os melhores até agora', () => {
-  it('na sua quartas de final só entram os dois times que estão jogando', () => {
-    const orgId = sceneOrgs.find((org) => org.name === 'Vitality')!.id;
-    const base = createPlayerCareer({ nick: 'agora', country: 'Brazil', role: 'rifler', seed: 'awards-so-far' });
-    const season = startSeason({ ...base, orgId, pendingDraw: null, drawDone: true, seatsTaken: [], overall: 90, truePotential: 90, age: 24 });
-    const calendar: CalendarEntry[] = [{ index: 0, name: 'Etapa 1', status: 'UPCOMING', month: 3, tier: 'S', format: 'bracket8', finalBestOf: 3 }];
-    let { campaign } = startSceneEvent({ ...season, calendar }, 0);
-    const teamsSeen = new Set<string>();
-    for (let step = 0; step < 6000 && Object.keys(serializeSceneEvent(campaign)).length < 1; step += 1) {
-      if (step % 10 === 0) for (const team of awardsSoFar(campaign)?.teams ?? []) teamsSeen.add(team.teamId);
-      campaign = stepSceneEvent(campaign).campaign;
+function quarter() {
+  const orgId = sceneOrgs.find((org) => org.name === 'Vitality')!.id;
+  const base = createPlayerCareer({ nick: 'agora', country: 'Brazil', role: 'rifler', seed: 'awards-so-far' });
+  const season = startSeason({ ...base, orgId, pendingDraw: null, drawDone: true, seatsTaken: [], overall: 90, truePotential: 90, age: 24 });
+  const calendar: CalendarEntry[] = [{ index: 0, name: 'Etapa 1', status: 'UPCOMING', month: 3, tier: 'S', format: 'bracket8', finalBestOf: 3 }];
+  let { campaign } = startSceneEvent({ ...season, calendar }, 0);
+  for (let step = 0; step < 6000; step += 1) {
+    const mine = campaign.engine.rounds[0].series.find((series) => [series.config.teamA.id, series.config.teamB.id].includes(campaign.userTeamId))!;
+    if (mine.phase === 'finished') return { campaign, id: mine.config.id };
+    campaign = stepSceneEvent(campaign).campaign;
+  }
+  throw new Error('a série não acabou');
+}
+
+describe('o dia do campeonato', () => {
+  const { campaign, id } = quarter();
+  const tournament = campaign.run.tournament!;
+  const mine = tournament.rounds[0].series.find((series) => series.id === id)!;
+
+  it('antes do seu jogo só aparece o que começou mais cedo', () => {
+    const day = eventDayOf(tournament, id, 'dia')!;
+    const me = day.games.find((game) => game.mine)!;
+    expect(me.status).toBe('next');
+    expect(me.series.maps).toEqual([]);
+    for (const game of day.games) expect(game.status === 'next').toBe(game.start >= me.start);
+    expect(eventDayOf(tournament, id, 'dia')).toEqual(day);
+  });
+
+  it('cada round seu mostra no máximo o que já passou, e nunca um vencedor antes da hora', () => {
+    for (let round = 0; round < mine.maps[0].rounds.length; round += 1) {
+      const day = eventDayOf(tournament, id, 'dia', { seen: { seriesId: id, map: 0, rounds: round } })!;
+      const me = day.games.find((game) => game.mine)!;
+      expect(me.series.maps[0]?.rounds.length ?? 0).toBe(round);
+      expect(me.series.winnerId).toBe('');
+      expect(me.series.scoreA + me.series.scoreB).toBe(0);
+      const awards = awardsSoFar(day.tournament);
+      const line = [...(awards?.topPlayers ?? [])].find((award) => award.teamId === campaign.userTeamId);
+      if (line) expect(line.rounds).toBeLessThanOrEqual(round);
+      for (const game of day.games) if (game.status === 'live') expect(seriesMinutes(game.series)).toBeLessThan(seriesMinutes(tournament.rounds[0].series.find((series) => series.id === game.id)!));
+      expect(day.tournament.championId).toBeNull();
+      expect(day.tournament.rounds).toHaveLength(1);
     }
-    expect(teamsSeen.size).toBe(2);
-    // A rodada acabou: agora entram os oito.
-    for (let step = 0; step < 6000 && campaign.engine.rounds.length < 2 && !campaign.engine.championId; step += 1) campaign = stepSceneEvent(campaign).campaign;
-    expect(awardsSoFar(campaign)!.teams.length).toBe(8);
+  });
+
+  it('a série inteira volta igual depois do último minuto', () => {
+    expect(seriesAt(mine, seriesMinutes(mine))).toEqual(mine);
+    expect(cutSeries(mine, mine.maps.length - 1, mine.maps.at(-1)!.rounds.length).winnerId).toBe(mine.winnerId);
+  });
+
+  it('a ficha guardada no save volta com os mesmos números, o seu lado primeiro', () => {
+    const side = mine.teamA.id === campaign.userTeamId ? 'a' as const : 'b' as const;
+    const sheet = sheetOf(mine, { me: 'awards-so-far:me', nick: 'agora' });
+    const back = unpackMatch(JSON.parse(JSON.stringify(packMatch(mine, side, 'awards-so-far:me', 'agora'))), { id: 'nos', name: 'Nós' }, { id: 'eles', name: 'Eles' });
+    expect(back.a.lines).toHaveLength(5);
+    expect(back.b.lines).toHaveLength(5);
+    expect(back.a.lines.filter((line) => line.me)).toHaveLength(1);
+    expect(back.a.score).toBe(side === 'a' ? sheet.a.score : sheet.b.score);
+    expect(back.b.score).toBe(side === 'a' ? sheet.b.score : sheet.a.score);
+    expect(JSON.stringify(packMatch(mine, side, 'awards-so-far:me', 'agora')).length).toBeLessThan(700);
   });
 });

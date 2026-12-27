@@ -32,7 +32,7 @@ import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
 import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
-import type { MapId, ClutchIntent, HistoricalTeam, Language, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
+import type { MapId, ClutchIntent, HistoricalTeam, Language, MajorTournament, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
 import { toResult } from '../online/tournament-engine';
@@ -57,6 +57,7 @@ import { coachOfOrg } from './coaches';
 import { fieldOrg } from './diary';
 import { catchUpDiary } from './living';
 import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
+import { packMatch } from './matchSheet';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
@@ -775,16 +776,10 @@ export interface SceneEventOutcome {
 
 const isUserTeam = (campaign: CampaignMajorState, id: string) => id === 'user' || id === campaign.userTeamId;
 
-/** Os prêmios do campeonato até agora (MVP e os melhores pelo kill feed de tudo que já foi jogado). */
-export function awardsSoFar(campaign: CampaignMajorState) {
-  const result = toResult(campaign.engine);
-  // Com a sua série em andamento, os outros jogos da rodada já saíram do motor, mas na chave ainda estão "A disputar":
-  // eles só entram nos números quando a rodada acaba.
-  const playing = campaign.engine.rounds.flatMap((round) => round.series).find((series) => series.phase !== 'finished' && (isUserTeam(campaign, series.config.teamA.id) || isUserTeam(campaign, series.config.teamB.id)));
-  const rounds = playing
-    ? result.rounds.map((round) => (round.series.some((series) => series.id === playing.config.id) ? { ...round, series: round.series.filter((series) => series.id === playing.config.id) } : round))
-    : result.rounds;
-  return computeMajorAwards(rounds, result.championId);
+/** Os prêmios do campeonato até agora (MVP e os melhores pelo kill feed do que já passou na tela). */
+export function awardsSoFar(tournament: MajorTournament) {
+  // Quem chama manda o campeonato já cortado no relógio (eventDay.ts): round que não passou na tela não conta.
+  return computeMajorAwards(tournament.rounds, tournament.championId);
 }
 
 export interface EventAwards { champion?: string; mvp?: EventMvp; plays?: EventPlays; bracket?: BracketLine[]; highlights?: PlayHighlight[]; opponents?: TournamentResult['opponents']; stages?: TournamentResult['stages']; placements?: TournamentResult['placements']; topPlayers?: TournamentResult['topPlayers']; lines?: TournamentResult['lines']; facts?: EventFacts; me?: PackedStats; big?: TournamentResult['big'] }
@@ -810,7 +805,8 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
       const userIsA = isUserTeam(campaign, item.teamA.id);
       return {
         team: userIsA ? item.teamB.name : item.teamA.name, won: isUserTeam(campaign, item.winnerId), phase: item.phase,
-        score: userIsA ? `${item.scoreA}-${item.scoreB}` : `${item.scoreB}-${item.scoreA}`
+        score: userIsA ? `${item.scoreA}-${item.scoreB}` : `${item.scoreB}-${item.scoreA}`,
+        sheet: packMatch(item, userIsA ? 'a' : 'b', me, state.nick)
       };
     });
   // Major: a tabela final de cada stage (para rever o Major depois).
