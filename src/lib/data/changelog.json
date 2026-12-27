@@ -1,8 +1,22 @@
 {
   "version": "4.6",
-  "total": 464,
+  "total": 466,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "4a84852",
+      "title": "Carreira: treino e rotina",
+      "summary": "A aba Treino ganhou o dia de treino: dois scrims contra times do seu nível, a revisão do coach em cima da sua última partida e um horário só seu. Treino ruim vira lição de casa, e deixar para amanhã não pune. Antes de Major e Tier S você escolhe o ritmo da semana, e antes do primeiro jogo, como foi a noite de véspera: jogo cedo premia quem dormiu. No meio do ano tem férias. Nada disso gasta bloco."
+    },
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "23ec1ed",
+      "title": "Carreira: voo só atrasa na chegada",
+      "summary": "Voo atrasado e viagem cansativa só acontecem antes do primeiro jogo do campeonato. Depois disso, o que atrasa é a programação, e de vez em quando a van."
+    },
     {
       "version": "4.6",
       "date": "2026-12-27",
@@ -827,20 +841,6 @@
       "date": "2026-09-23",
       "hash": "95cf9b7",
       "title": "Specify sold card lineup reconciliation",
-      "summary": ""
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-23",
-      "hash": "c4a273b",
-      "title": "Reflow online wallet on mobile",
-      "summary": ""
-    },
-    {
-      "version": "3.3",
-      "date": "2026-09-23",
-      "hash": "05faf32",
-      "title": "Add shared feedback and coin animations",
       "summary": ""
     }
   ]

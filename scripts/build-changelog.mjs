@@ -48,6 +48,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '4a84852': {
+      title: 'Carreira: treino e rotina',
+      summary: 'A aba Treino ganhou o dia de treino: dois scrims contra times do seu nível, a revisão do coach em cima da sua última partida e um horário só seu. Treino ruim vira lição de casa, e deixar para amanhã não pune. Antes de Major e Tier S você escolhe o ritmo da semana, e antes do primeiro jogo, como foi a noite de véspera: jogo cedo premia quem dormiu. No meio do ano tem férias. Nada disso gasta bloco.'
+    },
+    '23ec1ed': {
+      title: 'Carreira: voo só atrasa na chegada',
+      summary: 'Voo atrasado e viagem cansativa só acontecem antes do primeiro jogo do campeonato. Depois disso, o que atrasa é a programação, e de vez em quando a van.'
+    },
     '57f937f': {
       title: 'Carreira: staff e saúde',
       summary: 'O corpo avisa antes de doer: do incômodo à dor, você escolhe tratar, diminuir o treino ou seguir assim. Dá para fazer um tratamento de quatro semanas, e ele deixa um bônus até o fim do ano. Quase todo time grande agora tem staff, que ajuda na recuperação e pode te tirar de um campeonato para descansar, nunca do Major. Parceiro cansado aparece no elenco e dá para ajudar. E a tela que não cabe inteira mostra o botão Mais embaixo.'
