@@ -48,6 +48,14 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'fd29734': {
+      title: 'Carreira: bases, empréstimos e intocáveis',
+      summary: 'A base alimenta o time de cima: vaga aberta olha primeiro para os garotos da casa. Empréstimo dura um ano e depois o jogador volta, sobe ou fica de vez, e o syph0 já começa 2026 emprestado na Nemiga. Os times grandes têm até três intocáveis, como ZywOo e apEX na Vitality e KSCERATO e yuurih na FURIA. Você também pode virar um: o clube não te vende, tem mais paciência e ouve você sobre o elenco. Veja no botão Entrosamento. Em carreira já começada, vale a partir do próximo ano.'
+    },
+    '6886b91': {
+      title: 'Carreira: notícias de quem derrubou quem',
+      summary: 'Ganhar do número 1 ou de um top 3 vindo de baixo agora vira notícia, com placar e fase, até com o campeonato ainda rolando. Também sai quando você cai para um time bem abaixo, quando alguém elimina o líder e quando um favorito para cedo no Major. As trocas de elenco contam se vieram depois de uma queda no Major.'
+    },
     'ee40bdd': {
       title: 'Carreira: tabela do campeonato e C4',
       summary: 'Em "Os melhores até agora" todos os times contam os mesmos jogos: antes só entravam os mapas deles contra você. Os jogos dos outros também abrem com os números dos dez jogadores. No celular, o Swing não fica mais embaixo do rating. Na partida, a tela mostra quem está desarmando a C4 e se tem kit: com kit são 5 segundos, sem kit são 10.'

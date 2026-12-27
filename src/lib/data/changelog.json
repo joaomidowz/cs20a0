@@ -1,8 +1,22 @@
 {
-  "version": "4.6",
-  "total": 468,
+  "version": "4.7",
+  "total": 470,
   "generatedAt": "2026-12-27",
   "entries": [
+    {
+      "version": "4.7",
+      "date": "2026-12-27",
+      "hash": "fd29734",
+      "title": "Carreira: bases, empréstimos e intocáveis",
+      "summary": "A base alimenta o time de cima: vaga aberta olha primeiro para os garotos da casa. Empréstimo dura um ano e depois o jogador volta, sobe ou fica de vez, e o syph0 já começa 2026 emprestado na Nemiga. Os times grandes têm até três intocáveis, como ZywOo e apEX na Vitality e KSCERATO e yuurih na FURIA. Você também pode virar um: o clube não te vende, tem mais paciência e ouve você sobre o elenco. Veja no botão Entrosamento. Em carreira já começada, vale a partir do próximo ano."
+    },
+    {
+      "version": "4.6",
+      "date": "2026-12-27",
+      "hash": "6886b91",
+      "title": "Carreira: notícias de quem derrubou quem",
+      "summary": "Ganhar do número 1 ou de um top 3 vindo de baixo agora vira notícia, com placar e fase, até com o campeonato ainda rolando. Também sai quando você cai para um time bem abaixo, quando alguém elimina o líder e quando um favorito para cedo no Major. As trocas de elenco contam se vieram depois de uma queda no Major."
+    },
     {
       "version": "4.6",
       "date": "2026-12-27",
@@ -827,20 +841,6 @@
       "date": "2026-09-23",
       "hash": "3ef811e",
       "title": "Data: buff coaches and jL 2024 ratings",
-      "summary": ""
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-23",
-      "hash": "8771e79",
-      "title": "Open coach details in upgrader",
-      "summary": ""
-    },
-    {
-      "version": "3.4",
-      "date": "2026-09-23",
-      "hash": "9e82ee4",
-      "title": "Specify upgrader coach details",
       "summary": ""
     }
   ]
