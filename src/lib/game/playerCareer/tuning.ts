@@ -167,6 +167,12 @@ export const HABIT_SEEN = 3;
 /** Guardar a sua arma com parceiros vivos: quanto da chance do round sobra para eles. */
 export const SAVE_KEEPS = 0.3;
 
+// ── Major ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** O peso do Major (pedido do dono: mais de 3 na carreira é difícil, 5 é absurdo, 6 ou mais é GOAT). Pontos que cada
+ *  parceiro conta a menos na força do time, só em Major: `favorite` quando o seu time é o mais forte da chave e `title`
+ *  por Major que você já ganhou, até `max`. Sem Major ganho e sem favoritismo é zero: o azarão não perde nada. */
+export const MAJOR_WEIGHT = { favorite: 1, title: 1.5, max: 8 };
+
 // ── Arco da carreira ────────────────────────────────────────────────────────────────────────────────────────────────
 /** Os números do arco, num lugar só: a calibração (calibration.ts) mede variações deles sem mexer no jogo. */
 export interface ArcTuning {

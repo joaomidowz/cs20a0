@@ -14,10 +14,12 @@ import { friendOf } from './friends';
 import { enginePlayer, type MajorStageKey } from './live';
 import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
+import { heatAfter, onFire, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
+import { scoutAt } from './finalScout';
 import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
 import { orgIn } from './world';
 
-export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out';
+export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out' | 'bus' | 'borrow' | 'net' | 'stage';
 export type DayActKind = 'train' | 'study' | 'rest' | 'taunt' | 'talk';
 export type TauntResult = 'crowd' | 'hurt' | 'woke';
 
@@ -45,6 +47,10 @@ export interface DayLog {
   /** Suas provocações dentro da partida (taunts.ts): "mapa:round" → no que deu. */
   taunts?: Record<string, TauntResult>;
   later?: DayLater;
+  /** O embalo de hoje: azarão, on fire e time embalado (push.ts). */
+  push?: Push;
+  /** O olheiro que veio ver esta final (finalScout.ts). */
+  scout?: { orgId: string; name: string };
 }
 
 type Text = readonly [pt: string, en: string, es: string];
@@ -63,7 +69,7 @@ export interface DayChoice { key: string; text: Text; us: number; miss?: number;
 export const OCCURRENCE_CHANCE = { big: 0.45, small: 0.25 };
 export const OUT_CHANCE = 1 / 20;
 /** Força que uma ocorrência tira do adversário. */
-const THEIR_COST: Record<Exclude<OccurrenceKind, 'out'>, number> = { trip: 0.7, delay: 0.5, gear: 0.4, sick: 0.8, wrist: 0.6, mood: 0.5 };
+const THEIR_COST: Record<Exclude<OccurrenceKind, 'out'>, number> = { trip: 0.7, delay: 0.5, gear: 0.4, sick: 0.8, wrist: 0.6, mood: 0.5, bus: 0.6, borrow: 0.4, net: 0.4, stage: 0.4 };
 const TAUNT_EDGE = 0.5;
 /** Provocar puxa o hexágono para o arrogante: o passo da entrevista, uma vez por série e até três no campeonato. */
 export const TAUNT_TRAIT = { step: 6, max: 3 };
@@ -109,6 +115,26 @@ export const DAY_CHOICES: Record<OccurrenceKind, DayChoice[]> = {
     { key: 'esfriar', text: ['Deixar esfriar', 'Let it cool down', 'Dejar que se enfríe'], us: -0.3 },
     { key: 'coach', text: ['Passar pro coach', 'Leave it to the coach', 'Dejárselo al coach'], us: -0.1, later: { morale: -1 } }
   ],
+  bus: [
+    { key: 'dormir', text: ['Dormir no ônibus', 'Sleep on the bus', 'Dormir en el bus'], us: -0.1, miss: -0.5, odds: 0.6 },
+    { key: 'cochilo', text: ['Cochilar antes do jogo', 'Nap before the match', 'Siesta antes de jugar'], us: -0.3, later: { fatigue: 2 } },
+    { key: 'resenha', text: ['Fazer resenha na viagem', 'Hang out on the ride', 'Pasarla bien en el viaje'], us: -0.4, later: { bond: 2, fatigue: 4 } }
+  ],
+  borrow: [
+    { key: 'config', text: ['Chegar cedo pra arrumar tudo', 'Get there early to set it up', 'Llegar temprano a configurar'], us: -0.1, later: { fatigue: 3 } },
+    { key: 'assim', text: ['Jogar do jeito que está', 'Play it as it is', 'Jugar tal como está'], us: 0, miss: -0.6, odds: 0.5 },
+    { key: 'trocar', text: ['Pedir outro PC', 'Ask for another PC', 'Pedir otra PC'], us: -0.2 }
+  ],
+  net: [
+    { key: 'celular', text: ['Rotear do celular', 'Use a phone hotspot', 'Compartir desde el celular'], us: 0, miss: -0.7, odds: 0.55 },
+    { key: 'remarcar', text: ['Pedir pra atrasar o jogo', 'Ask to delay the match', 'Pedir que retrasen el partido'], us: -0.2 },
+    { key: 'casa', text: ['Jogar da casa de um amigo', "Play from a friend's place", 'Jugar en casa de un amigo'], us: -0.1, later: { fatigue: 3 } }
+  ],
+  stage: [
+    { key: 'curtir', text: ['Entrar na onda da torcida', 'Feed off the crowd', 'Contagiarse de la afición'], us: 0.3, miss: -0.4, odds: 0.55, later: { morale: 1 } },
+    { key: 'fone', text: ['Fone alto e foco', 'Headset up and focus', 'Audífonos fuertes y foco'], us: 0.1 },
+    { key: 'calls', text: ['Combinar calls curtas', 'Agree on short calls', 'Acordar calls cortas'], us: 0.1, later: { bond: 1 } }
+  ],
   out: [
     { key: 'passar', text: ['Passar as jogadas pro reserva', 'Teach the sub the plays', 'Enseñarle las jugadas al suplente'], us: 0.3, later: { fatigue: 4 } },
     { key: 'simples', text: ['Jogar simples', 'Keep it simple', 'Jugar simple'], us: 0.1 },
@@ -130,6 +156,10 @@ export function occurrenceText(occ: Occurrence, rival: string, language: Languag
     case 'gear': return say(['PC com problema', 'PC trouble', 'PC con problemas'], [`O PC de ${nick} está travando no warmup.`, `${nick}'s PC is stuttering in warmup.`, `La PC de ${nick} se traba en el warmup.`]);
     case 'sick': return say(['Gripe no time', 'Flu in the team', 'Gripe en el equipo'], [`${nick} acordou com gripe, mas joga.`, `${nick} woke up with the flu but will play.`, `${nick} amaneció con gripe, pero juega.`]);
     case 'wrist': return say(['Dor no pulso', 'Sore wrist', 'Dolor de muñeca'], [`${nick} está com dor no pulso, mas joga.`, `${nick} has a sore wrist but will play.`, `${nick} tiene dolor en la muñeca, pero juega.`]);
+    case 'bus': return say(['Noite no ônibus', 'Night on the bus', 'Noche en el bus'], ['A viagem foi de madrugada e vocês chegam direto pro jogo.', 'You travelled overnight and go straight to the match.', 'Viajaron de madrugada y van directo al partido.']);
+    case 'borrow': return say(['PC emprestado', 'Borrowed PC', 'PC prestada'], [`${nick} vai jogar num PC da organização, fora da config de sempre.`, `${nick} will play on an organizer PC, away from the usual setup.`, `${nick} jugará en una PC de la organización, sin su configuración.`]);
+    case 'net': return say(['Internet caindo', 'Internet dropping', 'Internet inestable'], [`A internet de ${nick} caiu duas vezes no warmup.`, `${nick}'s internet dropped twice in warmup.`, `El internet de ${nick} se cayó dos veces en el warmup.`]);
+    case 'stage': return say(['Torcida em cima', 'Crowd right there', 'La afición encima'], ['O palco é pequeno e a torcida fica colada em vocês.', 'The stage is small and the crowd is right behind you.', 'El escenario es pequeño y la afición está pegada a ustedes.']);
     default: return say(['Clima ruim', 'Bad mood', 'Mal ambiente'], ['O último treino acabou em discussão.', 'The last practice ended in an argument.', 'El último entrenamiento terminó en discusión.']);
   }
   switch (occ.kind) {
@@ -137,6 +167,9 @@ export function occurrenceText(occ: Occurrence, rival: string, language: Languag
     case 'delay': return say(['Voo deles atrasou', 'Their flight was late', 'Se retrasó su vuelo'], [`${rival} chegou em cima da hora e quase não fez warmup.`, `${rival} arrived just in time and barely warmed up.`, `${rival} llegó con lo justo y casi no hizo warmup.`]);
     case 'gear': return say(['PC deles com problema', 'Their PC has issues', 'Su PC tiene problemas'], [`${rival} perdeu o warmup trocando um PC.`, `${rival} lost warmup time swapping a PC.`, `${rival} perdió el warmup cambiando una PC.`]);
     case 'wrist': return say(['Dor no pulso do lado de lá', 'Sore wrist on their side', 'Dolor de muñeca del otro lado'], [`${nick} joga com dor no pulso.`, `${nick} plays with a sore wrist.`, `${nick} juega con dolor en la muñeca.`]);
+    case 'bus': return say(['Eles vieram de ônibus', 'They came by bus', 'Vinieron en bus'], [`${rival} viajou de madrugada e chegou direto pro jogo.`, `${rival} travelled overnight and came straight to the match.`, `${rival} viajó de madrugada y llegó directo al partido.`]);
+    case 'borrow': return say(['PC emprestado do lado de lá', 'Borrowed PC on their side', 'PC prestada del otro lado'], [`${nick} joga num PC da organização.`, `${nick} plays on an organizer PC.`, `${nick} juega en una PC de la organización.`]);
+    case 'net': return say(['Internet deles caindo', 'Their internet is dropping', 'Se les cae el internet'], [`${nick} perdeu conexão no warmup.`, `${nick} lost connection in warmup.`, `${nick} perdió la conexión en el warmup.`]);
     case 'mood': case 'sick': default: return say(['Gripe do lado de lá', 'Flu on their side', 'Gripe del otro lado'], [`${nick} joga gripado.`, `${nick} plays with the flu.`, `${nick} juega con gripe.`]);
   }
 }
@@ -172,7 +205,7 @@ function subFor(state: PlayerCareerState, orgId: string, out: Player, seed: stri
 }
 
 /** Sorteia o dia da série: a mesma carreira e a mesma série dão sempre o mesmo dia. */
-export function openDay(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null): DayLog | null {
+export function openDay(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null, start: Heat = heatOf(state, eventIndex)): DayLog | null {
   const waiting = waitingSeries(campaign);
   if (!waiting) return null;
   const { series, mine, against } = waiting;
@@ -182,14 +215,20 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   if (studiedTeam(state, eventIndex, against.id)) log.studied = true;
   const tip = tipFrom(state, campaign, against);
   if (tip) log.tip = tip;
+  const push = pushOf(state, campaign, start, series, mine, against.id);
+  if (Object.keys(push).length) log.push = push;
+  if (!bigEvent(state, eventIndex) && series.config.phase === 'final') {
+    const scout = scoutAt(state, `${eventIndex}:${series.config.id}`);
+    if (scout) log.scout = scout;
+  }
   if (rng() < (bigEvent(state, eventIndex) ? OCCURRENCE_CHANCE.big : OCCURRENCE_CHANCE.small)) {
-    const occ = drawOccurrence(state, series, mine, against.id, rng, seed);
+    const occ = drawOccurrence(state, eventIndex, series, mine, against.id, rng, seed);
     if (occ) log.occ = occ;
   }
   return log;
 }
 
-function drawOccurrence(state: PlayerCareerState, series: LiveSeriesState, mine: TeamSide, againstId: string, rng: () => number, seed: string): Occurrence | null {
+function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: LiveSeriesState, mine: TeamSide, againstId: string, rng: () => number, seed: string): Occurrence | null {
   const side = rng() < 0.55 ? 'us' as const : 'them' as const;
   const lineup = series.config.rosters?.[side === 'us' ? mine : mine === 'a' ? 'b' : 'a']?.players ?? [];
   // O seu player nunca sai por sorteio, nem fica doente: a carreira é sua.
@@ -202,9 +241,25 @@ function drawOccurrence(state: PlayerCareerState, series: LiveSeriesState, mine:
     const sub = subFor(state, side === 'us' ? state.orgId : againstId, chosen, seed);
     if (sub) return { kind: 'out', side, sub };
   }
-  const kinds: OccurrenceKind[] = side === 'us' ? ['trip', 'delay', 'gear', 'sick', 'wrist', 'mood'] : ['trip', 'delay', 'gear', 'sick', 'wrist'];
+  const kinds = kindsFor(state, eventIndex, side);
   const kind = kinds[Math.floor(kindRoll * kinds.length)];
-  return { kind, side, ...(['gear', 'sick', 'wrist'].includes(kind) ? { nick: chosen.nickname ?? '' } : {}) };
+  return { kind, side, ...(['gear', 'sick', 'wrist', 'borrow', 'net'].includes(kind) ? { nick: chosen.nickname ?? '' } : {}) };
+}
+
+/** O que pode acontecer: em campeonato online ninguém viaja; no presencial pequeno tem ônibus, PC da organização e palco apertado. */
+export function kindsFor(state: PlayerCareerState, eventIndex: number, side: 'us' | 'them'): OccurrenceKind[] {
+  const place = state.calendar?.[eventIndex]?.location ?? '';
+  const body: OccurrenceKind[] = side === 'us' ? ['gear', 'sick', 'wrist', 'mood'] : ['gear', 'sick', 'wrist'];
+  if (bigEvent(state, eventIndex)) return side === 'us' ? ['trip', 'delay', ...body] : ['trip', 'delay', 'gear', 'sick', 'wrist'];
+  if (/online/i.test(place) && !/lan/i.test(place)) return ['net', ...body];
+  return side === 'us' ? ['bus', 'borrow', 'stage', 'delay', ...body.slice(1)] : ['bus', 'borrow', 'delay', ...body.slice(1)];
+}
+
+/** O embalo com que o campeonato começou: o guardado no save, ou o de agora. */
+export const heatOf = (state: PlayerCareerState, eventIndex: number): Heat => (state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.heat : undefined) ?? startHeat(state);
+function pushOf(state: PlayerCareerState, campaign: CampaignMajorState, start: Heat, series: LiveSeriesState, mine: TeamSide, against: string): Push {
+  const ids = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).map((player) => player.id);
+  return pushFor(campaign, heatAfter(state, campaign, start), start, { mine: (mine === 'a' ? series.config.teamA : series.config.teamB).id, against, us: ids(mine), them: ids(mine === 'a' ? 'b' : 'a') });
 }
 
 /** Um amigo de outro time que já jogou contra o seu adversário neste campeonato. */
@@ -230,9 +285,10 @@ export function loadToday(log: DayLog): { load: number; step: 0 | 1 | 2; us: num
   return { load, step, us: step ? LOAD_STEPS[step - 1].us : 0 };
 }
 
-/** A tela do dia para antes desta série? Major e Tier S sempre; nos outros, só com ocorrência ou estudo que valeu. */
-export const dayStops = (state: PlayerCareerState, eventIndex: number, log: DayLog): boolean =>
-  !log.gone && (bigEvent(state, eventIndex) || Boolean(log.occ) || Boolean(log.studied));
+/** A tela do dia para antes desta série? Major e Tier S sempre; nos outros, semi e final sempre, e antes disso só com
+ *  ocorrência ou estudo que valeu. */
+export const dayStops = (state: PlayerCareerState, eventIndex: number, log: DayLog, phase = ''): boolean =>
+  !log.gone && (bigEvent(state, eventIndex) || phase === 'semifinal' || phase === 'final' || Boolean(log.occ) || Boolean(log.studied));
 
 const addLater = (a: DayLater | undefined, b: DayLater | undefined): DayLater | undefined => {
   if (!b) return a;
@@ -304,12 +360,15 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (log.act?.kind === 'rest') us += REST.us;
   if (log.act?.kind === 'train') us += DAY_TRAIN.us;
   us += loadToday(log).us;
+  const push = pushEdges(log.push, log.against, Boolean(log.studied || (log.act?.kind === 'study' && log.act.orgId === log.against)));
+  us += push.us;
+  them += push.them;
   if (log.act?.kind === 'taunt') {
     const { weight } = tauntWeight(state, log.against);
     if (log.act.result === 'hurt') them -= TAUNT_EDGE * weight;
     if (log.act.result === 'woke') them += TAUNT_EDGE * weight;
   }
-  return { us: clamp(us, -1.5, 2), them: clamp(them, -1.5, 1) };
+  return { us: clamp(us, -1.5, 2.5), them: clamp(them, -1.5, 1) };
 }
 
 const combat = (players: Player[]) => calculateHistoricalTeamPower({ id: 'dia', name: '', year: null, players: players.map((player) => player.id), teamPowerPreview: Math.round(players.reduce((sum, player) => sum + Number(player.overall ?? 60), 0) / Math.max(1, players.length)) } as unknown as HistoricalTeam, players).power;
@@ -360,26 +419,26 @@ export function applyDay(state: PlayerCareerState, campaign: CampaignMajorState,
   return tuneMatchDay(series, { a: teamAt('a'), b: teamAt('b') }, rosters);
 }
 
-/** Para quem simula: nenhuma tela para, mas o estudo feito na semana vale na série certa (e o dia já aberto também). */
-export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null, days: Record<string, DayLog> | undefined = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.days : undefined): ((campaign: CampaignMajorState) => void) | undefined {
-  if (!studiesOf(state, eventIndex).length && !Object.keys(days ?? {}).length) return undefined;
+/** Para quem simula: nenhuma tela para, mas o estudo da semana, o embalo e o dia já aberto valem na série certa. */
+export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null, days: Record<string, DayLog> | undefined = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.days : undefined, start: Heat = heatOf(state, eventIndex)): (campaign: CampaignMajorState) => void {
   let done = '';
   return (campaign) => {
     const waiting = waitingSeries(campaign);
     if (!waiting || waiting.series.config.id === done) return;
     done = waiting.series.config.id;
-    const known = days?.[dayKey(stage, done)];
-    if (known) applyDay(state, campaign, known);
-    else if (studiedTeam(state, eventIndex, waiting.against.id)) applyDay(state, campaign, { against: waiting.against.id, studied: true });
+    const { series, mine, against } = waiting;
+    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), push: pushOf(state, campaign, start, series, mine, against.id) });
   };
 }
 
 /** O campeonato fechou: o que os dias deixaram entra na carreira de uma vez. */
-export function settleDays(state: PlayerCareerState, days: Record<string, DayLog> | undefined): { state: PlayerCareerState; note: string | null; cocky: number } {
+export function settleDays(state: PlayerCareerState, days: Record<string, DayLog> | undefined, eventIndex = -1): { state: PlayerCareerState; note: string | null; cocky: number } {
   const unit = Math.round((FAME_UNIT[orgOf(state.orgId, state).level] ?? 100) / 2);
   const total = Object.values(days ?? {}).reduce<DayLater | undefined>((sum, log) => {
     const taunts = Object.keys(log.taunts ?? {}).length;
-    return addLater(addLater(sum, log.later), taunts ? { morale: taunts, fame: taunts * unit } : undefined);
+    // Jogar on fire também traz fã.
+    const lit = onFire(log.push) ? unit : 0;
+    return addLater(addLater(sum, log.later), taunts || lit ? { morale: taunts, fame: taunts * unit + lit } : undefined);
   }, undefined);
   if (!total) return { state, note: null, cocky: 0 };
   // Treinar é dado certo: a mesma habilidade várias vezes conta uma só.
@@ -397,7 +456,7 @@ export function settleDays(state: PlayerCareerState, days: Record<string, DayLog
   const parts = [total.fatigue ? `cansaço ${signed(total.fatigue)}` : '', total.morale ? `moral ${signed(total.morale)}` : '', total.bond ? `elenco ${signed(total.bond)}` : '', total.fame ? `fãs ${signed(total.fame)}` : '', ...sharper.map((skill) => `${skill === 'igl' || skill === 'awp' ? SKILL_TEXT[skill][0] : SKILL_TEXT[skill][0].toLowerCase()} +1`), cocky ? `lado arrogante +${cocky}` : ''].filter(Boolean);
   return {
     state: {
-      ...state, relationships, ...(sharper.length ? { trained } : {}),
+      ...state, relationships, ...(sharper.length ? { trained } : {}), ...(Object.values(days ?? {}).some((log) => onFire(log.push)) ? { lit: `${state.seasonNumber}:${eventIndex}` } : {}),
       fatigue: clamp((state.fatigue ?? 0) + (total.fatigue ?? 0), 0, 100),
       morale: clamp((state.morale ?? 60) + (total.morale ?? 0), 0, 100),
       fame: Math.max(0, (state.fame ?? 0) + (total.fame ?? 0))

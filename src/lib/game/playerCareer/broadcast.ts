@@ -3,7 +3,7 @@
 // round, a faixa de rounds, a fala do coach) contado do que o motor registrou. Nada aqui inventa: sem o dado, sem linha.
 import type { Player, RoundDetail, RoundEnding, RoundKill, RoundScore, TeamSide } from '../types';
 
-export interface CastPlayer { id: string; nick: string; photo: string | null; me: boolean }
+export interface CastPlayer { id: string; nick: string; photo: string | null; me: boolean; /** On fire neste campeonato. */ fire?: boolean }
 export interface CastLine { kills: number; deaths: number; /** Kills no round que está na tela. */ round: number; dead: boolean }
 
 /** Kills e mortes de cada jogador no mapa até agora. `live` é o round que está rolando e `shown`, quantas kills dele já

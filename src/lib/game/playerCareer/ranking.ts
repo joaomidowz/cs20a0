@@ -53,7 +53,7 @@ function ownResultsOf(state: PlayerCareerState, season: number): RankedResult[] 
 }
 
 /** Tudo que conta no ranking até `at`: o circuito do mundo (com os seus campeonatos de lá) e os seus regionais. */
-function rankingInputs(state: PlayerCareerState, at: CircuitClock): RankedResult[] {
+export function rankingInputs(state: PlayerCareerState, at: CircuitClock): RankedResult[] {
   const list: RankedResult[] = [];
   for (const season of [at.season - 1, at.season]) {
     if (season < 1) continue;

@@ -8,6 +8,7 @@ import { settlePromise } from './interviews';
 import { checkPersonalGoal } from './personalGoals';
 import { closeRivalries, rivalriesOf, settleRival, trackRivalries } from './rivals';
 import { settleDays } from './dayEvents';
+import { settleScout } from './finalScout';
 import { trackFriends } from './friends';
 import { settleStudies } from './teamStudy';
 import { celebrateResult } from './squad';
@@ -38,12 +39,14 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   const shaped = qualifier || result.benched || result.skipped ? promised.state : stanceAfterEvent(career, promised.state);
   const lifeTick = tickLife(shaped, result.benched ? null : result);
   // Os dias do campeonato (viagem, descanso, provocação), o estudo que não serviu, os amigos e quem ficou para trás.
-  const days = settleDays(lifeTick.state, career.liveEvent?.eventIndex === index ? career.liveEvent.days : undefined);
+  const log = career.liveEvent?.eventIndex === index ? career.liveEvent.days : undefined;
+  const days = settleDays(lifeTick.state, log, index);
   const proud = days.cocky ? pullTrait(days.state, 'arrogante', days.cocky, 0) : days.state;
-  const studied = settleStudies(proud, index, result);
+  const scouted = settleScout(proud, log, result);
+  const studied = settleStudies(scouted.state, index, result);
   const friends = trackFriends(studied.state, result);
   const closed = closeRivalries(friends.state);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...studied.lines, ...friends.lines, ...closed.lines], qualifier };
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

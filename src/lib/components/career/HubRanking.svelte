@@ -3,6 +3,7 @@
   // Relê enquanto o circuito ainda calcula os campeonatos do mês (circuitRunner).
   import './hub.css';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
+  import HeatBadge from './HeatBadge.svelte';
   import { circuitProgress } from '$lib/game/playerCareer/circuitRunner';
   import { sceneOrgById } from '$lib/game/playerCareer/data';
   import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
@@ -16,6 +17,7 @@
   export let climb: ClimbGoal | null = null;
   export let onTeam: (orgId: string) => void;
   export let desk = false;
+  export let hot: ReadonlySet<string> | null = null;
 
   let table: RankedTeam[] = [];
   let rank: RankedTeam | null = null;
@@ -36,7 +38,7 @@
         <button type="button" on:click={() => onTeam(team.orgId)} aria-label={`${team.rank}º ${team.name}, ${team.points} pontos. Abrir o time`}>
           <span class="pos">{team.rank}</span>
           <TeamBadge id={team.orgId} name={team.name} size="sm" />
-          <b>{team.name}</b>
+          <b>{team.name}</b>{#if hot?.has(team.orgId)}<HeatBadge kind="team" />{/if}
           {#if team.delta}<span class="delta {team.delta > 0 ? 'cx-good' : 'cx-bad'}">{team.delta > 0 ? '+' : '−'}{Math.abs(team.delta)}</span>{/if}
           <span class="pts">{team.points.toLocaleString('pt-BR')} pts</span>
         </button>
@@ -55,8 +57,9 @@
   .rank button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 12px; border: 0; background: none; color: var(--text); font: 500 14px/1.3 var(--body); text-align: left; cursor: pointer; }
   .rank button:focus-visible { outline-offset: -3px; }
   .rank :global(.team-badge) { width: 22px; height: 22px; }
-  .rank b { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .rank b { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .pos { min-width: 30px; color: var(--muted); font: 800 17px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .pts { margin-left: auto; }
   .pts, .delta { font: 600 13px/1 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pts { color: var(--muted); }
   .mine { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }

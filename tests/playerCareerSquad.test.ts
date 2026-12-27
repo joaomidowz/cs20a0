@@ -151,6 +151,24 @@ describe('favorito do campeonato', () => {
   });
 });
 
+describe('peso do Major', () => {
+  it('sem Major ganho e sem favoritismo é zero; cresce a cada Major, até o teto, e só em Major', async () => {
+    const { FAVORITE_MATES_OFF, majorsWon, matesOff } = await import('../src/lib/game/playerCareer/live');
+    const { MAJOR_WEIGHT } = await import('../src/lib/game/playerCareer/tuning');
+    const won = (count: number) => ({ calendar: null, history: [{ tournaments: [
+      ...Array.from({ length: count }, () => ({ tier: 'Major', placement: 'Campeão' })),
+      { tier: 'S', placement: 'Campeão' }, { tier: 'Major', placement: 'Vice' }
+    ] }] }) as never;
+    expect(majorsWon(won(3))).toBe(3);
+    expect(matesOff(won(0), true, false)).toBe(0);
+    expect(matesOff(won(5), false, false)).toBe(0);
+    expect(matesOff(won(5), false, true)).toBe(FAVORITE_MATES_OFF);
+    expect(matesOff(won(0), true, true)).toBe(FAVORITE_MATES_OFF + MAJOR_WEIGHT.favorite);
+    for (let count = 1; count < 12; count += 1) expect(matesOff(won(count), true, false)).toBeGreaterThanOrEqual(matesOff(won(count - 1), true, false));
+    expect(matesOff(won(40), true, false)).toBe(MAJOR_WEIGHT.max);
+  });
+});
+
 describe('troca de função e saída de parceiro', () => {
   it('trocar de função: o parceiro da nova função assume a sua; resultado bom ou ruim mexe no overall; 1x por temporada', async () => {
     const { canChangeRole, changeRole } = await import('../src/lib/game/playerCareer/squad');

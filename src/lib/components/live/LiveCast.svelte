@@ -4,6 +4,7 @@
   // sempre na esquerda. Tamanho marcado: nada muda de lugar entre round, call, resultado e fim do mapa.
   // A Carreira usa direto; os outros modos passam pelo SeriesViewer, que cuida do andamento.
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
+  import HeatBadge from '$lib/components/career/HeatBadge.svelte';
   import { onDestroy, type Snippet } from 'svelte';
   import RoundDetailSheet from '$lib/components/RoundDetailSheet.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
@@ -281,13 +282,13 @@
   <ul class="roster" class:foe aria-label={team.name}>
     {#each team.players as player (player.id)}
       {@const stat = lines.get(player.id)}
-      <li class:me={player.me} class:dead={stat?.dead} class:hot={player.me && plastic}>
+      <li class:me={player.me} class:dead={stat?.dead} class:hot={player.me && plastic} class:lit={player.fire}>
         {#if player.me && sparkKey}{#key sparkKey}<i class="spark" class:big={plastic} aria-hidden="true"></i>{/key}{/if}
         <span class="face" aria-hidden="true">
           {#if player.photo && !broken[player.id]}<img src={player.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [player.id]: true })} />{:else}<b><PlayerIcon nick={player.nick} /></b>{/if}
         </span>
         <span class="tag" style={`--len: ${Math.max(6, player.nick.length)}`}>
-          <b class="nick">{player.nick}</b>
+          <b class="nick">{player.nick}{#if player.fire}&nbsp;<HeatBadge kind="fire" {language} />{/if}</b>
           <span class="kd">{#if counted}<b>{stat?.kills ?? 0}<i>/</i><i>{stat?.deaths ?? 0}</i></b><small>{copy.killsDeaths}</small>{/if}</span>
           <span class="now-kills">{#if stat?.round}<span class="sr">{copy.inRound(stat.round)}</span>{#each Array(stat.round) as _}<i></i>{/each}{/if}{#if player.me && myEnd}<em class="by"><span>{copy.killedBy(myEnd.killerName)}</span><b aria-hidden="true">{myEnd.killerName}</b></em>{:else if stat?.dead}<em>{copy.outOfRound}</em>{/if}</span>
         </span>
@@ -422,6 +423,7 @@
   .foe .tag { justify-items: end; text-align: right; }
   .nick { max-width: 100%; overflow: hidden; font: 900 min(25px, calc((100cqw - 30px) * .68 / var(--len) / .5))/1.05 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
   .me .nick { color: #8ff2ff; }
+  .lit .nick { text-shadow: 0 0 12px color-mix(in srgb, var(--gold, #d9a441) 70%, transparent); }
   .kd { display: flex; align-items: baseline; gap: 9px; }
   .foe .kd { flex-direction: row-reverse; }
   .kd b { font: 900 clamp(20px, 2.8vh, 30px)/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }

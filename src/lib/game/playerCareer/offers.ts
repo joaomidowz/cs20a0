@@ -123,6 +123,15 @@ const referralWeight = (state: PlayerCareerState, orgId: string): number => {
   return !there.length ? 1 : duo && there.includes(duo) ? REFERRAL.duo : REFERRAL.friend;
 };
 
+/** O olheiro que gostou da sua final pesa nesta temporada e na seguinte. */
+export const SCOUTED_WEIGHT = 5;
+const scoutedWeight = (state: PlayerCareerState, orgId: string): number => (state.scouted?.some((entry) => entry.orgId === orgId && entry.season >= state.seasonNumber - 1) ? SCOUTED_WEIGHT : 1);
+/** Este time poderia chamar você hoje: vaga, identidade, idioma e overall. */
+export const canCall = (state: PlayerCareerState, org: SceneOrg, level: number): boolean => {
+  const need = overallNeeded(state, org, level);
+  return !callTaken(state, org) && seatKeepsIdentity(state, org) && !languageGate(state, org) && (need === null || state.overall >= need);
+};
+
 /** O peso de uma org no sorteio da janela. */
 export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: boolean): number {
   const language = orgLanguage(org);
@@ -131,7 +140,8 @@ export function offerWeight(state: PlayerCareerState, org: SceneOrg, primary: bo
     * (seatToTake(org, state.role).viaRole ? 1 : OFF_ROLE_WEIGHT)
     * (speaks ? 1 : FOREIGN_CALL_WEIGHT)
     * (offeredRecently(state, org.id) ? RECENT_OFFER_WEIGHT : 1)
-    * referralWeight(state, org.id);
+    * referralWeight(state, org.id)
+    * scoutedWeight(state, org.id);
 }
 
 /**

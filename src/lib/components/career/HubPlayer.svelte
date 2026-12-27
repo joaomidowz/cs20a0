@@ -27,6 +27,7 @@
   export let desk = false;
   /** Celular: a carta com as duas portas, o espaço do coach e os 4 números numa linha (tocar explica). */
   export let phone = false;
+  export let fire = false;
   export let onFile: () => void = () => {};
   let told: string | null = null;
   $: explained = indicators.find((item) => item.key === told) ?? null;
@@ -34,7 +35,7 @@
 
 <div class="you" class:desk class:phone>
   <div class="card" data-tour="carta">
-  <CareerCard {player} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {onOpen} {notice} {onNoticeClose}>
+  <CareerCard {player} {fire} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {onOpen} {notice} {onNoticeClose}>
     {#if desk || phone}
       <div class="doors">
         <button type="button" class="cx-btn file" title="Contrato, coach, imagem e vida" on:click={onFile}>Ficha completa</button>

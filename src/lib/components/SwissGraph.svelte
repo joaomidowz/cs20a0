@@ -1,5 +1,6 @@
 <script lang="ts">
   import TeamBadge from './TeamBadge.svelte';
+  import HeatBadge from './career/HeatBadge.svelte';
   import { slotName } from '$lib/game/dynasty/teamLabel';
   import type { SwissGraph } from '$lib/game/majorOverview';
 
@@ -16,6 +17,8 @@
   /** Horário de quem ainda vai jogar, e se jogo encerrado também abre (Carreira). */
   export let times: ReadonlyMap<string, string> | null = null;
   export let openDone = false;
+  /** Times embalados (Carreira). */
+  export let hot: ReadonlySet<string> | null = null;
 
   const clickable = (teamId: string) => teamId !== userTeamId;
   const watchable = (status: 'completed' | 'live' | 'pending') => Boolean(onSeries) && (status === 'live' || (openDone && status === 'completed'));
@@ -44,11 +47,11 @@
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                 <div class="swiss-match" class:live={entry.status === 'live'} class:done={entry.status === 'completed'} class:mine={entry.series.teamA.id === userTeamId || entry.series.teamB.id === userTeamId} class:watchable={watchable(entry.status)} role={watchable(entry.status) ? 'button' : undefined} tabindex={watchable(entry.status) ? 0 : undefined} aria-label={watchable(entry.status) ? `${entry.series.teamA.name} x ${entry.series.teamB.name}` : undefined} on:click={() => watchable(entry.status) && openSeries(entry.series.id)} on:keydown={(event) => watchable(entry.status) && onSeriesKey(event, entry.series.id)}>
                   <button type="button" class="swiss-team" class:winner={winnerA} class:loser={entry.status === 'completed' && !winnerA} class:user={entry.series.teamA.id === userTeamId} disabled={!clickable(entry.series.teamA.id)} on:click|stopPropagation={() => onTeam(entry.series.teamA.id)}>
-                    <TeamBadge id={entry.series.teamA.id} name={entry.series.teamA.name} highlight={entry.series.teamA.id === userTeamId} /><span>{slotName(entry.series.teamA.id, entry.series.teamA.name, userTeamId, userTeamName)}</span>
+                    <TeamBadge id={entry.series.teamA.id} name={entry.series.teamA.name} highlight={entry.series.teamA.id === userTeamId} />{#if hot?.has(entry.series.teamA.id)}<span class="named"><em>{slotName(entry.series.teamA.id, entry.series.teamA.name, userTeamId, userTeamName)}</em><HeatBadge kind="team" /></span>{:else}<span>{slotName(entry.series.teamA.id, entry.series.teamA.name, userTeamId, userTeamName)}</span>{/if}
                     {#if entry.status === 'completed' || (showLiveScores && entry.status === 'live')}<b>{entry.series.scoreA}</b>{/if}
                   </button>
                   <button type="button" class="swiss-team" class:winner={winnerB} class:loser={entry.status === 'completed' && !winnerB} class:user={entry.series.teamB.id === userTeamId} disabled={!clickable(entry.series.teamB.id)} on:click|stopPropagation={() => onTeam(entry.series.teamB.id)}>
-                    <TeamBadge id={entry.series.teamB.id} name={entry.series.teamB.name} highlight={entry.series.teamB.id === userTeamId} /><span>{slotName(entry.series.teamB.id, entry.series.teamB.name, userTeamId, userTeamName)}</span>
+                    <TeamBadge id={entry.series.teamB.id} name={entry.series.teamB.name} highlight={entry.series.teamB.id === userTeamId} />{#if hot?.has(entry.series.teamB.id)}<span class="named"><em>{slotName(entry.series.teamB.id, entry.series.teamB.name, userTeamId, userTeamName)}</em><HeatBadge kind="team" /></span>{:else}<span>{slotName(entry.series.teamB.id, entry.series.teamB.name, userTeamId, userTeamName)}</span>{/if}
                     {#if entry.status === 'completed' || (showLiveScores && entry.status === 'live')}<b>{entry.series.scoreB}</b>{/if}
                   </button>
                   <small>{entry.status === 'live' ? labels.live : entry.status === 'pending' ? times?.get(entry.series.id) ?? labels.pending : `MD${entry.series.bestOf}`}</small>
@@ -113,4 +116,5 @@
   @media(max-width:679px){.swiss-scroll{gap:6px;padding-bottom:5px;scroll-snap-type:x mandatory}.swiss-column{flex-basis:calc((100% - 6px)/2);min-width:146px;gap:5px}.swiss-column>header span,.swiss-outcome>header span{padding:5px;font-size:.75rem}.swiss-group,.swiss-outcome{gap:2px;padding:4px}.swiss-record{font-size:.75rem}.swiss-match{gap:0;padding:3px}.swiss-team{gap:4px;min-height:26px;padding:1px 2px}.swiss-team span{font-size:.75rem}.swiss-team b{font-size:.82rem}.swiss-match small{font-size:.75rem}.outcomes{flex-basis:calc((100% - 6px)/2)}}
   /* Celular: logo menor com respiro, e o formato (igual em todos) só aparece no jogo que ainda não acabou. */
   @media(max-width:679px){.swiss-match{padding:4px}.swiss-team :global(.team-badge){width:20px;height:20px}.swiss-team :global(.team-badge.highlight){box-shadow:none}.swiss-match.done small{display:none}.swiss-match:not(.done) small{padding:2px}}
+  .named{display:flex;align-items:center;gap:4px}.named em{min-width:0;overflow:hidden;font-style:normal;text-overflow:ellipsis}
 </style>

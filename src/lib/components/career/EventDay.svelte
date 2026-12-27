@@ -5,15 +5,17 @@
   import type { Snippet } from 'svelte';
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
+  import HeatBadge from './HeatBadge.svelte';
   import { getMapName } from '$lib/game/maps';
   import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
+  import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
   import { clockLabel, type EventDayView } from '$lib/game/playerCareer/eventDay';
   import type { StudyFinding } from '$lib/game/playerCareer/teamStudy';
   import type { TrainedAttribute } from '$lib/game/playerCareer/engine';
   import type { Language } from '$lib/game/types';
 
   interface Side { id: string; name: string }
-  interface Face { id: string; nick: string; photo: string | null; me: boolean }
+  interface Face { id: string; nick: string; photo: string | null; me: boolean; fire?: boolean }
   export let view: EventDayView;
   export let log: DayLog;
   export let us: Side;
@@ -54,6 +56,7 @@
       crowd: 'A provocação levantou a torcida. Eles não ligaram.', hurt: (n: string) => `A provocação pegou: ${n} entra pressionada.`, woke: (n: string) => `Saiu caro: ${n} entra mordida.`,
       rested: 'Você descansou e chega inteiro.', talked: (n: string) => `Você e ${n} se acertaram.`, studied: (n: string) => `Você e o coach estudaram a ${n}.`, keep: 'Vale se vocês caírem contra ela.',
       coach: 'O que o coach achou', strong: 'Mapa forte', weak: 'Mapa fraco', opener: 'Abre os rounds', tip: (n: string) => `${n} já jogou contra eles aqui e te passou a letra.`, rival: (n: string) => `Seu rival ${n} está do outro lado.`, friend: (n: string) => `Seu amigo ${n} está do outro lado.`,
+      push: 'Embalo', drive: (r: string) => `Azarão embalado: seu ${r} puxou o time.`, driveLast: (r: string) => `Azarão embalado: você vem de ${r} no último campeonato.`, under: 'Eles são mais fortes. Estudar esse time vale mais.', lit: 'Você está on fire. Uma série ruim apaga.', litThem: (n: string) => `On fire: ${n}`, hot: 'Vocês vêm embalados. Uma derrota corta.', hotThem: (n: string) => `${n} vem embalada.`, scout: (n: string) => `Um olheiro da ${n} veio ver a final. Jogue bem e a chance de proposta cresce.`, and: ' e ',
       good: 'Deu certo.', bad: 'Não deu certo.', none: 'Dia normal, sem problema nenhum.'
     },
     en: {
@@ -64,6 +67,7 @@
       crowd: 'The trash talk got the crowd going. They did not care.', hurt: (n: string) => `It landed: ${n} comes in under pressure.`, woke: (n: string) => `It backfired: ${n} comes in fired up.`,
       rested: 'You rested and arrive fresh.', talked: (n: string) => `You and ${n} cleared the air.`, studied: (n: string) => `You and the coach studied ${n}.`, keep: 'It counts if you draw them.',
       coach: 'What the coach found', strong: 'Strong map', weak: 'Weak map', opener: 'Opens rounds', tip: (n: string) => `${n} already played them here and gave you the read.`, rival: (n: string) => `Your rival ${n} is on the other side.`, friend: (n: string) => `Your friend ${n} is on the other side.`,
+      push: 'Momentum', drive: (r: string) => `Underdog on a roll: your ${r} carried the team.`, driveLast: (r: string) => `Underdog on a roll: you had a ${r} at the last event.`, under: 'They are stronger. Studying them is worth more.', lit: 'You are on fire. One bad series puts it out.', litThem: (n: string) => `On fire: ${n}`, hot: 'Your team is on a run. One loss ends it.', hotThem: (n: string) => `${n} are on a run.`, scout: (n: string) => `A ${n} scout came to see the final. Play well and an offer gets more likely.`, and: ' and ',
       good: 'It worked.', bad: 'It did not work.', none: 'A normal day, no trouble at all.'
     },
     es: {
@@ -74,6 +78,7 @@
       crowd: 'La provocación levantó a la afición. A ellos les dio igual.', hurt: (n: string) => `Les afectó: ${n} entra con presión.`, woke: (n: string) => `Salió caro: ${n} entra con más ganas.`,
       rested: 'Descansaste y llegas entero.', talked: (n: string) => `Tú y ${n} lo hablaron.`, studied: (n: string) => `Tú y el coach estudiaron a ${n}.`, keep: 'Vale si les toca enfrentarlos.',
       coach: 'Lo que vio el coach', strong: 'Mapa fuerte', weak: 'Mapa débil', opener: 'Abre las rondas', tip: (n: string) => `${n} ya jugó contra ellos aquí y te pasó el dato.`, rival: (n: string) => `Tu rival ${n} está del otro lado.`, friend: (n: string) => `Tu amigo ${n} está del otro lado.`,
+      push: 'Impulso', drive: (r: string) => `No favorito en racha: tu ${r} cargó al equipo.`, driveLast: (r: string) => `No favorito en racha: vienes de ${r} en el último torneo.`, under: 'Ellos son más fuertes. Estudiarlos vale más.', lit: 'Estás on fire. Una mala serie lo apaga.', litThem: (n: string) => `On fire: ${n}`, hot: 'Vienen en racha. Una derrota la corta.', hotThem: (n: string) => `${n} viene en racha.`, scout: (n: string) => `Un ojeador de ${n} vino a ver la final. Juega bien y crece la chance de una oferta.`, and: ' y ',
       good: 'Salió bien.', bad: 'No salió bien.', none: 'Un día normal, sin problemas.'
     }
   };
@@ -107,6 +112,20 @@
     ...(choice.odds && choice.miss ? [{ text: `${copy.bad.replace('.', '')}: ${signed(choice.miss)}`, bad: true }] : []),
     ...laterChips(choice.later)
   ];
+  $: push = log.push;
+  $: studiedToday = Boolean(log.studied || (act?.kind === 'study' && act.orgId === log.against));
+  $: edges = pushEdges(push, log.against, studiedToday);
+  $: rate = (push?.rating ?? 0).toFixed(2).replace('.', language === 'en' ? '.' : ',');
+  $: litNames = lineups.them.filter((face) => face.fire).map((face) => face.nick);
+  /** Só o que é verdade hoje, o de vocês primeiro. */
+  $: pushLines = [
+    ...(push?.drive ? [{ kind: 'fire' as const, text: push.last ? copy.driveLast(rate) : copy.drive(rate), foe: false }] : []),
+    ...(onFire(push) ? [{ kind: 'fire' as const, text: copy.lit, foe: false }] : []),
+    ...(teamHot(push, MINE) ? [{ kind: 'team' as const, text: copy.hot, foe: false }] : []),
+    ...(push?.under && !studiedToday ? [{ kind: null, text: copy.under, foe: false }] : []),
+    ...(teamHot(push, them.id) ? [{ kind: 'team' as const, text: copy.hotThem(them.name), foe: true }] : []),
+    ...(litNames.length ? [{ kind: 'fire' as const, text: copy.litThem(litNames.length > 1 ? `${litNames.slice(0, -1).join(', ')}${copy.and}${litNames.at(-1)}` : litNames[0]), foe: true }] : [])
+  ];
   $: tired = loadToday(log);
   $: perks = {
     train: [{ text: copy.sharp, bad: false }, { text: `${copy.fatigue} ${signed(DAY_TRAIN.fatigue)}`, bad: true }],
@@ -134,12 +153,20 @@
 <section class="day" aria-label={`${copy.day} ${view.day}`}>
   <div class="main">
     <header class="match">
-      <div class="club"><TeamBadge id={us.id} orgId={us.id} name={us.name} size="xl" /><b>{us.name}</b></div>
+      <div class="club"><TeamBadge id={us.id} orgId={us.id} name={us.name} size="xl" /><b>{us.name}</b>{#if teamHot(push, MINE)}<HeatBadge kind="team" label {language} />{/if}</div>
       <div class="when"><small>{copy.day} {view.day}</small><strong>{clockLabel(mine?.start ?? view.now)}</strong><span>{phase}</span></div>
-      <div class="club"><TeamBadge id={them.id} orgId={them.id} name={them.name} size="xl" /><b>{them.name}</b></div>
+      <div class="club"><TeamBadge id={them.id} orgId={them.id} name={them.name} size="xl" /><b>{them.name}</b>{#if teamHot(push, them.id)}<HeatBadge kind="team" label {language} />{/if}</div>
     </header>
     {#if stages.length}<ol class="stages">{#each stages as stage (stage.label)}<li class:now={stage.now} class:done={stage.done} aria-current={stage.now ? 'step' : undefined}>{stage.label}</li>{/each}</ol>{/if}
     {#if foe.rival}<p class="fact hot">{copy.rival(foe.rival)}</p>{:else if foe.friend}<p class="fact">{copy.friend(foe.friend)}</p>{/if}
+
+    {#if log.scout}<p class="fact seen">{copy.scout(log.scout.name)}</p>{/if}
+    {#if pushLines.length}
+      <section class="cx-panel">
+        <header class="cx-head"><h2 class="cx-title">{copy.push}</h2>{@render chips([...(edges.us ? [{ text: `${us.name} ${signed(edges.us)}`, bad: false }] : []), ...(edges.them ? [{ text: `${them.name} ${signed(edges.them)}`, bad: true }] : [])])}</header>
+        <div class="push">{#each [pushLines.filter((line) => !line.foe), pushLines.filter((line) => line.foe)] as side, index}{#if side.length}<ul class:foe={index === 1}>{#each side as line (line.text)}<li>{#if line.kind}<HeatBadge kind={line.kind} {language} />{/if}<span>{line.text}</span></li>{/each}</ul>{/if}{/each}</div>
+      </section>
+    {/if}
 
     {#if occ}
       <section class="cx-panel occ" class:ours={log.occ?.side === 'us'}>
@@ -201,9 +228,9 @@
             {#each row.faces as face (face.id)}
               {@const hit = log.occ?.side === row.side && (log.occ.nick === face.nick || log.occ.sub?.nick === face.nick)}
               {@const out = hit && log.occ?.sub ? log.occ.sub : null}
-              <li class:me={face.me} class:hit>
+              <li class:me={face.me} class:hit class:lit={face.fire && !out}>
                 {#if !out && face.photo && !broken[face.id]}<img src={face.photo} alt="" decoding="async" on:error={() => (broken = { ...broken, [face.id]: true })} />{:else}<span class="blank" aria-hidden="true"><PlayerIcon nick={out ? out.sub : face.nick} /></span>{/if}
-                <b>{out ? out.sub : face.nick}</b>{#if out}<small>{copy.inFor(out.nick)}</small>{/if}
+                <b>{out ? out.sub : face.nick}{#if face.fire && !out}&nbsp;<HeatBadge kind="fire" {language} />{/if}</b>{#if out}<small>{copy.inFor(out.nick)}</small>{/if}
               </li>
             {/each}
           </ul>
@@ -262,6 +289,12 @@
   .when span { font: 700 14px/1.2 var(--body); }
   .fact { flex: none; margin: 0; padding: 9px 12px; border: 1px solid var(--line); background: var(--surface); font: 600 14px/1.35 var(--body); }
   .fact.hot { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); color: var(--accent-2); }
+  .fact.seen { border-color: color-mix(in srgb, var(--gold, #d9a441) 60%, var(--line)); }
+  .push { display: flex; gap: 8px 20px; padding: 10px 12px 12px; }
+  .push ul { display: grid; flex: 1 1 0; align-content: start; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+  .push ul.foe { flex-grow: .7; color: var(--accent-2); }
+  .push li { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 0; border: 0; font: 600 14px/1.35 var(--body); }
+  .push li :global(.heat) { align-self: center; }
   .main > .cx-panel { flex: none; }
   .occ.ours { border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line)); }
   .told { margin: 0; padding: 12px 12px 2px; font: 600 16px/1.4 var(--body); }
@@ -314,6 +347,7 @@
   .lineups b { position: relative; padding: 5px 4px; overflow: hidden; background: var(--surface); font: 700 13px/1.1 var(--body); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .lineups small { position: relative; padding: 0 4px 4px; overflow: hidden; background: var(--surface); color: var(--accent-2); font: 600 11.5px/1.1 var(--body); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .lineups li.me b { color: var(--accent); }
+  .lineups li.lit { border-color: color-mix(in srgb, var(--gold, #d9a441) 70%, var(--line)); }
   .lineups li.hit { border-color: var(--accent-2); }
 
   .tabs { display: grid; flex: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; }

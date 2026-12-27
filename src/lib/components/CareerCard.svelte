@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HeatBadge from './career/HeatBadge.svelte';
   // A carta da Carreira de Jogador: raridade pelo overall (escada do modo online, cards.ts), os 6 atributos
   // sempre à vista e, na sua carta, quanto falta pro próximo degrau. Rodapé livre (slot) pra relação/ações.
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
@@ -15,6 +16,8 @@
   export let roleLabel = '';
   /** Linha de apoio sob o nick ("Você · ODDIK"). */
   export let caption = '';
+  /** Você está on fire neste campeonato. */
+  export let fire = false;
   export let me = false;
   /** Bônus de treino por atributo (só a sua carta tem). */
   export let trained: Partial<Record<string, number>> | null = null;
@@ -74,6 +77,7 @@
       </span>
       <span class="top-side">
         <span class="rar">{CAREER_RARITY_LABEL[info.rarity]}</span>
+        {#if fire}<HeatBadge kind="fire" label />{/if}
         <CareerHonors {honors} size={size === 'sheet' || size === 'hub' ? 'md' : 'sm'} />
       </span>
     </span>

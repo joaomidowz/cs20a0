@@ -51,7 +51,7 @@ import type { BracketLine, CalendarEntry, EventMvp, EventPlays, PlayerCareerStat
 import { levelIn, orgOf } from './engine';
 import { careerMonth, careerPool } from './mapRotation';
 import { arcPowerOf, eventArcOf, type EventArc } from './form';
-import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAX_COMEBACK_LIFT } from './tuning';
+import { COMEBACK_LIFT_MAP, COMEBACK_LIFT_SERIES, MAJOR_WEIGHT, MAX_COMEBACK_LIFT } from './tuning';
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros (com sinergia).
 import { coachOfOrg } from './coaches';
 import { fieldOrg } from './diary';
@@ -406,6 +406,18 @@ export const SUPERTEAM_DAMPING = 0.35;
  *  a carta deles não muda e o seu jogador não perde nada (pedido do dono: títulos de quem treina perto de 46%). */
 export const FAVORITE_MATES_OFF = 0.5;
 
+/** Quantos Majors você já ganhou até aqui (as temporadas fechadas e o que já passou desta). */
+export const majorsWon = (state: Pick<PlayerCareerState, 'history' | 'calendar'>): number =>
+  state.history.flatMap((log) => log.tournaments).filter((result) => result.tier === 'Major' && result.placement === 'Campeão').length +
+  (state.calendar ?? []).filter((entry) => entry.format === 'major' && entry.result?.placement === 'Campeão').length;
+
+/** Pontos que cada parceiro conta a menos na força do time neste campeonato (só na conta, as cartas não mudam). */
+export function matesOff(state: Pick<PlayerCareerState, 'history' | 'calendar'>, isMajor: boolean, favorite: boolean): number {
+  const base = favorite ? FAVORITE_MATES_OFF : 0;
+  if (!isMajor) return base;
+  return base + Math.min(MAJOR_WEIGHT.max, (favorite ? MAJOR_WEIGHT.favorite : 0) + MAJOR_WEIGHT.title * majorsWon(state));
+}
+
 /** O mesmo jogador com alguns pontos a menos em tudo o que entra na força do time. */
 const DIMMED = ['overall', 'firepower', 'clutch', 'entry', 'awp', 'support', 'igl', 'experience', 'consistency', 'mental'] as const;
 const dimmed = (player: Player, points: number): Player =>
@@ -480,10 +492,12 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
   // O arco da carreira (form.ts): a fase do bloco soma ou tira força do seu time; o estudo dos rivais vale nas séries
   // contra você e, como o seu time só joga as próprias séries, entra como desconto na sua força. Os dois depois do teto
   // do supertime, para o time dominante sentir o arco inteiro. O arco vem congelado do save no evento em andamento.
-  if (ranked[0]?.id === campaign.userTeamId) {
-    const weaker = new Map(userPlayers.slice(1).map((mate) => [mate.id, dimmed(mate, FAVORITE_MATES_OFF)]));
+  const off = matesOff(state, isMajor, ranked[0]?.id === campaign.userTeamId);
+  const mineNow = campaign.engine.byId.get(campaign.userTeamId);
+  if (off && mineNow) {
+    const weaker = new Map(userPlayers.slice(1).map((mate) => [mate.id, dimmed(mate, off)]));
     const lighter = calculateHistoricalTeamPower(sceneOrgToEngineTeam({ ...(userOrg as SceneOrg), id: campaign.userTeamId, name: userName }, userPlayers), allPlayers.map((player) => weaker.get(player.id) ?? player));
-    ranked[0].team = { ...ranked[0].team, power: ranked[0].team.power - Math.max(0, fair.power - lighter.power) };
+    mineNow.team = { ...mineNow.team, power: mineNow.team.power - Math.max(0, fair.power - lighter.power) };
   }
   const arcPower = arcPowerOf(arc);
   const userEngineOrg = campaign.engine.byId.get(campaign.userTeamId);

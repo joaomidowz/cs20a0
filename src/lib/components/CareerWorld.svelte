@@ -6,6 +6,7 @@
   import { onMount, tick as settle } from 'svelte';
   import CareerHltvTop from './CareerHltvTop.svelte';
   import TeamBadge from './TeamBadge.svelte';
+  import HeatBadge from './career/HeatBadge.svelte';
   import CareerEventStars from './CareerEventStars.svelte';
   import CareerNews from './CareerNews.svelte';
   import CareerNumbers from './CareerNumbers.svelte';
@@ -46,6 +47,8 @@
   /** Qual ranking já vem aberto na aba Ranking. */
   export let startBoard: Board = 'times';
   export let newsKey: string | null = null;
+  /** Times embalados agora. */
+  export let hot: ReadonlySet<string> | null = null;
 
   const TABS = [
     { key: 'noticias', label: 'Notícias' },
@@ -179,7 +182,7 @@
               </span>
               <TeamBadge id={row.orgId} name={row.name} size="sm" highlight={row.mine} />
               <span class="rk-name">
-                <b>{row.name}{row.mine ? ' · você' : ''}</b>
+                <b>{row.name}{row.mine ? ' · você' : ''}{#if hot?.has(row.orgId)}&nbsp;<HeatBadge kind="team" />{/if}</b>
                 <small>{row.tierLabel} · <abbr title={row.regionName}>{row.regionLabel}</abbr></small>
               </span>
               <span class="rk-pts">{row.pointsLabel}<small>pts</small></span>

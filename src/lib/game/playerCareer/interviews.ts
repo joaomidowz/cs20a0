@@ -361,7 +361,7 @@ export function rollInterview(state: PlayerCareerState, moment: InterviewMoment,
   const subjects = moment === 'pre' ? subjectsBefore(state, eventIndex, entry.name) : result ? subjectsAfter(state, result, eventIndex) : [];
   const recent = press.log.slice(-TOPIC_REST).map((record) => record.topic);
   const fresh = subjects.find((subject) => !RESTING.includes(subject.topic) || !recent.includes(subject.topic));
-  return fresh && rng() < INTERVIEW_CHANCE[fresh.topic] ? ask(fresh) : state;
+  return fresh && rng() < (moment === 'post' && state.lit === `${state.seasonNumber}:${eventIndex}` ? 1 : INTERVIEW_CHANCE[fresh.topic]) ? ask(fresh) : state;
 }
 
 /** Título e final perdida: o repórter chega antes de qualquer conversa de vestiário. */

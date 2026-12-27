@@ -1,6 +1,7 @@
 <script lang="ts">
   import { slotName } from '$lib/game/dynasty/teamLabel';
   import TeamBadge from './TeamBadge.svelte';
+  import HeatBadge from './career/HeatBadge.svelte';
   import type { BracketColumn } from '$lib/game/majorOverview';
 
   export let columns: BracketColumn[] = [];
@@ -15,6 +16,8 @@
   /** Horário de quem ainda vai jogar, e se jogo encerrado também abre (Carreira). */
   export let times: ReadonlyMap<string, string> | null = null;
   export let openDone = false;
+  /** Times embalados (Carreira). */
+  export let hot: ReadonlySet<string> | null = null;
 
   const watchable = (match: BracketColumn['matches'][number]) => Boolean(onSeries) && match.id !== null && (match.status === 'live' || (openDone && match.status === 'completed'));
   const openSeries = (match: BracketColumn['matches'][number]) => { if (match.id) onSeries?.(match.id); };
@@ -41,7 +44,7 @@
             {#each [match.a, match.b] as slot}
               {#if slot.id}
                 <button type="button" class="bracket-slot" class:winner={slot.winner} class:loser={match.status === 'completed' && !slot.winner} class:user={slot.id === userTeamId} class:champion={column.phase === 'final' && slot.id === championId} disabled={slot.id === userTeamId} on:click|stopPropagation={() => slot.id && onTeam(slot.id)}>
-                  <TeamBadge id={slot.id} name={slot.name ?? ''} /><span>{slot.name ? slotName(slot.id, slot.name, userTeamId, userTeamName) : slot.name}</span>{#if slot.score !== null}<b>{slot.score}</b>{/if}
+                  <TeamBadge id={slot.id} name={slot.name ?? ''} />{#if hot?.has(slot.id)}<span class="named"><em>{slotName(slot.id, slot.name ?? '', userTeamId, userTeamName)}</em><HeatBadge kind="team" /></span>{:else}<span>{slot.name ? slotName(slot.id, slot.name, userTeamId, userTeamName) : slot.name}</span>{/if}{#if slot.score !== null}<b>{slot.score}</b>{/if}
                 </button>
               {:else}
                 <div class="bracket-slot empty"><i></i><span>{labels.tbd}</span></div>
@@ -103,4 +106,5 @@
     .semifinal .bracket-match::before,.final .bracket-match::before{content:'';position:absolute;top:50%;right:calc(100% + 1px);width:calc(var(--col-gap) / 2);height:2px;background:var(--rail-in,var(--line));pointer-events:none}
     .bracket-match.mine{--rail-in:var(--accent)}
   }
+  .named{display:flex;align-items:center;gap:4px}.named em{min-width:0;overflow:hidden;font-style:normal;text-overflow:ellipsis}
 </style>

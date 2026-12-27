@@ -90,8 +90,8 @@ describe('Major overview series cards', () => {
   it('forwards onSeries from MajorOverview to the Swiss graph and the bracket', () => {
     const overview = read('MajorOverview.svelte');
     expect(overview).toContain('export let onSeries: ((seriesId: string) => void) | null = null;');
-    expect(overview).toContain('<SwissGraph graph={swiss} {times} {openDone} {userTeamId} {onTeam} {onSeries}');
-    expect(overview).toContain('<PlayoffBracket columns={bracket} {times} {openDone} {userTeamId} {championId} {onTeam} {onSeries}');
+    expect(overview).toContain('<SwissGraph graph={swiss} {times} {openDone} {hot} {userTeamId} {onTeam} {onSeries}');
+    expect(overview).toContain('<PlayoffBracket columns={bracket} {times} {openDone} {hot} {userTeamId} {championId} {onTeam} {onSeries}');
   });
 
   it('opens only live series, and finished ones just where the screen asks for it (openDone), and keeps team-name clicks from also opening the series card', () => {

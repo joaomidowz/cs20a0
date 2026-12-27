@@ -5,7 +5,7 @@ import { createPlayerCareer, startSeason, type CalendarEntry, type PlayerCareerS
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { advanceSceneRound } from './careerDayHelp';
 import { actDay, applyDay, choicesOf, DAY_CHOICES, dayEdges, dayStops, openDay, DAY_TRAIN, loadOf, loadToday, OUT_CHANCE, TAUNT_TRAIT, pickDay, settleDays, waitingSeries, type DayLog } from '../src/lib/game/playerCareer/dayEvents';
-import { finishSceneEvent, sceneEventResult, simulateSceneEvent, startSceneEvent } from '../src/lib/game/playerCareer/live';
+import { simulateSceneEvent, startSceneEvent } from '../src/lib/game/playerCareer/live';
 import { TRAIN_CAP } from '../src/lib/game/playerCareer/squad';
 import { settleEvent } from '../src/lib/game/playerCareer/eventClose';
 import { settleStudies, studyFinding, studyTeam } from '../src/lib/game/playerCareer/teamStudy';
@@ -35,14 +35,14 @@ describe('o dia da série', () => {
     expect(dayStops(state, 0, { ...log, gone: true })).toBe(false);
     const small = { ...state, calendar: [{ ...state.calendar![0], tier: 'B' as const }] };
     expect(dayStops(small, 0, { against: against.id })).toBe(false);
+    expect(dayStops(small, 0, { against: against.id }, 'quarterfinal')).toBe(false);
+    for (const phase of ['semifinal', 'final']) expect(dayStops(small, 0, { against: against.id }, phase)).toBe(true);
     expect(dayStops(small, 0, { against: against.id, occ: { kind: 'trip', side: 'us' } })).toBe(true);
   });
 
-  it('sem estudo e sem dia jogado, simular é o mesmo campeonato de antes; save sem os campos novos abre igual', () => {
-    const plain = finishSceneEvent(startSceneEvent(state, 0).campaign);
-    expect(simulateSceneEvent(state, 0).result).toEqual(sceneEventResult(state, 0, plain).result);
+  it('simular duas vezes dá o mesmo campeonato, e save sem os campos novos abre igual', () => {
     const old = JSON.parse(JSON.stringify(state)) as PlayerCareerState;
-    for (const key of ['friends', 'studies', 'duoMoves'] as const) delete (old as unknown as Record<string, unknown>)[key];
+    for (const key of ['friends', 'studies', 'duoMoves', 'scouted', 'lit'] as const) delete (old as unknown as Record<string, unknown>)[key];
     expect(simulateSceneEvent(old, 0).result).toEqual(simulateSceneEvent(state, 0).result);
   }, 30000);
 

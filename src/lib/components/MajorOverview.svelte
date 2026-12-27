@@ -24,6 +24,7 @@
   /** Carreira: horário dos jogos que ainda não começaram, e jogo encerrado também abre. */
   export let times: ReadonlyMap<string, string> | null = null;
   export let openDone = false;
+  export let hot: ReadonlySet<string> | null = null;
 
   let swissCollapsed = false;
   let autoCollapsed = false;
@@ -64,14 +65,14 @@
         {#if swissCollapsed}
           <p class="overview-summary">{swiss.qualified.flatMap((group) => group.teams.map((team) => slotName(team.id, team.name, userTeamId, userTeamName))).join(' · ')}</p>
         {:else}
-        <SwissGraph graph={swiss} {times} {openDone} {userTeamId} {onTeam} {onSeries} {userTeamName} {showLiveScores} labels={{ round: t('overviewRound'), playoffs: t('overviewPlayoffs'), eliminated: t('overviewEliminated'), live: t('live'), pending: t('pending'), noRounds: t('overviewNoRounds') }} />
+        <SwissGraph graph={swiss} {times} {openDone} {hot} {userTeamId} {onTeam} {onSeries} {userTeamName} {showLiveScores} labels={{ round: t('overviewRound'), playoffs: t('overviewPlayoffs'), eliminated: t('overviewEliminated'), live: t('live'), pending: t('pending'), noRounds: t('overviewNoRounds') }} />
         {/if}
       </section>
     {/if}
     {#if showBracket}
       <section class="panel overview-panel">
         {#if showStandings}<span class="eyebrow">{t('overviewBracket')}</span>{/if}
-        <PlayoffBracket columns={bracket} {times} {openDone} {userTeamId} {championId} {onTeam} {onSeries} {userTeamName} labels={{ quarterfinal: phaseLabel('quarterfinal'), semifinal: phaseLabel('semifinal'), final: phaseLabel('final'), tbd: t('overviewTbd'), live: t('live'), pending: t('pending') }} />
+        <PlayoffBracket columns={bracket} {times} {openDone} {hot} {userTeamId} {championId} {onTeam} {onSeries} {userTeamName} labels={{ quarterfinal: phaseLabel('quarterfinal'), semifinal: phaseLabel('semifinal'), final: phaseLabel('final'), tbd: t('overviewTbd'), live: t('live'), pending: t('pending') }} />
       </section>
     {/if}
     {#if showStandings}<section class="panel overview-panel">

@@ -45,6 +45,7 @@
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
   import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, openDay, pickDay, sayDay, tauntWeight, waitingSeries, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
   import { canStudy, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
@@ -1013,6 +1014,7 @@
     }
     let field: ReturnType<typeof startSceneEvent>;
     days = saved?.days ?? {};
+    heat = saved?.heat ?? startHeat(me);
     dayOn = null;
     tauntNote = null;
     theirTaunts = new Set();
@@ -1026,7 +1028,8 @@
         for (;;) {
           const setup = eventSetup(me, index, stage);
           if (!setup.swissOnly) break;
-          const done = finishSceneStage(field.campaign, setup, undefined, dayTuner(me, index, stage));
+          const done = finishSceneStage(field.campaign, setup, undefined, dayTuner(me, index, stage, undefined, heat));
+          heat = heatAfter(me, done, heat);
           const next: MajorStageKey | null = NEXT_STAGE[stage as MajorStageKey];
           if (!advancedFromSwiss(done) || !next) {
             finalizeEvent(index, sceneEventResult(me, index, done, stage, carry));
@@ -1048,7 +1051,7 @@
     stageCarry = carry;
     liveArc = arc;
     liveSetup = eventSetup(me, index, stage);
-    live = toFinal ? advanceToFinal(field.campaign, undefined, dayTuner(me, index, stage)) : field.campaign;
+    live = toFinal ? advanceToFinal(field.campaign, undefined, dayTuner(me, index, stage, undefined, heat)) : field.campaign;
     clutch = null;
     lastCall = null;
     callOutcome = null;
@@ -1121,6 +1124,12 @@
   // ── O dia do campeonato ──────────────────────────────────────────────────────────────────────────────────────────
   /** Cada série sua deste campeonato: a ocorrência, a ação do dia e as provocações. Vai junto no save. */
   let days: Record<string, DayLog> = {};
+  /** O embalo com que o campeonato (ou o stage) começou: tudo de hoje sai dele e das séries já encerradas. */
+  let heat: Heat | null = null;
+  $: heatNow = pushNow(live ? days : career?.liveEvent?.days);
+  $: hotNow = career ? hotTeams(career, heatNow) : null;
+  /** Na chave o seu time tem outro id. */
+  $: hotBracket = hotNow && live && heatNow?.hot?.includes(MINE) ? new Set([...hotNow, live.userTeamId]) : hotNow;
   /** O dia aberto na tela, antes da série. */
   let dayOn: string | null = null;
   $: if (!live && (dayOn || Object.keys(days).length)) { dayOn = null; days = {}; }
@@ -1136,11 +1145,11 @@
     const waiting = waitingSeries(live);
     if (!waiting) return false;
     const key = dayKey(liveStage, waiting.series.config.id);
-    let log = days[key] ?? openDay(career, liveIndex, live, liveStage);
+    let log = days[key] ?? openDay(career, liveIndex, live, liveStage, heat ?? undefined);
     if (!log) return false;
     // Campeonato longo pesa: o cansaço dos dias anteriores entra uma vez, quando o dia abre, e fica salvo.
     if (!days[key] && bigEvent(career, liveIndex)) log = { ...log, load: loadOf(days) };
-    const stops = dayStops(career, liveIndex, log);
+    const stops = dayStops(career, liveIndex, log, waiting.series.config.phase);
     if (!stops && !log.gone) log = { ...log, gone: true };
     if (days[key] !== log) { days = { ...days, [key]: log }; persistLive(); }
     if (stops) { dayOn = key; return true; }
@@ -1287,6 +1296,7 @@
     const record = swissRecord(live);
     stageCarry = { wins: stageCarry.wins + record.wins, losses: stageCarry.losses + record.losses };
     stageBanner = `Classificado ${record.wins}-${record.losses} no ${STAGE_NAME[liveStage]}. Agora é o ${STAGE_NAME[next]}.`;
+    heat = heatAfter(career, live, heat ?? startHeat(career));
     liveStage = next;
     liveSetup = eventSetup(career, liveIndex, next);
     live = startSceneEvent(career, liveIndex, undefined, next, liveArc ?? undefined).campaign;
@@ -1405,7 +1415,7 @@
     if (!career || !live) return;
     const ranking = career.liveEvent?.eventIndex === liveIndex ? career.liveEvent.ranking : undefined;
     const vrs = career.liveEvent?.eventIndex === liveIndex && career.liveEvent.vrs;
-    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(vrs ? { vrs } : {}), ...(liveArc ? { arc: liveArc } : {}), ...(Object.keys(days).length ? { days } : {}) } };
+    career = { ...career, liveEvent: { eventIndex: liveIndex, played: serializeSceneEvent(live), stage: liveStage, carry: stageCarry, ...(ranking ? { ranking } : {}), ...(vrs ? { vrs } : {}), ...(liveArc ? { arc: liveArc } : {}), ...(Object.keys(days).length ? { days } : {}), ...(heat ? { heat } : {}) } };
   }
 
   /** Fecha o campeonato (jogado ou simulado): relatório, resultado no calendário, elenco e fim de temporada. */
@@ -1519,7 +1529,7 @@
     if (resolveFallback !== null) window.clearTimeout(resolveFallback);
     persistLive();
     // O resto do campeonato (no Major, os stages que faltam e os playoffs) roda sozinho.
-    finalizeEvent(liveIndex, sceneEventResult(career, liveIndex, finishSceneEvent(live, undefined, undefined, dayTuner(career, liveIndex, liveStage, days)), liveStage, stageCarry));
+    finalizeEvent(liveIndex, sceneEventResult(career, liveIndex, finishSceneEvent(live, undefined, undefined, dayTuner(career, liveIndex, liveStage, days, heat ?? undefined)), liveStage, stageCarry));
   }
 
   /** Passar a vez: o round segue como já ia seguir. */
@@ -1874,10 +1884,12 @@
   $: castLine = tauntLine && !resolving ? tauntLine : castTeams && viewerSeries ? castLineOf(castTeams.mine, viewerSeries, viewerActiveMap, viewerRounds, castBoard, lastCall, resolving, stageBanner) : null;
   function castTeamsOf(state: PlayerCareerState, series: LiveSeriesState, userTeamId: string, own: string | null) {
     const mine: TeamSide = series.config.teamA.id === userTeamId ? 'a' : 'b';
+    const fire = days[dayKey(liveStage, series.config.id)]?.push?.fire;
+    const lit = new Set([...(fire?.us ?? []), ...(fire?.them ?? [])]);
     const faces = (side: TeamSide) => (series.config.rosters?.[side]?.players ?? []).slice(0, 5).map((player) => {
       const me = player.id === `${state.seed}:me`;
       const photo = me ? ownPhotoFor(player.nickname) : careerPhotoFor(player);
-      return castPlayer(player, (me ? own : null) ?? (photo ? licensedImageSrc(photo) : null), me);
+      return { ...castPlayer(player, (me ? own : null) ?? (photo ? licensedImageSrc(photo) : null), me), fire: lit.has(player.id) };
     });
     const foe = mine === 'a' ? series.config.teamB : series.config.teamA;
     return {
@@ -2652,7 +2664,7 @@
       {#snippet you()}
         {#if myPlayer && career}
           <div class="self">
-            <HubPlayer player={myPlayer} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {phone}>
+            <HubPlayer player={myPlayer} fire={onFire(heatNow)} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {phone}>
               {#if phone && coachView && !deciding}<HubCoach coach={coachView} kind="row" tip={tipNow} onTalk={talkCoachCard} />{/if}
             </HubPlayer>
             {#if desk || phone}
@@ -2674,7 +2686,7 @@
 
       {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
       {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
-      {#snippet ranks()}{#if career}<HubRanking state={career} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
+      {#snippet ranks()}{#if career}<HubRanking state={career} hot={hotNow} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
         <div class="world-links" role="group" aria-label="Abrir uma parte do Mundo">
           {#each WORLD_LINKS as link (link.label)}<button type="button" class="cx-btn" on:click={() => openWorld(link.tab, null, link.board)}>{#if worldNow}<span><b>{link.label}</b><small>{worldNow[link.label]}</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>{:else}{link.label}{/if}</button>{/each}
@@ -3563,7 +3575,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <MajorOverview tournament={dayNow?.tournament ?? live.run.tournament} cursor={dayCursor} times={dayTimes} showLiveScores openDone onSeries={openSeriesSheet} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
+        <MajorOverview hot={hotBracket} tournament={dayNow?.tournament ?? live.run.tournament} cursor={dayCursor} times={dayTimes} showLiveScores openDone onSeries={openSeriesSheet} userTeamId={live.userTeamId} userTeamName={orgOf(career.orgId).name} language="pt-BR" />
         {#if liveAwards?.mvp}
           <div class="overview-awards">
             <p class="label">Os melhores até agora</p>
@@ -3602,7 +3614,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <CareerWorld state={career} onTeam={worldTeam} onPick={(semis, champion) => { if (career) career = savePick(career, semis, champion); }} start={worldTab} startBoard={worldBoard} newsKey={worldNews} />
+        <CareerWorld state={career} hot={hotNow} onTeam={worldTeam} onPick={(semis, champion) => { if (career) career = savePick(career, semis, champion); }} start={worldTab} startBoard={worldBoard} newsKey={worldNews} />
       </div>
     </div>
   {/if}

@@ -27,6 +27,8 @@ import { pickOffers, PROJECT_OVERALL_MID, projectOffer, rememberOffers, seatKeep
 import { buyoutFor, contractFrom, contractYears, coversNext, monthlySalary, projectOf, RENEW_MARGIN, RESCIND_MARGIN, SALE_CHANCE, yearSalary, yearsLeft, type CareerContract, type CareerProject } from './contracts';
 import type { Rival, Rivalry } from './rivals';
 import type { DayLog } from './dayEvents';
+import type { Heat } from './push';
+import type { Scouted } from './finalScout';
 import type { TeamStudy } from './teamStudy';
 import type { DuoMove, Friend, OfferDuo } from './friends';
 import { closePersonalGoal, type PersonalGoal } from './personalGoals';
@@ -283,6 +285,8 @@ export interface LiveEventSave {
   arc?: EventArc;
   /** O dia de cada série sua (dayEvents.ts): a ocorrência, o que você fez e a força que isso deu. */
   days?: Record<string, DayLog>;
+  /** O embalo com que este campeonato (ou este stage) começou (push.ts). */
+  heat?: Heat;
 }
 
 /** Atributos que o treino entre campeonatos pode acumular de bônus (efeitos da Dinastia, dynasty/training.ts). */
@@ -582,6 +586,10 @@ export interface PlayerCareerState {
   blockedOffers?: BlockedOffer[];
   /** Quem te fez proposta nesta temporada e na anterior (o sorteio das próximas dá a vez a outras orgs). */
   recentOffers?: RecentOffer[];
+  /** Olheiros que gostaram da sua final (finalScout.ts). */
+  scouted?: Scouted[];
+  /** O último campeonato em que você jogou on fire, "temporada:campeonato": o repórter vem atrás. */
+  lit?: string;
   /** Campeonatos que você passa no banco (aceitou perder a vaga num acontecimento): o substituto joga. */
   benchedEvents?: number;
   /** Temporada a partir da qual o banco dos times se mexe no mundo desta carreira (world.ts, registerBenchStart): carreira
