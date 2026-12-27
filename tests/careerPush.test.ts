@@ -118,6 +118,26 @@ describe('campeonato pequeno', () => {
     expect(kindsFor(state, 0, 'us')).not.toContain('bus');
   });
 
+  it('voo e viagem só antes do primeiro jogo: depois é a programação que atrasa, e raramente a van', () => {
+    for (const event of [state, small('Guangzhou, China')]) for (const side of ['us', 'them'] as const) {
+      const later = kindsFor(event, 0, side, false);
+      for (const kind of ['trip', 'delay', 'bus'] as const) expect(later).not.toContain(kind);
+      const share = (kind: string) => later.filter((entry) => entry === kind).length / later.length;
+      expect(share('late')).toBeGreaterThan(share('van'));
+      expect(share('van')).toBeLessThan(0.15);
+      expect(kindsFor(event, 0, side)).not.toContain('van');
+    }
+  });
+
+  it('quem já jogou um stage do Major não chega de viagem no próximo', () => {
+    const campaign = startSceneEvent(state, 0).campaign;
+    const kinds = (event: PlayerCareerState) => new Set(Array.from({ length: 800 }, (_, index) => openDay({ ...event, seed: `voo-${index}` }, 0, campaign, 'stage2')?.occ).flatMap((occ) => (occ?.side === 'us' ? [occ.kind] : [])));
+    expect(kinds(state).has('delay')).toBe(true);
+    const after = kinds({ ...state, liveEvent: { eventIndex: 0, played: {}, stage: 'stage2', days: { 'stage1:r1': { against: 'x' } } } });
+    for (const kind of ['trip', 'delay', 'bus'] as const) expect(after.has(kind)).toBe(false);
+    expect(after.has('late')).toBe(true);
+  });
+
   it('o olheiro vem às vezes, é sempre de um time que poderia chamar você, e só gosta de final bem jogada', () => {
     const me = career('Gaimin Gladiators');
     const seen = Array.from({ length: 200 }, (_, index) => scoutAt(me, `k${index}`));

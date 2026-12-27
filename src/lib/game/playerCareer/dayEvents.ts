@@ -21,7 +21,7 @@ import { mateStillTired } from './bodyState';
 import { STAFF, staffMember } from './staff';
 import { orgIn } from './world';
 
-export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out' | 'bus' | 'borrow' | 'net' | 'stage';
+export type OccurrenceKind = 'trip' | 'delay' | 'gear' | 'sick' | 'wrist' | 'mood' | 'out' | 'bus' | 'borrow' | 'net' | 'stage' | 'van' | 'late';
 export type DayActKind = 'train' | 'study' | 'rest' | 'taunt' | 'talk';
 export type TauntResult = 'crowd' | 'hurt' | 'woke';
 
@@ -72,10 +72,10 @@ export interface DayChoice { key: string; text: Text; us: number; miss?: number;
 /** Chance de ocorrência no dia de cada série, e quantas das ocorrências tiram alguém dela. */
 export const OCCURRENCE_CHANCE = { big: 0.45, small: 0.25 };
 export const OUT_CHANCE = 1 / 20;
-const TRIPS: OccurrenceKind[] = ['trip', 'delay', 'bus'];
+const TRIPS: OccurrenceKind[] = ['trip', 'delay', 'bus', 'van'];
 const TIRED_MATE_CHANCE = 0.2;
 /** Força que uma ocorrência tira do adversário. */
-const THEIR_COST: Record<Exclude<OccurrenceKind, 'out'>, number> = { trip: 0.7, delay: 0.5, gear: 0.4, sick: 0.8, wrist: 0.6, mood: 0.5, bus: 0.6, borrow: 0.4, net: 0.4, stage: 0.4 };
+const THEIR_COST: Record<Exclude<OccurrenceKind, 'out'>, number> = { trip: 0.7, delay: 0.5, gear: 0.4, sick: 0.8, wrist: 0.6, mood: 0.5, bus: 0.6, borrow: 0.4, net: 0.4, stage: 0.4, van: 0.4, late: 0.3 };
 const TAUNT_EDGE = 0.5;
 /** Provocar puxa o hexágono para o arrogante: o passo da entrevista, uma vez por série e até três no campeonato. */
 export const TAUNT_TRAIT = { step: 6, max: 3 };
@@ -141,6 +141,16 @@ export const DAY_CHOICES: Record<OccurrenceKind, DayChoice[]> = {
     { key: 'fone', text: ['Fone alto e foco', 'Headset up and focus', 'Audífonos fuertes y foco'], us: 0.1 },
     { key: 'calls', text: ['Combinar calls curtas', 'Agree on short calls', 'Acordar calls cortas'], us: 0.1, later: { bond: 1 } }
   ],
+  van: [
+    { key: 'direto', text: ['Ir direto pro palco', 'Go straight to the stage', 'Ir directo al escenario'], us: -0.3 },
+    { key: 'pedir', text: ['Avisar e pedir mais warmup', 'Call ahead and ask for more warmup', 'Avisar y pedir más warmup'], us: 0, miss: -0.5, odds: 0.65 },
+    { key: 'leve', text: ['Manter o clima leve', 'Keep the mood light', 'Mantener el buen ambiente'], us: -0.2, later: { bond: 1 } }
+  ],
+  late: [
+    { key: 'aquecer', text: ['Aquecer de novo', 'Warm up again', 'Calentar de nuevo'], us: 0.1, later: { fatigue: 3 } },
+    { key: 'comer', text: ['Comer e relaxar', 'Eat and relax', 'Comer y relajarse'], us: -0.1, later: { fatigue: -2 } },
+    { key: 'demos', text: ['Rever demo deles', 'Rewatch their demos', 'Ver demos de ellos'], us: 0.2, miss: -0.3, odds: 0.55 }
+  ],
   out: [
     { key: 'passar', text: ['Passar as jogadas pro reserva', 'Teach the sub the plays', 'Enseñarle las jugadas al suplente'], us: 0.3, later: { fatigue: 4 } },
     { key: 'simples', text: ['Jogar simples', 'Keep it simple', 'Jugar simple'], us: 0.1 },
@@ -163,6 +173,8 @@ export function occurrenceText(occ: Occurrence, rival: string, language: Languag
     case 'sick': return say(['Gripe no time', 'Flu in the team', 'Gripe en el equipo'], [`${nick} acordou com gripe, mas joga.`, `${nick} woke up with the flu but will play.`, `${nick} amaneció con gripe, pero juega.`]);
     case 'wrist': return say(['Dor no pulso', 'Sore wrist', 'Dolor de muñeca'], [`${nick} está com dor no pulso, mas joga.`, `${nick} has a sore wrist but will play.`, `${nick} tiene dolor en la muñeca, pero juega.`]);
     case 'bus': return say(['Noite no ônibus', 'Night on the bus', 'Noche en el bus'], ['A viagem foi de madrugada e vocês chegam direto pro jogo.', 'You travelled overnight and go straight to the match.', 'Viajaron de madrugada y van directo al partido.']);
+    case 'van': return say(['Van presa no trânsito', 'Van stuck in traffic', 'Van atrapada en el tráfico'], ['Vocês saíram do hotel na hora, mas chegaram com pouco warmup.', 'You left the hotel on time but arrived with little warmup left.', 'Salieron del hotel a tiempo, pero llegaron con poco warmup.']);
+    case 'late': return say(['Jogo atrasado', 'Match delayed', 'Partido retrasado'], ['A programação atrasou e vocês esperam no camarim.', 'The schedule is running late and you wait backstage.', 'La programación se retrasó y ustedes esperan en el camarín.']);
     case 'borrow': return say(['PC emprestado', 'Borrowed PC', 'PC prestada'], [`${nick} vai jogar num PC da organização, fora da config de sempre.`, `${nick} will play on an organizer PC, away from the usual setup.`, `${nick} jugará en una PC de la organización, sin su configuración.`]);
     case 'net': return say(['Internet caindo', 'Internet dropping', 'Internet inestable'], [`A internet de ${nick} caiu duas vezes no warmup.`, `${nick}'s internet dropped twice in warmup.`, `El internet de ${nick} se cayó dos veces en el warmup.`]);
     case 'stage': return say(['Torcida em cima', 'Crowd right there', 'La afición encima'], ['O palco é pequeno e a torcida fica colada em vocês.', 'The stage is small and the crowd is right behind you.', 'El escenario es pequeño y la afición está pegada a ustedes.']);
@@ -174,6 +186,8 @@ export function occurrenceText(occ: Occurrence, rival: string, language: Languag
     case 'gear': return say(['PC deles com problema', 'Their PC has issues', 'Su PC tiene problemas'], [`${rival} perdeu o warmup trocando um PC.`, `${rival} lost warmup time swapping a PC.`, `${rival} perdió el warmup cambiando una PC.`]);
     case 'wrist': return say(['Dor no pulso do lado de lá', 'Sore wrist on their side', 'Dolor de muñeca del otro lado'], [`${nick} joga com dor no pulso.`, `${nick} plays with a sore wrist.`, `${nick} juega con dolor en la muñeca.`]);
     case 'bus': return say(['Eles vieram de ônibus', 'They came by bus', 'Vinieron en bus'], [`${rival} viajou de madrugada e chegou direto pro jogo.`, `${rival} travelled overnight and came straight to the match.`, `${rival} viajó de madrugada y llegó directo al partido.`]);
+    case 'van': return say(['Van deles presa no trânsito', 'Their van is stuck in traffic', 'Su van quedó en el tráfico'], [`${rival} chegou com pouco tempo de warmup.`, `${rival} arrived with little time to warm up.`, `${rival} llegó con poco tiempo de warmup.`]);
+    case 'late': return say(['O atraso esfriou eles', 'The delay cooled them off', 'El retraso los enfrió'], [`A programação atrasou e ${rival} ficou esperando depois do warmup.`, `The schedule ran late and ${rival} sat waiting after warmup.`, `La programación se retrasó y ${rival} quedó esperando después del warmup.`]);
     case 'borrow': return say(['PC emprestado do lado de lá', 'Borrowed PC on their side', 'PC prestada del otro lado'], [`${nick} joga num PC da organização.`, `${nick} plays on an organizer PC.`, `${nick} juega en una PC de la organización.`]);
     case 'net': return say(['Internet deles caindo', 'Their internet is dropping', 'Se les cae el internet'], [`${nick} perdeu conexão no warmup.`, `${nick} lost connection in warmup.`, `${nick} perdió la conexión en el warmup.`]);
     case 'mood': case 'sick': default: return say(['Gripe do lado de lá', 'Flu on their side', 'Gripe del otro lado'], [`${nick} joga gripado.`, `${nick} plays with the flu.`, `${nick} juega con gripe.`]);
@@ -228,7 +242,7 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
     if (scout) log.scout = scout;
   }
   if (rng() < (bigEvent(state, eventIndex) ? OCCURRENCE_CHANCE.big : OCCURRENCE_CHANCE.small)) {
-    const occ = drawOccurrence(state, eventIndex, series, mine, against.id, rng, seed);
+    const occ = drawOccurrence(state, eventIndex, series, mine, against.id, rng, seed, { us: !alreadyThere(state, eventIndex, campaign, stage), them: !alreadyThere(state, eventIndex, campaign, stage) && (!stage || stage === 'stage1') });
     // Com manager, metade dos problemas de viagem nem acontece.
     const solved = occ?.side === 'us' && TRIPS.includes(occ.kind) && staffMember(state, 'manager') && createSeededRng(`${seed}:manager`)() < STAFF.trips;
     if (occ && !solved) log.occ = occ;
@@ -240,7 +254,14 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   return log;
 }
 
-function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: LiveSeriesState, mine: TeamSide, againstId: string, rng: () => number, seed: string): Occurrence | null {
+/** Você já jogou neste campeonato (nesta chave ou num stage antes): o time já está na cidade, ninguém pega voo de novo. */
+function alreadyThere(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null): boolean {
+  if (campaign.engine.rounds.slice(0, -1).some((round) => round.series.some((series) => sideOf(campaign, series)))) return true;
+  const live = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent : null;
+  return Boolean(live && ((live.carry?.wins ?? 0) + (live.carry?.losses ?? 0) > 0 || Object.keys(live.days ?? {}).some((key) => !key.startsWith(`${stage ?? '-'}:`))));
+}
+
+function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: LiveSeriesState, mine: TeamSide, againstId: string, rng: () => number, seed: string, arriving: { us: boolean; them: boolean }): Occurrence | null {
   const side = rng() < 0.55 ? 'us' as const : 'them' as const;
   const lineup = series.config.rosters?.[side === 'us' ? mine : mine === 'a' ? 'b' : 'a']?.players ?? [];
   // O seu player nunca sai por sorteio, nem fica doente: a carreira é sua.
@@ -253,18 +274,23 @@ function drawOccurrence(state: PlayerCareerState, eventIndex: number, series: Li
     const sub = subFor(state, side === 'us' ? state.orgId : againstId, chosen, seed);
     if (sub) return { kind: 'out', side, sub };
   }
-  const kinds = kindsFor(state, eventIndex, side);
+  const kinds = kindsFor(state, eventIndex, side, arriving[side]);
   const kind = kinds[Math.floor(kindRoll * kinds.length)];
   return { kind, side, ...(['gear', 'sick', 'wrist', 'borrow', 'net'].includes(kind) ? { nick: chosen.nickname ?? '' } : {}) };
 }
 
-/** O que pode acontecer: em campeonato online ninguém viaja; no presencial pequeno tem ônibus, PC da organização e palco apertado. */
-export function kindsFor(state: PlayerCareerState, eventIndex: number, side: 'us' | 'them'): OccurrenceKind[] {
+/**
+ * O que pode acontecer: em campeonato online ninguém viaja; no presencial pequeno tem ônibus, PC da organização e palco
+ * apertado. Voo e viagem só na chegada (`arriving`); depois do primeiro jogo o que atrasa é a programação, e raramente a van.
+ */
+export function kindsFor(state: PlayerCareerState, eventIndex: number, side: 'us' | 'them', arriving = true): OccurrenceKind[] {
   const place = state.calendar?.[eventIndex]?.location ?? '';
   const body: OccurrenceKind[] = side === 'us' ? ['gear', 'sick', 'wrist', 'mood'] : ['gear', 'sick', 'wrist'];
-  if (bigEvent(state, eventIndex)) return side === 'us' ? ['trip', 'delay', ...body] : ['trip', 'delay', 'gear', 'sick', 'wrist'];
-  if (/online/i.test(place) && !/lan/i.test(place)) return ['net', ...body];
-  return side === 'us' ? ['bus', 'borrow', 'stage', 'delay', ...body.slice(1)] : ['bus', 'borrow', 'delay', ...body.slice(1)];
+  const big = bigEvent(state, eventIndex);
+  if (!big && /online/i.test(place) && !/lan/i.test(place)) return ['net', ...body];
+  const local: OccurrenceKind[] = big ? body : side === 'us' ? ['borrow', 'stage', ...body.slice(1)] : ['borrow', ...body.slice(1)];
+  if (!arriving) return [...local, ...local, 'late', 'late', 'van'];
+  return big ? ['trip', 'delay', ...local] : ['bus', 'delay', ...local];
 }
 
 /** O embalo com que o campeonato começou: o guardado no save, ou o de agora. */
