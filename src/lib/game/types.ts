@@ -185,6 +185,10 @@ export interface RoundBomb {
   /** Carreira: quem desarmou tinha kit (5 s) ou não (10 s), e em que segundo ele clicou. */
   defuseKit?: boolean;
   defuseStart?: number;
+  /** Carreira: os CTs limparam os TRs, mas o tempo que sobrou não dava para desarmar. */
+  short?: { left: number; kit: boolean };
+  /** Carreira: quantos CTs guardaram a arma e deixaram a C4 explodir. */
+  saved?: number;
 }
 
 export interface RoundDetail {

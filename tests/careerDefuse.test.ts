@@ -14,6 +14,12 @@ describe('defuse com e sem kit', () => {
     expect(kit).toMatchObject({ defusedById: 'b', defusedByName: 'B', defuseKit: true, defuseStart: 70 });
   });
 
+  it('o clique só vem depois da última kill, e sem kit ainda cabe nos 40 s', () => {
+    const late = { defusedById: 'a', defusedByName: 'A', plantSecond: 60, defuseSecond: 94 };
+    timeDefuse(late, [{ id: 'a', nick: 'A', kit: false }], [{ killerId: 'b', second: 88 } as never]);
+    expect(late).toMatchObject({ defuseKit: false, defuseStart: 89, defuseSecond: 99 });
+  });
+
   it('se foi você que clicou, continua sendo você', () => {
     const mine = { ...bomb(), defusedById: 'x:me' };
     timeDefuse(mine, [{ id: 'x:me', nick: 'eu', kit: false }, { id: 'b', nick: 'B', kit: true }], []);
@@ -31,6 +37,7 @@ describe('defuse com e sem kit', () => {
       expect(defuseSecond! - defuseStart!).toBe(defuseKit ? DEFUSE_SECONDS.kit : DEFUSE_SECONDS.bare);
       expect(defuseSecond!).toBeLessThan(plantSecond! + BOMB_SECONDS);
       expect(defuseStart!).toBeGreaterThanOrEqual(plantSecond!);
+      expect(defuseStart!).toBeGreaterThan(round.kills.at(-1)?.second ?? 0);
       const marks = feedEvents(round, true).map((event) => event.mark).filter(Boolean);
       expect(marks).toEqual(['plant', 'defusing', 'defuse']);
       expect(defuseNow(round.bomb, defuseStart! - 1)).toBeNull();

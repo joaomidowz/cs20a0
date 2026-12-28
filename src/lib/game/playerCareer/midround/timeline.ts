@@ -5,7 +5,7 @@
 import { assistFor, HEADSHOT_RATE, hotHand, killerWeight, killFlags, pickHighlight, roleOf, victimWeight, type RoundDraft } from '../../rounds';
 import type { SeededRng } from '../../simulation';
 import type { MapSide, Player, Roster, RoundEnding, RoundKill, TeamSide, Weapon } from '../../types';
-import { BOMB_SECONDS, ROUND_SECONDS } from './clock';
+import { BOMB_SECONDS, DEFUSE_SECONDS, ROUND_SECONDS } from './clock';
 
 export { BOMB_SECONDS, ROUND_SECONDS };
 
@@ -51,6 +51,10 @@ const PLANT_WEIGHT = [1, 2, 4, 5, 4, 3, 2, 1, 1];
 const LATE_LEAD = 105;
 /** 1 contra 1 com a C4 plantada: de vez em quando o CT clica e leva sem achar o último. */
 const NINJA_CHANCE = 0.15;
+/** O último TR vivo pode cair até aqui e ainda dá para desarmar sem kit (10 s e um de folga). */
+const LAST_CLEAR = BOMB_SECONDS - DEFUSE_SECONDS.bare - 2;
+/** No retake perdido, às vezes os CTs limpam tudo e o que falta é tempo. */
+const LATE_CLEAR_CHANCE = 0.25;
 /** O TR que elimina os CTs já tinha plantado em pouco mais da metade das vezes. */
 const PLANT_BEFORE_WIPE = 0.55;
 
@@ -124,6 +128,8 @@ export interface ResumeInput {
   weapon: (side: TeamSide, killer: Player, kills: RoundKill[], rng: SeededRng) => { weapon: Weapon; gun?: string };
   killFactor: (side: TeamSide, player: Player, kills: RoundKill[]) => number;
   awpHolder: (side: TeamSide, kills: RoundKill[]) => string | null;
+  /** Algum CT vivo tem kit depois destas kills? */
+  kitAlive: (kills: RoundKill[]) => boolean;
   rng: SeededRng;
 }
 
@@ -179,22 +185,30 @@ export function resumeRound(input: ResumeInput): Plant | null {
     const left = alive[loser].length - winnerKills;
     if (ending === 'time') loserKills = Math.min(loserKills, Math.max(0, alive[winner].length - left));
   }
-  if (ending === 'bomb') {
+  // Você foi no retake e o round se perdeu: ou você cai lá, ou limpam o bomb tarde demais. Nunca vivo, olhando explodir.
+  const wentIn = Boolean(me && me.side === ct && plant && winner === t && !saving && (act === 'kill' || act === 'support' || act === 'defuse'));
+  const late = ending === 'bomb' && plant !== null && !saving && alive[t].length <= 3 && rng() < LATE_CLEAR_CHANCE;
+  if (late) {
+    loserKills = alive[t].length;
+    winnerKills = Math.min(enemies, Math.floor(rng() * alive[ct].length));
+  } else if (ending === 'bomb') {
     // A C4 só explode com CT vivo quando ele está com menos gente. Com a mesma gente ou mais ele vai no retake, e perder
     // o round é morrer lá: 5 CTs vivos nunca olham 2 TRs ganharem. Só quem escolheu guardar fica de fora.
-    winnerKills = Math.min(enemies, Math.max(winnerKills, alive[ct].length - alive[t].length + 1));
+    winnerKills = Math.min(enemies, Math.max(winnerKills, alive[ct].length - alive[t].length + 1, wentIn ? 1 : 0));
     const left = alive[ct].length - winnerKills;
     loserKills = Math.min(loserKills, Math.max(0, alive[t].length - 1 - left));
     if (left === 0) ending = 'elimination';
   }
   /** O último tiro é do vencedor: ele derruba o time todo. */
   const last = ending === 'elimination' || cleared;
-  const order: TeamSide[] = [...Array<TeamSide>(Math.max(0, winnerKills - (last ? 1 : 0))).fill(winner), ...Array<TeamSide>(loserKills).fill(loser)];
+  /** De quem é o último tiro (null: tanto faz). Quem limpou tarde demais também fecha as kills. */
+  const closer = last ? winner : late ? loser : null;
+  const order: TeamSide[] = [...Array<TeamSide>(Math.max(0, winnerKills - (last ? 1 : 0))).fill(winner), ...Array<TeamSide>(Math.max(0, loserKills - (late ? 1 : 0))).fill(loser)];
   for (let cursor = order.length - 1; cursor > 0; cursor -= 1) {
     const target = Math.floor(rng() * (cursor + 1));
     [order[cursor], order[target]] = [order[target], order[cursor]];
   }
-  if (last) order.push(winner);
+  if (closer) order.push(closer);
 
   // "Ir para o duelo" quer dizer que o próximo duelo é seu: você derruba ou cai nele.
   let myDuel: 'win' | 'lose' | null = null;
@@ -203,14 +217,14 @@ export function resumeRound(input: ResumeInput): Plant | null {
     const wins = rng() < clamp((mine === winner ? 0.66 : 0.2) + (input.duel - 0.5) * 0.6, 0.12, 0.9);
     const first = order.indexOf(wins ? mine : other(mine));
     if (first > 0) { order.splice(first, 1); order.unshift(wins ? mine : other(mine)); }
-    if (first >= 0 && !(last && order.at(-1) !== winner)) myDuel = wins ? 'win' : 'lose';
-    // Reordenar não pode deixar o perdedor matar depois de eliminado: o último tiro é sempre do vencedor.
-    if (last && order.at(-1) !== winner) { order.splice(order.lastIndexOf(winner), 1); order.push(winner); myDuel = null; }
+    if (first >= 0 && !(closer && order.at(-1) !== closer)) myDuel = wins ? 'win' : 'lose';
+    // Reordenar não pode deixar ninguém matar depois de eliminado: o último tiro é sempre de quem limpou.
+    if (closer && order.at(-1) !== closer) { order.splice(order.lastIndexOf(closer), 1); order.push(closer); myDuel = null; }
   }
 
   // O relógio do que falta: plant (se ainda vem) e cada kill no seu segundo.
-  const limit = plant ? plant.second + BOMB_SECONDS - 3 : ROUND_SECONDS - 2;
-  const start = Math.min(cut.second + 2, limit - 1);
+  const limit = plant ? plant.second + (ending === 'defuse' ? LAST_CLEAR : BOMB_SECONDS - 3) : ROUND_SECONDS - 2;
+  const start = Math.max(cut.second, Math.min(cut.second + 2, limit - 1));
   let plantAt: number | null = null;
   if (!plant && plantsLater) {
     // Quem escolheu plantar planta agora; senão a C4 entra em algum momento com os dois lados vivos.
@@ -223,9 +237,9 @@ export function resumeRound(input: ResumeInput): Plant | null {
   const before = plantAt === null ? order.length : plantAt;
   const plantSecond = plantAt === null ? null : Math.round(clamp(cut.second + 5 + before * 5 + rng() * 12, cut.second + 4, ROUND_SECONDS - 1));
   const beforeTimes = sorted(rng, before, start, plantSecond === null ? limit : plantSecond - 1);
-  const afterTimes = plantSecond === null ? [] : sorted(rng, order.length - before, plantSecond + 3, plantSecond + BOMB_SECONDS - (ending === 'defuse' ? 10 : 4));
+  const afterTimes = plantSecond === null ? [] : sorted(rng, order.length - before, plantSecond + 3, plantSecond + (ending === 'defuse' ? LAST_CLEAR : BOMB_SECONDS - 4));
   const times = [...beforeTimes, ...afterTimes].map(Math.round);
-  if (plant && ending === 'defuse') times.forEach((time, index) => { times[index] = Math.min(time, plant!.second + BOMB_SECONDS - 9); });
+  if (plant && ending === 'defuse') times.forEach((time, index) => { times[index] = Math.max(cut.second, Math.min(time, plant!.second + LAST_CLEAR)); });
 
   const killsBy = new Map<string, number>();
   for (const kill of kills) killsBy.set(kill.killerId, (killsBy.get(kill.killerId) ?? 0) + 1);
@@ -245,7 +259,9 @@ export function resumeRound(input: ResumeInput): Plant | null {
     const duelNow = index === 0 && myDuel && me;
     const killer = (duelNow && myDuel === 'win' && side === me!.side ? shooters.find((player) => player.id === me!.id) : undefined)
       ?? drawOne(rng, shooters, (player) => killerWeight(player, awp === player.id, roleOf(player, rosters[side])) * hotHand(player, killsBy.get(player.id) ?? 0) * input.killFactor(side, player, kills) * (me && player.id === me.id && saving ? 0.15 : 1));
-    const victim = (duelNow && myDuel === 'lose' && enemy === me!.side ? targets.find((player) => player.id === me!.id) : undefined)
+    // Quem clicou na C4 e perdeu cai no primeiro tiro deles; quem foi trocar cai, no máximo, no último.
+    const myFall = wentIn && !late && side === winner && (act === 'defuse' || !order.includes(winner, index + 1)) ? targets.find((player) => player.id === me!.id) : undefined;
+    const victim = myFall ?? (duelNow && myDuel === 'lose' && enemy === me!.side ? targets.find((player) => player.id === me!.id) : undefined)
       // Quem segura ou joga de apoio se expõe menos na próxima troca.
       ?? drawOne(rng, targets, (player) => victimWeight(player) * (me && player.id === me.id && index === 0 && (act === 'hold' || act === 'support') ? 0.5 : 1));
     alive[enemy] = alive[enemy].filter((player) => player.id !== victim.id);
@@ -266,6 +282,12 @@ export function resumeRound(input: ResumeInput): Plant | null {
     killsBy.set(killer.id, (killsBy.get(killer.id) ?? 0) + 1);
   });
   if (plantAt !== null && !plant) doPlant(order.length);
+  if (late && plant && kills.length > cut.index) {
+    // Limparam com menos tempo do que o defuse pede: 5 segundos com kit, 10 sem.
+    const need = input.kitAlive(kills) ? DEFUSE_SECONDS.kit : DEFUSE_SECONDS.bare;
+    const second = plant.second + BOMB_SECONDS - (need - 1 - Math.floor(rng() * (need === DEFUSE_SECONDS.kit ? 2 : 5)));
+    kills.forEach((kill, index) => { if (index >= cut.index) kill.second = index === kills.length - 1 ? second : Math.min(kill.second, second - 1); });
+  }
 
   draft.winner = winner;
   draft.ending = ending;

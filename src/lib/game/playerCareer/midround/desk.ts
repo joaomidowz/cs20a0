@@ -204,7 +204,21 @@ export class CareerDesk implements RoundRules {
     this.plant = layTimeline(draft, this.rosters, createSeededRng(`${this.seed}:clock:${draft.index}`));
   }
 
+  /** Por que a C4 explodiu com CT vivo: faltou tempo para o defuse ou eles guardaram a arma. */
+  private explain(state: MapState, draft: RoundDraft): void {
+    const plant = draft.bomb?.plantSecond;
+    if (draft.ending !== 'bomb' || !draft.bomb || plant === undefined) return;
+    const ct = draft.sides.a === 'ct' ? 'a' : 'b';
+    const left = aliveAfter(this.rosters[ct], draft.kills);
+    if (!left.length) return;
+    if (!aliveAfter(this.rosters[other(ct)], draft.kills).length) {
+      const hands = this.hands(draft.kills);
+      draft.bomb.short = { left: plant + BOMB_SECONDS - (draft.kills.at(-1)?.second ?? plant), kit: left.some((player) => hands.get(player.id)?.defuser) };
+    } else if (!this.noTomorrow(state, ct)) draft.bomb.saved = left.length;
+  }
+
   settle(state: MapState, draft: RoundDraft): void {
+    this.explain(state, draft);
     if (draft.ending === 'defuse' && draft.bomb) {
       const ct = draft.sides.a === 'ct' ? 'a' : 'b';
       const hands = this.hands(draft.kills);
@@ -734,7 +748,8 @@ export class CareerDesk implements RoundRules {
         allIn: this.noTomorrow(state, other(winner)), draft, cut, plant: this.plant, winner, rosters: this.rosters, safe,
         me: this.meId ? { id: this.meId, side: mine, act: facts.alive ? ACT[intent] : 'none' } : null, duel: 0.5 + 0.5 * duelEdge(me, facts, this.theirs()),
         weapon: (side, killer, soFar, rng) => this.weapon(side, killer, soFar, rng), killFactor: (side, player, soFar) => this.killFactor(side, player, soFar),
-        awpHolder: (side, soFar) => this.awpHolder(side, soFar), rng: createSeededRng(`${moment.seed}:${situation.id}:${choice}:resume`)
+        awpHolder: (side, soFar) => this.awpHolder(side, soFar),
+        kitAlive: (soFar) => { const now = this.hands(soFar); const ct = draft.sides.a === 'ct' ? 'a' : 'b'; return aliveAfter(this.rosters[ct], soFar).some((player) => now.get(player.id)?.defuser); }, rng: createSeededRng(`${moment.seed}:${situation.id}:${choice}:resume`)
       });
     }
     // O medidor das escolhas e a marca do round no feed saem do fechamento normal do motor.

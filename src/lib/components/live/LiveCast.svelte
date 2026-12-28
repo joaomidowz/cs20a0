@@ -242,7 +242,7 @@
   /** A C4 no feed: quem plantou e quem desarmou, quando o round registrou. */
   function bombLine(detail: Pick<ShownRound, 'sideA' | 'ending' | 'bomb'>): { text: string; good: boolean } | null {
     const attack = detail.sideA === 't' ? 'a' : 'b';
-    if (detail.ending === 'bomb') return { text: copy.bomb.exploded(detail.bomb?.plantedByName), good: attack === mine };
+    if (detail.ending === 'bomb') return { text: detail.bomb?.short ? copy.bomb.short(detail.bomb.short.left, detail.bomb.short.kit) : detail.bomb?.saved ? copy.bomb.saved(detail.bomb.saved) : copy.bomb.exploded(detail.bomb?.plantedByName), good: attack === mine };
     if (detail.ending === 'defuse') return { text: copy.bomb.defused(detail.bomb?.defusedByName), good: attack !== mine };
     if (detail.ending === 'time') return { text: copy.bomb.time, good: attack !== mine };
     return detail.bomb?.plantedByName ? { text: copy.bomb.planted(detail.bomb.plantedByName), good: attack === mine } : null;

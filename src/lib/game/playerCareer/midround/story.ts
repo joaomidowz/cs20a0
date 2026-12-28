@@ -90,7 +90,11 @@ export function whatHappened(facts: TaleFacts): string[] {
   else if (end === 'bomb') {
     // De CT, a frase conta com quantos vocês chegaram ao fim: a C4 só explode com o seu time em menor número ou guardando.
     const left = 5 - detail.kills.filter((kill) => kill.killerSide !== mine).length;
-    lines.push(attack ? l('A C4 de vocês explodiu.', 'Your C4 exploded.', 'La C4 de ustedes explotó.')
+    const short = detail.bomb?.short;
+    const need = short?.kit ? 5 : 10;
+    if (short) lines.push(attack ? l(`Eles limparam o bomb, mas só tinham ${short.left} s e o defuse leva ${need}. A C4 explodiu.`, `They cleared the site with only ${short.left}s left and the defuse takes ${need}. The C4 exploded.`, `Limpiaron el bomb, pero les quedaban ${short.left} s y el defuse tarda ${need}. La C4 explotó.`)
+      : l(`Vocês limparam o bomb, mas só tinha ${short.left} s e o defuse ${short.kit ? 'com' : 'sem'} kit leva ${need}. A C4 explodiu.`, `You cleared the site with only ${short.left}s left, and a defuse ${short.kit ? 'with' : 'without'} a kit takes ${need}. The C4 exploded.`, `Limpiaron el bomb, pero quedaban ${short.left} s y el defuse ${short.kit ? 'con' : 'sin'} kit tarda ${need}. La C4 explotó.`));
+    else lines.push(attack ? l('A C4 de vocês explodiu.', 'Your C4 exploded.', 'La C4 de ustedes explotó.')
       : left > 0 ? l(`A C4 deles explodiu, com ${left} de vocês ${left > 1 ? 'vivos' : 'vivo'}.`, `Their C4 exploded with ${left} of you alive.`, `La C4 de ellos explotó, con ${left} de ustedes ${left > 1 ? 'vivos' : 'vivo'}.`)
         : l('A C4 deles explodiu.', 'Their C4 exploded.', 'La C4 de ellos explotó.'));
   }

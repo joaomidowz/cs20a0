@@ -64,7 +64,8 @@ export function timeDefuse(bomb: Defuse, alive: Array<{ id: string; nick: string
   if (!who) return;
   if (!who.kit && !who.id.endsWith(':me')) who = alive.find((player) => player.kit) ?? who;
   const need = who.kit ? DEFUSE_SECONDS.kit : DEFUSE_SECONDS.bare;
-  const busy = Math.max(bomb.plantSecond + 2, ...kills.filter((kill) => kill.killerId === who.id).map((kill) => kill.second + 1));
+  // Ninguém clica com tiro ainda rolando: o defuse vem depois da última kill.
+  const busy = Math.max(bomb.plantSecond + 2, ...kills.map((kill) => kill.second + 1));
   const end = Math.min(bomb.plantSecond + BOMB_SECONDS - 1, Math.max(bomb.defuseSecond, busy + need));
   Object.assign(bomb, { defusedById: who.id, defusedByName: who.nick, defuseKit: who.kit, defuseStart: end - need, defuseSecond: end });
 }

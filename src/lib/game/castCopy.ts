@@ -33,7 +33,7 @@ export interface CastCopy {
   notNeeded: string;
   decider: string;
   toPick: string;
-  bomb: { exploded: (by?: string) => string; defused: (by?: string) => string; time: string; planted: (by: string) => string; defusing: (by: string, kit: boolean) => string; kit: (has: boolean) => string };
+  bomb: { exploded: (by?: string) => string; short: (left: number, kit: boolean) => string; saved: (count: number) => string; defused: (by?: string) => string; time: string; planted: (by: string) => string; defusing: (by: string, kit: boolean) => string; kit: (has: boolean) => string };
   series: (score: string) => string;
   /** Do ponto de vista do seu time. */
   yours: {
@@ -127,6 +127,8 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     toPick: 'A escolher',
     bomb: {
       exploded: (name) => `C4 plantada${by('por', name)}, explodiu`,
+      short: (left, kit) => `C4 explodiu: ${left} s, ${kit ? 'nem com kit' : 'sem kit não dá'}`,
+      saved: (count) => `C4 explodiu, ${count === 1 ? '1 CT guardou' : `${count} CTs guardaram`}`,
       defused: (name) => `C4 desarmada${by('por', name)}`,
       time: 'O tempo acabou, os TR não plantaram',
       planted: (name) => `C4 plantada por ${name}`,
@@ -199,6 +201,8 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     toPick: 'Por elegir',
     bomb: {
       exploded: (name) => `C4 plantada${by('por', name)}, explotó`,
+      short: (left, kit) => `C4 explotó: ${left} s, ${kit ? 'ni con kit' : 'sin kit no da'}`,
+      saved: (count) => `C4 explotó, ${count === 1 ? '1 CT guardó' : `${count} CT guardaron`}`,
       defused: (name) => `C4 desactivada${by('por', name)}`,
       time: 'Se acabó el tiempo, los TR no plantaron',
       planted: (name) => `C4 plantada por ${name}`,
@@ -271,6 +275,8 @@ export const CAST_COPY: Record<Language, CastCopy> = {
     toPick: 'To be picked',
     bomb: {
       exploded: (name) => `C4 planted${by('by', name)}, exploded`,
+      short: (left, kit) => `C4 exploded: ${left}s left, ${kit ? 'even with a kit' : 'no kit'}`,
+      saved: (count) => `C4 exploded, ${count} CT${count === 1 ? '' : 's'} saved`,
       defused: (name) => `C4 defused${by('by', name)}`,
       time: 'Time ran out, the T side did not plant',
       planted: (name) => `C4 planted by ${name}`,

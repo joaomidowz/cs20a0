@@ -84,7 +84,7 @@ describe('o round para, você escolhe e ele continua', () => {
   }, 30_000);
 
   it('fim de round de jogo de verdade: sem ninja com TR em vantagem, e ninguém guarda no round que decide', () => {
-    const seen = { defuse: 0, ninja: 0, ninjaBehind: 0, bomb: 0, gaveUp: 0, time: 0, early: 0, last: 0, lastSaved: 0, saved: 0 };
+    const seen = { defuse: 0, ninja: 0, ninjaBehind: 0, bomb: 0, gaveUp: 0, time: 0, early: 0, last: 0, lastSaved: 0, saved: 0, short: 0, shortWrong: 0 };
     for (let index = 0; index < 700; index += 1) {
       const game = table(`fim-${index}`, 'rifler');
       let before = { a: 0, b: 0 };
@@ -96,24 +96,52 @@ describe('o round para, você escolhe e ele continua', () => {
           const end = aliveSteps(detail.kills).at(-1)!;
           const chose = moment?.situation.alternatives.some((option) => option.intent === 'save');
           if (detail.ending === 'defuse') { seen.defuse += 1; if (end[t] > 0 && !chose) { seen.ninja += 1; if (end[t] >= end[ct] && end[t] > 1) seen.ninjaBehind += 1; } }
-          if (detail.ending === 'bomb') { seen.bomb += 1; seen.saved += end[ct]; if (end[ct] >= end[t] && !chose) seen.gaveUp += 1; }
+          if (detail.ending === 'bomb') { seen.bomb += 1; seen.saved += end[ct]; const short = detail.bomb?.short;
+            // Limparam os TRs e não deu tempo: 5 s com kit, 10 sem.
+            if (short) { seen.short += 1; if (end[t] > 0 || end[ct] === 0 || short.left < 1 || short.left >= (short.kit ? 5 : 10)) seen.shortWrong += 1; }
+            else if (end[ct] >= end[t] && !chose) seen.gaveUp += 1; }
           if (detail.ending === 'time' && !chose) { seen.time += 1; if (end[t] > end[ct] && (detail.kills.at(-1)?.second ?? 0) < 95) seen.early += 1; }
           const number = detail.number;
           const point = before[detail.winner] === 12 && before[loser] < 12;
-          if (point || number === 12) { seen.last += 1; if (end[loser] > 1) seen.lastSaved += 1; }
+          if (point || number === 12) { seen.last += 1; if (end[loser] > 1 && !detail.bomb?.short) seen.lastSaved += 1; }
           before = { ...before, [detail.winner]: before[detail.winner] + 1 };
         }
       });
     }
     expect(seen.ninjaBehind).toBe(0);
     expect(seen.ninja / seen.defuse).toBeLessThan(0.12);
-    // A C4 nunca explode com os CTs vivos em número igual ou maior: eles vão no retake.
+    // A C4 só explode com os CTs em número igual ou maior quando limparam tarde demais para o defuse.
+    expect(seen.short).toBeGreaterThan(0);
+    expect(seen.shortWrong).toBe(0);
     expect(seen.gaveUp).toBe(0);
     // CT em desvantagem guarda de verdade: em média mais de um sai vivo quando a C4 explode.
     expect(seen.saved / seen.bomb).toBeGreaterThan(1.5);
     expect(seen.early).toBe(0);
     expect(seen.last).toBeGreaterThan(1000);
     expect(seen.lastSaved).toBe(0);
+  }, 60_000);
+
+  it('foi no defuse e perdeu: ou você cai lá, ou faltou tempo, nunca vivo olhando a C4 explodir', () => {
+    let clicked = 0;
+    const wrong: string[] = [];
+    for (let index = 0; index < 500; index += 1) {
+      const game = table(`clique-${index}`, 'rifler');
+      let intent = '';
+      playMap(game, 'rifler', (moment) => {
+        const at = moment.situation.alternatives.findIndex((option) => option.intent === 'defuse');
+        const choice = (at >= 0 ? at : dice(moment)) as 0 | 1 | 2;
+        intent = moment.situation.alternatives[choice].intent ?? '';
+        return choice;
+      }, {
+        round: (detail, moment) => {
+          if (!moment?.cut?.planted || !moment.facts.alive || intent !== 'defuse' || detail.sideA !== 'ct' || detail.winner === 'a') return;
+          clicked += 1;
+          if (detail.ending === 'bomb' && !detail.bomb?.short && !detail.kills.some((kill) => kill.victimId === 'A:me')) wrong.push(`${index}:${detail.number}`);
+        }
+      });
+    }
+    expect(clicked).toBeGreaterThan(20);
+    expect(wrong).toEqual([]);
   }, 60_000);
 
   it('de CT ninguém faz exec nem rush: o lado CT defende, avança ou faz o retake', () => {
