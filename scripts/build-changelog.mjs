@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '93e1f42': {
+      title: 'Carreira: estrela no seu time, vitrine e quem é quem no elenco',
+      summary: 'Fez um grande ano num time que está crescendo? Uma estrela de um time maior pode vir jogar com você, e um gigante pode querer levar o parceiro que evoluiu ao seu lado: peça para ele ficar ou deixe ir. Derrubar um time muito mais forte agora rende fãs, moral, notícia e embalo no jogo seguinte. Em Meu dinheiro entrou a vitrine: mais de 70 coisas para comprar, quatro por vez, que mudam a cada campeonato, e tudo o que é seu fica na aba Coisas. Nada disso sobe o overall. E as cartas ganharam ícones de estrela, core, IGL, AWPer e emprestado, no seu time e nos outros: toque em Estrela e core na aba Time ou abra qualquer time.'
+    },
     'a9c7da3': {
       title: 'Carreira: disputa de 3º lugar e notícias no meio do campeonato',
       summary: 'Perdeu a semi? Nos campeonatos que têm disputa de 3º lugar na vida real (PGL, inclusive o Major, Esports World Cup, IEM Beijing e FISSURE Playground) você ainda joga por ela, em MD3, e a colocação e o prêmio separam o 3º do 4º. O campeonato também ganhou notícias por dentro: quem caiu, quem passou e as zebras, dia a dia, sem adiantar resultado. E as empresárias agora têm silhueta de mulher. E o treino acima do teto ficou mais rápido enquanto você é novo: cada +1 pede 3 treinos até os 25 anos, 4 até os 30 e 5 até os 34, ou a metade em boa sequência.'
