@@ -55,12 +55,13 @@ export function teamTags(state: PlayerCareerState, orgId: string, month?: number
   ];
 }
 
-/** Os ícones das cartas: quem é a estrela, quem é do core, quem chama e quem está emprestado. */
-export type Mark = 'estrela' | 'core' | 'igl' | 'emprestado';
+/** Os ícones das cartas: quem é a estrela, quem é do core, quem chama, quem joga de AWP e quem está emprestado. */
+export type Mark = 'estrela' | 'core' | 'igl' | 'awp' | 'emprestado';
 export const MARKS: Record<Mark, { label: string; text: string }> = {
   estrela: { label: 'Estrela', text: 'O maior overall do time.' },
   core: { label: 'Core', text: 'O clube monta o time em volta e não vende fácil.' },
   igl: { label: 'IGL', text: 'Quem chama as jogadas.' },
+  awp: { label: 'AWPer', text: 'Quem joga de AWP.' },
   emprestado: { label: 'Emprestado', text: 'Volta para o time dele no fim do ano.' }
 };
 /** Só os maiores clubes do catálogo montam o time em volta de um core (world.ts coreIn). */
@@ -80,6 +81,7 @@ export function squadMarks(state: PlayerCareerState, orgId: string, five: Array<
       ...(player === star ? ['estrela' as const] : []),
       ...(core.has(player) ? ['core' as const] : []),
       ...(player.role === 'igl' ? ['igl' as const] : []),
+      ...(player.role === 'awper' ? ['awp' as const] : []),
       ...(tagged('Emprestado', nick) ? ['emprestado' as const] : [])
     ]];
   }));

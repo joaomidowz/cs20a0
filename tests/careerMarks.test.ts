@@ -23,6 +23,11 @@ describe('os ícones de quem é quem', () => {
       expect(core).toBeLessThanOrEqual(hasCore(org.id) ? 3 : 0);
     }
   });
+  it('quem joga de AWP e quem chama levam o ícone', () => {
+    const state = career('FURIA');
+    const marks = squadMarks(state, 'spirit-2026', [{ nickname: 'a', overall: 90, role: 'awper' }, { nickname: 'b', overall: 80, role: 'igl' }, { nickname: 'c', overall: 80, role: 'rifler' }]);
+    expect(marks).toEqual({ a: ['estrela', 'awp'], b: ['igl'], c: [] });
+  });
   it('você também pode ser a estrela', () => {
     const state = { ...career('FURIA'), overall: 99 };
     expect(squadMarks(state, state.orgId, [myPlayerOf(state), ...matesOf(state).map((mate) => mate.player)]).agora).toContain('estrela');
