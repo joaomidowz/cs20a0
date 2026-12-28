@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'c57b5ba': {
+      title: 'Carreira: o defuse respeita o relógio',
+      summary: 'Desarmar leva 5 segundos com kit e 10 sem, e agora o round segue isso do começo ao fim. Ninguém mais clica na C4 com tiro rolando, e se vocês limparem o bomb com 9 segundos e sem kit, não dá tempo. Quando a C4 explode com CT vivo, o jogo conta o motivo: faltou tempo ou eles guardaram a arma. E se você foi no defuse e perdeu o round, você cai tentando, em vez de ficar vivo vendo explodir.'
+    },
     '93e1f42': {
       title: 'Carreira: estrela no seu time, vitrine e quem é quem no elenco',
       summary: 'Fez um grande ano num time que está crescendo? Uma estrela de um time maior pode vir jogar com você, e um gigante pode querer levar o parceiro que evoluiu ao seu lado: peça para ele ficar ou deixe ir. Derrubar um time muito mais forte agora rende fãs, moral, notícia e embalo no jogo seguinte. Em Meu dinheiro entrou a vitrine: mais de 70 coisas para comprar, quatro por vez, que mudam a cada campeonato, e tudo o que é seu fica na aba Coisas. Nada disso sobe o overall. E as cartas ganharam ícones de estrela, core, IGL, AWPer e emprestado, no seu time e nos outros: toque em Estrela e core na aba Time ou abra qualquer time. Todo time tem o seu core: os gigantes seguram, e os menores vendem quando a proposta é boa. No seu time, a grana da venda ajuda quem fica a evoluir.'

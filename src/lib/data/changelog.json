@@ -1,8 +1,15 @@
 {
   "version": "4.9",
-  "total": 481,
-  "generatedAt": "2026-12-27",
+  "total": 482,
+  "generatedAt": "2026-12-28",
   "entries": [
+    {
+      "version": "4.9",
+      "date": "2026-12-28",
+      "hash": "c57b5ba",
+      "title": "Carreira: o defuse respeita o relógio",
+      "summary": "Desarmar leva 5 segundos com kit e 10 sem, e agora o round segue isso do começo ao fim. Ninguém mais clica na C4 com tiro rolando, e se vocês limparem o bomb com 9 segundos e sem kit, não dá tempo. Quando a C4 explode com CT vivo, o jogo conta o motivo: faltou tempo ou eles guardaram a arma. E se você foi no defuse e perdeu o round, você cai tentando, em vez de ficar vivo vendo explodir."
+    },
     {
       "version": "4.9",
       "date": "2026-12-27",
@@ -835,13 +842,6 @@
       "hash": "3223814",
       "title": "Specify bot speed and final queue vote",
       "summary": ""
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-24",
-      "hash": "4efd548",
-      "title": "Confrontos entre planos explicados na wiki",
-      "summary": "Esclarecemos como os planos de jogo se enfrentam no guia."
     }
   ]
 }
