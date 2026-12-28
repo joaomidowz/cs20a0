@@ -1,18 +1,18 @@
-// Os textos da página inicial: as três opções do carrossel e as escolhas que aparecem ao entrar em cada uma.
+// Os textos da página inicial: os grupos de modos e cada modo, na página e na prateleira.
 // Um lugar só para os três idiomas não se desencontrarem.
 import type { Language } from './types';
 
 export const HOME_MENUS = ['manager', 'career', 'online'] as const;
 export type HomeMenu = (typeof HOME_MENUS)[number];
 export type HomeChoice = 'premier' | 'faceit' | 'pro' | 'dynasty' | 'player' | 'room' | 'account';
-/** O que aparece ao entrar em cada opção, na ordem da tela. */
+/** Os modos de cada grupo, na ordem da prateleira. */
 export const HOME_CHOICES: Record<HomeMenu, readonly HomeChoice[]> = {
   manager: ['premier', 'faceit', 'pro'],
   career: ['dynasty', 'player'],
   online: ['room', 'account']
 };
 
-/** A opção do carrossel em que cada escolha mora. */
+/** O grupo em que cada escolha mora. */
 export const menuOf = (choice: HomeChoice): HomeMenu => HOME_MENUS.find((menu) => HOME_CHOICES[menu].includes(choice)) ?? 'manager';
 
 export interface HomeCopy {
@@ -20,25 +20,24 @@ export interface HomeCopy {
   headline: string;
   headlineEnd: string;
   lead: string;
-  /** Rótulos do radar: a partida é de exemplo. */
-  sample: string;
-  final: string;
-  menus: Record<HomeMenu, { kicker: string; title: string; text: string; kinds: string }>;
-  enter: string;
-  previous: string;
-  following: string;
-  pickHint: string;
+  menus: Record<HomeMenu, { title: string }>;
+  /** O botão dos dois cartões grandes e o título das caixas menores. */
+  play: string;
+  others: string;
+  /** Os modos das caixas menores, em poucas palavras. */
+  hints: Record<'premier' | 'faceit' | 'pro' | 'dynasty' | 'room', string>;
+  /** O texto curto do cartão grande de Com conta. */
+  accountText: string;
   /** Cada escolha com as mesmas perguntas das vizinhas; `short` é a resposta em uma frase, para o celular. */
   choices: Record<HomeChoice, { title: string; text: string; facts: Array<[string, string]>; short: string; cta: string }>;
   /** Carreira guardada neste aparelho. */
   resume: string;
+  resumeShort: string;
   next: string;
   finished: string;
   seeCareer: string;
   /** A carreira de Player só existe em português: quem joga em outro idioma sabe antes de entrar. */
   careerLanguage: string | null;
-  steps: string[];
-  you: string;
   /** Quem já entrou na conta. */
   findMatch: string;
   playingAs: string;
@@ -60,17 +59,15 @@ const COPY: Record<Language, HomeCopy> = {
     headline: 'Monte uma line impossível e sobreviva',
     headlineEnd: 'ao Major',
     lead: 'Misture jogadores de elencos históricos e tente vencer SK 2016, Astralis 2018, NaVi 2021 e Vitality 2025.',
-    sample: 'Simulação',
-    final: 'Fim de mapa',
     menus: {
-      manager: { kicker: 'Offline', title: 'Manager', text: 'Sorteie times históricos, pegue um jogador de cada e ganhe o Major.', kinds: 'Normal, Ranked e Pro' },
-      career: { kicker: 'Offline', title: 'Carreira', text: 'Jogue vários anos, no comando de uma organização ou como jogador.', kinds: 'Dinastia e Player' },
-      online: { kicker: 'Com outras pessoas', title: 'Online', text: 'Chame os amigos para uma sala ou jogue valendo pontos na temporada.', kinds: 'Sem conta e com conta' }
+      manager: { title: 'Manager' },
+      career: { title: 'Carreira' },
+      online: { title: 'Online' }
     },
-    enter: 'Entrar',
-    previous: 'Opção anterior',
-    following: 'Próxima opção',
-    pickHint: 'escolher',
+    play: 'Jogar',
+    others: 'Outros modos',
+    hints: { premier: 'Números à vista', faceit: 'Números depois', pro: 'Só o nick na carta', dynasty: 'Você é a organização', room: 'Sala com amigos' },
+    accountText: 'Abra pacotes, monte o seu time e jogue valendo pontos.',
     choices: {
       premier: { title: 'Normal', text: 'Overall, atributos e raridade na tela o draft inteiro. Bom para a primeira vez.', facts: [['Números', 'À vista'], ['Duração', '1 Major'], ['Conta', 'Não precisa']], short: 'Números à vista. 1 Major.', cta: 'Jogar' },
       faceit: { title: 'Ranked', text: 'Você escolhe no feeling. Os números só aparecem com a line fechada.', facts: [['Números', 'Depois do draft'], ['Duração', '1 Major'], ['Conta', 'Não precisa']], short: 'Números depois do draft. 1 Major.', cta: 'Jogar' },
@@ -81,12 +78,11 @@ const COPY: Record<Language, HomeCopy> = {
       account: { title: 'Com conta', text: 'Abra pacotes, monte o seu time e jogue valendo pontos na temporada.', facts: [['Contra', 'Quem está na fila'], ['Conta', 'Entra com e-mail'], ['Fica salvo', 'Na sua conta']], short: 'Conta por e-mail. Tudo salvo nela.', cta: 'Entrar com e-mail' }
     },
     resume: 'Continuar carreira',
+    resumeShort: 'Continuar',
     next: 'Próximo',
     finished: 'Carreira encerrada',
     seeCareer: 'Ver carreira',
     careerLanguage: null,
-    steps: ['Lan house', 'Tier C', 'Tier B', 'Tier A', 'Tier S', 'Major'],
-    you: 'Você',
     findMatch: 'Buscar partida',
     playingAs: 'Entrou como',
     roomCode: 'Código da sala',
@@ -103,17 +99,15 @@ const COPY: Record<Language, HomeCopy> = {
     headline: 'Build an impossible lineup and survive',
     headlineEnd: 'the Major',
     lead: 'Mix players from historic rosters and try to beat SK 2016, Astralis 2018, NaVi 2021 and Vitality 2025.',
-    sample: 'Simulation',
-    final: 'Map over',
     menus: {
-      manager: { kicker: 'Offline', title: 'Manager', text: 'Roll historic teams, take one player from each and win the Major.', kinds: 'Normal, Ranked and Pro' },
-      career: { kicker: 'Offline', title: 'Career', text: 'Play through several years, running an organization or as a player.', kinds: 'Dynasty and Player' },
-      online: { kicker: 'With other people', title: 'Online', text: 'Invite friends to a room or play for season points.', kinds: 'No account and with account' }
+      manager: { title: 'Manager' },
+      career: { title: 'Career' },
+      online: { title: 'Online' }
     },
-    enter: 'Enter',
-    previous: 'Previous option',
-    following: 'Next option',
-    pickHint: 'choose',
+    play: 'Play',
+    others: 'Other modes',
+    hints: { premier: 'Numbers in sight', faceit: 'Numbers later', pro: 'Only the nickname', dynasty: 'You are the organization', room: 'Room with friends' },
+    accountText: 'Open packs, build your team and play for points.',
     choices: {
       premier: { title: 'Normal', text: 'Overall, attributes and rarity on screen for the whole draft. Good for a first run.', facts: [['Numbers', 'In sight'], ['Length', '1 Major'], ['Account', 'Not needed']], short: 'Numbers in sight. 1 Major.', cta: 'Play' },
       faceit: { title: 'Ranked', text: 'You pick by feel. The numbers only show once the lineup is locked.', facts: [['Numbers', 'After the draft'], ['Length', '1 Major'], ['Account', 'Not needed']], short: 'Numbers after the draft. 1 Major.', cta: 'Play' },
@@ -124,12 +118,11 @@ const COPY: Record<Language, HomeCopy> = {
       account: { title: 'With account', text: 'Open packs, build your team and play for season points.', facts: [['Against', 'Whoever is in the queue'], ['Account', 'Sign in by e-mail'], ['Saved', 'In your account']], short: 'E-mail account. Everything saved in it.', cta: 'Sign in by e-mail' }
     },
     resume: 'Continue career',
+    resumeShort: 'Continue',
     next: 'Next',
     finished: 'Career over',
     seeCareer: 'See career',
     careerLanguage: 'In Portuguese only',
-    steps: ['LAN house', 'Tier C', 'Tier B', 'Tier A', 'Tier S', 'Major'],
-    you: 'You',
     findMatch: 'Find match',
     playingAs: 'Signed in as',
     roomCode: 'Room code',
@@ -146,17 +139,15 @@ const COPY: Record<Language, HomeCopy> = {
     headline: 'Arma una alineación imposible y sobrevive',
     headlineEnd: 'al Major',
     lead: 'Mezcla jugadores de plantillas históricas e intenta vencer a SK 2016, Astralis 2018, NaVi 2021 y Vitality 2025.',
-    sample: 'Simulación',
-    final: 'Fin del mapa',
     menus: {
-      manager: { kicker: 'Offline', title: 'Manager', text: 'Sortea equipos históricos, elige un jugador de cada uno y gana el Major.', kinds: 'Normal, Ranked y Pro' },
-      career: { kicker: 'Offline', title: 'Carrera', text: 'Juega varios años, al mando de una organización o como jugador.', kinds: 'Dinastía y Player' },
-      online: { kicker: 'Con otras personas', title: 'Online', text: 'Invita a tus amigos a una sala o juega por puntos de la temporada.', kinds: 'Sin cuenta y con cuenta' }
+      manager: { title: 'Manager' },
+      career: { title: 'Carrera' },
+      online: { title: 'Online' }
     },
-    enter: 'Entrar',
-    previous: 'Opción anterior',
-    following: 'Opción siguiente',
-    pickHint: 'elegir',
+    play: 'Jugar',
+    others: 'Otros modos',
+    hints: { premier: 'Números a la vista', faceit: 'Números después', pro: 'Solo el nick', dynasty: 'Eres la organización', room: 'Sala con amigos' },
+    accountText: 'Abre sobres, arma tu equipo y juega por puntos.',
     choices: {
       premier: { title: 'Normal', text: 'Overall, atributos y rareza en pantalla todo el draft. Bueno para la primera vez.', facts: [['Números', 'A la vista'], ['Duración', '1 Major'], ['Cuenta', 'No hace falta']], short: 'Números a la vista. 1 Major.', cta: 'Jugar' },
       faceit: { title: 'Ranked', text: 'Eliges por intuición. Los números aparecen con la alineación cerrada.', facts: [['Números', 'Después del draft'], ['Duración', '1 Major'], ['Cuenta', 'No hace falta']], short: 'Números después del draft. 1 Major.', cta: 'Jugar' },
@@ -167,12 +158,11 @@ const COPY: Record<Language, HomeCopy> = {
       account: { title: 'Con cuenta', text: 'Abre sobres, arma tu equipo y juega por puntos de la temporada.', facts: [['Contra', 'Quien está en la cola'], ['Cuenta', 'Entras con e-mail'], ['Se guarda', 'En tu cuenta']], short: 'Cuenta por e-mail. Todo se guarda en ella.', cta: 'Entrar con e-mail' }
     },
     resume: 'Continuar carrera',
+    resumeShort: 'Continuar',
     next: 'Próximo',
     finished: 'Carrera terminada',
     seeCareer: 'Ver carrera',
     careerLanguage: 'Solo en portugués',
-    steps: ['Cibercafé', 'Tier C', 'Tier B', 'Tier A', 'Tier S', 'Major'],
-    you: 'Tú',
     findMatch: 'Buscar partida',
     playingAs: 'Entraste como',
     roomCode: 'Código de la sala',
