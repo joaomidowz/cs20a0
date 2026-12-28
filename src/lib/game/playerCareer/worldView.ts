@@ -364,7 +364,7 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
     ['ano', real],
     ['vaga', seatMovesOf(state.seed).filter((move) => move.season === season).map((move) => ({
       key: `vaga:${move.nick}`, nick: move.nick, orgId: move.toId, orgName: move.toName,
-      detail: `${move.fromName} → ${move.toName}`, note: move.why === 'dupla' ? `Foi com você. Troca com ${move.standIn}.` : move.why ? `Troca com ${move.standIn}.` : `Abriu a vaga para você. Troca com ${move.standIn}.`, rank: best(move.fromId, move.toId),
+      detail: `${move.fromName} → ${move.toName}`, note: move.why === 'dupla' ? `Foi com você. Troca com ${move.standIn}.` : move.why === 'grande' ? `Venda que reforça o caixa. Troca com ${move.standIn}.` : move.why ? `Troca com ${move.standIn}.` : `Abriu a vaga para você. Troca com ${move.standIn}.`, rank: best(move.fromId, move.toId),
       title: move.why ? `${move.nick} troca ${move.fromName} por ${move.toName}` : `${move.nick} deixa a ${move.fromName} e abre a sua vaga`, move: { fromId: move.fromId, toId: move.toId, with: move.standIn }
     }))],
     ['julho', history.transfers.filter((move) => move.month !== undefined).map((move) => ({

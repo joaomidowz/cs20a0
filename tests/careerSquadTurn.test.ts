@@ -56,6 +56,8 @@ describe('a virada do elenco', () => {
       expect(turnWaiting(gone)).toBe('fim');
       expect(turnWaiting(seeTurn(gone))).toBeNull();
       expect(answerWanted(gone, true)).toBe(gone);
+      // A venda ajuda quem fica, com teto.
+      for (const [nick, points] of Object.entries(gone.rise!.points)) expect(points).toBe(Math.min(12, seen.rise!.points[nick] + (nick === wanted.nick.toLowerCase() ? 0 : 1)));
     }
   });
 

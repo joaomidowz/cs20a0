@@ -49,9 +49,9 @@
       <h3 class="core"><MarkIcon mark="core" />Core do time</h3>
       {#if tags.length}<ul class="tags">{#each tags as entry (entry.nick)}<li class:loan={entry.tag === 'Emprestado'}><b>{entry.nick}</b>{#if entry.tag === 'Emprestado'}<span>{entry.tag}</span><small>{entry.text}</small>{/if}</li>{/each}</ul>{/if}
       {#if core?.on}
-        <p><b>Você é do core.</b> O clube não te vende, aguenta uma fase pior antes de rescindir e ouve mais você sobre o elenco.</p>
+        <p><b>Você é do core.</b> {core.held ? 'O clube não te vende, aguenta' : 'O clube ainda pode te vender por uma boa grana, mas aguenta'} uma fase pior antes de rescindir e ouve mais você sobre o elenco.</p>
       {:else if core}
-        <p>{tags.length ? 'O clube monta o time em volta deles. Para você entrar nessa lista:' : 'O clube monta o time em volta de até três nomes. Para ser um deles:'}</p>
+        <p>{tags.length ? 'O clube monta o time em volta deles. Para você entrar nessa lista:' : 'O clube monta o time em volta de poucos nomes. Para ser um deles:'}</p>
         <ul class="steps">{#each core.steps as step (step.label)}<li class:done={step.done}><i aria-hidden="true"></i>{step.label}<span class="sr">{step.done ? ' (feito)' : ' (falta)'}</span></li>{/each}</ul>
       {/if}
     </section>

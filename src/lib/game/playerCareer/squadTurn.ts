@@ -21,6 +21,8 @@ export interface SquadTurn { season: number; star?: TurnStar; wanted?: TurnWante
 export const STAR = { grown: 3, good: 0.3, great: 0.45, title: 0.1, better: 3, cap: 88, over: 3, age: 31 };
 /** O grande só olha para quem evoluiu bastante (`points`) e melhora o time dele em pelo menos `better`. */
 export const WANTED = { points: 6, chance: 0.5, top: 10, better: 1 };
+/** A venda paga as contas e vira estrutura: quanto cada um que fica evolui. */
+export const SALE_GROWTH = 1;
 export const STAY = { base: 0.2, bond: 0.4, friend: 0.15, duo: 0.25, max: 0.9 };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -162,7 +164,8 @@ export function answerWanted(state: PlayerCareerState, ask: boolean): PlayerCare
   }
   // Liberado por você, ele sai grato: a amizade cresce.
   const friends = ask || !state.friends ? state.friends : state.friends.map((friend) => (same(friend.nick, wanted.nick) ? { ...friend, bond: clamp(friend.bond + 8) } : friend));
-  const next = withMove({ ...state, ...end(ask ? 'saiu' : 'liberado'), ...(friends ? { friends } : {}), morale: clamp((state.morale ?? 60) - (ask ? 3 : 0)) }, leaveMove(state, wanted));
+  const rise = state.rise && { ...state.rise, points: Object.fromEntries(Object.entries(state.rise.points).map(([nick, points]) => [nick, same(nick, wanted.nick) ? points : Math.min(RISE.max, points + SALE_GROWTH)])) };
+  const next = withMove({ ...state, ...(rise ? { rise } : {}), ...end(ask ? 'saiu' : 'liberado'), ...(friends ? { friends } : {}), morale: clamp((state.morale ?? 60) - (ask ? 3 : 0)) }, leaveMove(state, wanted));
   registerCareerWorld(next);
   return next;
 }

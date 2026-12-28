@@ -1,17 +1,36 @@
 // src/lib/game/playerCareer/core.ts
-// Os intocáveis de um time: até três nomes em volta de quem o elenco é montado (world.ts). Você também pode virar um: com
+// O core de um time: os nomes em volta de quem o elenco é montado. Elite e Tier S seguram os deles (world.ts); do Tier A para
+// baixo o clube também tem o seu, mas vende se a proposta for boa: o dinheiro mantém o time de pé. Você também pode virar um: com
 // tempo de casa, entre os melhores do time e com a confiança do coach, ou no meio de uma dinastia.
 import { eraNow } from './cohesion';
 import type { PlayerCareerState } from './engine';
 import { lifeOf } from './life';
 import { matesOf } from './squad';
-import { CORE_LIMIT, coreNicksIn, loansIn } from './world';
+import { memberCatalogOverall } from './data';
+import { CORE_LIMIT, coreNicksIn, loansIn, worldRosterIn } from './world';
 import { baseLevelOf, currentLevelOf } from './tiers';
 import { teamNameOf } from './startScene';
 
 export const CORE_YOU = { seasons: 2, top: 3, trust: 60 };
 /** O que muda para você: a folga a mais antes de rescindirem, e o peso na conversa sobre o elenco. */
 export const CORE_PERKS = { margin: 0.06, voice: 0.12, mate: 0.2 };
+
+/** Quantos nomes tem o core de um clube que vende, por nível (Tier A, B e daí para baixo). */
+const SMALL_CORE: Record<number, number> = { 2: 2, 3: 2, 4: 1, 5: 1 };
+/** O clube segura o core (Elite e Tier S do catálogo) ou vende se a proposta for boa? */
+export const holdsCore = (orgId: string): boolean => Boolean(CORE_LIMIT[baseLevelOf(orgId)]);
+
+/** O core do time na temporada (nicks). No clube que vende são os mais fortes que já estavam lá no ano passado: o mercado
+ *  leva qualquer um deles como sempre levou. */
+export function coreOf(state: Pick<PlayerCareerState, 'seed' | 'seasonNumber' | 'basesFrom'>, orgId: string, month?: number): string[] {
+  const { seed, seasonNumber: season } = state;
+  if (holdsCore(orgId)) return coreNicksIn(seed, season, orgId, month);
+  if (orgId === 'lan-house' || state.basesFrom === undefined || state.basesFrom > season + 1) return [];
+  const before = new Set(worldRosterIn(seed, Math.max(1, season - 1), orgId).map((member) => member.nick.toLowerCase()));
+  return worldRosterIn(seed, season, orgId, month).filter((member) => !member.careerMade && before.has(member.nick.toLowerCase()))
+    .map((member) => ({ nick: member.nick, overall: member.overall ?? memberCatalogOverall(member) ?? 0 }))
+    .sort((a, b) => b.overall - a.overall).slice(0, SMALL_CORE[baseLevelOf(orgId)] ?? 1).map((member) => member.nick);
+}
 
 const seasonsHere = (state: PlayerCareerState): number => {
   let season = state.seasonNumber;
@@ -21,13 +40,15 @@ const seasonsHere = (state: PlayerCareerState): number => {
 
 export interface CoreStatus {
   on: boolean;
+  /** O clube te segura (time grande) ou ainda pode te vender. */
+  held: boolean;
   /** O que já tem e o que falta, para a tela. */
   steps: Array<{ label: string; done: boolean }>;
 }
 
-/** Você é intocável no seu time? null: a regra não vale aqui (sem time, save que ainda não virou o ano ou time menor). */
+/** Você é intocável no seu time? null: a regra não vale aqui (sem time ou save que ainda não virou o ano). */
 export function yourCore(state: PlayerCareerState): CoreStatus | null {
-  if (state.orgId === 'lan-house' || state.basesFrom === undefined || state.basesFrom > state.seasonNumber || !CORE_LIMIT[currentLevelOf(state, state.orgId)]) return null;
+  if (state.orgId === 'lan-house' || state.basesFrom === undefined || state.basesFrom > state.seasonNumber) return null;
   const mates = matesOf(state).map((mate) => Number(mate.player.overall ?? 70));
   const place = mates.filter((overall) => overall > state.overall).length + 1;
   const steps = [
@@ -35,9 +56,11 @@ export function yourCore(state: PlayerCareerState): CoreStatus | null {
     { label: `Entre os ${CORE_YOU.top} melhores do elenco`, done: place <= CORE_YOU.top },
     { label: `Confiança do coach em ${CORE_YOU.trust}`, done: lifeOf(state).coachTrust >= CORE_YOU.trust }
   ];
-  return { on: steps.every((step) => step.done) || eraNow(state)?.orgId === state.orgId, steps };
+  return { on: steps.every((step) => step.done) || eraNow(state)?.orgId === state.orgId, held: Boolean(CORE_LIMIT[currentLevelOf(state, state.orgId)]), steps };
 }
 export const youAreCore = (state: PlayerCareerState): boolean => yourCore(state)?.on ?? false;
+/** Só o clube grande se recusa a te vender. */
+export const clubKeepsYou = (state: PlayerCareerState): boolean => { const core = yourCore(state); return Boolean(core?.on && core.held); };
 
 export interface TeamTag { nick: string; tag: 'Intocável' | 'Emprestado'; text: string }
 
@@ -46,7 +69,7 @@ export function teamTags(state: PlayerCareerState, orgId: string, month?: number
   const own = orgId === state.orgId;
   // No seu time só conta quem joga com você: a sua vaga era de alguém que pode ter sido um deles.
   const mates = own ? new Set(matesOf(state).map((mate) => mate.player.nickname)) : null;
-  const core = coreNicksIn(state.seed, state.seasonNumber, orgId, month).filter((nick) => !mates || mates.has(nick));
+  const core = coreOf(state, orgId, month).filter((nick) => !mates || mates.has(nick));
   const loans = loansIn(state.seed, state.seasonNumber).filter((loan) => loan.toId === orgId && (!mates || mates.has(loan.nick)));
   return [
     ...(own && youAreCore(state) ? [{ nick: state.nick, tag: 'Intocável' as const, text: 'O time é montado em volta de você.' }] : []),
@@ -59,13 +82,11 @@ export function teamTags(state: PlayerCareerState, orgId: string, month?: number
 export type Mark = 'estrela' | 'core' | 'igl' | 'awp' | 'emprestado';
 export const MARKS: Record<Mark, { label: string; text: string }> = {
   estrela: { label: 'Estrela', text: 'O maior overall do time.' },
-  core: { label: 'Core', text: 'O clube monta o time em volta e não vende fácil.' },
+  core: { label: 'Core', text: 'O clube monta o time em volta.' },
   igl: { label: 'IGL', text: 'Quem chama as jogadas.' },
   awp: { label: 'AWPer', text: 'Quem joga de AWP.' },
   emprestado: { label: 'Emprestado', text: 'Volta para o time dele no fim do ano.' }
 };
-/** Só os maiores clubes do catálogo montam o time em volta de um core (world.ts coreIn). */
-export const hasCore = (orgId: string): boolean => Boolean(CORE_LIMIT[baseLevelOf(orgId)]);
 
 /** Os ícones de cada um dos cinco, pelo nick em minúsculas, sempre na mesma ordem. */
 export function squadMarks(state: PlayerCareerState, orgId: string, five: Array<{ nickname?: string | null; overall?: number | null; firepower?: number | null; role?: string | null }>): Record<string, Mark[]> {

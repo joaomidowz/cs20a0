@@ -42,7 +42,7 @@ import type { DecisionLog } from './decisions';
 import { diaryAt, type WorldDiary } from './diary';
 import { catchUpDiary, closeDiaryYear, settleYourRumour, yourRumourOf } from './living';
 import { lifeOf, type CareerLife } from './life';
-import { CORE_PERKS, youAreCore } from './core';
+import { clubKeepsYou, CORE_PERKS, youAreCore } from './core';
 import type { Talk, TalkMemory } from './talks';
 import type { MapId } from '../types';
 import type { EventArc, StudyCut } from './form';
@@ -1279,7 +1279,7 @@ function contractWindow(state: PlayerCareerState, org: { id: string; name: strin
       return { pendingOffers: [...youth, ...buyers], released: false, sold: false, underContract: true, salaryPaid, contract: mine, note };
     }
     // Temporada fraca sob contrato: às vezes o time aceita a multa de alguém do mesmo nível ou de baixo e te vende.
-    const weak = !projectOf(state) && !youAreCore(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
+    const weak = !projectOf(state) && !clubKeepsYou(state) && titles === 0 && seasonRating < decentRatingFor(state.role, org.level);
     const saleRng = createSeededRng(`${state.seed}:sale:${state.seasonNumber}`);
     if (weak && saleRng() < SALE_CHANCE) {
       const [buyer] = pickOffers(state, saleRng, [{ levels: [org.level, org.level + 1], count: 1, bump: -0.03 }], { season: state.seasonNumber + 1 }).filter((offer) => offer.orgId !== org.id);

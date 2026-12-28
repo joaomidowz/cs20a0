@@ -1,6 +1,6 @@
 <script lang="ts">
   // Quem é quem no time: a estrela, o core, o IGL e os emprestados, com o ícone que aparece na carta de cada um.
-  import { hasCore, MARKS, teamTags, type Mark } from '$lib/game/playerCareer/core';
+  import { holdsCore, MARKS, teamTags, type Mark } from '$lib/game/playerCareer/core';
   import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
   import MarkIcon from './MarkIcon.svelte';
 
@@ -17,7 +17,8 @@
   $: rows = (Object.keys(MARKS) as Mark[]).map((mark) => ({ mark, who: with_(mark) })).filter((row) => row.who.length || (row.mark === 'core' && !solo));
   const about = (mark: Mark, who: string[]) => {
     if (mark === 'emprestado') return loans.filter((loan) => who.includes(loan.nick)).map((loan) => loan.text).join(' ') || MARKS[mark].text;
-    if (mark === 'core' && !who.length) return hasCore(orgId) ? 'Este ano o clube não segurou ninguém como core.' : 'Só os maiores clubes têm um core fixo.';
+    if (mark === 'core' && !who.length) return 'Elenco novo: ninguém virou core ainda.';
+    if (mark === 'core') return holdsCore(orgId) ? 'O time é montado em volta, e o clube segura.' : 'O time é montado em volta, mas o clube vende se a proposta for boa.';
     return MARKS[mark].text;
   };
 </script>

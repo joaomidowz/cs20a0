@@ -3,7 +3,7 @@
   import NewsFace from './NewsFace.svelte';
   import TeamBadge from '$lib/components/TeamBadge.svelte';
   import { orgOf, type PlayerCareerState } from '$lib/game/playerCareer/engine';
-  import { answerWanted, seeTurn, stayChance, turnWaiting } from '$lib/game/playerCareer/squadTurn';
+  import { answerWanted, SALE_GROWTH, seeTurn, stayChance, turnWaiting } from '$lib/game/playerCareer/squadTurn';
 
   export let career: PlayerCareerState;
   export let onChange: (next: PlayerCareerState) => void;
@@ -23,13 +23,14 @@
 {:else if what === 'grande' && wanted}
   <div class="who"><NewsFace big item={{ nick: wanted.nick, orgId: career.orgId, orgName: mine.name }} />
     <div><h2>A {wanted.toName} quer {wanted.nick}</h2><p class="path"><TeamBadge orgId={career.orgId} name={mine.name} size="sm" /><span>{mine.name}</span><b aria-label="para">→</b><TeamBadge orgId={wanted.toId} name={wanted.toName} size="sm" /><span>{wanted.toName}</span></p></div></div>
-  <p>Ele evoluiu do seu lado e já está em {wanted.overall}. Eles pagam US$ {wanted.usd.toLocaleString('pt-BR')} ao clube, e {wanted.standIn} vem no lugar.</p>
+  <p>Ele evoluiu do seu lado e já está em {wanted.overall}. Eles pagam US$ {wanted.usd.toLocaleString('pt-BR')} ao clube, que investe em quem fica, e {wanted.standIn} vem no lugar.</p>
   <p class="mood">{mood(chance)}</p>
   <div class="row"><button class="cx-btn" on:click={() => onChange(answerWanted(career, false))}>Deixar ir</button><button class="cx-btn go" data-autofocus on:click={() => onChange(answerWanted(career, true))}>Pedir para ficar</button></div>
 {:else if what === 'fim' && wanted}
   <div class="who"><NewsFace big item={{ nick: wanted.nick, orgId: wanted.end === 'ficou' ? career.orgId : wanted.toId, orgName: wanted.end === 'ficou' ? mine.name : wanted.toName }} />
     <div><h2>{wanted.end === 'ficou' ? `${wanted.nick} fica` : `${wanted.nick} foi para a ${wanted.toName}`}</h2></div></div>
   <p>{wanted.end === 'ficou' ? 'Ele te ouviu e recusou a proposta. Moral +3 e vocês ficaram mais próximos.' : wanted.end === 'saiu' ? `Você pediu, mas ele quis o desafio. ${wanted.standIn} chega no lugar. Moral −3.` : `Você deu força para ele ir. ${wanted.standIn} chega no lugar.`}</p>
+  {#if wanted.end !== 'ficou'}<p class="mood">A grana da venda ajudou o clube: quem ficou evolui +{SALE_GROWTH}.</p>{/if}
   <div class="row one"><button class="cx-btn go" data-autofocus on:click={() => onChange(seeTurn(career))}>Continuar</button></div>
 {/if}
 
