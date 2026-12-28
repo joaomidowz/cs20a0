@@ -16,6 +16,7 @@ import { seasonAwards } from './awards';
 import { bodyNextYear, injuryShift } from './bodyState';
 import { PHENOM, hypeBar, isPhenom, underHype } from './phenom';
 import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
+import { crewNextYear, type CrewTraining } from './crew';
 import { nextRise, risenBy, type SquadRise } from './rise';
 import { matesOf } from './squad';
 import { baseLevelOf, currentLevelOf, homeLevelOf, legacyEventTier } from './tiers';
@@ -709,6 +710,8 @@ export interface PlayerCareerState {
   trainProgress?: number;
   /** O treino da temporada em curso: sessões que contaram e o overall que elas somaram (vai para o SeasonLog). */
   seasonTrain?: { season: number; sessions: number; gained: number } | null;
+  /** O que os parceiros evoluíram com o seu treino na lan house e no Tier C (crew.ts). Saves antigos: sem. */
+  crew?: CrewTraining;
   /** Blocos de mídia da temporada em curso (growth.ts MEDIA_FREE_BLOCKS). */
   seasonMedia?: { season: number; blocks: number } | null;
   status: 'ACTIVE' | 'RETIRED';
@@ -1195,6 +1198,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     body: bodyNextYear(state.body),
     squadPlan: growBench(state.squadPlan, state.year + 1, rng),
     ...(rise || state.rise ? { rise } : {}),
+    ...crewNextYear(state),
     // Os membros criados na sua carreira crescem também, em qualquer time em que estejam.
     ...(state.careerMembers ? { careerMembers: state.careerMembers.map((member) => growPlayer(member, state.year + 1, rng)) } : {}),
     age: grown.age,

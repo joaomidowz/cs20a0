@@ -11,6 +11,7 @@ import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
 import { orgOf, playedCount, type PlayerCareerState, type PlayerRole, type TrainedAttribute, type TrainedBonus } from './engine';
+import { crewNote } from './crew';
 import { countBigTraining, countTrainingSession, mediaFreeOf, mediaBlocksOf, trainingOutlook, trainingRoom, withMedia } from './growth';
 import { coachOf, matesOf, myLanguageFit, myPlayerOf, relationshipOf, TRAIN_CAP, trainingWindowOf } from './squad';
 import { LANGUAGE_LABEL, learn, myFluency, NON_NATIVE_MAX } from './language';
@@ -666,6 +667,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? `Furou o teto: overall +${gain}.` : points ? `Rendeu de verdade: overall +${gain}.` : 'Treino em dia: overall +1.') : null,
     session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null,
+    crewNote(state, next),
     mediaNote(mediaBlocksOf(state), mediaBlocksOf(next), mediaFreeOf(next))
   ].filter(Boolean).join(' ');
   return { state: next, action, line, chips: merged, riskHit, overallUp };
@@ -727,7 +729,8 @@ export function applyCustomTraining(state: PlayerCareerState, attributes: Traine
   const tiredLine = tired ? ' Cansado: rendeu metade e não contou para o overall.' : '';
   const repeatLine = factor < 1 ? ` Muito treino seguido: rendeu ${Math.round(factor * 100)}%.` : '';
   const overallLine = overallUp ? (session?.aboveCeiling ? ' Furou o teto: overall +1.' : ' Treino em dia: overall +1.') : session?.seasonCapped ? ' O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session ? ` ${overallNote(next) ?? ''}`.trimEnd() : '';
-  return { state: next, action: null, line: `Treino: ${list}.${tiredLine}${repeatLine}${capped}${overallLine}`, chips: mergeChips(chips), riskHit: false, overallUp };
+  const crew = crewNote(state, next);
+  return { state: next, action: null, line: `Treino: ${list}.${tiredLine}${repeatLine}${capped}${overallLine}${crew ? ` ${crew}` : ''}`, chips: mergeChips(chips), riskHit: false, overallUp };
 }
 
 /** O que importa em cada função: o coach olha estas habilidades para achar o seu ponto fraco. */

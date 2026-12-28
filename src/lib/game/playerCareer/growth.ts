@@ -17,6 +17,7 @@ import { projectOf } from './contracts';
 import { calibration } from './data';
 import type { PlayerCareerState, SeasonLog, TournamentResult } from './engine';
 import { entryKind } from './qualifiers';
+import { crewTrained } from './crew';
 import { homeLevelOf } from './tiers';
 
 /** Última idade em que o overall ainda sobe no fechamento e em que o treino ainda fura o teto. */
@@ -185,6 +186,7 @@ export function countTrainingSession(state: PlayerCareerState): TrainingSession 
   return {
     state: {
       ...fixed,
+      ...crewTrained(state),
       trainCount: (state.trainCount ?? 0) + 1,
       // Guarda até o que a semana normal pede: se a boa sequência acabar, o treino feito nela não se perde.
       trainProgress: overallUp ? 0 : Math.min(progress, weeksFor(state, above, false)),
@@ -209,7 +211,7 @@ export function countBigTraining(state: PlayerCareerState, points: number): Trai
   const fixed = { ...state, ceilingBonus: ceilingBonusOf(state) };
   const season = seasonTrainOf(state);
   return {
-    state: { ...fixed, trainCount: (state.trainCount ?? 0) + 1, overall: state.overall + gain, seasonTrain: { season: state.seasonNumber, sessions: season.sessions + 1, gained: season.gained + gain } },
+    state: { ...fixed, ...crewTrained(state), trainCount: (state.trainCount ?? 0) + 1, overall: state.overall + gain, seasonTrain: { season: state.seasonNumber, sessions: season.sessions + 1, gained: season.gained + gain } },
     overallUp: true,
     aboveCeiling: state.overall + gain > careerCeiling(fixed),
     seasonCapped: false,
