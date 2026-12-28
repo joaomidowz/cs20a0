@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '003f1d9': {
+      title: 'Página inicial nova, com Player e Com conta na frente',
+      summary: 'A página inicial ficou mais direta: Player e Com conta em destaque, e Normal, Ranked, Pro, Dinastia e Sem conta logo embaixo, tudo na mesma tela. Clicar em um modo abre a prateleira já na caixa dele, com o disco. Quem tem carreira salva continua com um toque.'
+    },
     'c57b5ba': {
       title: 'Carreira: o defuse respeita o relógio',
       summary: 'Desarmar leva 5 segundos com kit e 10 sem, e agora o round segue isso do começo ao fim. Ninguém mais clica na C4 com tiro rolando, e se vocês limparem o bomb com 9 segundos e sem kit, não dá tempo. Quando a C4 explode com CT vivo, o jogo conta o motivo: faltou tempo ou eles guardaram a arma. E se você foi no defuse e perdeu o round, você cai tentando, em vez de ficar vivo vendo explodir.'
