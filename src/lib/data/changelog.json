@@ -1,8 +1,15 @@
 {
   "version": "4.9",
-  "total": 483,
+  "total": 484,
   "generatedAt": "2026-12-28",
   "entries": [
+    {
+      "version": "5.1",
+      "date": "2026-12-28",
+      "hash": "27ed81a",
+      "title": "Carreira: na lan e no Tier C, o time cresce com o seu treino",
+      "summary": "Começo de carreira com mais chance de taça para quem se dedica. Na lan house e no Tier C, cada semana de treino que conta também melhora os seus quatro parceiros, e uma boa relação com eles faz render mais em quadra. Quem não treina continua com o time de sempre. Na virada do ano, metade do que eles evoluíram fica."
+    },
     {
       "version": "5.0",
       "date": "2026-12-28",
@@ -835,13 +842,6 @@
       "hash": "772ca76",
       "title": "Velocidade do Solo e voto da final configuráveis",
       "summary": "Adicionamos controles para a velocidade do Solo e a votação da final."
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-25",
-      "hash": "cf3b36d",
-      "title": "Plan solo speed and final queue vote",
-      "summary": ""
     }
   ]
 }

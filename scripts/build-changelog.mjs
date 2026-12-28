@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    '27ed81a': {
+      title: 'Carreira: na lan e no Tier C, o time cresce com o seu treino',
+      summary: 'Começo de carreira com mais chance de taça para quem se dedica. Na lan house e no Tier C, cada semana de treino que conta também melhora os seus quatro parceiros, e uma boa relação com eles faz render mais em quadra. Quem não treina continua com o time de sempre. Na virada do ano, metade do que eles evoluíram fica.'
+    },
     '003f1d9': {
       title: 'Página inicial nova, com Player e Com conta na frente',
       summary: 'A página inicial ficou mais direta: Player e Com conta em destaque, e Normal, Ranked, Pro, Dinastia e Sem conta logo embaixo, tudo na mesma tela. Clicar em um modo abre a prateleira já na caixa dele, com o disco. Quem tem carreira salva continua com um toque.'
