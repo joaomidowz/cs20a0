@@ -3,6 +3,7 @@
   // regra mora em cohesion.ts.
   import './hub.css';
   import { BOND, eraNow, eraProgress, eraYears, monthsText, BOND_LABEL, squadBond, type BondPhase } from '$lib/game/playerCareer/cohesion';
+  import MarkIcon from './MarkIcon.svelte';
   import { teamTags, yourCore } from '$lib/game/playerCareer/core';
   import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
 
@@ -45,10 +46,10 @@
 
   {#if core || tags.length}
     <section>
-      <h3>Intocáveis</h3>
+      <h3 class="core"><MarkIcon mark="core" />Core do time</h3>
       {#if tags.length}<ul class="tags">{#each tags as entry (entry.nick)}<li class:loan={entry.tag === 'Emprestado'}><b>{entry.nick}</b>{#if entry.tag === 'Emprestado'}<span>{entry.tag}</span><small>{entry.text}</small>{/if}</li>{/each}</ul>{/if}
       {#if core?.on}
-        <p><b>Você é intocável.</b> O clube não te vende, aguenta uma fase pior antes de rescindir e ouve mais você sobre o elenco.</p>
+        <p><b>Você é do core.</b> O clube não te vende, aguenta uma fase pior antes de rescindir e ouve mais você sobre o elenco.</p>
       {:else if core}
         <p>{tags.length ? 'O clube monta o time em volta deles. Para você entrar nessa lista:' : 'O clube monta o time em volta de até três nomes. Para ser um deles:'}</p>
         <ul class="steps">{#each core.steps as step (step.label)}<li class:done={step.done}><i aria-hidden="true"></i>{step.label}<span class="sr">{step.done ? ' (feito)' : ' (falta)'}</span></li>{/each}</ul>
@@ -70,6 +71,7 @@
 <style>
   .bond-room { display: grid; gap: 16px; min-width: 0; }
   h3 { margin: 0; font: 800 20px/1.1 var(--display); text-transform: uppercase; }
+  .core { display: flex; align-items: center; gap: 8px; }
   p { margin: 0; color: var(--muted); font: 500 14px/1.4 var(--body); } p b { color: var(--text); }
   section { display: grid; gap: 8px; min-width: 0; }
   .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; border: 1px solid var(--line); list-style: none; }

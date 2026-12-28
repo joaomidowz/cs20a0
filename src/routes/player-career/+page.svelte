@@ -3,7 +3,8 @@
   // (modo controlado: o motor anda round a round e o feed/strip/placar são os componentes de sempre); no round
   // decisivo do mapa a simulação PARA e a decisão é sua — situação da matriz da sua função (decisions.ts),
   // 3 alternativas, edge na probabilidade e o RNG do motor decide o round. Estado local, sem servidor.
-  import { teamTags } from '$lib/game/playerCareer/core';
+  import { squadMarks, type Mark } from '$lib/game/playerCareer/core';
+  import SquadMarks from '$lib/components/career/SquadMarks.svelte';
   import { orgIdByName as orgIdInScene } from '$lib/game/playerCareer/startScene';
   import { onDestroy, onMount, tick } from 'svelte';
   import '../../app.css';
@@ -102,6 +103,8 @@
   import { farewell, topCountries } from '$lib/game/playerCareer/fans';
   import type { SignPick } from '$lib/game/playerCareer/fanDay';
   import HubMoney from '$lib/components/career/HubMoney.svelte';
+  import SquadTurnCall from '$lib/components/career/SquadTurnCall.svelte';
+  import { turnSquad, turnWaiting } from '$lib/game/playerCareer/squadTurn';
   import EventHeadlines from '$lib/components/career/EventHeadlines.svelte';
   import { eventHeadlines } from '$lib/game/playerCareer/eventNews';
   import { hasThirdPlace } from '$lib/game/playerCareer/calendar';
@@ -1042,7 +1045,7 @@
     career = null; live = null; clutch = null; lastCall = null; callOutcome = null; resolving = false; frozenView = null; pendingOutcome = null; liveArc = null;
   }
 
-  function openSeason() { if (career) career = placeFriends(startSeason(career)); }
+  function openSeason() { if (career) career = placeFriends(turnSquad(startSeason(career))); }
 
   function enterEvent(index: number, toFinal = false) {
     if (!career) return;
@@ -1877,8 +1880,6 @@
   $: opponentRoster = career && opponentOrg
     ? viewingOwn ? userEnginePlayers(career) : sceneOrgEnginePlayers(rivalOrgOf(career, opponentOrg, currentEntry?.index ?? -1), `${career.seed}:season:${career.seasonNumber}`)
     : [];
-  $: oppTags = career && opponentOrg ? teamTags(career, opponentOrg.id) : [];
-  $: sheetTag = career && sheetMate ? teamTags(career, career.orgId).find((entry) => entry.nick === sheetMate?.player.nickname) ?? null : null;
   $: oppStatus = career && opponentOrg ? teamStatusOf(career, opponentOrg.id) : [];
   $: oppRecord = career && opponentOrg && !viewingOwn ? headToHead(career).find((head) => head.team === opponentOrg?.name) ?? null : null;
   $: oppFormer = Boolean(career && opponentOrg && !viewingOwn && formerTeams(career).has(opponentOrg.name));
@@ -1889,6 +1890,10 @@
   $: oppLanguage = career && opponentOrg ? orgLanguage(orgIn(career.seed, career.seasonNumber, opponentOrg.id) ?? opponentOrg) : 'en';
   $: myPlayer = career ? myPlayerOf(career) : null;
   $: squadMates = career ? matesOf(career) : [];
+  /** Estrela, core, IGL e emprestado: do seu time e do time aberto. */
+  $: myMarks = career && myPlayer && squadMates.length ? squadMarks(career, career.orgId, [myPlayer, ...squadMates.map((mate) => mate.player)]) : {};
+  $: oppMarks = career && opponentOrg ? (viewingOwn ? myMarks : squadMarks(career, opponentOrg.id, opponentRoster)) : {};
+  const marksOf = (all: Record<string, Mark[]>, nick: string | null | undefined) => all[(nick ?? '').toLowerCase()] ?? [];
   /** Quem chegou e quem saiu do seu time na virada: a etiqueta na carta de quem é novo e a linha do ano que fechou. */
   $: squadMoves = career ? squadChanges(career) : null;
   $: arrivals = Object.fromEntries((squadMoves?.arrived ?? []).map(({ nick, from }) => [nick.toLowerCase(), from === 'banco' ? 'Novo, subiu do banco' : from ? `Novo, ex-${from}` : 'Novo, estava sem time']));
@@ -1933,6 +1938,8 @@
   $: if (!moneyFree) moneyOpen = false;
   /** Empresário novo querendo falar com você. */
   $: calling = career && moneyFree && !tourDue && !tourOpen ? agentsCalling(career) : [];
+  /** A estrela que veio ou o parceiro que um grande quer: pede resposta antes de seguir o ano. */
+  $: turnOpen = Boolean(career && moneyFree && !tourDue && !tourOpen && turnWaiting(career));
   let bargain: string | null = null;
   $: bargainOffer = bargain ? career?.pendingOffers?.find((offer) => offer.orgId === bargain && canAsk(offer)) ?? null : null;
   function askFor(kind: AskKind) { if (career && bargain) career = askOffer(career, bargain, kind); bargain = null; }
@@ -2251,6 +2258,7 @@
     title: langFit.penalty ? 'As conversas também rendem menos até você aprender. Cada campeonato ensina um pouco; a semana tem aulas.' : 'Você fala o idioma da call.'
   } : null;
   $: squadActions = career ? [
+    { key: 'core', label: desk ? 'Core' : 'Estrela e core', title: 'Quem é a estrela, quem é do core e quem chama', run: () => career && openOpponent(career.orgId) },
     { key: 'entrosamento', label: `Entrosamento: ${BOND_LABEL[squadBond(career).phase].toLowerCase()}`, title: 'Há quanto tempo vocês jogam juntos e o que isso vale', run: () => (bondOpen = true) },
     { key: 'staff', label: `Staff (${staffOf(career).length})`, title: 'Quem cuida do corpo e da cabeça do time', run: () => (bodyOpen = true) },
     ...(benchReserve ? [{ key: 'banco', label: `Banco: ${benchReserve.nick}, ${ROLE_SHORT[benchReserve.role]} ${benchReserve.overall}`, title: 'Quem está no banco. Clique para pôr no time.', tone: 'bench' as const, run: () => (promoteOpen = true) }] : []),
@@ -2887,7 +2895,7 @@
       {#snippet you()}
         {#if myPlayer && career}
           <div class="self">
-            <HubPlayer player={myPlayer} fire={onFire(heatNow)} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {bodyDoor} {phone}>
+            <HubPlayer player={myPlayer} marks={marksOf(myMarks, myPlayer.nickname)} fire={onFire(heatNow)} roleLabel={ROLE_SHORT[career.role]} profile={myCardInfo?.(myPlayer) ?? null} caption={myCardInfo ? '' : `Você, ${career.age} anos`} trained={career.trained ?? null} honors={honorsFor(honorIndex, career.nick)} notice={cardNotice?.id === myPlayer.id ? cardNotice : null} onNoticeClose={dismissNotice} onOpen={openMySheet} phase={agePhase(career.age).label} gains={evolving.map((item) => `${item.label} ${signed(item.bonus)}`)} onEvolution={() => (evoOpen = true)} {indicators} desk={oneScreen} onFile={() => (fileOpen = true)} {bodyDoor} {phone}>
               {#if phone && coachView && !deciding}<HubCoach coach={coachView} kind="row" tip={tipNow} onTalk={talkCoachCard} />{/if}
             </HubPlayer>
             {#if desk || phone}
@@ -2907,7 +2915,7 @@
       {/snippet}
       {#snippet playbook()}{#if career}<HubPlaybook {career} language={$game.language} rivals={nextField.filter((team) => !team.isUser).slice(0, 3)} onChange={(next) => (career = next)} />{/if}{/snippet}
 
-      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} tired={mateTired && !mateTired.done ? { id: mateTired.id, help: () => (bodyOpen = true) } : null} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
+      {#snippet team()}{#if career}<HubSquad teamName={orgOf(career.orgId).name} call={callLine} mates={squadMates} marks={myMarks} roleOf={(player) => ROLE_SHORT[player.role as PlayerRole] ?? ''} profileOf={myCardInfo} {arrivals} honorsOf={(nick) => honorsFor(honorIndex, nick)} notice={cardNotice} onNoticeClose={dismissNotice} onOpen={openMateSheet} onChat={chat} tired={mateTired && !mateTired.done ? { id: mateTired.id, help: () => (bodyOpen = true) } : null} actions={squadActions} {desk} {phone} coach={coachView} coachTip={tipNow} coachSaid={coachLine} tips={help.tips} onCoach={talkCoachCard} onTips={toggleTips} />{/if}{/snippet}
       {#snippet week()}{#if career}<HubWeek {career} {outlook} levels={myPlayer} doors={live ? [] : routineDoors(career)} onDoor={(view) => (routineOpen = view)} maps={myMaps} notice={mapNews} line={weekLine} chips={weekChips} coachLine={desk || phone ? null : coachLine} onTrain={trainFree} onCard={chooseWeek} onStance={chooseStance} onStudy={studyReady ? () => (studyOpen = true) : null} studied={studiedNow} low={weekShared} onMap={doTrainMap} {desk} {phone} tip={help.tips && !(desk && viewHeight < (mapNews ? 1120 : 1000) + (weekShared ? 0 : 120)) ? trainTip(fatigue) : null}>{#snippet foot()}{#if desk && deskTabs && coachView}<HubCoach coach={coachView} kind="line" tip={tipNow} said={coachLine} onTalk={talkCoachCard} />{/if}{/snippet}</HubWeek>{/if}{/snippet}
       {#snippet ranks()}{#if career}<HubRanking state={career} hot={hotNow} teamName={orgOf(career.orgId).name} tierLabel={teamTierTitle(currentLevel)} {climb} onTeam={openOpponent} desk={desk || phone} />{/if}{/snippet}
       {#snippet worldLinks()}
@@ -2992,6 +3000,13 @@
           </div>
         {/if}
 
+        {#if turnOpen}
+          <div class="modal-backdrop on-top" class:sheet={phone} role="presentation">
+            <div class="modal" role="dialog" aria-modal="true" aria-label="Virada do elenco" use:focusInside>
+              <SquadTurnCall {career} onChange={(next) => (career = placeFriends(next))} />
+            </div>
+          </div>
+        {/if}
         {#if moneyOpen}
           <div class="modal-backdrop" class:sheet={phone} role="presentation" on:click|self={() => (moneyOpen = false)}>
             <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="money-title" use:focusInside>
@@ -3468,7 +3483,7 @@
                 <span>sinergia {synergyBump(sheetMate.relationship) >= 0 ? '+' : '−'}{Math.abs(synergyBump(sheetMate.relationship))} de overall em quadra</span>
               </div>
               <div class="bond-bar"><i class:high={sheetMate.relationship >= 70} class:low={sheetMate.relationship < 35} style={`width:${sheetMate.relationship}%`}></i></div>
-              {#if sheetTag}<ul class="team-tags"><li class:loan={sheetTag.tag === 'Emprestado'}><b>{sheetTag.nick}</b><span>{sheetTag.tag}</span><small>{sheetTag.text}</small></li></ul>{/if}
+              {#if career && sheetMate && marksOf(myMarks, sheetMate.player.nickname).length}<SquadMarks {career} orgId={career.orgId} marks={myMarks} nicks={[sheetMate.player.nickname ?? '']} solo />{/if}
               <button class="cta sheet-talk" on:click={() => { if (!career || !sheetMate) return; const mateId = sheetMate.player.id; chat(mateId); sheetMate = matesOf(career).find((mate) => mate.player.id === mateId) ?? sheetMate; }}>Conversar com {detailsPlayer.nickname}</button>
               {#if lastTalk && lastTalk.mateId === sheetMate.player.id}<p class="sheet-talk-line">{lastTalk.line}</p>{/if}
               {#if career && career.orgId !== 'lan-house' && career.status === 'ACTIVE'}
@@ -3676,14 +3691,12 @@
           {/each}
         </div>
         <p class="opp-maps-note">{#if oppMaps.length}Costuma banir <b>{oppMaps.at(-1)?.name}</b>.{/if}{#if !viewingOwn && myMaps.length} O seu melhor: <b>{myMaps[0].name} ({myMaps[0].score})</b>.{/if}</p>
+        <SquadMarks {career} orgId={opponentOrg.id} marks={oppMarks} nicks={opponentRoster.map((player) => player.nickname ?? '')} />
         <div class="opp-strip">
           {#each opponentRoster as player (player.id)}
-            <CareerCard {player} me={player.id === `${career.seed}:me`} roleLabel={ROLE_SHORT[player.role as PlayerRole] ?? ''} profile={oppCardInfo?.(player) ?? null} honors={honorsFor(honorIndex, player.nickname)} caption={oppCardInfo ? '' : player.id === `${career.seed}:me` ? `Você · ${opponentOrg.name}` : opponentOrg.name} />
+            <CareerCard {player} marks={marksOf(oppMarks, player.nickname)} me={player.id === `${career.seed}:me`} roleLabel={ROLE_SHORT[player.role as PlayerRole] ?? ''} profile={oppCardInfo?.(player) ?? null} honors={honorsFor(honorIndex, player.nickname)} caption={oppCardInfo ? '' : player.id === `${career.seed}:me` ? `Você · ${opponentOrg.name}` : opponentOrg.name} />
           {/each}
         </div>
-        {#if oppTags.length}
-          <ul class="team-tags" aria-label="Intocáveis e emprestados">{#each oppTags as entry (entry.nick)}<li class:loan={entry.tag === 'Emprestado'}><b>{entry.nick}</b><span>{entry.tag}</span><small>{entry.text}</small></li>{/each}</ul>
-        {/if}
         {#if oppStatus.length}
           <ul class="opp-status" aria-label="Como o time está agora">{#each oppStatus as line (line.nick)}<li class:worse={line.tone === 'risk'}><b>{line.nick}</b> {line.text}</li>{/each}</ul>
         {/if}
@@ -4809,11 +4822,6 @@
   .scout-hit.status-livre { border-left-color: var(--muted); }
   .scout-recruit { justify-self: start; }
   .scout-recruit-note { margin: 0; color: var(--muted); font-size: .74rem; }
-  .team-tags { display: grid; gap: 1px; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--line); list-style: none; }
-  .team-tags li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 10px; padding: 9px 12px; background: var(--surface); }
-  .team-tags b { font: 800 15px/1.2 var(--body); } .team-tags small { grid-column: 1 / -1; color: var(--muted); font: 500 13px/1.35 var(--body); }
-  .team-tags span { justify-self: start; padding: 3px 7px; background: var(--accent); color: var(--bg); font: 800 12px/1.1 var(--body); }
-  .team-tags .loan span { background: var(--surface-2); color: var(--text); }
   .opp-status { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--muted); font: 500 14px/1.45 var(--body); }
   .opp-status b { color: var(--accent); }
   .opp-status .worse b { color: var(--accent-2); }

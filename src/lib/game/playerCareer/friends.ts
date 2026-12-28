@@ -22,7 +22,11 @@ export interface Friend {
   played?: string;
 }
 /** A dupla no lugar de `standIn`, que vai para o time de onde ela saiu. */
-export interface DuoMove { season: number; nick: string; standIn: string; fromId: string; toId: string; late?: boolean }
+export interface DuoMove {
+  season: number; nick: string; standIn: string; fromId: string; toId: string; late?: boolean;
+  /** Não é a dupla: a estrela que veio, ou o parceiro que um grande levou (squadTurn.ts), com o que ele evoluiu do seu lado. */
+  why?: 'estrela' | 'grande'; rise?: number;
+}
 /** A resposta do time quando você pede para a dupla ir junto. */
 export interface OfferDuo { nick: string; ok: boolean; standIn?: string; why?: 'vaga' | 'nivel' | 'recusou' | 'identidade' }
 

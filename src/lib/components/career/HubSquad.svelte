@@ -6,6 +6,7 @@
   import type { PlayerHonors } from '$lib/game/playerCareer/honors';
   import type { CardInfo } from '$lib/game/playerCareer/scout';
   import { synergyBump, type SquadMate } from '$lib/game/playerCareer/squad';
+  import type { Mark } from '$lib/game/playerCareer/core';
   import HubCoach from './HubCoach.svelte';
   import type { CoachView } from './HubTabs.svelte';
   import type { Player } from '$lib/game/types';
@@ -14,6 +15,8 @@
   /** "Call em português, você nativo". */
   export let call: { text: string; warn: boolean; title: string } | null = null;
   export let mates: SquadMate[];
+  /** Os ícones de cada parceiro (core.ts squadMarks), pelo nick em minúsculas. */
+  export let marks: Record<string, Mark[]> = {};
   export let roleOf: (player: Player) => string;
   export let profileOf: ((player: Player) => CardInfo) | null = null;
   export let honorsOf: (nick: string | null | undefined) => PlayerHonors | null;
@@ -40,6 +43,8 @@
   export let onCoach: () => void = () => {};
   export let onTips: () => void = () => {};
 
+  /** Estrela e core: no celular o botão fica no topo, ao lado do nome do time. */
+  $: who = actions.find((action) => action.key === 'core') ?? null;
   const bumpText = (bump: number) => (bump ? `, ${bump > 0 ? '+' : '−'}${Math.abs(bump)} em quadra` : '');
 </script>
 
@@ -47,7 +52,8 @@
   <header class="cx-head">
     <h2 class="cx-title">{teamName}</h2>
     {#if call}<p class="cx-sub" class:cx-bad={call.warn} title={call.title}>{call.text}</p>{/if}
-    {#if desk && actions.length}{@render buttons()}{/if}
+    {#if desk && actions.length}{@render buttons(actions)}{/if}
+    {#if !desk && who}<button type="button" class="cx-btn who" title={who.title} on:click={who.run}>{who.label}</button>{/if}
   </header>
   {#if coach && !desk}<div class="coach-row"><HubCoach {coach} kind="row" tip={phone ? null : coachTip} onTalk={onCoach} /></div>{/if}
   <ul class="five" class:coached={Boolean(coach && desk)}>
@@ -56,7 +62,7 @@
       {@const tone = bump > 0 ? 'good' : bump < 0 ? 'bad' : ''}
       {@const fresh = arrivals[(mate.player.nickname ?? '').toLowerCase()] ?? ''}
       <li class:fresh={Boolean(fresh)}>
-        <CareerCard size={phone ? 'tile' : 'lineup'} player={mate.player} roleLabel={roleOf(mate.player)} profile={profileOf?.(mate.player) ?? null} caption={fresh || (profileOf ? '' : teamName)} honors={honorsOf(mate.player.nickname)} onOpen={() => onOpen(mate)} notice={notice?.id === mate.player.id ? notice : null} {onNoticeClose}>
+        <CareerCard size={phone ? 'tile' : 'lineup'} player={mate.player} roleLabel={roleOf(mate.player)} profile={profileOf?.(mate.player) ?? null} caption={fresh || (profileOf ? '' : teamName)} honors={honorsOf(mate.player.nickname)} marks={marks[(mate.player.nickname ?? '').toLowerCase()] ?? []} onOpen={() => onOpen(mate)} notice={notice?.id === mate.player.id ? notice : null} {onNoticeClose}>
           <div class="bond" title={`Relação ${mate.relationship} de 100${bumpText(bump)}`}>
             <span class="bond-line"><span class="wide">Relação</span><span class="tight">Rel.</span><b class={bump > 0 ? 'cx-good' : bump < 0 ? 'cx-bad' : ''}>{mate.relationship}{#if bump}<small>{bump > 0 ? '+' : '−'}{Math.abs(bump)}</small>{/if}</b></span>
             <span class="cx-bar {tone}" aria-hidden="true"><i style={`width: ${mate.relationship}%`}></i></span>
@@ -68,12 +74,12 @@
     {/each}
     {#if coach && desk}<li><HubCoach {coach} kind="card" tip={coachTip} said={coachSaid} {tips} onTalk={onCoach} {onTips} /></li>{/if}
   </ul>
-  {#if !desk && actions.length}{@render buttons()}{/if}
+  {#if !desk && actions.length}{@render buttons(actions.filter((action) => action !== who))}{/if}
 </section>
 
-{#snippet buttons()}
+{#snippet buttons(list: typeof actions)}
   <div class="actions">
-    {#each actions as action (action.key)}
+    {#each list as action (action.key)}
       <button type="button" class="cx-btn {action.tone ?? ''}" title={action.title} on:click={action.run}>{action.label}</button>
     {/each}
   </div>
@@ -93,6 +99,7 @@
     .coached .tight { display: inline; }
     .coached :global(.size-lineup .pos) { max-width: none; }
   }
+  .squad:not(.desk) .cx-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .squad:not(.desk) .cx-head > .cx-sub { grid-column: 1 / -1; grid-row: 2; } .who { grid-row: 1; grid-column: 2; min-height: 44px; }
   .bond { display: grid; gap: 5px; min-width: 0; }
   .bond-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--muted); font: 600 12px/1.2 var(--body); }
   .bond-line b { color: var(--text); font: 800 16px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -103,10 +110,11 @@
   .tight { display: none; }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
 
-  .desk { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .desk { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1599px) { .desk .actions { gap: 4px; } .desk .actions .cx-btn { padding-inline: 7px; } }
   .desk .cx-head { flex-wrap: nowrap; justify-content: flex-start; }
   .desk .cx-title { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .desk .cx-sub { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk .cx-sub { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desk .actions { flex: none; flex-wrap: nowrap; padding: 0; }
   .desk .actions .cx-btn { min-height: 30px; }
   .desk .cx-title + .actions { margin-left: auto; }

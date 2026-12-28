@@ -14,6 +14,7 @@ import { rosters2026 } from './real2026';
 import type { Shirt } from './shirts';
 import type { CareerMember } from './engine';
 import type { DuoMove } from './friends';
+import { risenTo } from './riseRules';
 
 export interface SceneTransfer {
   season: number;
@@ -2102,7 +2103,7 @@ const worldWhen = (seed: string, season: number, month?: number): WorldSeason =>
 /** Quem cedeu a vaga para você não fica parado: assina com um time do mesmo nível (ou um abaixo) que joga na
  *  mesma função, trocando com o mais fraco dela. O trocado vira o reserva do seu time (e volta a jogar quando você
  *  sai). A página registra as vagas da carreira; sem registro (simulação, testes) o mundo é só o da seed. */
-export interface SeatMove { season: number; nick: string; fromId: string; fromName: string; toId: string; toName: string; standIn: string; /** Depois da janela de julho. */ late?: boolean }
+export interface SeatMove { season: number; nick: string; fromId: string; fromName: string; toId: string; toName: string; standIn: string; /** Depois da janela de julho. */ late?: boolean; /** A troca não foi pela sua vaga (friends.ts, squadTurn.ts). */ why?: 'dupla' | 'estrela' | 'grande'; rise?: number }
 
 const seatRegistry = new Map<string, { seats: string; members: string; moves: SeatMove[]; careerMembers: CareerMember[] }>();
 const overlaid = new Map<string, Map<number, Map<string, SceneRosterMember[]>>>();
@@ -2161,7 +2162,7 @@ export function registerSeats(seed: string, seats: ReadonlyArray<{ orgId: string
     if (move && !moves.some((other) => other.nick.toLowerCase() === move.nick.toLowerCase())) moves.push(move);
   }
   // A dupla que foi com você: troca de lugar com quem estava na vaga dela.
-  for (const duo of duos) moves.push({ season: duo.season, nick: duo.nick, standIn: duo.standIn, fromId: duo.fromId, fromName: sceneOrgById.get(duo.fromId)?.name ?? '', toId: duo.toId, toName: sceneOrgById.get(duo.toId)?.name ?? '', ...(duo.late ? { late: true } : {}) });
+  for (const duo of duos) moves.push({ season: duo.season, nick: duo.nick, standIn: duo.standIn, fromId: duo.fromId, fromName: sceneOrgById.get(duo.fromId)?.name ?? '', toId: duo.toId, toName: sceneOrgById.get(duo.toId)?.name ?? '', why: duo.why ?? 'dupla', ...(duo.rise ? { rise: duo.rise } : {}), ...(duo.late ? { late: true } : {}) });
   seatRegistry.set(seed, { seats: seatSignature, members: memberSignature, moves, careerMembers: [...careerMembers] });
   overlaid.delete(seed);
 }
@@ -2267,9 +2268,11 @@ function seatRostersOf(seed: string, season: number, month?: number): Map<string
     if (!leaving || !coming || leaving[0] === coming[0]) continue;
     const [fromId, fromRoster] = leaving;
     const [toId, toRoster] = coming;
-    const player = fromRoster.find((member) => sameNick(member, move.nick))!;
+    const found = fromRoster.find((member) => sameNick(member, move.nick))!;
+    // O parceiro que evoluiu do seu lado chega ao time novo com o que ganhou.
+    const player = move.rise && found.overall !== undefined ? { ...found, overall: risenTo(found.overall, move.rise) } : found;
     const standIn = toRoster.find((member) => sameNick(member, move.standIn))!;
-    const fromAfter = swapIn(fromRoster, player, standIn);
+    const fromAfter = swapIn(fromRoster, found, standIn);
     const toAfter = swapIn(toRoster, standIn, player);
     // O mundo andou desde a troca: se nesta temporada ela tira a identidade de um dos times, ela não vale.
     if (!keepsIdentity(fromId, fromRoster, fromAfter, scene.identity(fromId)) || !keepsIdentity(toId, toRoster, toAfter, scene.identity(toId))) continue;
@@ -2280,6 +2283,24 @@ function seatRostersOf(seed: string, season: number, month?: number): Map<string
   }
   bySeason.set(rosterPhase(seed, season, month), rosters);
   return rosters;
+}
+
+/** Quem nenhuma troca da carreira tira do lugar (nicks minúsculos): intocável, emprestado ou de elenco garantido. */
+export function unmovableIn(seed: string, season: number): Set<string> {
+  const world = sceneWorld(seed, season);
+  const fixed = new Set<string>([...world.core, ...world.loans.map((loan) => loan.key), ...boundIn(seed, season, world.rosters)]);
+  return new Set([...world.rosters.values()].flat().filter((member) => fixed.has(memberKey(member))).map((member) => memberNick(member).toLowerCase()));
+}
+/** Os dois podem trocar de time sem quebrar a identidade de nenhum e sem inventado onde só joga gente real? */
+export function swapFits(seed: string, season: number, orgA: string, nickA: string, orgB: string, nickB: string): boolean {
+  const [a, b] = [rosterKey(seed, season, orgA), rosterKey(seed, season, orgB)];
+  const [rosterA, rosterB] = [worldRosterIn(seed, season, a), worldRosterIn(seed, season, b)];
+  const [one, two] = [rosterA.find((member) => sameNick(member, nickA)), rosterB.find((member) => sameNick(member, nickB))];
+  if (!one || !two || a === b) return false;
+  const scene = sceneFor(seed, season);
+  const realOnly = realOnlyIn(seed, season);
+  const blocked = (member: SceneRosterMember, orgId: string) => { const org = scene.get(orgId); return isInvented(member) && org !== undefined && realOnly(org); };
+  return !blocked(one, b) && !blocked(two, a) && keepsIdentity(a, rosterA, swapIn(rosterA, one, two), scene.identity(a)) && keepsIdentity(b, rosterB, swapIn(rosterB, two, one), scene.identity(b));
 }
 
 /** O elenco do time na temporada N da carreira (no mês, se ele vier: em julho os times trocam). */

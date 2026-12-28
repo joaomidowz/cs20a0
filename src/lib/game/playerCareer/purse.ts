@@ -22,6 +22,9 @@ export interface Wallet {
   /** A temporada em que você contratou alguém pela última vez, e quem já te procurou (agents.ts). */
   agentYear?: number;
   agentsSeen?: AgentKind[];
+  /** A vitrine desta janela e o que você já comprou nela (shop.ts). */
+  shelf?: import('./shop').Shelf;
+  things?: import('./shop').Thing[];
   /** As últimas entradas e saídas. */
   log?: MoneyLine[];
 }

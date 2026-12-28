@@ -6,7 +6,7 @@ import type { PlayerCareerState } from './engine';
 import { lifeOf } from './life';
 import { matesOf } from './squad';
 import { CORE_LIMIT, coreNicksIn, loansIn } from './world';
-import { currentLevelOf } from './tiers';
+import { baseLevelOf, currentLevelOf } from './tiers';
 import { teamNameOf } from './startScene';
 
 export const CORE_YOU = { seasons: 2, top: 3, trust: 60 };
@@ -53,4 +53,34 @@ export function teamTags(state: PlayerCareerState, orgId: string, month?: number
     ...core.map((nick) => ({ nick, tag: 'Intocável' as const, text: 'O time é montado em volta dele.' })),
     ...loans.map((loan) => ({ nick: loan.nick, tag: 'Emprestado' as const, text: `É da ${teamNameOf(loan.academyId, { seed: state.seed, season: state.seasonNumber, month: 1 }) ?? 'base de outro time'} e joga aqui até o fim do ano.` }))
   ];
+}
+
+/** Os ícones das cartas: quem é a estrela, quem é do core, quem chama e quem está emprestado. */
+export type Mark = 'estrela' | 'core' | 'igl' | 'emprestado';
+export const MARKS: Record<Mark, { label: string; text: string }> = {
+  estrela: { label: 'Estrela', text: 'O maior overall do time.' },
+  core: { label: 'Core', text: 'O clube monta o time em volta e não vende fácil.' },
+  igl: { label: 'IGL', text: 'Quem chama as jogadas.' },
+  emprestado: { label: 'Emprestado', text: 'Volta para o time dele no fim do ano.' }
+};
+/** Só os maiores clubes do catálogo montam o time em volta de um core (world.ts coreIn). */
+export const hasCore = (orgId: string): boolean => Boolean(CORE_LIMIT[baseLevelOf(orgId)]);
+
+/** Os ícones de cada um dos cinco, pelo nick em minúsculas, sempre na mesma ordem. */
+export function squadMarks(state: PlayerCareerState, orgId: string, five: Array<{ nickname?: string | null; overall?: number | null; firepower?: number | null; role?: string | null }>): Record<string, Mark[]> {
+  const tags = teamTags(state, orgId);
+  const tagged = (tag: TeamTag['tag'], nick: string) => tags.some((entry) => entry.tag === tag && entry.nick.toLowerCase() === nick);
+  const best = [...five].sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0) || (b.firepower ?? 0) - (a.firepower ?? 0));
+  const star = best[0];
+  // Quem era do core de outro time e chegou no meio do ano ainda conta lá: aqui aparecem no máximo os três mais fortes.
+  const core = new Set(best.filter((player) => tagged('Intocável', (player.nickname ?? '').toLowerCase())).slice(0, CORE_LIMIT[0]));
+  return Object.fromEntries(five.filter((player) => player.nickname).map((player) => {
+    const nick = player.nickname!.toLowerCase();
+    return [nick, [
+      ...(player === star ? ['estrela' as const] : []),
+      ...(core.has(player) ? ['core' as const] : []),
+      ...(player.role === 'igl' ? ['igl' as const] : []),
+      ...(tagged('Emprestado', nick) ? ['emprestado' as const] : [])
+    ]];
+  }));
 }

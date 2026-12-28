@@ -7,7 +7,7 @@ import { toResult } from '../online/tournament-engine';
 import type { SeriesResult } from '../types';
 import { canonicalOrgId, circuitClock } from './circuit';
 import type { PlayerCareerState } from './engine';
-import { rankingInputs } from './ranking';
+import { rankingInputs, teamRankOf } from './ranking';
 
 /** O seu time dentro da conta: a chave usa outro id para ele. */
 export const MINE = 'me';
@@ -17,6 +17,8 @@ export interface Heat {
   drive: number;
   rating?: number;
   last?: boolean;
+  /** Vocês acabaram de derrubar este time como azarão: vale só para a série seguinte. */
+  giant?: string;
   /** Pontos de sequência de cada time; de TEAM_HOT para cima está embalado. */
   teams: Record<string, number>;
   /** Séries boas seguidas de cada player; de FIRE.games para cima está on fire. */
@@ -32,6 +34,8 @@ export interface Push {
   last?: boolean;
   /** Quem está on fire (ids dos players). */
   fire?: { us: string[]; them: string[] };
+  /** O gigante que vocês derrubaram na série de antes. */
+  giant?: string;
   /** Times embalados na chave, e os que chegaram embalados e já perderam. */
   hot?: string[];
   cold?: string[];
@@ -102,6 +106,16 @@ const below = (overall: (id: string) => number | null, low: string, high: string
   return a === null || b === null ? 0 : b - a;
 };
 
+/** O seu time é azarão contra este? null: não. `run`: porque ele ganhou os três últimos campeonatos. */
+export function underdogTo(state: PlayerCareerState, campaign: CampaignMajorState, mine: string, against: string, overall = averagesOf(campaign)): 'behind' | 'run' | null {
+  const power = (id: string) => campaign.engine.byId.get(id)?.team.power ?? 0;
+  if (power(against) - power(mine) < DRIVE.gap) return null;
+  return isUnder(below(overall, mine, against), () => teamRankOf(state, state.orgId), () => onTitleRun(state, against));
+}
+// Ranking e campeonatos do mundo só são contados quando o rival é mesmo mais forte.
+const isUnder = (behind: number, rank?: () => number | null, run?: () => boolean): 'behind' | 'run' | null =>
+  behind > UNDERDOG.gap && (rank?.() ?? 999) > UNDERDOG.top ? 'behind' : run?.() ? 'run' : null;
+
 /** O embalo depois de todas as séries já encerradas desta chave. */
 export function heatAfter(state: PlayerCareerState, campaign: CampaignMajorState, start: Heat): Heat {
   const heat: Heat = { ...start, teams: { ...start.teams }, players: { ...start.players } };
@@ -116,6 +130,8 @@ export function heatAfter(state: PlayerCareerState, campaign: CampaignMajorState
     const [win, lose] = series.winnerId === series.teamA.id ? [series.teamA.id, series.teamB.id] : [series.teamB.id, series.teamA.id];
     heat.teams[idOf(win)] = Math.min(TEAM_HOT + 1, (heat.teams[idOf(win)] ?? 0) + (below(overall, win, lose) > UNDERDOG.gap ? 2 : 1));
     heat.teams[idOf(lose)] = 0;
+    if (idOf(win) === MINE && underdogTo(state, campaign, win, lose, overall)) heat.giant = series.teamA.id === lose ? series.teamA.name : series.teamB.name;
+    else if (idOf(win) === MINE || idOf(lose) === MINE) delete heat.giant;
     for (const line of ratingsOf(campaign, series)) {
       const run = heat.players[line.id] ?? 0;
       heat.players[line.id] = line.rating >= FIRE.on ? Math.min(FIRE.games, run + 1) : run >= FIRE.games && line.rating >= FIRE.off ? run : 0;
@@ -132,18 +148,16 @@ export function pushFor(campaign: CampaignMajorState, heat: Heat, start: Heat, s
   const power = (id: string) => campaign.engine.byId.get(id)?.team.power ?? 0;
   const overall = averagesOf(campaign);
   const gap = power(sides.against) - power(sides.mine);
-  // Ranking e campeonatos do mundo só são contados quando o rival é mesmo mais forte.
-  const behind = gap >= DRIVE.gap && below(overall, sides.mine, sides.against) > UNDERDOG.gap && (sides.rank?.() ?? 999) > UNDERDOG.top;
-  const under = gap >= DRIVE.gap && (behind || Boolean(sides.run?.()));
+  const under = gap >= DRIVE.gap ? isUnder(below(overall, sides.mine, sides.against), sides.rank, sides.run) : null;
   const lit = (ids: string[]) => ids.filter((id) => (heat.players[id] ?? 0) >= FIRE.games);
   const fire = { us: lit(sides.us), them: lit(sides.them) };
   const hot = Object.keys(heat.teams).filter((id) => heat.teams[id] >= TEAM_HOT);
   const cold = Object.keys(start.teams).filter((id) => start.teams[id] >= TEAM_HOT && !hot.includes(id));
   const drive = under ? round2(Math.min(heat.drive, gap * DRIVE.share)) : 0;
   return {
-    ...(under ? { under: true, ...(behind ? {} : { run: true }) } : {}),
+    ...(under ? { under: true, ...(under === 'behind' ? {} : { run: true }) } : {}),
     ...(drive >= 0.1 ? { drive, rating: heat.rating, ...(heat.last ? { last: true } : {}) } : {}),
-    ...(fire.us.length || fire.them.length ? { fire } : {}), ...(hot.length ? { hot } : {}), ...(cold.length ? { cold } : {})
+    ...(fire.us.length || fire.them.length ? { fire } : {}), ...(hot.length ? { hot } : {}), ...(heat.giant ? { giant: heat.giant } : {}), ...(cold.length ? { cold } : {})
   };
 }
 
@@ -155,7 +169,7 @@ export const teamHot = (push: Push | undefined, id: string): boolean => Boolean(
 export function pushEdges(push: Push | undefined, against: string, studied: boolean): { us: number; them: number } {
   if (!push) return { us: 0, them: 0 };
   const mates = push.fire?.us.filter((id) => !meOf(id)).length ?? 0;
-  const us = (push.drive ?? 0) + (push.under && studied ? DRIVE.study : 0) + (onFire(push) ? FIRE.me : 0) + mates * FIRE.mate + (teamHot(push, MINE) ? TEAM_EDGE : 0);
+  const us = (push.drive ?? 0) + (push.under && studied ? DRIVE.study : 0) + (onFire(push) ? FIRE.me : 0) + mates * FIRE.mate + (teamHot(push, MINE) || push.giant ? TEAM_EDGE : 0);
   const them = (push.fire?.them.length ?? 0) * FIRE.foe + (teamHot(push, against) ? TEAM_EDGE : 0);
   return { us: round2(Math.min(PUSH_CAP.us, us)), them: round2(Math.min(PUSH_CAP.them, them)) };
 }

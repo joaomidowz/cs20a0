@@ -16,6 +16,7 @@ import { closeRivalries, rivalriesOf, settleRival, trackRivalries } from './riva
 import { settleDays } from './dayEvents';
 import { settleScout } from './finalScout';
 import { trackFriends } from './friends';
+import { settleGiants } from './giants';
 import { settleStudies } from './teamStudy';
 import { celebrateResult } from './squad';
 import { pullTrait, stanceAfterEvent } from './stance';
@@ -62,8 +63,10 @@ export function settleEvent(career: PlayerCareerState, index: number, result: To
   const body = settleBody(career, agent.state, index, result, qualifier);
   // De onde vieram os fãs, o fã de carteirinha, a mesa que errou e a semana de comentários pesados.
   const crowd = settleFans(career, body.state, index, result);
-  const closed = closeRivalries(crowd.state);
-  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(family.note ? [family.note] : []), ...(agent.note ? [agent.note] : []), ...crowd.notes, ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
+  // Derrubou um gigante como azarão: a torcida e o vestiário sentem.
+  const giants = qualifier || result.benched ? { state: crowd.state, note: null } : settleGiants(crowd.state, result);
+  const closed = closeRivalries(giants.state);
+  return { state: closed.state, rivalLine: [settled.line, tracked.line].filter(Boolean).join(' ') || null, goalLine: aimed.line, notes: [...(promised.line ? [promised.line] : []), ...lifeTick.notes, ...(days.note ? [days.note] : []), ...(family.note ? [family.note] : []), ...(agent.note ? [agent.note] : []), ...crowd.notes, ...(giants.note ? [giants.note] : []), ...(scouted.note ? [scouted.note] : []), ...studied.lines, ...friends.lines, ...(chased === friends.state ? [] : [`Imprensa e fotos com o Fenômeno: cansaço +${PHENOM.fatigue}.`]), ...body.notes, ...closed.lines], qualifier };
 }
 
 export interface EventGain { key: 'premio' | 'adesivo' | 'bonus' | 'patrocinio' | 'titulos' | 'vaga' | 'mvp' | 'rival' | 'fas' | 'nota'; label: string; value: string; tone: 'good' | 'gold' | 'bad' | 'plain' }

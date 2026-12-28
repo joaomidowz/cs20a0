@@ -1,5 +1,7 @@
 <script lang="ts">
   import HeatBadge from './career/HeatBadge.svelte';
+  import MarkIcon from './career/MarkIcon.svelte';
+  import type { Mark } from '$lib/game/playerCareer/core';
   // A carta da Carreira de Jogador: raridade pelo overall (escada do modo online, cards.ts), os 6 atributos
   // sempre à vista e, na sua carta, quanto falta pro próximo degrau. Rodapé livre (slot) pra relação/ações.
   import PlayerIcon from '$lib/components/PlayerIcon.svelte';
@@ -33,6 +35,8 @@
   export let size: 'mate' | 'sheet' | 'hub' | 'lineup' | 'tile' = 'mate';
   /** Títulos e MVPs da carreira do jogador: símbolos discretos sob a raridade (somem quando são zero). */
   export let honors: PlayerHonors | null = null;
+  /** Os ícones de quem é quem no time: estrela, core, IGL, emprestado. */
+  export let marks: Mark[] = [];
 
   const ATTRIBUTES = [
     { key: 'firepower', short: 'MIR', label: 'Mira' },
@@ -82,6 +86,7 @@
       </span>
     </span>
     <span class="id">
+      {#if marks.length}<span class="marks">{#each marks as mark (mark)}<MarkIcon {mark} />{/each}</span>{/if}
       <b class="nick" style={`--len: ${(player.nickname ?? player.id).length}`}>{player.nickname ?? player.id}</b>
       {#if caption}<span class="cap">{caption}</span>{/if}
       {#if profile}
@@ -214,6 +219,7 @@
   .top-side { display: grid; justify-items: end; gap: 5px; min-width: 0; }
   .id { display: grid; gap: 2px; min-width: 0; margin-top: 2px; }
   .nick { font: 800 21px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .marks { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 3px; } .size-sheet .marks { --mark: 30px; } .size-tile .marks { --mark: 22px; flex-wrap: nowrap; margin: 0; }
   .cap { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .notice { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 4; padding: 8px 30px 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--muted); background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / 35%); animation: notice-in .18s cubic-bezier(.16, 1, .3, 1); }
   .notice.tone-good { border-left-color: var(--accent); }
@@ -342,6 +348,8 @@
   .size-tile .ovr { font-size: 36px; }
   .size-tile .pos { max-width: none; overflow: visible; font-size: 12px; letter-spacing: .02em; }
   .size-tile .nick { font-size: clamp(15px, calc((100cqi - 226px) / var(--len) / .47), 25px); line-height: 1.05; }
+  /* Os ícones na mesma linha do nick: a faixa não cresce. */
+  .size-tile .id:has(.marks) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; } .size-tile .id:has(.marks) .cap { grid-column: 1 / -1; }
   .size-tile .cap { font-size: 13px; }
   .size-tile .top-side, .size-tile .stats, .size-tile .meta .lang, .size-tile .meta .dot { display: none; }
   .size-tile .photo { width: 104px; height: 100%; opacity: .95; object-fit: cover; object-position: top center; -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%); mask-image: linear-gradient(to left, #000 62%, transparent 100%); }

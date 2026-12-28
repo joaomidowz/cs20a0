@@ -110,7 +110,7 @@ function historyOf(state: PlayerCareerState, nick: string): ScoutHit['history'] 
   const lines: ScoutHit['history'] = [];
   for (const move of seatMovesOf(state.seed)) {
     const year = yearOfSeason(move.season);
-    if (move.nick.toLowerCase() === key) lines.push({ year, text: `Cedeu a vaga na ${move.fromName} para você e assinou com a ${move.toName}.` });
+    if (move.nick.toLowerCase() === key) lines.push({ year, text: move.why ? `Trocou a ${move.fromName} pela ${move.toName} (no lugar do ${move.standIn}).` : `Cedeu a vaga na ${move.fromName} para você e assinou com a ${move.toName}.` });
     if (move.standIn.toLowerCase() === key) lines.push({ year, text: `Foi da ${move.toName} para a ${move.fromName} na troca pelo ${move.nick}.` });
   }
   for (let season = 2; season <= state.seasonNumber; season += 1) {

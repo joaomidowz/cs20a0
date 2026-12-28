@@ -61,6 +61,7 @@ import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
 import { packMatch } from './matchSheet';
 import { DUO_EDGE, duoOf } from './friends';
 import { dayTuner } from './dayEvents';
+import { averagesOf, underdogTo } from './push';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
@@ -832,6 +833,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
   const me = `${state.seed}:me`;
   const plays = countPlays(series, me);
   const highlights = playHighlights(series, me, campaign, myTeam);
+  const averages = averagesOf(campaign);
   const opponents = series
     .filter((item) => item.winnerId && (isUserTeam(campaign, item.teamA.id) || isUserTeam(campaign, item.teamB.id)))
     .map((item) => {
@@ -839,6 +841,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
       return {
         team: userIsA ? item.teamB.name : item.teamA.name, won: isUserTeam(campaign, item.winnerId), phase: item.phase,
         score: userIsA ? `${item.scoreA}-${item.scoreB}` : `${item.scoreB}-${item.scoreA}`,
+        ...(isUserTeam(campaign, item.winnerId) && underdogTo(state, campaign, (userIsA ? item.teamA : item.teamB).id, (userIsA ? item.teamB : item.teamA).id, averages) ? { giant: true } : {}),
         sheet: packMatch(item, userIsA ? 'a' : 'b', me, state.nick)
       };
     });

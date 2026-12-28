@@ -6,6 +6,7 @@
   import type { PlayerHonors } from '$lib/game/playerCareer/honors';
   import type { CardInfo } from '$lib/game/playerCareer/scout';
   import type { Player } from '$lib/game/types';
+  import type { Mark } from '$lib/game/playerCareer/core';
   import type { Indicator } from './hubView';
 
   export let player: Player;
@@ -14,6 +15,7 @@
   export let caption = '';
   export let trained: Partial<Record<string, number>> | null = null;
   export let honors: PlayerHonors | null = null;
+  export let marks: Mark[] = [];
   export let notice: { who: string; text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
   export let onNoticeClose: () => void = () => {};
   export let onOpen: () => void;
@@ -37,7 +39,7 @@
 
 <div class="you" class:desk class:phone>
   <div class="card" data-tour="carta">
-  <CareerCard {player} {fire} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {onOpen} {notice} {onNoticeClose}>
+  <CareerCard {player} {fire} me={true} size="hub" {roleLabel} {profile} {caption} {trained} {honors} {marks} {onOpen} {notice} {onNoticeClose}>
     {#if desk || phone}
       <div class="doors">
         <button type="button" class="cx-btn file" title="Contrato, coach, imagem e vida" on:click={onFile}>Ficha completa</button>

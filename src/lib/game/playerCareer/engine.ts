@@ -149,7 +149,7 @@ export interface TournamentResult {
   /** O mata-mata inteiro: quem passou, quem caiu e os placares. */
   bracket?: BracketLine[];
   /** Todos os times que você enfrentou no evento, a fase, o placar (seu lado primeiro) e se ganhou a série. */
-  opponents?: Array<{ team: string; won: boolean; phase?: string; score?: string; /** Mapas e números dos dez (matchSheet.ts). Só na temporada em curso e na anterior; save antigo: sem. */ sheet?: import('./matchSheet').PackedMatch }>;
+  opponents?: Array<{ team: string; won: boolean; phase?: string; score?: string; /** Vitória de azarão (push.ts). */ giant?: boolean; /** Mapas e números dos dez (matchSheet.ts). Só na temporada em curso e na anterior; save antigo: sem. */ sheet?: import('./matchSheet').PackedMatch }>;
   /** Major: a tabela final de cada stage (time, campanha e se passou). */
   stages?: Array<{ stage: string; standings: Array<{ name: string; wins: number; losses: number; status: string; you?: boolean }> }>;
   /** Suas jogadas do evento com mapa, round e adversário (as melhores, até 8). */
@@ -687,6 +687,8 @@ export interface PlayerCareerState {
   friends?: Friend[];
   /** Dupla que foi com você para outro time: quem saiu da vaga vai para o lugar dela (world.ts). */
   duoMoves?: DuoMove[];
+  /** A estrela que veio e o parceiro que um grande quer, na virada do ano (squadTurn.ts). */
+  squadTurn?: import('./squadTurn').SquadTurn;
   /** A meta pessoal da temporada (personalGoals.ts); null ou de outra temporada, você ainda não escolheu. */
   personalGoal?: PersonalGoal | null;
   /** Campeonato que já sorteou o acontecimento de antes do jogo (não sorteia de novo ao continuar). */
