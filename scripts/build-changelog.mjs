@@ -50,7 +50,7 @@ function noteOf(commit) {
   const pinned = {
     '93e1f42': {
       title: 'Carreira: estrela no seu time, vitrine e quem é quem no elenco',
-      summary: 'Fez um grande ano num time que está crescendo? Uma estrela de um time maior pode vir jogar com você, e um gigante pode querer levar o parceiro que evoluiu ao seu lado: peça para ele ficar ou deixe ir. Derrubar um time muito mais forte agora rende fãs, moral, notícia e embalo no jogo seguinte. Em Meu dinheiro entrou a vitrine: mais de 70 coisas para comprar, quatro por vez, que mudam a cada campeonato, e tudo o que é seu fica na aba Coisas. Nada disso sobe o overall. E as cartas ganharam ícones de estrela, core, IGL, AWPer e emprestado, no seu time e nos outros: toque em Estrela e core na aba Time ou abra qualquer time.'
+      summary: 'Fez um grande ano num time que está crescendo? Uma estrela de um time maior pode vir jogar com você, e um gigante pode querer levar o parceiro que evoluiu ao seu lado: peça para ele ficar ou deixe ir. Derrubar um time muito mais forte agora rende fãs, moral, notícia e embalo no jogo seguinte. Em Meu dinheiro entrou a vitrine: mais de 70 coisas para comprar, quatro por vez, que mudam a cada campeonato, e tudo o que é seu fica na aba Coisas. Nada disso sobe o overall. E as cartas ganharam ícones de estrela, core, IGL, AWPer e emprestado, no seu time e nos outros: toque em Estrela e core na aba Time ou abra qualquer time. Todo time tem o seu core: os gigantes seguram, e os menores vendem quando a proposta é boa. No seu time, a grana da venda ajuda quem fica a evoluir.'
     },
     'a9c7da3': {
       title: 'Carreira: disputa de 3º lugar e notícias no meio do campeonato',
