@@ -19,7 +19,7 @@ import { jetToday, type Jet } from './travel';
 import { zoneGains, zoneQuote, type ZoneTalk } from './pressZone';
 import { heatAfter, onFire, onTitleRun, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
-import { LATE_STUDY_EDGE, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
+import { LATE_STUDY_EDGE, lossStreak, SKID, skidEdge, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
 import { mateStillTired } from './bodyState';
 import { STAFF, staffMember } from './staff';
 import { teamRankOf } from './ranking';
@@ -48,6 +48,8 @@ export interface DayLog {
   load?: number;
   /** O coach já tinha estudado este time antes do dia. */
   studied?: boolean;
+  /** Derrotas seguidas para este adversário, quando já são tantas que o estudo vale mais (teamStudy.ts SKID). */
+  skid?: number;
   /** Um amigo que já enfrentou o adversário neste campeonato deu a dica. */
   tip?: string;
   /** O analista do seu staff leu o adversário antes do mata-mata do campeonato grande. */
@@ -249,6 +251,17 @@ function subFor(state: PlayerCareerState, orgId: string, out: Player, seed: stri
   return { id: out.id, nick, sub: sub.nick, overall: Math.min(Number(out.overall ?? 70), sub.overall) };
 }
 
+/** As derrotas seguidas para este time, com as deste campeonato. Se vocês já se cruzaram num stage anterior do Major, o resultado
+ *  de lá ainda não está no histórico: não conta, para a tela nunca dizer uma sequência que já acabou. */
+function skidOf(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, against: { id: string; name: string }): Pick<DayLog, 'skid'> {
+  const met = campaign.engine.rounds.flatMap((round) => round.series).filter((series) => series.phase === 'finished' && series.winnerId && sideOf(campaign, series) && [series.config.teamA.id, series.config.teamB.id].includes(against.id));
+  if (met.some((series) => series.winnerId === campaign.userTeamId)) return {};
+  const seen = state.liveEvent?.eventIndex === eventIndex ? Object.values(state.liveEvent.days ?? {}).filter((day) => day.gone && day.against === against.id).length : 0;
+  if (seen > met.length) return {};
+  const skid = lossStreak(state, against.name) + met.length;
+  return skid >= SKID.from ? { skid } : {};
+}
+
 /** Sorteia o dia da série: a mesma carreira e a mesma série dão sempre o mesmo dia. */
 export function openDay(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null, start: Heat = heatOf(state, eventIndex)): DayLog | null {
   const waiting = waitingSeries(campaign);
@@ -258,6 +271,7 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   const rng = createSeededRng(seed);
   const log: DayLog = { against: against.id };
   if (studiedTeam(state, eventIndex, against.id)) log.studied = true;
+  Object.assign(log, skidOf(state, eventIndex, campaign, against));
   const tip = tipFrom(state, campaign, against);
   if (tip) log.tip = tip;
   if (bigEvent(state, eventIndex) && !alreadyThere(state, eventIndex, campaign, stage)) {
@@ -481,8 +495,8 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (choice) us += log.lucky === false ? choice.miss ?? choice.us : choice.us;
   else if (log.occ?.side === 'us') us += Math.min(0, ...choicesOf(log).map((item) => item.us));
   if (log.occ?.side === 'them' && log.occ.kind !== 'out') them -= THEIR_COST[log.occ.kind];
-  if (log.studied) us += STUDY_EDGE;
-  else if (log.act?.kind === 'study' && log.act.orgId === log.against) us += LATE_STUDY_EDGE;
+  if (log.studied) us += STUDY_EDGE + skidEdge(log.skid ?? 0);
+  else if (log.act?.kind === 'study' && log.act.orgId === log.against) us += LATE_STUDY_EDGE + skidEdge(log.skid ?? 0) / 2;
   if (log.tip) us += TIP_EDGE;
   if (log.analyst) us += STAFF.edge;
   if (log.sleep) us += log.sleep.us;
@@ -559,7 +573,7 @@ export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: Ma
     done = waiting.series.config.id;
     const { series, mine, against } = waiting;
     const jet = jetToday(state, eventIndex, campaign, stage, against.id);
-    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(jet ? { jet } : {}), ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), push: pushOf(state, campaign, start, series, mine, against.id) });
+    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(jet ? { jet } : {}), ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), ...skidOf(state, eventIndex, campaign, against), push: pushOf(state, campaign, start, series, mine, against.id) });
   };
 }
 

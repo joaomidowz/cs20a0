@@ -15,7 +15,7 @@ import { randomNick } from './extraTeams';
 import { seasonAwards } from './awards';
 import { bodyNextYear, injuryShift } from './bodyState';
 import { PHENOM, hypeBar, isPhenom, underHype } from './phenom';
-import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
+import { ageDecline, careerGrowth, ceilingBonusOf, GROWTH_LAST_AGE, mediaHeavy, provenDefaults, seasonTrainOf, sessionsPerOverall, teamCeilingOf } from './growth';
 import { crewNextYear, type CrewTraining } from './crew';
 import { nextRise, risenBy, type SquadRise } from './rise';
 import { matesOf } from './squad';
@@ -380,6 +380,9 @@ export interface SeasonLog {
   trainingSessions?: number;
   /** Teto conquistado no fechamento: o treino passou do teto e a temporada foi sem lesão. */
   ceilingGain?: number;
+  /** Ano de elite (rating e top 5 da HLTV), e se ele subiu o teto em 1 no fechamento. */
+  proven?: boolean;
+  provenGain?: number;
   /** O treino passou do teto, mas a lesão segurou: não virou teto novo nesta temporada. */
   ceilingBlocked?: boolean;
   /** Trocas de time durante a temporada (cortes, propostas aceitas). */
@@ -706,6 +709,8 @@ export interface PlayerCareerState {
   trainCount: number;
   /** Teto conquistado: quanto o treino sem lesão já furou o teto do arquétipo (0 a 4, nunca volta). Saves antigos: sem. */
   ceilingBonus?: number;
+  /** Anos de elite da carreira (growth.ts, provenYear); os pontos que eles deram estão dentro de `truePotential`. Save antigo: conta uma vez ao abrir. */
+  provenYears?: number;
   /** Sessões de treino desde o último +1 de overall (quantas precisa depende da idade, growth.ts). */
   trainProgress?: number;
   /** O treino da temporada em curso: sessões que contaram e o overall que elas somaram (vai para o SeasonLog). */
@@ -886,6 +891,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     trainedWindow: null,
     trainCount: 0,
     ceilingBonus: 0,
+    provenYears: 0,
     trainProgress: 0,
     morale: 60,
     form: 0,
@@ -1104,7 +1110,8 @@ export function holdNow(state: PlayerCareerState, level: number = orgOf(state.or
 export function finishSeason(open: PlayerCareerState, worldRank: number | null = null, playerTop: RankedPlayer[] | null = null, teamOrder: readonly string[] | null = null): PlayerCareerState {
   if (open.status !== 'ACTIVE' || !open.calendar || open.calendar.some((entry) => entry.status !== 'PLAYED')) return open;
   // O diário do mundo fecha dezembro antes da virada: as trocas de julho e os boatos certos entram nela.
-  const state = closeDiaryYear(open);
+  const closing = closeDiaryYear(open);
+  const state: PlayerCareerState = { ...closing, ...provenDefaults(closing) };
   if (!state.calendar) return open;
   const rng = createSeededRng(`${state.seed}:season:${state.seasonNumber}`);
   const org = orgOf(state.orgId, state);
@@ -1121,9 +1128,11 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   // Progressão do seu jogador (growth.ts): teto conquistado pelo treino, desempenho pelo rating (freado no teto) e idade.
   // Nada do que o treino somou na temporada é cortado aqui; só o desempenho, a idade e a lesão tiram.
   const before = state.overall;
+  // Prêmios da temporada: Top 20 HLTV e Rookie of the Year (estreia em Major). A posição na HLTV entra no crescimento.
+  const awards = seasonAwards(state, org.level, org.name, playerTop);
   const grown = careerGrowth({
     seed: state.seed, seasonNumber: state.seasonNumber, age: state.age, overall: state.overall, truePotential: state.truePotential,
-    ceilingBonus: ceilingBonusOf(state), seasonRating, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state), ...(underHype(state) ? { hype: hypeBar(state.role) } : {})
+    ceilingBonus: ceilingBonusOf(state), seasonRating, hltvRank: awards.hltvRank, provenYears: state.provenYears, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state), ...(underHype(state) ? { hype: hypeBar(state.role) } : {})
   });
   // O risco de aposentadoria pela idade vira AVISO (o corpo pede para parar); quem decide é você.
   const retireHint = grown.retireHint;
@@ -1153,6 +1162,8 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ...(training.gained ? { trainingGain: training.gained } : {}),
     ...(training.sessions ? { trainingSessions: training.sessions } : {}),
     ...(grown.ceilingGain ? { ceilingGain: grown.ceilingGain } : {}),
+    ...(grown.proven ? { proven: true } : {}),
+    ...(grown.provenGain ? { provenGain: grown.provenGain } : {}),
     ...(grown.ceilingBlocked ? { ceilingBlocked: true } : {}),
     ...(grown.potentialLoss ? { hypeMiss: true } : {}),
     ...(state.seasonMoves?.length ? { moves: state.seasonMoves } : {})
@@ -1161,8 +1172,6 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   const rise = nextRise(state, matesOf(state).map((mate) => mate.player.nickname ?? ''), seasonRating);
   const risers = risenBy(state, rise);
   if (risers.length) log.risers = risers;
-  // Prêmios da temporada: Top 20 HLTV e Rookie of the Year (estreia em Major).
-  const awards = seasonAwards(state, org.level, org.name, playerTop);
   log.hltvTop = awards.hltvTop;
   log.hltvRank = awards.hltvRank;
   log.rookie = awards.rookie;
@@ -1204,7 +1213,8 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     age: grown.age,
     overall: finalOverall,
     ceilingBonus: grown.ceilingBonus,
-    ...(grown.potentialLoss ? { truePotential: state.truePotential - grown.potentialLoss } : {}),
+    truePotential: state.truePotential + grown.provenGain - grown.potentialLoss,
+    provenYears: (state.provenYears ?? 0) + (grown.proven ? 1 : 0),
     seasonTrain: null,
     seasonNumber: state.seasonNumber + 1,
     year: state.year + 1,

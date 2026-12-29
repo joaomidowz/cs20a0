@@ -7,6 +7,7 @@ import type { PlayerCareerState, TournamentResult } from './engine';
 import { sceneOrgEnginePlayers } from './live';
 import { careerMonth, careerPool } from './mapRotation';
 import { orgIn } from './world';
+import { playedEvents } from './milestones';
 import type { MapId } from '../types';
 
 export interface TeamStudy { orgId: string; name: string; season: number; eventIndex: number }
@@ -16,6 +17,18 @@ export interface StudyFinding { strong: MapId; weak: MapId; opener: string }
 /** Força de time que o estudo vale na série contra ele; no dia do jogo dá tempo de ver menos. */
 export const STUDY_EDGE = 1;
 export const LATE_STUDY_EDGE = 0.4;
+/** Freguês: depois de `from` derrotas seguidas para o mesmo time, estudar esse time vale mais (`step` por derrota, até `max`);
+ *  no dia do jogo, metade. Sem estudar, nada muda. */
+export const SKID = { from: 4, step: 0.5, max: 1 };
+export const skidEdge = (losses: number): number => (losses < SKID.from ? 0 : Math.min(SKID.max, (losses - SKID.from + 1) * SKID.step));
+
+/** Quantas séries seguidas você perdeu para este time, da última para trás, nos campeonatos já fechados. */
+export function lossStreak(state: PlayerCareerState, team: string): number {
+  const games = playedEvents(state).flatMap(({ result }) => (result.opponents ?? []).filter((game) => game.team === team));
+  const won = games.findLastIndex((game) => game.won);
+  return games.length - 1 - won;
+}
+
 /** Quantos times cabem num campeonato. */
 export const MAX_STUDIES = 2;
 

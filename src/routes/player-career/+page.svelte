@@ -51,7 +51,7 @@
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { arenaSpent, momentNow, playMoment, BREAK_PICKS, PAUSE_PICKS, PC_FIXES, PC_RESULT, PC_SECONDS, PC_TEXT, type MediaPose, type MediaTone, type Moment, type NoisePick } from '$lib/game/playerCareer/arena';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
-  import { canStudy, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
+  import { canStudy, lossStreak, SKID, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
   import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubBond from '$lib/components/career/HubBond.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
@@ -120,7 +120,7 @@
   import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
   import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
   import { PHENOM, hypeBar, underHype } from '$lib/game/playerCareer/phenom';
-  import { CEILING_BONUS_CAP, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, GROWTH_LAST_AGE, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -1412,6 +1412,7 @@
   const friendFact = (state: PlayerCareerState, orgId: string) => { const nicks = friendsAt(state, orgId); return nicks.length ? [{ label: nicks.length > 1 ? 'Amigos lá' : 'Amigo lá', value: nicks.join(', ') }] : []; };
   let studyOpen = false;
   $: studyField = career && currentEntry && !live ? nextField.filter((team) => canStudy(career!, currentEntry!.index, team.orgId)) : [];
+  $: skids = studyOpen && career ? Object.fromEntries(studyField.map((team) => [team.orgId, lossStreak(career!, team.name)])) : {} as Record<string, number>;
   $: studiedNow = career && currentEntry ? studiesOf(career, currentEntry.index).map((study) => study.name) : [];
   $: studyReady = Boolean(career && studyField.length && canStudyWeek(career));
   function studyOne(team: { orgId: string; name: string }) {
@@ -2330,6 +2331,8 @@
     if (log.ceilingGain) add('teto', 'good', `Teto conquistado: +${log.ceilingGain}`, `Muito treino e nenhuma lesão. Total +${state.ceilingBonus ?? 0} de ${CEILING_BONUS_CAP}.`);
     else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
     else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${underHype({ archetype: state.archetype, seasonNumber: log.seasonNumber }) ? PHENOM.media : MEDIA_FREE_BLOCKS} blocos de mídia.`);
+    if (log.provenGain) add('elite', 'good', 'Ano de elite: teto +1', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. O teto subiu.`);
+    else if (log.proven) add('elite', 'good', 'Ano de elite', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. Conta para o próximo ponto do teto.`);
     if (log.hypeMiss) add('cobranca', 'bad', 'A cobrança pesou', `Rating abaixo de ${hypeBar(state.role).toFixed(2).replace('.', ',')} num ano de Fenômeno: a queda vale o dobro e o seu teto baixou.`);
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
@@ -3749,9 +3752,9 @@
           {:else if look.stage === 'espera' && look.media}
             <b>Mídia demais neste ano.</b> O treino não fura o teto até a virada. O que você treinar fica guardado.
           {:else if look.stage === 'espera'}
-            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.more}{' '}Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{/if}
+            <b>O treino já furou o teto nesta temporada.</b> Sem lesão, isso vira teto novo no fim dela.{#if look.more}{' '}Depois dá para furar de novo: treino guardado, {Math.min(look.need, trainProgressOf(career))} de {look.need}.{:else}{' '}O treino já deu tudo o que podia: teto no máximo, {look.top}.{/if}
           {:else if look.stage === 'maximo'}
-            <b>{career.overall >= 99 ? 'Overall 99, o máximo do jogo.' : `Teto conquistado no máximo (+${CEILING_BONUS_CAP}).`}</b> O treino agora mexe nas habilidades (até +{TRAIN_CAP} em cada) e devolve o que a temporada tirar.
+            <b>{career.overall >= 99 ? 'Overall 99, o máximo do jogo.' : `Teto no máximo: ${look.top}.`}</b> O treino agora mexe nas habilidades (até +{TRAIN_CAP} em cada) e devolve o que a temporada tirar.
           {:else}
             <b>Depois dos 34 o treino não passa do teto.</b> Ele devolve o que a idade tira, a cada {look.need} semanas.
           {/if}
@@ -3763,6 +3766,8 @@
             Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
           {#if look.media && look.stage !== 'espera' && look.stage !== 'maximo'} <b>Mídia demais neste ano:</b> o +1 pede uma semana a mais, e o que passar do teto não vira teto novo.{/if}
+          {#if look.elite && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano de elite, com rating 1,30 ou mais e top 5 da HLTV. {look.elite === 1 ? 'Falta 1' : `Faltam ${look.elite}`} para o teto subir 1. Vale até os {GROWTH_LAST_AGE} anos.{/if}
+          {#if career.provenYears} Anos de elite na carreira: {career.provenYears}.{/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>
         <p class="label">Treino nas habilidades (teto +{TRAIN_CAP})</p>
@@ -4330,7 +4335,7 @@
         </header>
         <p class="study-note">Quem está em {eventName(currentEntry.name)}. Caiu contra ele: vantagem no jogo e o que o coach achou. Não caiu: o estudo se perde. Usa 1 bloco da semana.</p>
         <div class="study-list">
-          {#each studyField as team (team.orgId)}<button type="button" class="study-team" on:click={() => studyOne({ orgId: team.orgId, name: team.name })}><TeamBadge id={team.orgId} orgId={team.orgId} name={team.name} size="sm" /><b>{team.name}</b></button>{/each}
+          {#each studyField as team (team.orgId)}<button type="button" class="study-team" on:click={() => studyOne({ orgId: team.orgId, name: team.name })}><TeamBadge id={team.orgId} orgId={team.orgId} name={team.name} size="sm" /><span><b>{team.name}</b>{#if (skids[team.orgId] ?? 0) >= SKID.from}<small>{skids[team.orgId]} derrotas seguidas</small><small>Estudar vale mais</small>{/if}</span></button>{/each}
         </div>
       </div>
     </div>
@@ -4653,6 +4658,8 @@
   .study-team { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 50px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .study-team:hover { border-color: var(--accent); }
   .study-team :global(.team-badge) { flex: none; width: 28px; height: 28px; }
+  .study-team span { display: grid; min-width: 0; text-align: left; }
+  .study-team small { color: var(--accent); font: 600 12px/1.25 var(--body); }
   .study-team b { min-width: 0; overflow: hidden; font: 700 15px/1.2 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .live-mid { flex: 1 1 0; min-width: 0; min-height: 0; }
   .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }

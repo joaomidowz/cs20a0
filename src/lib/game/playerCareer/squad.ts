@@ -27,7 +27,7 @@ import { languagePenalty, learn, myFluency, nativeLanguage, NON_NATIVE_MAX, type
 // Ciclo deliberado (só em nível de função): o squad é a fonte única dos parceiros e o live consome.
 import { enginePlayer, SLOTS, sceneOrgEnginePlayers } from './live';
 import { ensureContract, orgOf, seatToTake, withRealOrgs, type BenchPlayer, type CareerMember, type PlayerCareerState, type PlayerRole, type SeatTaken, type SquadPlan, type TrainedAttribute, type TrainedBonus } from './engine';
-import { countTrainingSession, growthDefaults } from './growth';
+import { countTrainingSession, growthDefaults, provenDefaults } from './growth';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -86,6 +86,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     trainCount: state.trainCount ?? 0,
     // Teto conquistado e progresso do treino (growth.ts): quem já passou do teto do arquétipo fica onde está.
     ...growthDefaults(state),
+    // Anos de elite de antes da regra: sobem o teto uma vez só.
+    ...provenDefaults(state),
     morale: state.morale ?? 60,
     form: state.form ?? 0,
     fame: state.fame ?? 0,

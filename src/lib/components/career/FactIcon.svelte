@@ -27,7 +27,7 @@
     noticia: 'M4 5h13v15H4zM17 9h3v11h-3M7 9h7M7 13h7M7 16h4',
     bandeira: 'M5 21V4h13l-3 4 3 4H5'
   };
-  const SAME: Record<string, string> = { clube: 'alvo', meta: 'alvo', teto: 'tier', cobranca: 'pressao', nucleo: 'elenco', trocas: 'elenco', ingles: 'idioma', projeto: 'contrato', empresario: 'contrato', marcos: 'bandeira', premios: 'titulos', topo: 'hltv', lideres: 'hltv' };
+  const SAME: Record<string, string> = { clube: 'alvo', meta: 'alvo', teto: 'tier', elite: 'tier', cobranca: 'pressao', nucleo: 'elenco', trocas: 'elenco', ingles: 'idioma', projeto: 'contrato', empresario: 'contrato', marcos: 'bandeira', premios: 'titulos', topo: 'hltv', lideres: 'hltv' };
   export const iconKey = (key: string) => (PATHS[key] ? key : SAME[key] ?? 'noticia');
 </script>
 

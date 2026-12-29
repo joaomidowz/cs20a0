@@ -77,6 +77,8 @@
   $: maxedYear = seasonTrainOf(career).gained >= trainingCapOf(career);
   /** Quadradinhos do próximo +1: aparecem sempre que o treino ainda soma, mesmo quando o +1 só sai no ano que vem
    *  (o treino feito agora fica guardado). Somem só no máximo da carreira e na idade em que o treino só segura. */
+  /** O treino já deu todo o teto que podia na carreira. */
+  $: topped = Boolean(outlook && (outlook.stage === 'maximo' || (outlook.stage === 'espera' && !outlook.more && !outlook.media)));
   $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && !outlook.more) ? null
     : { need: outlook.need, saved: outlook.usual - outlook.need, done: maxedYear || outlook.stage === 'espera' || outlook.stage === 'time' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
   $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
@@ -253,7 +255,9 @@
 {#snippet growth()}
   {#if outlook}
     {@render squares()}
-    {#if maxedYear}
+    {#if topped && outlook.top < 99}
+      <p><b>Teto no máximo: {outlook.top}.</b> {outlook.elite ? `Para subir 1: mais ${outlook.elite === 1 ? '1 ano' : `${outlook.elite} anos`} com rating 1,30 e top 5 da HLTV.` : 'O treino mantém os atributos.'}</p>
+    {:else if maxedYear}
       <p>O treino já rendeu os +{trainingCapOf(career)} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}
       <p>{#if outlook.streak}<b class="hot" title={`Semifinal ou melhor nos últimos ${STREAK_EVENTS} campeonatos: o +1 pede ${outlook.need} semana${outlook.need > 1 ? 's' : ''} em vez de ${outlook.usual}`}>Boa sequência</b>{/if}<b>{outlook.left === 1 ? 'Falta 1 semana' : `Faltam ${outlook.left} semanas`}</b> para +1 {outlook.stage === 'fura' ? 'acima do seu teto' : 'de overall'}. {steppedNow ? 'A desta semana já contou.' : fatigue >= TIRED_AT ? 'Cansado assim, o treino não conta.' : outlook.media ? 'Mídia demais: 1 a mais.' : 'Vale treino, PUG, scrim e tudo o que dá habilidade.'}</p>
