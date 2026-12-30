@@ -150,7 +150,7 @@
   .others p { grid-row: 1; grid-column: 1; margin: 0; color: #b9c4ca; font: 600 15px/1.2 var(--body); }
   .others button { --tone: #e6ebec; grid-row: 2; display: grid; align-content: center; gap: 4px; min-width: 0; min-height: clamp(56px, 9dvh, 84px); padding: 6px 14px 6px 18px; border: 1px solid var(--line); border-left: 0; background: var(--surface); box-shadow: inset 6px 0 var(--tone); color: var(--text); text-align: left; cursor: pointer; }
   .others .faceit { --tone: #8d9aa1; } .others .pro { --tone: #c8ff32; } .others .dynasty { --tone: #f1d27a; } .others .room { --tone: #4a66ff; }
-  .others b { font: 900 clamp(24px, 3.6dvh, 34px)/1 var(--display); text-transform: uppercase; white-space: nowrap; }
+  .others b { font: 900 clamp(20px, min(3.6dvh, 2.4vw), 34px)/1 var(--display); text-transform: uppercase; white-space: nowrap; }
   .others small { overflow: hidden; color: var(--muted); font: 500 14px/1.2 var(--body); text-overflow: ellipsis; white-space: nowrap; }
 
   .card:focus-visible, .others button:focus-visible, .resume:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -177,11 +177,13 @@
     .player img { right: 0; height: 95%; }
     .trophy { display: none; }
     .cards { right: 10px; left: auto; gap: 4px; top: 12px; translate: none; }
-    .cards img { width: min(16cqw, 27cqh); }
+    .cards img { width: min(16cqw, 22cqh); }
     .body { gap: 5px; padding: 0 14px 10px; }
     .body small { font-size: 14px; }
     .body strong { font-size: min(12.4vw, 60px); }
     .body span { max-width: 56%; font-size: 14px; }
+    .player .body span { max-width: 46%; }
+    .account .body span { max-width: none; }
     .foot { padding: 0 14px; font-size: 25px; }
     .others { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; gap: 8px; }
     .others p, .others button { grid-row: auto; }
@@ -194,5 +196,23 @@
   /* Celular baixo: some primeiro o rótulo, depois o texto; o nome do modo e o botão sempre cabem. */
   @container card (max-height: 196px) { .body small { display: none; } }
   @container card (max-height: 176px) { .body span { display: none; } }
-  @container card (max-height: 176px) and (max-width: 520px) { .body strong { font-size: 9.4vw; } .cards { top: 50%; translate: 0 -50%; } .cards img { width: min(10.5cqw, 58cqh); } }
+  @container card (max-height: 176px) and (max-width: 520px) { .body strong { font-size: 8.6vw; } .cards { top: 50%; translate: 0 -50%; } .cards img { width: min(10.5cqw, 58cqh); } }
+  /* Celular deitado: os dois cartões lado a lado e os outros modos numa linha só. */
+  @media (max-height: 480px) and (orientation: landscape) {
+    .start { gap: 8px; min-height: 316px; padding: 8px 0 10px; }
+    .start:has(.resume) { min-height: 372px; }
+    h1 { font-size: 28px; }
+    .resume { min-height: 48px; }
+    .main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+    .main.alone { grid-template-columns: minmax(0, 1fr); }
+    .card { --foot: 42px; }
+    .card .body strong { font-size: min(5.2vw, 44px); }
+    .account .cards { top: 10px; translate: none; }
+    .account .cards img { width: min(13cqw, 25cqh); }
+    .others { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .others p { display: none; }
+    .others button, .others .dynasty, .others .room { grid-row: 1; grid-column: auto; min-height: 46px; padding: 4px 6px 4px 14px; }
+    .others b { font-size: clamp(18px, 2.5vw, 23px); }
+    .others small { display: none; }
+  }
 </style>
