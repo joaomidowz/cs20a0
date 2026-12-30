@@ -50,7 +50,7 @@ function noteOf(commit) {
   const pinned = {
     '3e458fe': {
       title: 'Carreira: ano de elite sobe o seu teto',
-      summary: 'Fechou o ano com rating 1,30 ou mais e no top 5 da HLTV? O seu teto sobe, mesmo com o do treino no máximo, e o overall já pode subir junto. O primeiro ano de elite vale um ponto, e os próximos pedem cada vez mais anos. Carreira salva conta os anos que já passaram. Perdeu quatro ou mais seguidas para o mesmo time? Estudar esse time agora vale mais. E a tela de treino mostra o seu teto e o que falta para subir.'
+      summary: 'Fechou o ano com rating 1,30 ou mais e no top 5 da HLTV? O seu teto sobe, mesmo com o do treino no máximo, e o overall já pode subir junto. O primeiro ano de elite vale um ponto, os próximos pedem cada vez mais anos, e ele vai até 97: 98 e 99 são só para quem já nasce com teto quase máximo. Carreira salva conta os anos que já passaram. Perdeu quatro ou mais seguidas para o mesmo time? Estudar esse time agora vale mais. E a tela de treino mostra o seu teto e o que falta para subir.'
     },
     '27ed81a': {
       title: 'Carreira: na lan e no Tier C, o time cresce com o seu treino',

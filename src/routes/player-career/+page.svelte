@@ -120,7 +120,7 @@
   import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
   import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
   import { PHENOM, hypeBar, underHype } from '$lib/game/playerCareer/phenom';
-  import { CEILING_BONUS_CAP, GROWTH_LAST_AGE, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { CEILING_BONUS_CAP, GROWTH_LAST_AGE, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, PROVEN, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -2332,7 +2332,7 @@
     else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
     else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${underHype({ archetype: state.archetype, seasonNumber: log.seasonNumber }) ? PHENOM.media : MEDIA_FREE_BLOCKS} blocos de mídia.`);
     if (log.provenGain) add('elite', 'good', 'Ano de elite: teto +1', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. O teto subiu.`);
-    else if (log.proven) add('elite', 'good', 'Ano de elite', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. Conta para o próximo ponto do teto.`);
+    else if (log.proven) add('elite', 'good', 'Ano de elite', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV.${trainingOutlook(state).elite ? ' Conta para o próximo ponto do teto.' : ''}`);
     if (log.hypeMiss) add('cobranca', 'bad', 'A cobrança pesou', `Rating abaixo de ${hypeBar(state.role).toFixed(2).replace('.', ',')} num ano de Fenômeno: a queda vale o dobro e o seu teto baixou.`);
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
@@ -3766,7 +3766,7 @@
             Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
           {#if look.media && look.stage !== 'espera' && look.stage !== 'maximo'} <b>Mídia demais neste ano:</b> o +1 pede uma semana a mais, e o que passar do teto não vira teto novo.{/if}
-          {#if look.elite && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano de elite, com rating 1,30 ou mais e top 5 da HLTV. {look.elite === 1 ? 'Falta 1' : `Faltam ${look.elite}`} para o teto subir 1. Vale até os {GROWTH_LAST_AGE} anos.{/if}
+          {#if look.elite && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano de elite, com rating 1,30 ou mais e top 5 da HLTV. {look.elite === 1 ? 'Falta 1' : `Faltam ${look.elite}`} para o teto subir 1. Vale até os {GROWTH_LAST_AGE} anos e leva o teto até {PROVEN.top}.{/if}
           {#if career.provenYears} Anos de elite na carreira: {career.provenYears}.{/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>

@@ -28,6 +28,16 @@ describe('ano de elite', () => {
     expect(provenYear(1.5, 1, 35)).toBe(false);
   });
 
+  it('para em 97: 98 e 99 só para quem nasce com teto quase máximo', () => {
+    expect(grow({ truePotential: 92, overall: 96 })).toMatchObject({ provenGain: 1, overall: 97 });
+    for (const [truePotential, overall] of [[93, 97], [94, 98]]) expect(grow({ truePotential, overall })).toMatchObject({ proven: true, provenGain: 0, overall });
+    // O treino que ainda falta entra na conta: o ponto cedo não vira 98 depois.
+    expect(grow({ truePotential: 93, overall: 90, ceilingBonus: 0 }).provenGain).toBe(0);
+    expect(trainingOutlook(career({ overall: 97, truePotential: 93 })).elite).toBe(0);
+    const { provenYears: _none, ...old } = career({ truePotential: 92, overall: 96, history: [1, 2, 3].map((seasonNumber) => past({ seasonNumber })) });
+    expect(provenDefaults(old as PlayerCareerState)).toEqual({ provenYears: 3, truePotential: 93, ceilingBonus: 4 });
+  });
+
   it('cada ponto pede mais anos de elite', () => {
     const years = Array.from({ length: 12 }, (_, index) => grow({ provenYears: index }).provenGain);
     expect(years.flatMap((gain, index) => (gain ? [index + 1] : []))).toEqual(PROVEN.years);

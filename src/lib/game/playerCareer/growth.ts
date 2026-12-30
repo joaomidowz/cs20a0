@@ -25,9 +25,11 @@ export const GROWTH_LAST_AGE = 34;
 /** Quanto o treino pode furar o teto do arquétipo na carreira inteira. */
 export const CEILING_BONUS_CAP = 4;
 /** Ano de elite: este rating na temporada E esta posição (ou melhor) na HLTV, até os 34 (a idade nova). Eles sobem o teto mesmo
- *  com o do treino no máximo, sem passar de 99. `years`: em quantos anos de elite na carreira cai cada +1. Quem é top 5
+ *  com o do treino no máximo, mas só até `top` (já com todo o treino): 98 e 99 são de quem nasce com teto quase máximo. `years`: em quantos anos de elite na carreira cai cada +1. Quem é top 5
  *  costuma ficar lá: com +1 todo ano, toda estrela chegava a 99 antes dos 27. */
-export const PROVEN = { rating: 1.3, rank: 5, years: [1, 3, 6, 10] };
+export const PROVEN = { rating: 1.3, rank: 5, years: [1, 3, 6, 10], top: 97 };
+/** Quanto o ano de elite ainda pode somar ao teto do arquétipo, contando que o treino vai dar tudo o que pode. */
+const provenRoom = (truePotential: number): number => Math.max(0, PROVEN.top - CEILING_BONUS_CAP - truePotential);
 /** Quantos pontos de teto este tanto de anos de elite já deu. */
 export const provenPoints = (years: number): number => PROVEN.years.filter((at) => years >= at).length;
 /** O treino rende no máximo isto de overall por temporada (o resto vem do rating no fechamento). */
@@ -127,7 +129,7 @@ export function provenDefaults(state: PlayerCareerState): Pick<PlayerCareerState
   const ceilingBonus = ceilingBonusOf(state);
   if (state.provenYears !== undefined) return { provenYears: state.provenYears, truePotential: state.truePotential, ceilingBonus };
   const years = (state.history ?? []).filter((log) => log.age !== undefined && provenYear(log.seasonRating, log.hltvRank, log.age)).length;
-  const gain = Math.min(provenPoints(years), Math.max(0, 99 - ceilingBonus - state.truePotential));
+  const gain = Math.min(provenPoints(years), provenRoom(state.truePotential));
   return { provenYears: years, truePotential: state.truePotential + gain, ceilingBonus };
 }
 
@@ -300,7 +302,7 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   const ceilingBonus = bonusBefore + ceilingGain;
   // O ano de elite abre mais um, com ou sem o do treino no máximo, e o desempenho abaixo já sobe até ele.
   const proven = provenYear(input.seasonRating, input.hltvRank, age);
-  const provenGain = proven && provenPoints((input.provenYears ?? 0) + 1) > provenPoints(input.provenYears ?? 0) && input.truePotential + ceilingBonus < 99 ? 1 : 0;
+  const provenGain = proven && provenPoints((input.provenYears ?? 0) + 1) > provenPoints(input.provenYears ?? 0) && provenRoom(input.truePotential) > 0 ? 1 : 0;
   const ceiling = Math.min(99, input.truePotential + ceilingBonus + provenGain);
 
   // 2. Desempenho: o rating da temporada (a lesão pesa nele) pelas faixas, de −2 a +3. Não há crescimento automático.
@@ -376,7 +378,7 @@ export interface TrainingOutlook {
   media: boolean;
   /** O teto com tudo o que o treino pode dar: daqui para cima, só um ano de elite. */
   top: number;
-  /** Quantos anos de elite faltam para o teto subir mais 1 (0: não sobe mais, pela idade, pelo 99 ou porque já deu tudo). */
+  /** Quantos anos de elite faltam para o teto subir mais 1 (0: não sobe mais, pela idade, pelo limite de PROVEN.top ou porque já deu tudo). */
   elite: number;
   /** Até onde o time de hoje leva você (no estágio 'time', você já chegou lá). */
   team: number;
@@ -402,5 +404,5 @@ export function trainingOutlook(state: PlayerCareerState): TrainingOutlook {
     : 'espera';
   const streakOpens = stage === 'espera' && !streak && !media && state.overall < Math.min(99, ceiling + Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonus));
   const more = state.overall < Math.min(99, ceiling + CEILING_BONUS_CAP - bonus);
-  return { stage, need, left, bonus, streak, usual, streakOpens, more, media, top: trainedTop(state), elite: state.age < GROWTH_LAST_AGE && trainedTop(state) < 99 ? Math.max(0, (PROVEN.years.find((at) => at > (state.provenYears ?? 0)) ?? 0) - (state.provenYears ?? 0)) : 0, team };
+  return { stage, need, left, bonus, streak, usual, streakOpens, more, media, top: trainedTop(state), elite: state.age < GROWTH_LAST_AGE && provenRoom(state.truePotential) > 0 ? Math.max(0, (PROVEN.years.find((at) => at > (state.provenYears ?? 0)) ?? 0) - (state.provenYears ?? 0)) : 0, team };
 }
