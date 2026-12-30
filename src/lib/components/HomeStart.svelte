@@ -20,7 +20,7 @@
   export let accountName: string | null = null;
 
   const OTHERS = ['premier', 'faceit', 'pro', 'dynasty', 'room'] as const;
-  const CARDS = ['s1mple', 'fallen', 'zywoo'];
+  const CARDS = ['s1mple-feliz', 'fallen-feliz', 'zywoo-feliz'];
 
   let career: SavedCareer | null = null;
   let root: HTMLElement;
@@ -76,7 +76,7 @@
       <button type="button" class="card player" data-mode="player" on:click={(event) => open(event, 'player')}>
         <span class="art" aria-hidden="true">
           <i class="map" style={`background-image: url(${mapImageSrc('inferno')})`}></i>
-          <img src="/licensed/cutouts/kscerato.webp" alt="" decoding="async" />
+          <img src="/licensed/home/molodoy-mvp.webp" alt="" decoding="async" />
           <i class="trophy"></i>
         </span>
         <span class="body"><small>{copy.menus.career.title}</small><strong>{copy.choices.player.title}</strong><span>{copy.choices.player.text}</span></span>
@@ -132,10 +132,12 @@
   .art { position: absolute; inset: 0 0 var(--foot); z-index: -1; display: block; container-type: size; }
   .card { --foot: clamp(50px, 8dvh, 78px); container: card / size; }
   .map { position: absolute; inset: 0; background-position: center; background-size: cover; }
-  .player .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 34%, rgb(10 16 20 / .82) 74%, #0a1014); }
-  .player img { position: absolute; bottom: 0; left: 14%; width: auto; height: 92%; }
+  .player .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(10 16 20 / .82) 0, rgb(10 16 20 / .45) 42%, transparent 66%), linear-gradient(transparent 40%, rgb(10 16 20 / .8) 86%, #0a1014); }
+  .player img { position: absolute; z-index: 1; right: 5%; bottom: 0; width: auto; height: 94%; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent); }
+  /* Cartão mais alto que largo (tablet em pé): a foto sobe, para o texto não cair em cima das medalhas. */
+  @container (max-aspect-ratio: 1 / 1) { .player img { right: 0; bottom: 25%; height: min(72%, 112cqw); } }
   /* A folha do troféu tem 24 quadros de 320x400; aqui fica o primeiro, parado. */
-  .trophy { --t: min(18cqw, 40cqh); position: absolute; top: 5cqh; right: 4cqw; width: var(--t); height: calc(var(--t) * 1.25); background: url('/career/trophies/major.webp') 0 0 / calc(var(--t) * 24) 100% no-repeat; }
+  .trophy { --t: min(18cqw, 40cqh); position: absolute; z-index: 1; top: 7cqh; left: 5cqw; width: var(--t); height: calc(var(--t) * 1.25); background: url('/career/trophies/major.webp') 0 0 / calc(var(--t) * 24) 100% no-repeat; }
   .cards { position: absolute; top: 6cqh; left: 50%; display: flex; gap: 2cqw; translate: -50%; }
   .cards img { box-sizing: border-box; width: min(20cqw, 32cqh); aspect-ratio: 3 / 4; border: 2px solid var(--gold); background: #2b2210; object-fit: cover; object-position: top; }
   .body { display: grid; align-self: end; gap: clamp(4px, .8dvh, 8px); padding: 0 clamp(16px, 1.6vw, 30px) clamp(10px, 1.8dvh, 20px); }
@@ -172,7 +174,7 @@
     .card { --foot: 46px; border-width: 2px; }
     .map { left: 36%; }
     .player .art::after { background: linear-gradient(90deg, #0c1216 36%, rgb(12 18 22 / .5) 62%, transparent); }
-    .player img { z-index: 1; right: -17%; left: auto; height: 92%; }
+    .player img { right: 0; height: 95%; }
     .trophy { display: none; }
     .cards { right: 10px; left: auto; gap: 4px; top: 12px; translate: none; }
     .cards img { width: min(16cqw, 27cqh); }
