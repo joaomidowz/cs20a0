@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'bf38eb8': {
+      title: 'Carreira: a sua escolha não entrega mais o round',
+      summary: 'Ao escolher uma jogada antes do round, os cards já apagavam quem ia morrer, com o relógio ainda no começo. Agora todo round começa com os dez de pé, e cada um só cai quando a kill aparece na tela. A página inicial também ficou certa no celular deitado.'
+    },
     '3e458fe': {
       title: 'Carreira: ano de elite sobe o seu teto',
       summary: 'Fechou o ano com rating 1,30 ou mais e no top 5 da HLTV? O seu teto sobe, mesmo com o do treino no máximo, e o overall já pode subir junto. O primeiro ano de elite vale um ponto, os próximos pedem cada vez mais anos, e ele vai até 97: 98 e 99 são só para quem já nasce com teto quase máximo. Carreira salva conta os anos que já passaram. Perdeu quatro ou mais seguidas para o mesmo time? Estudar esse time agora vale mais. E a tela de treino mostra o seu teto e o que falta para subir.'

@@ -1,8 +1,15 @@
 {
   "version": "5.2",
-  "total": 485,
-  "generatedAt": "2026-12-29",
+  "total": 486,
+  "generatedAt": "2026-12-31",
   "entries": [
+    {
+      "version": "5.2",
+      "date": "2026-12-31",
+      "hash": "bf38eb8",
+      "title": "Carreira: a sua escolha não entrega mais o round",
+      "summary": "Ao escolher uma jogada antes do round, os cards já apagavam quem ia morrer, com o relógio ainda no começo. Agora todo round começa com os dez de pé, e cada um só cai quando a kill aparece na tela. A página inicial também ficou certa no celular deitado."
+    },
     {
       "version": "5.2",
       "date": "2026-12-29",
@@ -835,13 +842,6 @@
       "hash": "fe3d9ec",
       "title": "Correção do voto de velocidade da final",
       "summary": "Corrigimos a votação da velocidade da final na fila rápida."
-    },
-    {
-      "version": "3.5",
-      "date": "2026-09-25",
-      "hash": "86b5222",
-      "title": "Controles de Solo movidos para a partida",
-      "summary": "Os controles de velocidade e voto da final agora ficam dentro da partida Solo."
     }
   ]
 }
