@@ -19,6 +19,14 @@ describe('a partida em uma tela', () => {
     expect(page.match(/<SeriesViewer/g)).toHaveLength(1);
   });
 
+  it('o round novo começa com os dez de pé: o feed zera antes de alguém contar as kills', () => {
+    const reset = cast.indexOf('$: reveal(shown ?');
+    expect(reset).toBeGreaterThan(0);
+    // Toda conta reativa que usa o andamento do feed vem depois dele.
+    expect(cast.slice(0, reset)).not.toMatch(/\$: [^\n]*shown(Events|Kills)/);
+    expect(cast.indexOf('$: shownKills =')).toBeGreaterThan(reset);
+  });
+
   it('no celular em pé a partida também tem tamanho fixo, com os controles embaixo', () => {
     expect(page).toMatch(/\$: livePhone = Boolean\(viewWidth > 0 && viewWidth < 680 && viewHeight >= 500 && [^;]*career\.calendar && live &&/);
     expect(page).toContain('$: liveFixed = liveDesk || livePhone;');

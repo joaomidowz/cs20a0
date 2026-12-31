@@ -93,7 +93,6 @@
   // O último round do mapa roda mais devagar: dá para ver a última kill antes de o mapa fechar.
   $: pace = map?.winnerId && visibleRounds >= map.rounds.length ? delay * LAST_ROUND_FEED_FACTOR : delay;
   let shownEvents = 0;
-  $: shownKills = events.slice(0, shownEvents).filter((event) => event.kill).length;
   let timers: number[] = [];
   let ticker = 0;
   /** O segundo do round que está na tela. */
@@ -102,7 +101,10 @@
   let held = { map: -1, round: 0, events: 0, second: 0 };
   let feedCursor = '';
   let resolved = { map: -1, round: 0 };
+  // A ordem importa: `reveal` zera o feed do round novo antes de qualquer conta usar `shownEvents`. Ao contrário, a tela
+  // conta o round novo com o número de kills do anterior e entrega quem vai morrer.
   $: reveal(shown ? `${activeMap}:${shown.number}:${opened ? 'open' : shown.kills.length}` : '', shown, events, pace);
+  $: shownKills = events.slice(0, shownEvents).filter((event) => event.kill).length;
   $: waiting = Boolean(opened && !(held.map === activeMap && held.round === opened.number));
   $: asking = decisionOpen && !waiting;
   $: clock = timed && shown && (opened || rolling) ? clockAt(second, shown.bomb?.plantSecond) : null;
