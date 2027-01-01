@@ -3,7 +3,7 @@
 // entrosamento, a fase do time, o idioma e quem comanda.
 import { playedCount, type PlayerCareerState } from '../engine';
 import type { EventArc } from '../form';
-import { careerCoachOf, matesOf, myLanguageFit, myPlayerOf } from '../squad';
+import { careerCoachOf, matesOf, myLanguageFit, myPlayerOf, trainingWindowOf } from '../squad';
 import type { CallProfile } from './odds';
 
 /** As cartas da semana em que você estuda o jogo deles: valem para o campeonato seguinte. */
@@ -28,6 +28,8 @@ export function callProfileOf(state: PlayerCareerState, arc: Pick<EventArc, 'pha
     captain: state.role === 'igl',
     role: state.role,
     coach: careerCoachOf(state)?.tactics ?? null,
-    studied: STUDY_CARDS.some((id) => state.agendaUsed?.[id] === playedCount(state))
+    studied: STUDY_CARDS.some((id) => state.agendaUsed?.[id] === playedCount(state)),
+    // O ensaio é desta semana, e a função ainda é a mesma.
+    drilled: Boolean(state.playbook?.drill) && state.playbook!.drill === `${state.role}:${trainingWindowOf(state)}`
   };
 }

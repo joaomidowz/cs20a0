@@ -52,6 +52,7 @@ export const FIXED: Record<string, Pair> = {
   'Dar condição para o time é o seu papel': ['Setting up the team is your job', 'Darle condiciones al equipo es tu papel'],
   'De rifle, você segura a posição': ['With a rifle, you can hold the spot', 'Con rifle, aguantas la posición'],
   'Você estudou o jogo deles': ['You studied their game', 'Estudiaste su juego'],
+  'Você ensaiou isto na semana': ['You rehearsed this during the week', 'Ensayaste esto en la semana'],
   'Vocês se entendem bem': ['You understand each other well', 'Se entienden bien'],
   'O entrosamento ainda é fraco': ['The chemistry is still weak', 'La química todavía es floja'],
   'O time está em fase alta': ['The team is in good form', 'El equipo está en buena racha'],

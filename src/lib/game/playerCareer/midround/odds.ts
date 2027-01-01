@@ -5,7 +5,7 @@
 import { createSeededRng } from '../../simulation';
 import type { PlayerRole } from '../engine';
 import type { ClutchAlternative, ClutchProfile, ClutchSituation, ReadQuality } from '../decisions';
-import { AWPER_NO_AWP, CHOICE_BAD, CHOICE_FIT, CHOICE_OK, CHOICE_SWING, LEVEL_IMPACT, MAX_GOOD_IMPACT, REPLY_KEEPS, ROLE_IMPACT, SAVE_KEEPS, STUDY_IMPACT, TIMING_MISS } from '../tuning';
+import { AWPER_NO_AWP, CHOICE_BAD, CHOICE_FIT, CHOICE_OK, CHOICE_SWING, DRILL, LEVEL_IMPACT, MAX_GOOD_IMPACT, REPLY_KEEPS, ROLE_IMPACT, SAVE_KEEPS, STUDY_IMPACT, TIMING_MISS } from '../tuning';
 import type { MomentFacts } from './facts';
 import { replyChance } from './momentum';
 import { timingChance, type Timing } from './timing';
@@ -42,6 +42,8 @@ export interface CallProfile {
   role?: PlayerRole;
   /** Estudou o rival na semana deste campeonato. */
   studied?: boolean;
+  /** Ensaiou a própria função na semana deste campeonato. */
+  drilled?: boolean;
   /** Tática do coach, que fala na pausa (sem coach, ninguém fala). */
   coach?: number | null;
 }
@@ -89,7 +91,7 @@ export function duelEdge(me: CallProfile, facts: MomentFacts, theirs: number): n
 }
 
 /** O que a sua função faz de melhor, quando o momento é o dela. */
-function roleFactor(type: PlayType, me: CallProfile, facts: MomentFacts): Factor {
+function roleFactor(type: PlayType, me: Pick<CallProfile, 'role'>, facts: MomentFacts): Factor {
   const inside = facts.kind !== 'buy' && facts.alive;
   const none: Factor = { value: 0, good: '' };
   if (!inside) return none;
@@ -101,6 +103,15 @@ function roleFactor(type: PlayType, me: CallProfile, facts: MomentFacts): Factor
     case 'rifler': return facts.gunPrice >= 1800 && type === 'safe' ? { value: 0.1, good: 'De rifle, você segura a posição' } : none;
     default: return none;
   }
+}
+
+/** O ensaio da semana: vale só no momento da sua função. */
+const rehearsed = (type: PlayType, me: Pick<CallProfile, 'role' | 'drilled'>, facts: MomentFacts): boolean => Boolean(me.drilled) && roleFactor(type, me, facts).value > 0;
+const drillFactor = (type: PlayType, me: CallProfile, facts: MomentFacts): Factor => ({ value: rehearsed(type, me, facts) ? 0.08 : 0, good: 'Você ensaiou isto na semana' });
+/** A chance de a jogada sair na hora, com o domínio da tática e o ensaio do AWPer. */
+export function onTime(type: PlayType, me: CallProfile, facts: MomentFacts, boost = 0): number {
+  const chance = timingChance(type, me, facts) + boost;
+  return me.role === 'awper' && rehearsed(type, me, facts) ? 1 - Math.max(0, 1 - chance) * DRILL.awpLate : chance;
 }
 
 /** Demo estudada na semana: vale na leitura e na jogada em time. */
@@ -123,7 +134,7 @@ function factorsFor(type: PlayType, me: CallProfile, facts: MomentFacts, theirs:
         { value: alone ? -0.6 : facts.kind === 'buy' ? 0.04 : facts.us >= 4 ? 0.12 : facts.us === 2 ? -0.05 : 0.04, good: 'Tem gente viva para coordenar', bad: alone ? 'Não sobrou ninguém para ajudar' : 'Só um parceiro vivo' },
         { value: 0.14 * clamp((me.mates - theirs) / 10, -1, 1), good: 'Seus parceiros são melhores que eles', bad: 'Eles são mais fortes no coletivo' },
         { value: me.role === 'support' ? 0.2 * clamp((me.support - 80) / 14, -1, 1) : 0, good: 'Sua utilitária está em dia', bad: 'Sua utilitária ainda falha' },
-        roleFactor(type, me, facts), studyFactor(me)
+        roleFactor(type, me, facts), drillFactor(type, me, facts), studyFactor(me)
       ];
     case 'read':
       return [
@@ -133,7 +144,7 @@ function factorsFor(type: PlayType, me: CallProfile, facts: MomentFacts, theirs:
         { value: -0.12 * clamp((me.fatigue - 45) / 40, 0, 1), good: '', bad: 'O cansaço atrapalha a leitura' },
         { value: facts.kind !== 'buy' && facts.left >= 30 ? 0.1 : facts.kind === 'buy' ? 0.03 : -0.12, good: 'Ainda dá tempo de ler', bad: 'Não há tempo para esperar' },
         { value: lead < 0 && lead > -3 ? 0.08 : 0, good: 'Atrás, a informação vale mais' },
-        roleFactor(type, me, facts), studyFactor(me)
+        roleFactor(type, me, facts), drillFactor(type, me, facts), studyFactor(me)
       ];
     case 'duel':
       return [
@@ -144,7 +155,7 @@ function factorsFor(type: PlayType, me: CallProfile, facts: MomentFacts, theirs:
         { value: facts.kind === 'buy' ? (behind >= 4 ? 0.16 : behind <= -3 ? -0.12 : 0) : 0, good: 'O placar pede risco', bad: 'Na frente, o risco é de vocês' },
         { value: clock < -0.5 ? 0.16 : clock > 0.5 ? -0.12 : 0, good: 'O relógio obriga a agir', bad: 'O relógio já trabalha por vocês' },
         { value: me.role === 'entry' && facts.kind === 'open' ? 0.2 * clamp((me.entry - 80) / 14, -1, 1) : 0, good: 'Você ganha o primeiro contato', bad: 'O primeiro contato ainda não é o seu forte' },
-        roleFactor(type, me, facts)
+        roleFactor(type, me, facts), drillFactor(type, me, facts)
       ];
     case 'safe':
       return [
@@ -154,7 +165,7 @@ function factorsFor(type: PlayType, me: CallProfile, facts: MomentFacts, theirs:
         { value: facts.kind === 'buy' ? (behind <= -2 ? 0.14 : behind >= 5 ? -0.16 : 0) : 0, good: 'Na frente, o simples resolve', bad: 'Atrás assim, o simples não basta' },
         { value: facts.theirBuy === 'eco' && facts.ourBuy === 'full' ? 0.16 : 0, good: 'Eles estão no eco' },
         { value: ghost ? -0.04 : 0, good: '' },
-        roleFactor(type, me, facts)
+        roleFactor(type, me, facts), drillFactor(type, me, facts)
       ];
     case 'save': {
       // Antes do round, guardar é dinheiro: vale quando ainda não dá para a arma boa.
@@ -225,11 +236,12 @@ export function levelImpact(level: number): number {
 }
 
 /** Quanto o acerto vale para a sua função naquela jogada. */
-export function roleImpact(type: PlayType, me: Pick<CallProfile, 'role' | 'studied'>, facts: Pick<MomentFacts, 'awp'>): number {
+export function roleImpact(type: PlayType, me: Pick<CallProfile, 'role' | 'studied' | 'drilled'>, facts: MomentFacts): number {
   if (!me.role || type === 'save') return 1;
   const own = me.role === 'awper' && !facts.awp ? AWPER_NO_AWP : ROLE_IMPACT[me.role][type];
   const study = !me.studied || (type !== 'team' && type !== 'read') ? 1 : me.role === 'support' ? STUDY_IMPACT.support : STUDY_IMPACT.others;
-  return own * study;
+  const drill = me.role !== 'awper' && rehearsed(type, me, facts) ? DRILL.impact : 1;
+  return own * study * drill;
 }
 
 /** As opções da que mais cabe para a que menos cabe. */
@@ -280,7 +292,7 @@ export function judgeCall({ options, choice, me, facts, rival, seed, money, give
   const quality: ReadQuality = rank === 0 || gap < TIE ? 'good' : gap >= (rank === order.length - 1 ? FAR.last : FAR.middle) ? 'bad' : 'ok';
   const before = facts.chance;
   const replied = createSeededRng(`${seed}:reply`)() < replyChance(rival);
-  const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < timingChance(type, me, facts) + boost.timing ? 'on' : 'off';
+  const timing: Timing | null = !timed || money || type === 'save' ? null : createSeededRng(`${seed}:timing:${choice}`)() < onTime(type, me, facts, boost.timing) ? 'on' : 'off';
   let after = before;
   if (type === 'save' && facts.kind !== 'buy') after = before * (givesUp ? (clockFavour(facts) > 0.5 ? 0.6 : 0.04) : SAVE_KEEPS);
   else if (!money && type !== 'save') {

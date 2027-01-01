@@ -7,7 +7,7 @@
   import { playedCount } from '$lib/game/playerCareer/engine';
   import { careerPool } from '$lib/game/playerCareer/mapRotation';
   import { careerCoachOf } from '$lib/game/playerCareer/squad';
-  import { VETO_TRUST, assignedTactic, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, mapAfterSwap, playbookOf, reworkedNow, rivalFavorite, sawDemos, studyTactic, swapMap, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { VETO_TRUST, assignedTactic, canDrillPart, canStudyTactic, canSwapTactic, canVetoMaps, drillPart, knownFrom, mapAfterSwap, playbookOf, reworkedNow, rivalFavorite, sawDemos, studyTactic, swapMap, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
   import { lifeOf } from '$lib/game/playerCareer/life';
   import { MAP_NAMES } from '$lib/game/maps';
   import type { Language, MapId } from '$lib/game/types';
@@ -25,7 +25,8 @@
       burnedWhy: 'Os rivais já conhecem esta jogada. Ela descansa em 2 campeonatos.', never: 'Ainda não usada', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'vezes'}, ganhou ${wins}`,
       mine: 'A sua parte', studied: { nova: 'Você ainda não decorou', treinada: 'Você já estudou', decorada: 'Você sabe de cor' }, steps: 'Passo a passo', others: 'A parte de cada função', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       passed: 'O IGL passou esta. O treino do mapa já ensina a sua parte.', other: (play: string) => `Neste mapa, o IGL passou ${play}. É ela que o treino do mapa ensina.`, studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
-      team: { rule: 'Você não precisa cuidar disto: toda semana, o IGL e o coach refazem as manjadas do mapa mais marcado.', did: (name: string) => `O IGL e o coach refizeram as manjadas de ${name}` },
+      drill: { done: 'Ensaio da semana feito', free: 'De graça, uma vez por semana.', after: 'Ensaiado para o próximo campeonato.', do: { entry: 'Ensaiar a entrada', awper: 'Ensaiar os ângulos de AWP', support: 'Ensaiar as granadas', lurker: 'Ensaiar o lurk', rifler: 'Ensaiar a posição', igl: '' }, gain: { entry: 'acertar o primeiro contato rende mais', awper: 'a sua jogada de AWP sai na hora mais vezes', support: 'acertar a jogada em time rende mais', lurker: 'pegar eles de costas rende mais', rifler: 'segurar a posição de rifle rende mais', igl: '' }, next: 'No próximo campeonato', part: 'e você decora esta parte mais rápido' },
+      team: { rule: 'Você não precisa cuidar disto: toda semana, o IGL e o coach refazem as manjadas do mapa mais marcado. O seu trabalho é ensaiar a sua parte.', did: (name: string) => `O IGL e o coach refizeram as manjadas de ${name}` },
       whole: { ask: 'Refazer o mapa inteiro', suggest: 'Sugerir ao coach refazer o mapa', title: (name: string) => `Refazer as 7 jogadas de ${name}?`, why: 'Nenhuma fica manjada, e o placar delas zera. Cada uma desce um nível, e o time precisa treinar de novo.', train: (before: number, after: number) => `Entrosamento de treino no mapa: de ${before} para ${after}.`, once: 'Vale como a troca da semana.', yes: 'Refazer o mapa', yesCoach: 'Sugerir ao coach', no: 'Deixar como está', done: (name: string) => `${name} refeito. Os rivais não conhecem nenhuma destas jogadas.`, refused: 'O coach preferiu manter as jogadas do mapa.' },
       swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
       veto: { yours: 'O veto dos mapas é seu.', coach: (now: number, need: number) => `O coach faz o veto dos mapas. Ele passa para você com ${need} de confiança (hoje ${now}).` },
@@ -38,7 +39,8 @@
       burnedWhy: 'Rivals already know this play. It cools off after 2 events.', never: 'Not used yet', used: (uses: number, wins: number) => `Used ${uses} ${uses === 1 ? 'time' : 'times'}, won ${wins}`,
       mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       passed: 'The IGL picked this one. Map practice already teaches your part.', other: (play: string) => `On this map the IGL picked ${play}. That is the one map practice teaches.`, studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
-      team: { rule: 'You do not have to take care of this: every week the IGL and the coach rework the scouted plays on the most marked map.', did: (name: string) => `The IGL and the coach reworked the scouted plays on ${name}` },
+      drill: { done: 'Rehearsed this week', free: 'Free, once a week.', after: 'Rehearsed for the next event.', do: { entry: 'Rehearse the entry', awper: 'Rehearse the AWP angles', support: 'Rehearse the utility', lurker: 'Rehearse the lurk', rifler: 'Rehearse the position', igl: '' }, gain: { entry: 'getting the first contact right pays more', awper: 'your AWP play comes out on time more often', support: 'getting the team play right pays more', lurker: 'catching them from behind pays more', rifler: 'holding the spot with a rifle pays more', igl: '' }, next: 'At the next event', part: 'and you learn this part faster' },
+      team: { rule: 'You do not have to take care of this: every week the IGL and the coach rework the scouted plays on the most marked map. Your job is to rehearse your part.', did: (name: string) => `The IGL and the coach reworked the scouted plays on ${name}` },
       whole: { ask: 'Rework the whole map', suggest: 'Suggest a full map rework', title: (name: string) => `Rework all 7 plays on ${name}?`, why: 'None of them stays scouted, and their records go to zero. Each one drops a level, and the team has to practice again.', train: (before: number, after: number) => `Map practice: from ${before} to ${after}.`, once: 'It counts as the change of the week.', yes: 'Rework the map', yesCoach: 'Suggest it to the coach', no: 'Keep it as it is', done: (name: string) => `${name} reworked. Rivals do not know any of these plays.`, refused: 'The coach chose to keep the plays on this map.' },
       swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
       veto: { yours: 'You run the map veto.', coach: (now: number, need: number) => `The coach runs the map veto. It becomes yours at ${need} trust (now ${now}).` },
@@ -51,7 +53,8 @@
       burnedWhy: 'Los rivales ya conocen esta jugada. Descansa en 2 torneos.', never: 'Sin usar todavía', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'veces'}, ganó ${wins}`,
       mine: 'Tu parte', studied: { nova: 'Todavía no la sabes de memoria', treinada: 'Ya la estudiaste', decorada: 'La sabes de memoria' }, steps: 'Paso a paso', others: 'La parte de cada rol', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molo' },
       passed: 'El IGL pasó esta. El entrenamiento del mapa ya enseña tu parte.', other: (play: string) => `En este mapa el IGL pasó ${play}. Es la que enseña el entrenamiento del mapa.`, studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
-      team: { rule: 'No tienes que ocuparte de esto: cada semana el IGL y el coach rehacen las jugadas leídas del mapa más marcado.', did: (name: string) => `El IGL y el coach rehicieron las jugadas leídas de ${name}` },
+      drill: { done: 'Ensayo de la semana hecho', free: 'Gratis, una vez por semana.', after: 'Ensayado para el próximo torneo.', do: { entry: 'Ensayar la entrada', awper: 'Ensayar los ángulos de AWP', support: 'Ensayar las granadas', lurker: 'Ensayar el lurk', rifler: 'Ensayar la posición', igl: '' }, gain: { entry: 'acertar el primer contacto rinde más', awper: 'tu jugada de AWP sale a tiempo más veces', support: 'acertar la jugada en equipo rinde más', lurker: 'cazarlos por la espalda rinde más', rifler: 'aguantar la posición con rifle rinde más', igl: '' }, next: 'En el próximo torneo', part: 'y aprendes esta parte más rápido' },
+      team: { rule: 'No tienes que ocuparte de esto: cada semana el IGL y el coach rehacen las jugadas leídas del mapa más marcado. Tu trabajo es ensayar tu parte.', did: (name: string) => `El IGL y el coach rehicieron las jugadas leídas de ${name}` },
       whole: { ask: 'Rehacer el mapa entero', suggest: 'Sugerir al coach rehacer el mapa', title: (name: string) => `¿Rehacer las 7 jugadas de ${name}?`, why: 'Ninguna queda leída, y su registro vuelve a cero. Cada una baja un nivel, y el equipo tiene que entrenar de nuevo.', train: (before: number, after: number) => `Entrenamiento del mapa: de ${before} a ${after}.`, once: 'Cuenta como el cambio de la semana.', yes: 'Rehacer el mapa', yesCoach: 'Sugerir al coach', no: 'Dejarlo como está', done: (name: string) => `${name} rehecho. Los rivales no conocen ninguna de estas jugadas.`, refused: 'El coach prefirió mantener las jugadas del mapa.' },
       swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
       veto: { yours: 'El veto de mapas es tuyo.', coach: (now: number, need: number) => `El coach hace el veto de mapas. Pasa a ti con ${need} de confianza (hoy ${now}).` },
@@ -87,6 +90,7 @@
   $: byTeam = reworkedNow(career, book);
   $: teamLine = career.role === 'igl' || !careerCoachOf(career) || !ongoing ? null : byTeam.length ? `${t.team.did(MAP_NAMES[byTeam[0].map])}: ${byTeam.map((tactic) => tactic.name[language]).join(', ')}.` : t.team.rule;
   $: studyOpen = canStudyTactic(career);
+  $: drillOpen = canDrillPart(career);
   /** Só o IGL escolhe o que estudar; nas outras funções vem a jogada que ele passou. */
   $: assigned = career.role !== 'igl' && map ? assignedTactic(career, map, book) : null;
   $: swapOpen = canSwapTactic(career);
@@ -187,6 +191,10 @@
             <h4>{t.mine} <span>{t.roles[career.role]}</span></h4>
             <p>{open.part[language]}</p>
             <small>{t.studied[open.partLevel]}</small>
+            {#if career.role !== 'igl' && ongoing}
+              <button type="button" class="cx-btn" disabled={!drillOpen} on:click={() => open && onChange(drillPart(career, open.tactic.id))}>{drillOpen ? t.drill.do[career.role] : t.drill.done}</button>
+              <small>{#if drillOpen}{t.drill.next}, {t.drill.gain[career.role]}, {t.drill.part}. {t.drill.free}{:else}{t.drill.after}{/if}</small>
+            {/if}
           </div>
           <div class="steps">
             <h4>{t.steps}</h4>
@@ -248,6 +256,7 @@
   .mine { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); }
   .mine h4 span { color: var(--accent); }
   .mine p { margin: 0; font: 700 16px/1.4 var(--body); }
+  .mine .cx-btn { width: 100%; margin-top: 10px; }
   .mine small { display: block; margin-top: 4px; color: var(--muted); font: 500 13px/1.3 var(--body); }
   ol { display: grid; gap: 4px; margin: 0; padding-left: 20px; font: 500 14px/1.45 var(--body); }
   summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); font: 600 13px/1.2 var(--body); cursor: pointer; }

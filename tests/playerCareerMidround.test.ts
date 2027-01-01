@@ -14,7 +14,7 @@ import { clockAt, clockText, feedEvents } from '../src/lib/game/playerCareer/mid
 import { CareerDesk, type DeskMoment } from '../src/lib/game/playerCareer/midround/desk';
 import type { MomentFacts } from '../src/lib/game/playerCareer/midround/facts';
 import { decisiveFor, replyChance, runAfter, runEdge } from '../src/lib/game/playerCareer/midround/momentum';
-import { judgeCall, levelImpact, plainProfile, roleImpact, weighOptions, type CallProfile, type OptionView, type PlayType } from '../src/lib/game/playerCareer/midround/odds';
+import { judgeCall, levelImpact, plainProfile, onTime, roleImpact, weighOptions, type CallProfile, type OptionView, type PlayType } from '../src/lib/game/playerCareer/midround/odds';
 import { pauseAfterFor, pauseHabitOf, pauseThisHalf } from '../src/lib/game/playerCareer/midround/pause';
 import { effectOf, forRole, playFits, playRule, playRuleIds, playsFor, playWhen } from '../src/lib/game/playerCareer/midround/plays';
 import { coachReads, coachReadsLabel, coachTipFor } from '../src/lib/game/playerCareer/midround/coachTalk';
@@ -369,6 +369,28 @@ describe('o que faz a escolha dar certo', () => {
     // Nem o AWPer de 99 com tudo a favor chega perto de garantir o round.
     const seed = Array.from({ length: 50 }, (_, index) => `s${index}`).find((candidate) => !judge(80, 0, 0.5, candidate).answered)!;
     const { after } = judgeCall({ options: [view('duel', 0.5), view('safe', 0.2), view('read', -0.4)], choice: 0, me: { ...plainProfile(99, 80, 90), role: 'awper', studied: true }, facts: { ...facts, awp: true }, rival: -40, seed, money: false, givesUp: false });
+    expect(after).toBeLessThan(0.78);
+  });
+
+  it('o ensaio da semana pesa só no momento da função, e nem com tudo somado o round fica garantido', () => {
+    const moments: Array<[PlayerRole, PlayType, Partial<MomentFacts>, PlayType]> = [
+      ['entry', 'duel', { kind: 'open' }, 'safe'], ['awper', 'duel', { awp: true }, 'team'], ['support', 'team', { us: 3 }, 'duel'],
+      ['lurker', 'read', { kind: 'mid' }, 'team'], ['rifler', 'safe', { gunPrice: 2900 }, 'read']
+    ];
+    for (const [role, type, on, other] of moments) {
+      const at = { ...facts, alive: true, ...on };
+      const gain = (one: PlayType) => roleImpact(one, { role, drilled: true }, at) / roleImpact(one, { role }, at);
+      expect(gain(type)).toBeCloseTo(role === 'awper' ? 1 : 1.12, 5);
+      expect(gain(other)).toBe(1);
+      expect(fit(type, { role, drilled: true }, { alive: true, ...on })).toBeCloseTo(fit(type, { role }, { alive: true, ...on }) + 0.08, 5);
+    }
+    // O AWPer bom já está no teto do acerto: o ensaio dele corta metade dos atrasos, só com a AWP na mão.
+    const late = (on: Partial<MomentFacts>, drilled: boolean, awp = 90) => 1 - onTime('duel', { ...plainProfile(90, 80, 60), awp, role: 'awper', drilled }, { ...facts, alive: true, ...on });
+    expect(late({ awp: true }, true)).toBeCloseTo(late({ awp: true }, false) / 2, 5);
+    expect(late({ awp: true }, true, 99)).toBeGreaterThan(0);
+    expect(late({ awp: false }, true)).toBe(late({ awp: false }, false));
+    const seed = Array.from({ length: 50 }, (_, index) => `s${index}`).find((candidate) => !judge(80, 0, 0.5, candidate).answered)!;
+    const { after } = judgeCall({ options: [view('duel', 0.5), view('safe', 0.2), view('read', -0.4)], choice: 0, me: { ...plainProfile(99, 80, 90), role: 'awper', studied: true, drilled: true }, facts: { ...facts, awp: true }, rival: -40, seed, money: false, givesUp: false });
     expect(after).toBeLessThan(0.78);
   });
 

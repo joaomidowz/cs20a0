@@ -137,6 +137,10 @@ export const AWPER_NO_AWP = 1.3;
 export const MAX_GOOD_IMPACT = 3.2;
 /** Quem estudou o rival na semana acerta mais fundo na leitura e na jogada em time; o suporte é quem mais aproveita. */
 export const STUDY_IMPACT = { support: 1.25, others: 1.12 } as const;
+/** Quem não é IGL ensaia a própria função na semana (playbook.ts drillPart): o acerto no momento dela vai mais fundo no
+ *  campeonato seguinte. O AWPer bom já bate no MAX_GOOD_IMPACT, então o ganho dele é outro: com a AWP na mão, a jogada sai
+ *  fora da hora metade das vezes. */
+export const DRILL = { impact: 1.12, awpLate: 0.5 } as const;
 /** O timing (midround/timing.ts): chance de a jogada sair na hora, no jogador médio. Em time vai de 45% a 95% conforme o
  *  entrosamento e a fase; no solo, conforme a sua mão. */
 export const TIMING = { team: 0.74, solo: 0.8, safe: 0.88, min: 0.35, max: 0.96 } as const;

@@ -8,10 +8,11 @@ import { applyAgenda, drawAgenda } from '../src/lib/game/playerCareer/agenda';
 import { careerPool } from '../src/lib/game/playerCareer/mapRotation';
 import { ensureSquad, trainMap, trainingWindowOf } from '../src/lib/game/playerCareer/squad';
 import { lifeOf } from '../src/lib/game/playerCareer/life';
+import { callProfileOf } from '../src/lib/game/playerCareer/midround/profile';
 import { TACTIC_PLACES, TACTICS, type Localized } from '../src/lib/game/playerCareer/playbookData';
 import type { MapId } from '../src/lib/game/types';
 import {
-  MAP_SWAP_DROP, applyNewCoach, applyNewMates, canSwapTactic, changePlaybook, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, reworkedNow, rivalFavorite, sawDemos,
+  MAP_SWAP_DROP, applyNewCoach, applyNewMates, canDrillPart, canSwapTactic, changePlaybook, drillPart, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, reworkedNow, rivalFavorite, sawDemos,
   assignedTactic, studyDemos, studyTactic, swapMap, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
 } from '../src/lib/game/playerCareer/playbook';
 
@@ -233,6 +234,26 @@ describe('manjada', () => {
     }
     const igl = marked('igl');
     expect(syncPlaybook(igl)).toBe(igl);
+  });
+
+  it('o ensaio da semana é de quem não é IGL: a sua parte sobe 2, vale só no campeonato da semana, e o time fica igual', () => {
+    for (const role of ROLES.filter((one) => one !== 'igl')) {
+      const state = ready('ensaio', role);
+      expect(callProfileOf(state, null).drilled).toBe(false);
+      const next = drillPart(state, EXEC_B);
+      expect(partPoints(next.playbook!, role, EXEC_B)).toBe(2);
+      expect(points(next, EXEC_B)).toBe(points(state, EXEC_B));
+      expect(next.week).toEqual(state.week);
+      expect(callProfileOf(next, null).drilled).toBe(true);
+      expect(drillPart(next, EXEC_B)).toBe(next);
+      const after = play(next);
+      expect(callProfileOf(after, null).drilled).toBe(false);
+      expect(canDrillPart(after)).toBe(true);
+      // Trocou de função na mesma semana: o ensaio era da outra, e a vez da semana já foi.
+      expect(callProfileOf({ ...next, role: 'igl' }, null).drilled).toBe(false);
+    }
+    const igl = ready('ensaio', 'igl');
+    expect(drillPart(igl, EXEC_B)).toBe(igl);
   });
 
   it('as cartas da semana: mudar o playbook refaz a manjada, as demos tiram a marca e abrem as preferidas dos rivais', () => {

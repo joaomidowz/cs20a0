@@ -47,6 +47,8 @@ export interface PlaybookState {
   known?: Record<string, string[]>;
   /** A semana do último estudo, da última troca pedida e das demos dos rivais. */
   studied?: string;
+  /** O ensaio de quem não é IGL: "função:semana". Vale no campeonato dela (midround/profile.ts). */
+  drill?: string;
   swapped?: string;
   demos?: string;
   /** O que o IGL e o coach refizeram sozinhos, e em que semana (só para quem não é IGL). */
@@ -67,7 +69,7 @@ export const MAP_SWAP_DROP = MAP_TRAIN_STEP * 2;
 export const SWAP_TRUST = 60;
 /** Confiança alta: a partir daqui o coach deixa o IGL fazer o veto. Abaixo disso, o veto é do coach. */
 export const VETO_TRUST = 70;
-/** Quanto o estudo do IGL rende em relação às outras funções. */
+/** Quanto o estudo do IGL e o ensaio das outras funções rendem em relação ao treino de mapa. */
 export const IGL_STUDY = 2;
 
 const BY_ID = new Map(TACTICS.map((tactic) => [tactic.id, tactic]));
@@ -252,6 +254,21 @@ export function studyTactic(state: PlayerCareerState, id: string): PlayerCareerS
   const book = edit(playbookOf(state), id, (record) => ({ ...record, p: cap(record.p + IGL_STUDY) }));
   const key = partKey(state.role, id);
   return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + IGL_STUDY) }, studied: trainingWindowOf(state)! });
+}
+
+/** O ensaio da semana, de graça como o estudo do IGL: cada uma das outras funções ensaia a parte dela numa jogada. */
+export const canDrillPart = (state: PlayerCareerState): boolean => {
+  const window = trainingWindowOf(state);
+  return Boolean(window && state.status === 'ACTIVE' && state.role !== 'igl' && !state.playbook?.drill?.endsWith(`:${window}`));
+};
+
+/** Ensaiar a sua parte: rende o dobro nela (o domínio do time fica igual), e no campeonato desta semana o acerto no
+ *  momento da sua função rende mais (tuning.ts DRILL). */
+export function drillPart(state: PlayerCareerState, id: string): PlayerCareerState {
+  if (!tacticById(id) || !canDrillPart(state)) return state;
+  const book = playbookOf(state);
+  const key = partKey(state.role, id);
+  return withBook(state, { ...book, part: { ...book.part, [key]: cap((book.part[key] ?? 0) + IGL_STUDY) }, drill: `${state.role}:${trainingWindowOf(state)}` });
 }
 
 /** Quem faz o veto: só o IGL com confiança alta do coach. Em qualquer outro caso é o coach (sem tela de escolha). */
