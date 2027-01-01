@@ -216,8 +216,9 @@ export function worldCircuitOf(year: number): EventTemplate[] {
   return events;
 }
 
-/** No máximo 6 Tier S (fora os Majors) e 2 campeonatos no mesmo mês. */
+/** No máximo 6 Tier S (fora os Majors), 8 no ano cheio, e 2 campeonatos no mesmo mês. */
 export const S_TIER_CAP = 6;
+export const FULL_S_TIER_CAP = 8;
 const MONTH_CAP = 2;
 
 const lanPool = (): EventTemplate[] => Array.from({ length: 12 }, (_, index) => E(`Circuito amador da lan house · Etapa ${index + 1}`, 'C', index + 1));
@@ -226,8 +227,21 @@ const lanPool = (): EventTemplate[] => Array.from({ length: 12 }, (_, index) => 
  *  Challenger 8-11, CCT/GC 9-12, lan house 6. */
 export const EVENT_RANGE: Record<number, [number, number]> = { 0: [8, 12], 1: [8, 12], 2: [8, 10], 3: [8, 11], 4: [9, 12], 5: [6, 6] };
 
-export function eventCount(level: number, seed: string): number {
-  const [min, max] = EVENT_RANGE[level] ?? [8, 10];
+/** O ano cheio da elite e do Tier S (decisão do dono, 2027-01-01): time de topo joga uns 16 por ano na vida real (a Vitality
+ *  jogou 16 em 2025). Os outros níveis seguem com EVENT_RANGE. Vale da temporada `vrsFrom` em diante, como o ranking novo. */
+export const FULL_EVENT_RANGE: Record<number, [number, number]> = { 0: [14, 17], 1: [14, 17] };
+export const eventRange = (level: number, full: boolean): [number, number] => (full ? FULL_EVENT_RANGE[level] : undefined) ?? EVENT_RANGE[level] ?? [8, 10];
+/** Mais que isto na temporada é ano cheio. */
+export const PACKED_OVER = 12;
+interface YearOf { vrsFrom?: number; seasonNumber: number; calendar?: ReadonlyArray<{ kind?: string; tier?: EventTier }> | null }
+/** Esta temporada já pode ter o ano cheio? Sem estado (carreira que vai começar), sim. */
+export const fullYear = (state?: YearOf | null): boolean => !state || (state.vrsFrom !== undefined && state.seasonNumber >= state.vrsFrom);
+/** O calendário desta temporada é de ano cheio: mais de PACKED_OVER campeonatos de elite. */
+export const packedYear = (state: YearOf): boolean => fullYear(state)
+  && (state.calendar ?? []).filter((entry) => entry.kind !== 'qualifier' && ['Major', 'S', 'A'].includes(entry.tier ?? '')).length > PACKED_OVER;
+
+export function eventCount(level: number, seed: string, full = false): number {
+  const [min, max] = eventRange(level, full);
   return min + Math.floor(createSeededRng(`${seed}:count`)() * (max - min + 1));
 }
 
@@ -239,12 +253,13 @@ export function eventCount(level: number, seed: string): number {
 export function seasonEvents(level: number, region: Region, count: number, seed: string, year = 2026): EventTemplate[] {
   const rng = createSeededRng(`${seed}:events`);
   const majors = majorsOf(year);
+  const topCap = count > PACKED_OVER && level <= 1 ? FULL_S_TIER_CAP : S_TIER_CAP;
   // Sorteio sem repetir, respeitando o teto de Tier S e o de campeonatos no mesmo mês (contando o que já está dentro).
   const pick = (pool: EventTemplate[], amount: number, already: EventTemplate[] = []) => {
     const copy = [...pool];
     const chosen: EventTemplate[] = [];
     const fits = (event: EventTemplate) => [...already, ...chosen].filter((other) => other.month === event.month).length < MONTH_CAP
-      && (event.tier !== 'S' || [...already, ...chosen].filter((other) => other.tier === 'S').length < S_TIER_CAP);
+      && (event.tier !== 'S' || [...already, ...chosen].filter((other) => other.tier === 'S').length < topCap);
     while (chosen.length < amount && copy.length) {
       const candidate = copy.splice(Math.floor(rng() * copy.length), 1)[0];
       if (fits(candidate)) chosen.push(candidate);

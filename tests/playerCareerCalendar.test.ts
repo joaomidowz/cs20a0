@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, finishSeason, recordEventResult, startSeason, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { worldEventByKey } from '../src/lib/game/playerCareer/circuit';
 import { EXTRA_MAJORS, EXTRA_QUALIFIERS, applyQualifierResult, entryKind, qualifierField, userQualifierRegion } from '../src/lib/game/playerCareer/qualifiers';
-import { EVENT_RANGE, majorsOf, seasonEvents } from '../src/lib/game/playerCareer/calendar';
+import { EVENT_RANGE, eventRange, majorsOf, seasonEvents } from '../src/lib/game/playerCareer/calendar';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { PLACEMENT_ORDER, majorEntryStage, notQualified, simulateSceneEvent } from '../src/lib/game/playerCareer/live';
 
@@ -31,7 +31,7 @@ function withMajor(career: PlayerCareerState): PlayerCareerState {
 describe('calendário real por nível', () => {
   it('cada nível joga a quantidade da sua faixa, em ordem de mês', () => {
     for (const level of [0, 1, 2, 3, 4]) {
-      const [min, max] = EVENT_RANGE[level];
+      const [min, max] = eventRange(level, true);
       for (const seed of ['a', 'b', 'c']) {
         const calendar = seasonAtOrg(orgAt(level).id, `cal-${level}-${seed}`).calendar!;
         expect(calendar.length).toBeGreaterThanOrEqual(min);

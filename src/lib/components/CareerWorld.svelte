@@ -21,7 +21,8 @@
   import { myNumbersOf, seasonTotals, type MyNumbers, type PlayerTotals } from '$lib/game/playerCareer/worldNumbers';
   import { honorsIndex, type PlayerHonors } from '$lib/game/playerCareer/honors';
   import { playerRankingView, type PlayerRankingView } from '$lib/game/playerCareer/playerRanking';
-  import { teamRanking } from '$lib/game/playerCareer/ranking';
+  import { eventSwings, teamRanking, vrsActive } from '$lib/game/playerCareer/ranking';
+  import { marketView, type MarketView } from '$lib/game/playerCareer/marketView';
   import { mySheet, type PlayerSheet } from '$lib/game/playerCareer/playerSheet';
   import { bigGames, type BigGames } from '$lib/game/playerCareer/headToHead';
   import { majorRace, topStreak, type MajorRace, type TopStreak } from '$lib/game/playerCareer/races';
@@ -35,7 +36,7 @@
     type WorldEventsView,
     type WorldMoveGroup
   } from '$lib/game/playerCareer/worldView';
-  import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
+  import { orgOf, type PlayerCareerState } from '$lib/game/playerCareer/engine';
 
   export let state: PlayerCareerState;
   /** Abre a ficha do time (a mesma do adversário). */
@@ -61,6 +62,9 @@
   type WorldTab = (typeof TABS)[number]['key'];
   const BOARDS = [{ key: 'times', label: 'Times' }, { key: 'jogadores', label: 'Jogadores' }, { key: 'major', label: 'Corrida do Major' }, { key: 'palpites', label: 'Palpites' }] as const;
   type Board = (typeof BOARDS)[number]['key'];
+  const MARKET = [{ key: 'trocas', label: 'Trocas' }, { key: 'emprestados', label: 'Emprestados' }, { key: 'contratos', label: 'Contratos' }, { key: 'livres', label: 'Sem time' }] as const;
+  let desk: (typeof MARKET)[number]['key'] = 'trocas';
+  let market: MarketView | null = null;
   const RANKING_TOP = 30;
   const MONTH_NAME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -116,6 +120,7 @@
     top = shows('jogadores') ? playerRankingView(current) : null;
     honors = shows('jogadores') ? honorsIndex(current) : null;
     moves = active === 'trocas' ? worldMovesView(current) : [];
+    market = active === 'trocas' ? marketView(current) : null;
     news = active === 'noticias' ? careerNews(current, newsKey, true) : [];
     mine = active === 'numeros' ? myNumbersOf(current) : null;
     sheet = active === 'numeros' ? mySheet(current) : null;
@@ -125,6 +130,16 @@
   $: refresh(tick, tab, board, state, showAll);
   $: honorsOf = (nick: string): PlayerHonors | null => honors?.get(nick.toLowerCase()) ?? null;
   $: until = !events ? '' : events.month === 0 ? 'Pré-temporada' : events.month >= 12 ? 'Temporada encerrada' : `Até ${MONTH_NAME[events.month - 1]}`;
+
+  /** Os pontos de um campeonato aberto, do que mais ganhou ao que mais perdeu. */
+  let openPoints: string | null = null;
+  function pointsOf(row: WorldEventRow) {
+    if (!events) return [];
+    return eventSwings(state, { season: events.season, month: row.month, name: row.name }).map((line) => ({ ...line, name: orgOf(line.orgId, state).name, mine: line.orgId === state.orgId })).sort((a, b) => b.points - a.points);
+  }
+  const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${Math.abs(points)}` : '0');
+  const PLACE = (place: number) => (place === 1 ? 'Campeão' : place === 2 ? 'Vice' : place <= 4 ? 'Semis' : place <= 8 ? 'Quartas' : place <= 16 ? 'Top 16' : place <= 24 ? 'Top 24' : 'Top 32');
+  $: modern = events ? vrsActive(state, events.season) : false;
 
   onMount(() => {
     const timer = setInterval(() => {
@@ -164,7 +179,8 @@
       <CareerPickem board={picks} past={state.pickem ?? []} onSave={onPick} />
       {:else if ranking}
       {#if leader && leader.months > 0}<p class="world-lead"><b>{leader.name}</b> é o número 1 {monthsAt(leader)}. O {leader.second} vem atrás, a {leader.lead.toLocaleString('pt-BR')} {leader.lead === 1 ? 'ponto' : 'pontos'}.</p>{/if}
-      <p class="world-note">{until}. Pontos dos últimos 12 meses pelo tier do campeonato, a colocação e a força do elenco. Toque num time para ver o elenco.</p>
+      {#if modern}<p class="world-note"><b>Ranking cs13a0.org.</b> {until}. Conta o que o time fez em 12 meses, com peso maior no que é recente, e a força de cada adversário: perder para quem está em cima custa pouco, perder para quem está embaixo custa caro. O número colorido é o que mudou no mês.</p>
+      {:else}<p class="world-note">{until}. Pontos dos últimos 12 meses pelo tier do campeonato, a colocação e a força do elenco. Toque num time para ver o elenco.</p>{/if}
       <ol class="rank-list">
         {#each ranking.rows as row (row.orgId)}
           <li class:mine={row.mine} class:gap={row.gap}>
@@ -185,7 +201,7 @@
                 <b>{row.name}{row.mine ? ' · você' : ''}{#if hot?.has(row.orgId)}&nbsp;<HeatBadge kind="team" />{/if}</b>
                 <small>{row.tierLabel} · <abbr title={row.regionName}>{row.regionLabel}</abbr></small>
               </span>
-              <span class="rk-pts">{row.pointsLabel}<small>pts</small></span>
+              <span class="rk-pts">{row.pointsLabel}{#if row.swing}<small class="swing" class:up={row.swing > 0} class:down={row.swing < 0}>{row.swingLabel}</small>{:else}<small>pts</small>{/if}</span>
             </button>
           </li>
         {/each}
@@ -197,10 +213,49 @@
       <p class="world-note">{until}. Ranking dos últimos 12 meses: anda no fim de cada bloco de campeonatos{top.blocksTotal ? ` (${top.blocksClosed} de ${top.blocksTotal} blocos fechados)` : ''}{top.baseWeight > 0 ? `; o ranking real da HLTV ainda pesa ${Math.round(top.baseWeight * 100)}%` : ''}.{top.pending ? ` ${top.pending} campeonato${top.pending === 1 ? '' : 's'} do mundo ainda calculando: o ranking muda quando terminarem.` : ''}</p>
       <CareerHltvTop year={top.year} top={top.rows} myRank={top.myRank} live={true} compact={true} {honorsOf} />
       {:else if race}
-      <CareerMajorRace {race} {onTeam} />
+      <CareerMajorRace {race} {state} {onTeam} />
       {/if}
     {:else if tab === 'trocas'}
-      {#if !moves.length}
+      <div class="boards" role="group" aria-label="Escolher a lista">
+        {#each MARKET as option (option.key)}<button type="button" class:on={desk === option.key} aria-pressed={desk === option.key} on:click={() => (desk = option.key)}>{market && option.key === 'emprestados' ? `${option.label} (${market.loans.length})` : option.label}</button>{/each}
+      </div>
+      {#if desk === 'emprestados' && market}
+        {#if !market.loans.length}<p class="world-empty">Ninguém emprestado em {market.year}.</p>
+        {:else}
+          <p class="world-note">Quem joga emprestado em {market.year}. No fim ele volta para o dono, ou o time fica com ele de vez.</p>
+          <ul class="deal-list">
+            {#each market.loans as loan (loan.key)}
+              <li class:mine={loan.mine}>
+                <button type="button" on:click={() => onTeam(loan.toId)}>
+                  <TeamBadge id={loan.toId} name={loan.to} size="sm" highlight={loan.mine} />
+                  <span class="mv-copy"><b>{loan.nick}{#if loan.overall}<i>{loan.overall}</i>{/if}</b><span>Joga na {loan.to}</span><small>É da {loan.owner}{loan.bench ? '' : ' (base)'}</small></span>
+                  <span class="due">até<b>{loan.until}</b></span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {:else if desk === 'contratos' && market}
+        <p class="world-note">Até quando vai o contrato de cada titular. Em laranja, acaba no fim de {market.year}: renova, troca de time ou fica livre.</p>
+        <ul class="deal-teams">
+          {#each market.teams as team (team.orgId)}
+            <li class:mine={team.mine}>
+              <button type="button" class="deal-head" on:click={() => onTeam(team.orgId)}><TeamBadge id={team.orgId} name={team.name} size="sm" highlight={team.mine} /><b>{team.rank}º {team.name}</b><small>{team.ending ? `${team.ending} no fim` : 'Ninguém no fim'}</small></button>
+              <ul class="deal-five">
+                {#each team.players as player (player.key)}
+                  <li class:last={player.last}><b>{player.nick}</b><span>{player.owner ? `Emprestado pela ${player.owner}, até ${player.until}` : player.until === null ? 'Sem prazo conhecido' : player.last ? `Acaba em ${player.until}` : `${player.renewed ? 'Renovou' : 'Contrato'} até ${player.until}`}</span></li>
+                {/each}
+              </ul>
+            </li>
+          {/each}
+        </ul>
+      {:else if desk === 'livres' && market}
+        {#if !market.free.length}<p class="world-empty">Ninguém conhecido sem time.</p>
+        {:else}
+          <p class="world-note">Os melhores sem time agora. Um time com vaga pode assinar com eles na virada.</p>
+          <ul class="deal-free">{#each market.free as player (player.key)}<li><b>{player.nick}</b><span>{player.overall ?? ''}</span></li>{/each}</ul>
+        {/if}
+      {:else if !moves.length}
         <p class="world-empty">Nenhuma troca no mundo até agora.</p>
       {:else}
         {#each moves as group (group.kind)}
@@ -248,6 +303,12 @@
                     {/if}
                   </dl>
                   <CareerEventStars mvp={row.mvp} evps={row.evps} compact={true} />
+                  {#if modern}
+                    <button type="button" class="ev-points-btn" aria-expanded={openPoints === row.key} on:click={() => (openPoints = openPoints === row.key ? null : row.key)}>{openPoints === row.key ? 'Fechar os pontos' : 'Pontos no ranking'}</button>
+                    {#if openPoints === row.key}
+                      <ol class="ev-points">{#each pointsOf(row) as line (line.orgId)}<li class:mine={line.mine}><TeamBadge id={line.orgId} name={line.name} size="sm" highlight={line.mine} /><b>{line.name}</b><small>{PLACE(line.place)}</small><strong class:up={line.points > 0} class:down={line.points < 0}>{signed(line.points)}</strong></li>{/each}</ol>
+                    {/if}
+                  {/if}
                 {/if}
               </li>
             {/each}
@@ -286,6 +347,34 @@
   .world-tabs button:hover { color: var(--text); }
   .world-tabs button.on { border-color: var(--accent); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
   .world-panel { display: grid; gap: 10px; min-width: 0; }
+  .rk-pts .swing { font-weight: 700; }
+  .swing.up, .ev-points .up { color: var(--accent); }
+  .swing.down, .ev-points .down { color: var(--accent-2); }
+  .ev-points-btn { justify-self: start; min-height: 40px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 13px/1 var(--body); cursor: pointer; }
+  .ev-points-btn:hover { border-color: var(--accent); }
+  .ev-points { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .ev-points li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; border-bottom: 1px solid var(--line); font: 500 13px/1.3 var(--body); }
+  .ev-points b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-points small { color: var(--muted); }
+  .ev-points strong { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .deal-list, .deal-teams, .deal-five, .deal-free { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .deal-list button, .deal-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 500 14px/1.35 var(--body); text-align: left; cursor: pointer; }
+  .deal-list button:hover, .deal-head:hover { border-color: var(--accent); }
+  .deal-list .mine button, .deal-teams .mine .deal-head { border-color: var(--accent); }
+  .deal-list .mv-copy { flex: 1 1 auto; min-width: 0; }
+  .deal-list i { margin-left: 6px; color: var(--muted); font-style: normal; font-weight: 600; }
+  .due { display: grid; justify-items: end; color: var(--muted); font-size: 12px; }
+  .due b { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .deal-head b { flex: 1 1 auto; min-width: 0; }
+  .deal-head small { color: var(--muted); }
+  .deal-teams { gap: 14px; }
+  .deal-five { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 0 14px; padding: 4px 10px 0; }
+  .deal-five li { display: grid; gap: 1px; padding: 6px 0; border-bottom: 1px solid var(--line); font: 500 13px/1.35 var(--body); }
+  .deal-five span { color: var(--muted); }
+  .deal-five .last span { color: var(--accent-2); font-weight: 700; }
+  .deal-free { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 0 14px; }
+  .deal-free li { display: flex; justify-content: space-between; gap: 8px; min-height: 38px; align-items: center; border-bottom: 1px solid var(--line); font: 500 14px/1.3 var(--body); }
+  .deal-free span { color: var(--muted); font-variant-numeric: tabular-nums; }
   .boards { display: flex; flex-wrap: wrap; gap: 4px; }
   .boards button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 700 14px/1 var(--body); cursor: pointer; }
   .boards button.on { border-color: var(--accent); color: var(--text); }

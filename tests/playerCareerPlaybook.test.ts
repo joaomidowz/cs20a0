@@ -199,7 +199,8 @@ describe('manjada', () => {
 
   it('a carta de verdade mexe no caderno e conta no recado', () => {
     // Fase dominante em time de elite: os rivais estudam vocês e as cartas aparecem.
-    let state = ready('burn-3');
+    // Ano normal: na semana curta do ano cheio, mudar o playbook (2 blocos) não cabe.
+    let state: PlayerCareerState = { ...ready('burn-3'), vrsFrom: 99 };
     for (let index = 0; index < 5; index += 1) state = recordEventResult(state, state.calendar!.find((entry) => entry.status === 'UPCOMING')!.index, { name: 'x', placement: 'Campeão', rating: 1.2, seriesWins: 3, seriesLosses: 0 });
     state = markBurned(syncPlaybook(state), EXEC_B);
     const result = applyAgenda(state, 'mudar-playbook');

@@ -113,6 +113,15 @@ export interface EventMatch {
 /** `maps`: os mapas de cada time em ordem, "W" ganho e "L" perdido. */
 export interface EventFacts { matches: EventMatch[]; maps: Record<string, string> }
 
+/** Todas as séries em ordem, para o ranking (vrs.ts): a posição de quem ganhou e de quem perdeu na lista de colocações. */
+export function duelsOf(series: SeriesResult[], placements: ReadonlyArray<{ orgId: string }>, orgOf: (teamId: string) => string = (id) => id): number[] {
+  const at = new Map(placements.map((entry, index) => [entry.orgId, index]));
+  return series.flatMap((item) => {
+    const [winner, loser] = [at.get(orgOf(item.winnerId)), at.get(orgOf(item.winnerId === item.teamA.id ? item.teamB.id : item.teamA.id))];
+    return item.winnerId && winner !== undefined && loser !== undefined ? [winner, loser] : [];
+  });
+}
+
 const SWISS_LOSSES_OUT = 3;
 const isPlayoff = (phase: SeriesResult['phase']) => phase === 'quarterfinal' || phase === 'semifinal' || phase === 'thirdPlace' || phase === 'final';
 

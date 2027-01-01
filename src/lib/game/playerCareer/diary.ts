@@ -11,11 +11,14 @@ import { benchIn, freeAgentsIn, registerMidYear, registerShirts, type MidMove } 
  *  atraso, polemica. `volta`: saiu da fase ruim antes da hora. `risco`, `alivio` e `coach`: o cargo em risco, salvo e perdido. `boato` e `fim`: o boato e o
  *  desfecho dele. `troca` e `retorno`: a janela de julho. As organizações (orgLife.ts): `crise` e `firme`, o futuro do time em
  *  dúvida e o alívio; `acaba`, a organização sai e os cinco seguem com nome provisório; `compra`, outra fica com eles; `desfaz`,
- *  ninguém comprou e cada um vai para o mercado; `posto`, a posição no fim do ano (só memória, não vira notícia). */
+ *  ninguém comprou e cada um vai para o mercado; `posto`, a posição no fim do ano (só memória, não vira notícia). Os altos e
+ *  baixos do time inteiro (tides.ts): `forte` e `queda`, a fase do trimestre (`y` 1: foi o desgaste de ganhar demais); `lido`,
+ *  quanto os rivais já estudaram o time; `reinventa`, o time mudou o jogo e o estudo dos outros recomeça. */
 export type DiaryKind =
   | 'lesao' | 'banco' | 'pausa' | 'visto' | 'alta' | 'baixa' | 'funcao' | 'deslumbre' | 'briga' | 'atraso' | 'polemica' | 'volta'
   | 'risco' | 'alivio' | 'coach' | 'boato' | 'fim' | 'troca' | 'retorno'
-  | 'crise' | 'firme' | 'acaba' | 'compra' | 'desfaz' | 'posto';
+  | 'crise' | 'firme' | 'acaba' | 'compra' | 'desfaz' | 'posto'
+  | 'forte' | 'queda' | 'lido' | 'reinventa';
 /** De que é o boato: uma troca, o cargo do coach, alguém indo para o banco, ou você. */
 export type RumourKind = 'troca' | 'coach' | 'banco' | 'voce';
 

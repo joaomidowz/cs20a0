@@ -3,7 +3,7 @@
 // chave, os vizinhos do seu time no ranking, a janela do calendário e as notícias do mundo. Só lê o que o motor já
 // calcula; os componentes da pasta só desenham o que sai daqui.
 import { TIRED_AT } from '$lib/game/playerCareer/agenda';
-import type { TournamentResult } from '$lib/game/playerCareer/engine';
+import { titlesToTop, type TournamentResult } from '$lib/game/playerCareer/engine';
 import { flagOf } from '$lib/game/playerCareer/language';
 import type { RankedTeam } from '$lib/game/playerCareer/ranking';
 import { MAP_NAMES } from '$lib/game/maps';
@@ -168,7 +168,7 @@ export function climbGoal(level: number, results: readonly TournamentResult[], t
     4: `3 títulos, ou 2 títulos e ${half} finais.`,
     3: `3 títulos e ${half} finais.`,
     2: `4 títulos, ou 3 títulos e ${half} finais. Fechar o ano no top 16 também sobe.`,
-    1: '4 títulos ou uma final de Major. Fechar o ano no top 8 também sobe.'
+    1: `${titlesToTop(Math.max(total, played.length))} títulos ou uma final de Major. Fechar o ano no top 8 também sobe.`
   };
   return {
     text: rule[level],

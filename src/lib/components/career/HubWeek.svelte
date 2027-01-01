@@ -3,7 +3,7 @@
   // aqui ficam só as escolhas em andamento (habilidades marcadas, mapa marcado, blocos em prévia).
   import './hub.css';
   import type { Snippet } from 'svelte';
-  import { ATTR_LABEL, BIG_RESTED, BIG_UNITED, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, bigPoints, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, isBig, overallPromise, pickedThisWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
+  import { ATTR_LABEL, BIG_RESTED, BIG_UNITED, CATEGORY_LABEL, FREE_TRAINING_COST, TIRED_AT, TRAINABLE, actionChips, bigPoints, blocksLeft, coachTipsOf, contactOf, costOf, countsForOverall, customTrainingSplit, diminishOf, drawAgenda, isBig, overallPromise, pickedThisWeek, shortWeek, weekBlocks, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import type { MapRating } from '$lib/game/playerCareer/careerMaps';
   import type { MapNotice } from '$lib/game/playerCareer/mapRotation';
   import { STREAK_EVENTS, seasonTrainOf, trainingCapOf, trainProgressOf, type TrainingOutlook } from '$lib/game/playerCareer/growth';
@@ -63,6 +63,8 @@
 
   $: trainingWindow = trainingWindowOf(career);
   $: total = weekBlocks(career);
+  /** Dois campeonatos no mesmo mês: 1 bloco e o treino não conta para o +1 (agenda.ts). */
+  $: short = shortWeek(career);
   $: left = trainingWindow ? blocksLeft(career) : 0;
   $: open = Boolean(trainingWindow && left > 0);
   $: cards = drawAgenda(career);
@@ -81,7 +83,7 @@
   $: topped = Boolean(outlook && (outlook.stage === 'maximo' || (outlook.stage === 'espera' && !outlook.more && !outlook.media)));
   $: steps = !outlook || outlook.stage === 'maximo' || outlook.stage === 'segura' || (outlook.stage === 'espera' && !outlook.more) ? null
     : { need: outlook.need, saved: outlook.usual - outlook.need, done: maxedYear || outlook.stage === 'espera' || outlook.stage === 'time' ? Math.min(outlook.need, trainProgressOf(career)) : outlook.need - outlook.left };
-  $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && fatigue < TIRED_AT);
+  $: climbing = Boolean(!maxedYear && outlook && (outlook.stage === 'sobe' || outlook.stage === 'fura') && !steppedNow && !short && fatigue < TIRED_AT);
   $: fatigue = career.fatigue ?? 0;
   $: mapOpen = Boolean(trainingWindow && career.mapTrainedWindow !== trainingWindow);
   // Sem escolha, ou o mapa escolhido saiu: sugere o seu mais fraco, menos o que está de saída.
@@ -99,6 +101,7 @@
 
   $: message = line ?? career.knock ?? (fatigue >= TIRED_AT ? `Cansaço ${fatigue}: treino rende metade. Descansar ajuda.`
     : !open ? 'Semana decidida. A próxima abre depois do campeonato.'
+    : short ? 'Semana curta: o próximo campeonato é neste mês. Cabe 1 atividade de 1 bloco, e treinar só mantém a mão, sem contar para o +1.'
     : left < total ? `Ainda cabe${left > 1 ? 'm' : ''} ${left} bloco${left > 1 ? 's' : ''} nesta semana.`
     : 'Monte um treino ou escolha até 3 atividades.');
   $: alarm = !line && Boolean(career.knock || fatigue >= TIRED_AT);
@@ -121,15 +124,15 @@
   <header class="cx-head">
     <h2 class="cx-title">Treino do mês</h2>
     {#if desk && doors.length}{@render routine()}{/if}
-    {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook}{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
+    {#if desk}<div class="lead" aria-live="polite">{#if line || alarm || !open || !outlook || short}{#if steps}{@render squares()}<b class="count">{steps.done} de {steps.need} para +1</b>{/if}{@render said()}{:else}{@render growth()}{/if}</div>{/if}
     <div class="meter" title="Cada ação ocupa blocos da semana. Repetir o mesmo tipo nas últimas 4 semanas rende menos: treino 100%, 85%, 70%; o resto 100%, 65%, 35%. Semana cheia cansa mais." aria-live="polite">
       <span class="pips" aria-hidden="true">{#each Array(total) as _, index}{@const used = index >= left}<i class:used class:preview={!used && preview > 0 && index >= left - preview && preview <= left} class:over={preview > left && !used}></i>{/each}</span>
-      <span>{#if preview > 0}{preview > left ? `Não cabe: precisa de ${preview}` : `Usa ${preview}, sobra ${left - preview}`}{:else}<b>{left}</b> de {total} blocos livres{/if}</span>
+      <span>{#if preview > 0}{preview > left ? `Não cabe: precisa de ${preview}` : `Usa ${preview}, sobra ${left - preview}`}{:else}<b>{left}</b> de {total} {total > 1 ? 'blocos livres' : 'bloco livre'}{/if}</span>
     </div>
   </header>
 
   {#if !desk && doors.length}{@render routine()}{/if}
-  {#if !desk && !(phone && !line && !alarm && open)}{@render said()}{/if}
+  {#if !desk && !(phone && !line && !alarm && open && !short)}{@render said()}{/if}
 
 
   {#if phone}

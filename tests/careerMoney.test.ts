@@ -45,8 +45,11 @@ describe('dinheiro', () => {
 
   it('save antigo recebe o prêmio cheio; carreira nova divide com o clube', () => {
     const entry = { tier: 'S', format: 'swiss' } as never;
-    expect(payday(base({ wallet: undefined }), entry, result('Campeão'), 10000)).toMatchObject({ club: 0, prize: 10000 });
-    expect(payday(base(), entry, result('Campeão'), 10000)).toMatchObject({ club: 2000, prize: 8000 });
+    // Ano normal (até 12 campeonatos). No ano cheio o clube fica com 15% a mais, em qualquer carreira (purse.ts PACKED_CUT).
+    const normal = { vrsFrom: 99 };
+    expect(payday(base({ ...normal, wallet: undefined }), entry, result('Campeão'), 10000)).toMatchObject({ club: 0, prize: 10000 });
+    expect(payday(base(normal), entry, result('Campeão'), 10000)).toMatchObject({ club: 2000, prize: 8000 });
+    expect(payday(base({ wallet: undefined }), entry, result('Campeão'), 10000)).toMatchObject({ club: 1500, prize: 8500 });
     expect(walletOf(createPlayerCareer({ nick: 'x', country: 'BR', role: 'rifler', seed: 'a' } as never)).split).toBe(true);
   });
 

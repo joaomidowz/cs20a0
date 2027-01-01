@@ -11,7 +11,9 @@ import { createSeededRng } from '../simulation';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { PHENOM, underHype } from './phenom';
 import { currentLevelOf } from './tiers';
-import { ARC_TUNING, type ArcTuning } from './tuning';
+import { ARC_TUNING, PEAK_YEAR, type ArcTuning } from './tuning';
+import { myReadOf, READ_EDGE } from './teamRead';
+import { tidesActive } from './world';
 
 export type FormPhase = 'alta' | 'normal' | 'baixa';
 export const FORM_PHASES: FormPhase[] = ['alta', 'normal', 'baixa'];
@@ -169,12 +171,24 @@ export function rawRivalStudyWith(state: PlayerCareerState, eventIndex: number, 
 export function rivalStudyWith(state: PlayerCareerState, eventIndex: number, tuning: ArcTuning): number {
   const raw = rawRivalStudyWith(state, eventIndex, tuning);
   const cut = state.studyCut?.key === blockKeyOf(state, eventIndex) ? state.studyCut.factor : 1;
-  return round1(raw * cut);
+  // IGL e coach bons desviam de parte do estudo; ruins deixam o time mais lido.
+  const read = raw && tidesActive(state.seed, state.seasonNumber) ? 1 - READ_EDGE.study * myReadOf(state).edge : 1;
+  return round1(raw * cut * read);
 }
 
 /** Bônus de força dos rivais nas séries contra o seu time no campeonato (já com o corte do playbook do bloco). */
 export function rivalStudyOf(state: PlayerCareerState, eventIndex: number): number {
   return rivalStudyWith(state, eventIndex, ARC_TUNING);
+}
+
+/** O ano de recorde: o próximo título já deixa para trás o melhor ano da história (PEAK_YEAR), e o circuito inteiro passa a
+ *  estudar vocês, cada título a mais mais do que o anterior. Playbook novo não corta isto: é todo mundo junto. */
+export function peakStudyOf(state: PlayerCareerState, eventIndex: number): number {
+  if (!tidesActive(state.seed, state.seasonNumber)) return 0;
+  const year = (state.calendar ?? []).filter((entry) => entry.kind !== 'qualifier' && !entry.result?.skipped);
+  const titles = playedIn(state, [0, eventIndex]).filter((result) => result.placement === 'Campeão').length;
+  const over = titles + 1 - (PEAK_YEAR.share + PEAK_YEAR.free) * Math.max(PEAK_YEAR.events, year.length);
+  return over <= 0 ? 0 : round1(Math.min(PEAK_YEAR.max, PEAK_YEAR.first + PEAK_YEAR.step * over));
 }
 
 /** O arco de um campeonato, congelado do começo ao fim (vai no save do evento em andamento): a fase, a força que ela
@@ -187,7 +201,7 @@ export function eventArcOf(state: PlayerCareerState, eventIndex: number, tuning:
   const bond = squadBond(state, state.calendar?.[eventIndex]?.month).power;
   // Quem está numa dinastia é o time que todo mundo quer derrubar.
   const chased = eraNow(state) ? ERA.study : 0;
-  return { bond, ...(crowd ? { crowd: CROWD_POWER[crowd] } : {}), phase, phasePower: phase === 'alta' ? tuning.phasePower : phase === 'baixa' ? -tuning.phasePower : 0, study: round1(Math.min(Math.max(tuning.studyMax, rivalStudyWith(state, eventIndex, tuning)), rivalStudyWith(state, eventIndex, tuning) + chased)) };
+  return { bond, ...(crowd ? { crowd: CROWD_POWER[crowd] } : {}), phase, phasePower: phase === 'alta' ? tuning.phasePower : phase === 'baixa' ? -tuning.phasePower : 0, study: round1(Math.min(Math.max(tuning.studyMax, rivalStudyWith(state, eventIndex, tuning)), rivalStudyWith(state, eventIndex, tuning) + chased) + peakStudyOf(state, eventIndex)) };
 }
 
 /** O que o arco faz com a força do seu time no campeonato: a fase soma, o estudo dos rivais tira, a arena empurra. */

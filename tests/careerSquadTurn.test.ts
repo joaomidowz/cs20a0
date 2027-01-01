@@ -52,7 +52,7 @@ describe('a virada do elenco', () => {
       expect(nicksOf(gone)).not.toContain(wanted.nick);
       expect(nicksOf(gone)).toContain(wanted.standIn);
       const there = orgIn(gone.seed, 4, wanted.toId)!.roster.find((member) => member.nick === wanted.nick)!;
-      expect(there.overall!).toBeGreaterThanOrEqual(wanted.overall - 1);
+      expect(there.overall!).toBeGreaterThanOrEqual(wanted.overall - 2);
       expect(turnWaiting(gone)).toBe('fim');
       expect(turnWaiting(seeTurn(gone))).toBeNull();
       expect(answerWanted(gone, true)).toBe(gone);

@@ -4,6 +4,7 @@
 // (título, MVP, rival…) pagam na hora; média, Top 20 e evolução fecham com a temporada.
 import { createSeededRng } from '../simulation';
 import { decentRatingFor, isYourEvp, orgOf, recentRating, type PlayerCareerState, type SeasonLog, type TournamentResult } from './engine';
+import { packedYear } from './calendar';
 import { entryKind } from './qualifiers';
 import { trainingCeiling } from './growth';
 import { sceneEventField } from './live';
@@ -84,7 +85,7 @@ export function draftsOf(state: PlayerCareerState): Draft[] {
   const bar = (plus: number, step: number) => Math.min(1.6, Math.max(media(plus), before ? Number((before.seasonRating + step).toFixed(2)) : 0));
   const titles = before?.titles ?? 0;
   const some = titles > 1 ? titles : 1;
-  const many = Math.min(6, Math.max(2, titles + 1));
+  const many = Math.min(packedYear(state) ? 10 : 6, Math.max(2, titles + 1));
   const wins = (target: number) => (target === 1 ? 'Ganhar um título' : `Ganhar ${target} títulos`);
   const ratingGoal = (goalLevel: GoalLevel, target: number): Draft => ({ kind: 'media', level: goalLevel, target, text: `Fechar o ano com rating ${target.toFixed(2)}` });
   const plays = level <= 1 ? 8 : 5;

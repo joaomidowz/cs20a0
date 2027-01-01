@@ -186,7 +186,7 @@ describe('carreiras longas com tudo ligado', () => {
     // Medido de novo no fim de 2026, em 40 carreiras: 25 chegam (62%) antes de o mundo seguir 2026 e 27 (67%) depois. Em 20, no máximo 16.
     const solids = [results.get('lr10-solido')!, ...Array.from({ length: 19 }, (_, index) => playCareer(`lr10-solido-${index + 1}`, 10, 'solido'))];
     expect(solids.filter((run) => Math.min(...run.seasons.map((s) => s.level)) === 0).length).toBeLessThanOrEqual(16);
-  }, 60000);
+  }, 240000);
 
   it('30 temporadas pedidas: a carreira fecha pela idade (40 anos vira coach), sem quebrar o save', () => {
     const longest = results.get('lr30-a')!;

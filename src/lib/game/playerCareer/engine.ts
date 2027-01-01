@@ -8,7 +8,8 @@ import type { EventFacts, PackedStats } from './eventStats';
 import { createSeededRng } from '../simulation';
 import { applyAging, type AgingEntity } from '../career/aging';
 import { orgIn, rosterIn, seatMovesOf, seatSlotOf, MID_YEAR_MONTH, windowActive, type SquadHold } from './world';
-import { EVENT_RANGE, eventCount, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
+import { arrivalAt, type Arrival } from './teamFit';
+import { eventCount, eventRange, fullYear, PACKED_OVER, regionOf, seasonEvents, type EventFormat, type EventTier, type Region } from './calendar';
 import { eventNow } from './circuitLife';
 import { academiesOf, academyParentOf, calibration, memberCatalogOverall, memberNick, memberRoles, nationFits, openSeatsOf, ORG_BASE_POWER, orgLanguage, REAL_ONLY_LEVEL, sceneOrgById, sceneOrgs, type SceneOrg } from './data';
 import { randomNick } from './extraTeams';
@@ -158,6 +159,8 @@ export interface TournamentResult {
   /** Colocação de cada time do campeonato (1 = campeão, 2 = vice, 3 = semis, 5 = quartas, 9/17/25 = caiu na suíça ou
    *  num stage do Major); o seu time com o id da sua org. Alimenta o ranking. Saves antigos: sem. */
   placements?: Array<{ orgId: string; place: number }>;
+  /** Todas as séries do campeonato, pela posição em `placements` (eventStats.ts duelsOf): o ranking lê a força de cada adversário. */
+  duels?: number[];
   /** O time pelo qual você jogou (troca no meio da temporada) e o mês do campeonato. Saves antigos: sem. */
   orgId?: string;
   month?: number;
@@ -187,8 +190,8 @@ export interface TrophyCase { byTier: Record<EventTier, number>; /** Vices (fina
 
 /** A temporada sem as linhas de todos os jogadores dos campeonatos (o resto do resultado fica). */
 function withoutLines(log: SeasonLog): SeasonLog {
-  if (!log.tournaments.some((result) => result.lines || result.facts || result.opponents?.some((game) => game.sheet))) return log;
-  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, facts: _facts, ...result }) => (result.opponents ? { ...result, opponents: result.opponents.map(({ sheet: _sheet, ...game }) => game) } : result)) };
+  if (!log.tournaments.some((result) => result.lines || result.facts || result.duels || result.opponents?.some((game) => game.sheet))) return log;
+  return { ...log, tournaments: log.tournaments.map(({ lines: _lines, facts: _facts, duels: _duels, ...result }) => (result.opponents ? { ...result, opponents: result.opponents.map(({ sheet: _sheet, ...game }) => game) } : result)) };
 }
 
 /** EVP: os 4 melhores do campeonato depois do MVP (pelo rating de quadra), no seu campeonato e no circuito do mundo. */
@@ -652,6 +655,12 @@ export interface PlayerCareerState {
   bondsFrom?: number;
   /** Temporada a partir da qual valem as bases, os empréstimos e os intocáveis (world.ts, registerBases). */
   basesFrom?: number;
+  /** Altos e baixos de todo time, estudo que pode falhar e empréstimo de reserva (tides.ts): carreira nova na 2; save antigo, na próxima. */
+  tidesFrom?: number;
+  /** Temporada a partir da qual o ranking usa a conta nova (vrs.ts). Save antigo: a próxima. */
+  vrsFrom?: number;
+  /** Times que vocês venceram com o estudo na última vez: podem mudar o jogo (teamStudy.ts). */
+  burned?: string[];
   /** Os times que mudaram de nível em cada virada, pelo ranking do fim do ano (orgLife.ts): temporada que começa -> time ->
    *  nível novo. Só entra quem mudou; vale daquela temporada em diante. */
   orgTiers?: SceneLevels;
@@ -723,6 +732,8 @@ export interface PlayerCareerState {
   verdict: CareerVerdict | null;
   /** Corte do estudo dos rivais no bloco do próximo campeonato (cartas Mudar o playbook e Estudar as demos deles). */
   studyCut?: StudyCut | null;
+  /** O encaixe com que você chegou no time atual (teamFit.ts). */
+  arrival?: Arrival;
 }
 
 export const LAN_HOUSE = { id: 'lan-house', name: 'Lan House do Bairro', level: 5 };
@@ -730,13 +741,13 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 /** Campeonatos por temporada do nível (o meio da faixa; a temporada sorteia dentro dela). */
 export const eventsFor = (orgId: string, state?: PlayerCareerState | null): number => {
-  const [min, max] = EVENT_RANGE[orgOf(orgId, state).level] ?? [8, 10];
+  const [min, max] = eventRange(orgOf(orgId, state).level, fullYear(state));
   return Math.round((min + max) / 2);
 };
 
 /** A faixa "9-12" para mostrar nas ofertas. */
 export const eventsRangeFor = (orgId: string, state?: PlayerCareerState | null): string => {
-  const [min, max] = EVENT_RANGE[orgOf(orgId, state).level] ?? [8, 10];
+  const [min, max] = eventRange(orgOf(orgId, state).level, fullYear(state));
   return min === max ? `${min}` : `${min}-${max}`;
 };
 
@@ -879,6 +890,8 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     orgLifeFrom: 2,
     bondsFrom: 2,
     basesFrom: 2,
+    tidesFrom: 2,
+    vrsFrom: 1,
     year: 2026,
     history: [],
     calendar: null,
@@ -968,6 +981,8 @@ export const levelIn = (state: PlayerCareerState | null | undefined, org: { id: 
  * o Tier 2 precisa de 4 títulos (ou 3 e finais); o Tier 1 só vira Tier S com 4 títulos ou final de Major.
  * Temporada inteira sem semifinal derruba um degrau.
  */
+/** Títulos que levam o Tier 1 ao Tier S: 4, ou 6 num ano cheio (calendar.ts FULL_EVENT_RANGE). */
+export const titlesToTop = (events: number): number => (events > PACKED_OVER ? 6 : 4);
 export function orgLevelChange(level: number, results: TournamentResult[]): number {
   if (level >= 5) return level;
   const played = results.filter((result) => !result.skipped);
@@ -979,7 +994,7 @@ export function orgLevelChange(level: number, results: TournamentResult[]): numb
   const up = level === 4 ? titles >= 3 || (titles >= 2 && finals >= half)
     : level === 3 ? titles >= 3 && finals >= half
     : level === 2 ? titles >= 4 || (titles >= 3 && finals >= half)
-    : level === 1 ? titles >= 4 || majorFinal
+    : level === 1 ? titles >= titlesToTop(played.length) || majorFinal
     : false;
   if (up) return level - 1;
   const deep = played.filter((result) => ['Campeão', 'Vice', 'Semis'].includes(result.placement)).length;
@@ -991,7 +1006,7 @@ export function orgLevelChange(level: number, results: TournamentResult[]): numb
 export function startSeason(state: PlayerCareerState): PlayerCareerState {
   if (state.status !== 'ACTIVE' || state.pendingDraw || state.calendar) return state;
   const seed = `${state.seed}:season:${state.seasonNumber}:${state.orgId}`;
-  const count = eventCount(orgOf(state.orgId, state).level, seed);
+  const count = eventCount(orgOf(state.orgId, state).level, seed, fullYear(state));
   // Os campeonatos do mundo acima do seu nível viram qualificatória (qualifiers.ts), e o seu nível ganha as a mais.
   return forgetOldMaps({ ...state, calendar: withQualifiers(state, calendarFor(state, state.orgId, seed, count)) });
 }
@@ -1472,7 +1487,7 @@ export function acceptOffer(state: PlayerCareerState, orgId: string): PlayerCare
   const org = orgIn(state.seed, state.seasonNumber, orgId, 12);
   const seat = org ? { ...seatToTake(org, state.role), season: state.seasonNumber, ...(offer.project ? { project: offer.project.mentor } : {}) } : null;
   const orgLevels = joinedLevels(state, offer);
-  const moved = { ...withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, pendingOffers: null, released: false, sold: false, ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
+  const moved = { ...withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, pendingOffers: null, released: false, sold: false, ...(offer.kind === 'return' || offer.kind === 'renewal' ? {} : arrivalAt(state, orgId)), ...(seat ? { seatsTaken: [...state.seatsTaken, seat] } : {}) };
   // Empréstimo: joga a temporada lá, o contrato segue sendo com a base, e volta no fim.
   if (offer.kind === 'loan') return { ...moved, loan: { fromOrgId: state.orgId, until: state.seasonNumber } };
   // Volta para a base: segue o contrato com ela (ou um novo, se ele acabou).
@@ -1676,7 +1691,7 @@ function moveMidSeason(state: PlayerCareerState, orgId: string, note: string): P
   // Só os meses que faltam; se a troca é no fim do ano, a temporada acaba com o que já foi jogado (antes, um
   // "campeonato extra" de elite trazia os 2 Majors de novo: a temporada com 4 Majors).
   const playedMajors = played.filter((entry) => entry.format === 'major').length;
-  const drawn = calendarFor(state, orgId, seed, eventCount(orgOf(orgId, state).level, seed), played.length, lastMonth)
+  const drawn = calendarFor(state, orgId, seed, eventCount(orgOf(orgId, state).level, seed, fullYear(state)), played.length, lastMonth)
     .filter((entry, index, list) => entry.format !== 'major' || playedMajors + list.slice(0, index + 1).filter((other) => other.format === 'major').length <= 2);
   // As qualificatórias do time novo, só nos meses que faltam.
   const next = withQualifiers({ ...state, orgId }, drawn, played.length, lastMonth);
@@ -1714,7 +1729,7 @@ export function acceptMove(state: PlayerCareerState, orgId: string): PlayerCaree
   const offer = move.offers.find((candidate) => candidate.orgId === orgId);
   if (!offer) return state;
   const orgLevels = joinedLevels(state, offer);
-  return moveMidSeason(withRealOrgs({ ...state, ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, `${move.kind === 'cut' ? 'Cortado do' : 'Saiu do'} ${from} → ${offer.orgName}`);
+  return moveMidSeason(withRealOrgs({ ...state, ...arrivalAt(state, orgId), ...(orgLevels ? { orgLevels } : {}) }, state.seasonNumber + 1), orgId, `${move.kind === 'cut' ? 'Cortado do' : 'Saiu do'} ${from} → ${offer.orgName}`);
 }
 
 /** Recusa a proposta de um time de cima: o elenco atual gosta (moral +4). Corte não dá pra recusar. */

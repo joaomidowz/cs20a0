@@ -207,6 +207,13 @@ export const ARC_TUNING: ArcTuning = {
   seasonFloor: 0.4
 };
 
+/** O melhor ano que já existiu e o que o segura (decisão do dono, 2027-01-01: o teto é o auge real mais 5 a 12 pontos, para dar
+ *  para ser maior que eles). Astralis 2018: 10 títulos em 17 campeonatos (59%). Vitality 2025: 9 em 16 (56%). Até 5 pontos acima
+ *  do auge (`free`) ninguém atrapalha; o título que passa disso enfrenta rivais com `first` de força a mais, e cada título acima
+ *  soma `step`, até `max`. Não é trava: o ano de 100% existe, na casa de um em um milhão. `events`: ano curto conta como se
+ *  tivesse pelo menos estes campeonatos. */
+export const PEAK_YEAR = { share: 10 / 17, free: 0.05, first: 0.3, step: 2.2, max: 9, events: 8 };
+
 /** Quantos coaches pedem a pausa depois de cada número de rounds perdidos em sequência (pesos somam 100). */
 export const PAUSE_HABIT = [
   { after: 1, weight: 10 }, { after: 2, weight: 26 }, { after: 3, weight: 26 }, { after: 4, weight: 12 }, { after: 5, weight: 15 }, { after: 6, weight: 11 }

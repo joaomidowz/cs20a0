@@ -2,6 +2,7 @@
 // O que entra e sai do seu bolso: a sua parte do prêmio, o adesivo do Major, o bônus por título do contrato e o
 // patrocínio que o empresário traz. Só guarda e soma; as compras e a conversa de contrato ficam em money.ts. Campo novo e
 // opcional (`wallet`): save antigo abre sem, e quem já estava jogando segue recebendo o prêmio sem desconto do clube.
+import { packedYear } from './calendar';
 import type { CalendarEntry, PlayerCareerState, TournamentResult } from './engine';
 
 export type AgentKind = 'amigo' | 'calmo' | 'ambicioso' | 'midia' | 'exjogador' | 'enrolado' | 'festas' | 'gringo' | 'tubarao';
@@ -31,6 +32,10 @@ export interface Wallet {
 
 /** A parte do clube no prêmio, nas carreiras novas. */
 export const CLUB_CUT = 0.2;
+/** No ano cheio (calendar.ts) a viagem e o staff dos campeonatos a mais também saem do prêmio, em qualquer carreira. */
+export const PACKED_CUT = 0.15;
+export const clubCutOf = (state: PlayerCareerState): number =>
+  state.orgId === 'lan-house' ? 0 : Math.round(((walletOf(state).split ? CLUB_CUT : 0) + (packedYear(state) ? PACKED_CUT : 0)) * 100) / 100;
 /** A comissão do empresário no salário dos contratos assinados com ele. */
 export const AGENT_CUT = 0.05;
 export const AGENT_CUTS: Record<AgentKind, number> = { amigo: 0.02, calmo: AGENT_CUT, ambicioso: AGENT_CUT, midia: AGENT_CUT, exjogador: AGENT_CUT, enrolado: 0.03, festas: 0.06, gringo: 0.07, tubarao: 0.1 };
@@ -54,7 +59,7 @@ export interface Payday { /** O que era dos jogadores e ficou com o clube. */ cl
 export function payday(state: PlayerCareerState, entry: Partial<CalendarEntry> | undefined, result: TournamentResult, share: number): Payday {
   const wallet = walletOf(state);
   const event = entry?.kind !== 'qualifier' && !result.skipped;
-  const club = wallet.split && state.orgId !== 'lan-house' ? Math.round(share * CLUB_CUT) : 0;
+  const club = Math.round(share * clubCutOf(state));
   const contract = state.contract?.orgId === state.orgId ? state.contract : null;
   return {
     club, prize: share - club,

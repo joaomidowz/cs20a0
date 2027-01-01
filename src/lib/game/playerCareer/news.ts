@@ -21,7 +21,7 @@ import { ERA, erasOf } from './cohesion';
 import { milestoneText, milestoneTitle, milestonesOf, playedEvents } from './milestones';
 import { playerRanking, rankingSnapshot } from './playerRanking';
 import { moveReasons, moveStory } from './moveStory';
-import { rankOrderAt } from './ranking';
+import { rankOrderAt, teamRanking, vrsActive, type RankedTeam } from './ranking';
 import { orgIdByName, teamNameOf } from './startScene';
 import { flopsOf, flopStage, liveGames, ownUpsets, playedGames, type OwnGame } from './upsets';
 import { LEADERS } from './worldNumbers';
@@ -262,7 +262,7 @@ function allNews(state: PlayerCareerState, clock: CircuitClock, every = false, k
   }
 
   when = clock;
-  for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
+  for (const item of [...awardNews(state, seasons), ...topChanges(state, seasons, clock, nameOf), ...rankMoves(state, events, seasons, clock, nameOf), ...monthlyNews(state, events, seasons, clock, nameOf), ...yearNews(state, seasons, clock), ...yourNews(state, seasons, nameOf)]) add(item.at, item);
   for (const item of [...realNews(state, seasons, clock), ...livingNews(state, seasons, nameOf), ...tierNews(state, seasons, nameOf), ...dynastyNews(events, nameOf), ...whereNews(state, seasons, clock, nameOf)]) add(item.at, item);
   for (const item of previewNews(state, clock, events, nameOf)) add(clock, item);
   for (const item of marketNews(state, every, keep, nameOf)) add({ season: state.seasonNumber, month: state.calendar ? 1 : 0 }, item);
@@ -351,6 +351,33 @@ const AWARD_ARTICLE: Record<AwardKey, string> = {
   jogador: 'o jogador', awper: 'o AWPer', entry: 'o entry', rifler: 'o rifler', lurker: 'o lurker', suporte: 'o suporte', igl: 'o IGL', clutcher: 'o clutcher', promessa: 'a promessa'
 };
 const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`;
+
+/** Quem mais subiu e quem mais caiu no alto do ranking em cada mês com campeonato, com os pontos e o que fez isso. */
+const MOVERS = { top: 20, steps: 2, months: NEWS_MONTHS + 1 };
+function rankMoves(state: PlayerCareerState, events: NewsEvent[], seasons: number[], clock: CircuitClock, nameOf: (orgId: string) => string): Dated[] {
+  return seasons.flatMap((season) => Array.from({ length: 12 }, (_, index) => index + 1).flatMap((month): Dated[] => {
+    const at = { season, month };
+    if (!vrsActive(state, season) || clockValue(at) > clockValue(clock) || (clock.season - season) * 12 + clock.month - month > MOVERS.months) return [];
+    const done = events.filter((event) => event.season === season && event.month === month && event.champion);
+    if (!done.length) return [];
+    const table = teamRanking(state, at).filter((team) => Math.min(team.rank, team.rank + team.delta) <= MOVERS.top && team.swing !== undefined);
+    const told = (team: RankedTeam, up: boolean): Dated[] => {
+      const places = done.flatMap((event) => event.places.filter((entry) => entry.orgId === team.orgId).map((entry) => ({ event, place: entry.place }))).sort((a, b) => (up ? a.place - b.place : b.place - a.place));
+      const [main] = places;
+      const was = team.rank + team.delta;
+      const why = !main ? (up ? 'Os rivais perderam pontos.' : 'Não jogou, e os resultados antigos perderam peso.')
+        : main.place === 1 ? `Campeão no ${main.event.name}.` : main.place === 2 ? `Vice no ${main.event.name}.` : main.place <= 4 ? `Semifinal no ${main.event.name}.` : main.place <= 8 ? `Quartas no ${main.event.name}.` : `Caiu cedo no ${main.event.name}.`;
+      const points = Math.abs(team.swing!).toLocaleString('pt-BR');
+      return [{
+        at, key: `ranking:${season}:${month}:${up ? 'sobe' : 'cai'}`, kind: 'topo', title: `${nameOf(team.orgId)} ${up ? 'sobe' : 'cai'} de ${was}º para ${team.rank}º`, text: `${why} ${team.swing! >= 0 ? 'Somou' : 'Perdeu'} ${points} ${points === '1' ? 'ponto' : 'pontos'} no mês.`,
+        filters: ['resultados'], weight: (up ? 44 : 42) + Math.max(0, 12 - Math.min(was, team.rank)) * 2, orgId: team.orgId, numbers: [['Antes', `${was}º`], ['Agora', `${team.rank}º`], ['Pontos', `${team.swing! >= 0 ? '+' : '−'}${points}`], ['Total', team.points.toLocaleString('pt-BR')]]
+      }];
+    };
+    const up = table.filter((team) => team.delta >= MOVERS.steps && team.swing! > 0).sort((a, b) => b.delta - a.delta || b.swing! - a.swing!)[0];
+    const down = table.filter((team) => team.delta <= -MOVERS.steps && team.swing! < 0).sort((a, b) => a.delta - b.delta || a.swing! - b.swing!)[0];
+    return [...(up ? told(up, true) : []), ...(down ? told(down, false) : [])];
+  }));
+}
 
 /** O resumo de cada mês com campeonato terminado; no mês sem campeonato no mundo, como fica o topo do ranking. */
 function monthlyNews(state: PlayerCareerState, events: NewsEvent[], seasons: number[], clock: CircuitClock, nameOf: (orgId: string) => string): Dated[] {

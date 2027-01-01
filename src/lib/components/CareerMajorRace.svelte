@@ -2,9 +2,12 @@
   // A corrida para o próximo Major (races.ts): as vagas da sua região com quem sentaria em cada uma hoje, o corte e quanto falta para você.
   import TeamBadge from './TeamBadge.svelte';
   import { MAJOR_REGION_LABEL, type MajorRegion } from '$lib/game/playerCareer/majorSlots';
+  import type { PlayerCareerState } from '$lib/game/playerCareer/engine';
   import { titleThatCovers, type MajorRace } from '$lib/game/playerCareer/races';
 
   export let race: MajorRace;
+  /** A carreira: com ela a frase usa o que os últimos campeões ganharam de verdade. */
+  export let state: PlayerCareerState | null = null;
   export let onTeam: (orgId: string) => void = () => {};
 
   const OF_REGION: Record<MajorRegion, string> = { eu: 'da Europa', am: 'das Américas', asia: 'da Ásia' };
@@ -32,7 +35,7 @@
       </div>
       <p>
         {#if race.mine.in}Folga de <b>{many(race.mine.points)}</b> sobre o primeiro de fora.
-        {:else}{race.mine.points === 1 ? 'Falta' : 'Faltam'} <b>{many(race.mine.points)}</b> para a vaga. {titleThatCovers(race.mine.points) ?? ''}{/if}
+        {:else}{race.mine.points === 1 ? 'Falta' : 'Faltam'} <b>{many(race.mine.points)}</b> para a vaga. {titleThatCovers(race.mine.points, state) ?? ''}{/if}
       </p>
     </section>
   {:else}

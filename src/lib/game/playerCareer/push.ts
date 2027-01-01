@@ -7,6 +7,7 @@ import { toResult } from '../online/tournament-engine';
 import type { SeriesResult } from '../types';
 import { canonicalOrgId, circuitClock } from './circuit';
 import type { PlayerCareerState } from './engine';
+import { playedEvents } from './milestones';
 import { rankingInputs, teamRankOf } from './ranking';
 
 /** O seu time dentro da conta: a chave usa outro id para ele. */
@@ -50,6 +51,14 @@ export const TEAM_HOT = 4;
 const TEAM_EDGE = 0.3;
 /** O teto da soma de todos os embalos numa série. */
 export const PUSH_CAP = { us: 1.5, them: 0.6 };
+/** As finais de Major perdidas em seguida, desde o último título de Major: o grupo já conhece o palco. Vale só na final. */
+export const SCAR = { step: 0.6, max: 1.8 };
+export function majorScar(state: PlayerCareerState): number {
+  let lost = 0;
+  for (const { result } of playedEvents(state)) if (result.tier === 'Major') lost = result.placement === 'Campeão' ? 0 : result.placement === 'Vice' ? lost + 1 : lost;
+  return lost;
+}
+export const scarEdge = (lost: number): number => Math.min(SCAR.max, round2(lost * SCAR.step));
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** Times que chegam embalados: ganharam o último campeonato, ou fizeram a final dos dois últimos, há no máximo três meses. */

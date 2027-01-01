@@ -10,7 +10,8 @@ import { evpsOf, orgOf, type PlayerCareerState, type TournamentResult } from './
 import { teamRanking, type RankedTeam } from './ranking';
 import { teamTierTitle, type TeamTier } from './tiers';
 import { realNewsUntil } from './livingNews';
-import { orgIn, seatMovesOf, worldHistory, worldRosters, yearOfSeason } from './world';
+import { loansIn, npcContractIn, orgIn, rosterIn, seatMovesOf, tidesActive, worldHistory, worldRosters, yearOfSeason } from './world';
+import { renewedIn } from './marketView';
 
 export type CareerClock = CircuitClock;
 
@@ -248,6 +249,9 @@ export interface WorldRankingRow {
   delta: number;
   trend: RankTrend;
   deltaLabel: string;
+  /** Pontos ganhos ou perdidos desde a leitura anterior ("+45"), ou null quando a conta antiga ainda vale. */
+  swing: number | null;
+  swingLabel: string;
   tier: TeamTier;
   tierLabel: string;
   region: Region;
@@ -278,6 +282,8 @@ export function rankingView(ranked: RankedTeam[], userOrgId: string, limit = 30)
     delta: team.delta,
     trend: trendOf(team.delta),
     deltaLabel: deltaLabelOf(team.delta),
+    swing: team.swing ?? null,
+    swingLabel: team.swing === undefined ? '' : deltaLabelOf(team.swing),
     tier: team.tier,
     tierLabel: teamTierTitle(team.level),
     region: team.region,
@@ -302,7 +308,7 @@ function overallsIn(seed: string, season: number): Map<string, number> {
   return overalls;
 }
 
-export type WorldMoveKind = 'ano' | 'julho' | 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
+export type WorldMoveKind = 'renovou' | 'ano' | 'julho' | 'vaga' | 'troca' | 'banco' | 'aposentadoria' | 'estreia';
 export interface WorldMoveLine {
   key: string;
   nick: string;
@@ -326,8 +332,10 @@ export interface WorldMoveLine {
 }
 export interface WorldMoveGroup { kind: WorldMoveKind; label: string; lines: WorldMoveLine[] }
 
-const MOVE_LABEL: Record<WorldMoveKind, string> = { ano: 'Trocas de 2026', vaga: 'Sua vaga', julho: 'Janela de julho', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
+const MOVE_LABEL: Record<WorldMoveKind, string> = { renovou: 'Renovações', ano: 'Trocas de 2026', vaga: 'Sua vaga', julho: 'Janela de julho', troca: 'Trocas', banco: 'Banco e sem time', aposentadoria: 'Aposentadorias', estreia: 'Estreias da base' };
 const UNRANKED = 999;
+/** Até que posição do ranking as renovações aparecem. */
+const RENEWALS_SHOWN = 16;
 /** Overall de craque: a mudança dele é notícia em qualquer tier. */
 export const STAR_OVERALL = 88;
 
@@ -360,6 +368,9 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
     const to = orgOf(orgId, state).name;
     return { key: `ano:${id}:${nick}`, nick, orgId, orgName: to, detail: fromId ? `${orgOf(fromId, state).name} → ${to}` : `Novo time: ${to}`, note: MONTH_LABEL[month - 1], rank: -month, title: `${nick} é da ${to}`, newsKey: `2026:${id}`, move: { fromId, toId: orgId, month } };
   })) : [];
+  /** O empréstimo que acabou era de reserva do time, não de garoto da base? */
+  const before = season > 1 ? loansIn(state.seed, season - 1) : [];
+  const benchLoan = (move: { nick: string }) => before.some((loan) => loan.bench && loan.nick === move.nick);
   const groups: Array<[WorldMoveKind, Raw[]]> = [
     ['ano', real],
     ['vaga', seatMovesOf(state.seed).filter((move) => move.season === season).map((move) => ({
@@ -403,7 +414,7 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
         contractEnd: `O contrato acabou e não renovaram${move.swappedNick ? `; entra ${move.swappedNick}` : ''}.`,
         academyUp: `Subiu para o time principal${move.swappedNick ? ` no lugar do ${move.swappedNick}` : ''}.`,
         loaned: `Emprestado pela ${move.fromName} por um ano.`,
-        loanBack: 'O empréstimo acabou e ele voltou para a base.',
+        loanBack: benchLoan(move) ? 'O empréstimo acabou e ele voltou para o clube.' : 'O empréstimo acabou e ele voltou para a base.',
         loanBought: `Estava emprestado pela ${move.fromName} e ficou de vez.`
       };
       const title: Record<typeof move.kind, string | null> = {
@@ -419,6 +430,15 @@ export function worldMovesView(state: PlayerCareerState): WorldMoveGroup[] {
         ...(title[move.kind] ? news(move.nick, title[move.kind]!, move.orgId, move.fromId) : {})
       };
     })],
+    // Quem tinha o contrato no fim e ficou: os times do alto do ranking.
+    ['renovou', season < 2 || !tidesActive(state.seed, season) ? [] : ranking.slice(0, RENEWALS_SHOWN).flatMap((team) => rosterIn(state.seed, season, team.orgId).filter((member) => renewedIn(state.seed, season, member)).map((member): Raw => {
+      const nick = memberNick(member);
+      const until = yearOfSeason(npcContractIn(state.seed, season, member)!.until);
+      return {
+        key: `renovou:${nick}:${team.orgId}`, nick, orgId: team.orgId, orgName: team.name, detail: `${team.name}, até ${until}`, note: `O contrato acabava e ele renovou até ${until}.`, rank: team.rank,
+        title: `${nick} renova com a ${team.name}`, move: { fromId: team.orgId, toId: team.orgId }, ...((overallOf.get(nick.toLowerCase()) ?? 0) >= STAR_OVERALL ? news(nick, `${nick} renova com a ${team.name} até ${until}`, team.orgId) : {})
+      };
+    }))],
     ['aposentadoria', history.retirements.map((move) => {
       const orgId = orgIdOfName(move.orgName);
       return {

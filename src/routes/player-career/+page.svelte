@@ -46,12 +46,15 @@
   import HubAim from '$lib/components/career/HubAim.svelte';
   import HubRivals from '$lib/components/career/HubRivals.svelte';
   import EventDay from '$lib/components/career/EventDay.svelte';
-  import { actDay, applyDay, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickMedia, pickNoise, pickSign, pickSleep, sayDay, withLater, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
+  import { actDay, applyDay, readToday, bigEvent, dayKey, loadOf, dayStops, dayTuner, dropLateTrip, openDay, pickDay, pickMedia, pickNoise, pickSign, pickSleep, sayDay, withLater, tauntWeight, waitingSeries, type SleepKind, type DayActKind, type DayLog, type DayTarget } from '$lib/game/playerCareer/dayEvents';
   import { heatAfter, hotTeams, MINE, onFire, pushNow, startHeat, type Heat } from '$lib/game/playerCareer/push';
   import { acceptWithDuo, askDuo, canAskDuo, canPlayTogether, chooseDuo, duoOf, friendViews, friendsAt, placeFriends, playTogether, type OfferDuo } from '$lib/game/playerCareer/friends';
   import { arenaSpent, momentNow, playMoment, BREAK_PICKS, PAUSE_PICKS, PC_FIXES, PC_RESULT, PC_SECONDS, PC_TEXT, type MediaPose, type MediaTone, type Moment, type NoisePick } from '$lib/game/playerCareer/arena';
   import { MAX_TAUNTS, TAUNT_ROUNDS, featOf, tauntNow, theirTaunt } from '$lib/game/playerCareer/taunts';
-  import { canStudy, lossStreak, SKID, studiesOf, studyFinding } from '$lib/game/playerCareer/teamStudy';
+  import { canStudy, lossStreak, SKID, studiesOf, studyFinding, studyOdds } from '$lib/game/playerCareer/teamStudy';
+  import { myReadOf, teamReadOf, type TeamRead } from '$lib/game/playerCareer/teamRead';
+  import { FIT_LABEL, teamFitOf } from '$lib/game/playerCareer/teamFit';
+  import { canonicalOrgId } from '$lib/game/playerCareer/circuit';
   import HubSeason from '$lib/components/career/HubSeason.svelte';
   import HubBond from '$lib/components/career/HubBond.svelte';
   import HubSquad from '$lib/components/career/HubSquad.svelte';
@@ -144,7 +147,7 @@
   import EventOver from '$lib/components/career/EventOver.svelte';
   import { GOAL_MISS_MORALE, canPickGoal, pickGoal } from '$lib/game/playerCareer/personalGoals';
   import { SEVERITY_LABEL, pendingHappeningView, TRIGGER_LABEL, happeningSuccessChance, resolveHappening, rollHappening, type HappeningChip } from '$lib/game/playerCareer/happenings';
-  import { headlineRetirements, headlineTransfers, orgIn, risingProspects, seatMovesOf } from '$lib/game/playerCareer/world';
+  import { headlineRetirements, headlineTransfers, orgIn, risingProspects, seatMovesOf, tidesActive } from '$lib/game/playerCareer/world';
   import { eventStarsOf } from '$lib/game/playerCareer/worldView';
   import { careerPhotoFor, licensedImageSrc, orgLogoFor, ownPhotoFor } from '$lib/game/visuals/licensed';
   import CareerEventStars from '$lib/components/CareerEventStars.svelte';
@@ -153,7 +156,7 @@
   import CareerTrophyShelf from '$lib/components/CareerTrophyShelf.svelte';
   import { trophyArt } from '$lib/game/playerCareer/trophyArt';
   import { dropMajorQualifiers, entryKind, qualifierTargetName, resolveInvitedQualifier } from '$lib/game/playerCareer/qualifiers';
-  import { freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
+  import { eventSwings, freezeRanking, rankOrderAt, teamRankOf, teamRanking } from '$lib/game/playerCareer/ranking';
   import { playerRanking, playerRankingView } from '$lib/game/playerCareer/playerRanking';
   import { majorRace } from '$lib/game/playerCareer/races';
   import { circuitProgress, scheduleCircuit, stopCircuit } from '$lib/game/playerCareer/circuitRunner';
@@ -1281,7 +1284,7 @@
       .filter((team) => team.id !== event.userTeamId && team.id !== them.id && !out.has(team.id) && canStudy(state, liveIndex, team.id))
       .map((team) => ({ id: team.id, name: team.name })).sort((a, b) => a.name.localeCompare(b.name));
     const faces = castTeamsOf(state, series, event.userTeamId, $myPhoto);
-    const studied = Boolean(log.studied || (log.act?.kind === 'study' && log.act.orgId === log.against));
+    const studied = readToday(log);
     const card = myPlayerOf(state);
     return {
       skills: TRAINABLE.map((key) => ({ key, value: Math.round(Number(card[key] ?? 60)) })),
@@ -1409,10 +1412,24 @@
     if (offer.duo) return offer.duo.ok ? { text: `${offer.duo.nick} vai junto`, good: true } : { text: DUO_NO[offer.duo.why ?? 'recusou'](offer.duo.nick) };
     return canAskDuo(state, offer.orgId) ? { text: `Pedir para ${duoOf(state)!.nick} ir junto`, brief: `Levar ${duoOf(state)!.nick}`, ask: () => { if (career) career = askDuo(career, offer.orgId); } } : undefined;
   }
-  const friendFact = (state: PlayerCareerState, orgId: string) => { const nicks = friendsAt(state, orgId); return nicks.length ? [{ label: nicks.length > 1 ? 'Amigos lá' : 'Amigo lá', value: nicks.join(', ') }] : []; };
+  const friendFact = (state: PlayerCareerState, orgId: string) => {
+    const nicks = friendsAt(state, orgId);
+    const fit = teamFitOf(state, orgId);
+    return [
+      ...(nicks.length ? [{ label: nicks.length > 1 ? 'Amigos lá' : 'Amigo lá', value: nicks.join(', ') }] : []),
+      ...(fit ? [{ label: 'Encaixe', value: `${FIT_LABEL[fit.level]}: ${fit.why}` }] : [])
+    ];
+  };
   let studyOpen = false;
   $: studyField = career && currentEntry && !live ? nextField.filter((team) => canStudy(career!, currentEntry!.index, team.orgId)) : [];
   $: skids = studyOpen && career ? Object.fromEntries(studyField.map((team) => [team.orgId, lossStreak(career!, team.name)])) : {} as Record<string, number>;
+  /** Quem lê o jogo no seu time e a chance de o estudo pegar, na janela de estudar (teamRead.ts). */
+  $: myRead = studyOpen && career && tidesActive(career.seed, career.seasonNumber) ? myReadOf(career) : null;
+  $: rivalReads = (myRead && career && currentEntry ? Object.fromEntries(studyField.map((team) => [team.orgId, {
+    read: teamReadOf(career!.seed, career!.seasonNumber, canonicalOrgId(team.orgId), currentEntry!.month ?? 1), odds: studyOdds(career!, currentEntry!.index, team.orgId)
+  }])) : {}) as Record<string, { read: TeamRead; odds: { full: number; changed: number } }>;
+  const chanceOf = (odds: { full: number; changed: number }) => Math.round(odds.full * (1 - odds.changed) * 100);
+  const readText = (read: TeamRead) => [read.igl ? `IGL ${read.igl} ${read.iglValue}` : 'sem IGL de ofício', read.coach ? `coach ${read.coach} ${read.coachValue}` : 'sem coach', ...(read.you !== undefined && read.igl !== career?.nick ? [`você ${read.you}`] : [])].join(', ');
   $: studiedNow = career && currentEntry ? studiesOf(career, currentEntry.index).map((study) => study.name) : [];
   $: studyReady = Boolean(career && studyField.length && canStudyWeek(career));
   function studyOne(team: { orgId: string; name: string }) {
@@ -2549,6 +2566,7 @@
       rating: result.benched || out ? null : result.rating.toFixed(2),
       rival: fresh?.rivalLine ?? null,
       goal: fresh?.goalLine ?? null,
+      swing: out ? null : eventSwings(state, { season: state.seasonNumber, month: result.month ?? entry?.month ?? 0, name: result.name }).find((line) => line.orgId === (sceneOrgById.get(state.orgId)?.id ?? state.orgId))?.points ?? null,
       mvp: result.mvp ? { you: Boolean(result.mvp.you), text: `${result.mvp.you ? 'Você foi o MVP' : `MVP ${result.mvp.nick} (${result.mvp.team})`}, ${result.mvp.rating.toFixed(2)}${result.plays?.aces ? `, ${result.plays.aces} ace${result.plays.aces > 1 ? 's' : ''} seu${result.plays.aces > 1 ? 's' : ''}` : ''}` } : null,
       onBracket: state.calendar && result.bracket?.length ? () => openEvent(index) : null,
       onStats: fresh?.stats.length ? openStats : null
@@ -3147,7 +3165,7 @@
         {#if career && live && dayView && dayNow && dayLog}
           {#if stageBanner && liveStage}<p class="day-banner" role="status">{stageBanner}</p>{/if}
           {#key dayOn}
-            <EventDay news={eventNews} onSign={pickQueue} view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
+            <EventDay tides={tidesActive(career.seed, career.seasonNumber)} news={eventNews} onSign={pickQueue} view={dayNow} log={dayLog} us={{ id: career.orgId, name: orgOf(career.orgId).name }} them={dayView.them} teamId={live.userTeamId} phase={dayView.phase} finding={dayView.finding} others={dayView.others} mates={dayView.mates} skills={dayView.skills} foe={dayView.foe}
               body={{ fatigue, mental: myPlayer?.mental ?? 0, phase: mentalPhase, pending: Object.values(days).reduce((sum, log) => sum + (log.later?.fatigue ?? 0), 0) }}
               stages={liveStage ? [...MAJOR_STEPS.map((key) => ({ label: STAGE_NAME[key], now: key === liveStage && !dayPlayoffs, done: MAJOR_STEPS.indexOf(key) < MAJOR_STEPS.indexOf(liveStage!) || (key === liveStage && dayPlayoffs) })), { label: 'Playoffs', now: dayPlayoffs, done: false }] : []}
               home={homeClock(career, career.calendar?.[liveIndex], dayNow.games.find((game) => game.mine)?.start ?? dayNow.now)}
@@ -4333,9 +4351,10 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <p class="study-note">Quem está em {eventName(currentEntry.name)}. Caiu contra ele: vantagem no jogo e o que o coach achou. Não caiu: o estudo se perde. Usa 1 bloco da semana.</p>
+        <p class="study-note">Quem está em {eventName(currentEntry.name)}. {tidesActive(career.seed, career.seasonNumber) ? 'Estudar na semana vale o triplo de estudar no dia. Pode pegar em cheio, em parte ou não pegar, e time que vocês venceram estudando pode ter mudado o jogo. Time que ganha muito é mais fácil de ler.' : 'Caiu contra ele: vantagem no jogo e o que o coach achou.'} Não caiu: o estudo se perde. Usa 1 bloco da semana.</p>
+        {#if myRead}<p class="study-note"><b>Quem lê o jogo no seu time:</b> {readText(myRead)}. IGL e coach bons fazem o estudo pegar mais e deixam vocês menos lidos.</p>{/if}
         <div class="study-list">
-          {#each studyField as team (team.orgId)}<button type="button" class="study-team" on:click={() => studyOne({ orgId: team.orgId, name: team.name })}><TeamBadge id={team.orgId} orgId={team.orgId} name={team.name} size="sm" /><span><b>{team.name}</b>{#if (skids[team.orgId] ?? 0) >= SKID.from}<small>{skids[team.orgId]} derrotas seguidas</small><small>Estudar vale mais</small>{/if}</span></button>{/each}
+          {#each studyField as team (team.orgId)}<button type="button" class="study-team" on:click={() => studyOne({ orgId: team.orgId, name: team.name })}><TeamBadge id={team.orgId} orgId={team.orgId} name={team.name} size="sm" /><span><b>{team.name}</b>{#if rivalReads[team.orgId]}<small>{chanceOf(rivalReads[team.orgId].odds)}% de pegar em cheio</small><small class="who">{readText(rivalReads[team.orgId].read)}</small>{/if}{#if (skids[team.orgId] ?? 0) >= SKID.from}<small>{skids[team.orgId]} derrotas seguidas</small><small>Estudar vale mais</small>{/if}</span></button>{/each}
         </div>
       </div>
     </div>
@@ -4654,12 +4673,13 @@
   .fone-now.fone-taunt { justify-content: center; width: 100%; border-color: var(--accent); background: var(--accent); color: #0c0f04; font: 800 15px/1 var(--body); cursor: pointer; }
   :global(:root[data-theme='light']) .fone-now.fone-taunt { color: #fff; }
   .study-note { margin: 0; color: var(--muted); font: 500 14px/1.5 var(--body); }
-  .study-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .study-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 6px; }
   .study-team { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 50px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface-2); color: var(--text); cursor: pointer; }
   .study-team:hover { border-color: var(--accent); }
   .study-team :global(.team-badge) { flex: none; width: 28px; height: 28px; }
   .study-team span { display: grid; min-width: 0; text-align: left; }
   .study-team small { color: var(--accent); font: 600 12px/1.25 var(--body); }
+  .study-team small.who { color: var(--muted); font-weight: 500; }
   .study-team b { min-width: 0; overflow: hidden; font: 700 15px/1.2 var(--body); text-overflow: ellipsis; white-space: nowrap; }
   .live-mid { flex: 1 1 0; min-width: 0; min-height: 0; }
   .live-bar .live-step { padding: 5px 9px; border: 1px solid var(--line); color: var(--text); font: 700 13px/1 var(--body); white-space: nowrap; }

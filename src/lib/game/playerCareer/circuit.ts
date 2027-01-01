@@ -24,10 +24,11 @@ import { rankOrderAt } from './ranking';
 import { homeLevelOf, levelFromRank } from './tiers';
 import { majorChasers, majorInvited, majorSlotsOf } from './majorSlots';
 import { qualifierWinners, wonOldQualifier } from './qualifiers';
-import { eventFactsOf, packStats, type EventFacts } from './eventStats';
+import { duelsOf, eventFactsOf, packStats, type EventFacts } from './eventStats';
 import { fieldOrg } from './diary';
 import { advanceDiary, diaryAllows } from './living';
 import { worldOrgIn, yearOfSeason } from './world';
+import { tidePower } from './tides';
 
 /** Sobe quando a simulação do circuito muda: o cache antigo deixa de valer e o circuito é jogado de novo. */
 export const WORLD_SIM_VERSION = 2;
@@ -60,6 +61,8 @@ export interface WorldEventResult {
   lines?: EventLine[];
   /** Eliminações, viradas e mapas em ordem (eventStats.ts), para as notícias. Cache antigo: sem. */
   facts?: EventFacts;
+  /** Todas as séries (eventStats.ts duelsOf), para o ranking. Cache antigo: sem. */
+  duels?: number[];
   userPlayed: boolean;
 }
 
@@ -189,6 +192,7 @@ function userWorldResult(state: PlayerCareerState, event: WorldEvent, result: To
     topPlayers: result.topPlayers ?? [],
     ...(result.lines ? { lines: result.lines } : {}),
     ...(result.facts ? { facts: result.facts } : {}),
+    ...(result.duels && result.placements?.length ? { duels: result.duels } : {}),
     userPlayed: true
   };
 }
@@ -389,6 +393,8 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const ranked = [...organizations].sort((a, b) => b.team.power - a.team.power);
   const ceiling = (ranked[1]?.team.power ?? 0) + SUPERTEAM_EDGE;
   if (ranked[0] && ranked[1] && ranked[0].team.power > ceiling) ranked[0].team = { ...ranked[0].team, power: ceiling + (ranked[0].team.power - ceiling) * SUPERTEAM_DAMPING };
+  // A fase e o estudo dos rivais (tides.ts) entram depois do teto: o time dominante sente inteiro.
+  for (const org of organizations) org.team = { ...org.team, power: org.team.power + tidePower(state.seed, org.id, event.season, event.month) };
   const strategies: MapSimulationContext['strategies'] = new Map();
   for (const org of organizations) {
     const strategy = createNeutralMapStrategy(org.id, pool, true);
@@ -442,14 +448,15 @@ function finishWorldRun(run: WorldRun): WorldEventResult {
   const series = result.rounds.flatMap((round) => round.series);
   const lines = aggregatePlayerLines(series);
   const packed = packStats(series, lines);
+  const placements = result.campaigns.map((entry) => ({ orgId: entry.organizationId, place: entry.organizationId === fourth ? 4 : ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId));
   return {
-    key: event.key, season: event.season, name: event.name, tier: event.tier, month: event.month, field,
-    placements: result.campaigns.map((entry) => ({ orgId: entry.organizationId, place: entry.organizationId === fourth ? 4 : ENGINE_PLACE[entry.placement] ?? 25 })).sort((a, b) => a.place - b.place || a.orgId.localeCompare(b.orgId)),
+    key: event.key, season: event.season, name: event.name, tier: event.tier, month: event.month, field, placements,
     champion, runnerUp,
     mvp: pick ? { nick: pick.name, orgId: pick.teamId, rating: round2(pick.rating) } : null,
     topPlayers: ranked.map((award) => ({ nick: award.name, orgId: award.teamId, rating: round2(award.rating) })),
     lines: lines.map((line) => ({ nick: line.name, orgId: line.teamId, rating: round2(line.rating), rounds: line.rounds, s: packed(line) })),
     facts: eventFactsOf(series),
+    duels: duelsOf(series, placements),
     userPlayed: false
   };
 }

@@ -40,7 +40,7 @@
           <TeamBadge id={team.orgId} name={team.name} size="sm" />
           <b>{team.name}</b>{#if hot?.has(team.orgId)}<HeatBadge kind="team" />{/if}
           {#if team.delta}<span class="delta {team.delta > 0 ? 'cx-good' : 'cx-bad'}">{team.delta > 0 ? '+' : '−'}{Math.abs(team.delta)}</span>{/if}
-          <span class="pts">{team.points.toLocaleString('pt-BR')} pts</span>
+          <span class="pts">{team.points.toLocaleString('pt-BR')}{#if team.swing}<i class={team.swing > 0 ? 'cx-good' : 'cx-bad'}>{team.swing > 0 ? '+' : '−'}{Math.abs(team.swing)}</i>{:else} pts{/if}</span>
         </button>
       </li>
     {/each}
@@ -62,6 +62,7 @@
   .pts { margin-left: auto; }
   .pts, .delta { font: 600 13px/1 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pts { color: var(--muted); }
+  .pts i { margin-left: 6px; font-style: normal; }
   .mine { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
   .mine b { font-weight: 800; }
   .mine .pos { color: var(--accent); }

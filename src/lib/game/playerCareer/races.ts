@@ -1,12 +1,12 @@
 // src/lib/game/playerCareer/races.ts
 // As corridas do ano: quem entraria no próximo Major se os convites saíssem hoje, quanto falta para você e há quanto
 // tempo o número 1 está no topo. Lê o ranking de times (ranking.ts) no relógio da carreira; nada aqui muda resultado.
-import { circuitClock } from './circuit';
+import { cachedWorldResults, circuitClock } from './circuit';
 import { sceneOrgById } from './data';
 import type { PlayerCareerState } from './engine';
 import { userRegion } from './live';
 import { MAJOR_REGIONS, majorRegionOf, majorSlotsOf, regionTotal, upcomingMajor, type MajorRegion } from './majorSlots';
-import { rankOrderAt, teamRanking, TIER_POINTS } from './ranking';
+import { eventSwings, rankOrderAt, teamRanking, TIER_POINTS, vrsActive } from './ranking';
 import { yearOfSeason } from './world';
 
 export interface RaceRow { /** Posição na região. */ rank: number; /** Posição no ranking geral. */ world: number; orgId: string; name: string; points: number; mine: boolean; in: boolean; /** Pulou posições desde a linha de cima. */ gap: boolean }
@@ -57,8 +57,21 @@ export function majorRace(state: PlayerCareerState): MajorRace | null {
   };
 }
 
-/** Quanto vale o que falta: o título mais barato que cobre a diferença, ou null quando nem um Major cobre. */
-export function titleThatCovers(points: number): string | null {
+/**
+ * Quanto vale o que falta: o título mais barato que cobre a diferença, ou null quando nem um Major cobre. No ranking novo
+ * (vrs.ts) o título não tem preço fixo: a conta é o que o último campeão de cada nível ganhou de verdade.
+ */
+export function titleThatCovers(points: number, state: PlayerCareerState | null = null): string | null {
+  if (state && vrsActive(state, state.seasonNumber)) {
+    const clock = circuitClock(state);
+    for (const tier of ['C', 'B', 'A', 'S', 'Major'] as const) {
+      const last = cachedWorldResults(state.seed).filter((result) => result.tier === tier && vrsActive(state, result.season) && result.season * 12 + result.month <= clock.season * 12 + clock.month && result.season * 12 + result.month > (clock.season - 1) * 12 + clock.month)
+        .sort((a, b) => b.season - a.season || b.month - a.month)[0];
+      const won = last && eventSwings(state, last).find((line) => line.place === 1)?.points;
+      if (won && won >= points) return `O último campeão de ${tier === 'Major' ? 'Major' : `Tier ${tier}`} ganhou ${won.toLocaleString('pt-BR')} pontos.`;
+    }
+    return null;
+  }
   const found = ([['C', 'Tier C'], ['B', 'Tier B'], ['A', 'Tier A'], ['S', 'Tier S'], ['Major', 'Major']] as const).find(([tier]) => TIER_POINTS[tier] >= points);
   return found ? `Um título de ${found[1]} vale ${TIER_POINTS[found[0]].toLocaleString('pt-BR')} pontos.` : null;
 }

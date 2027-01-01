@@ -17,6 +17,7 @@ import { placeShare, rankOrderAt } from './ranking';
 import { matesOf, registerCareerWorld } from './squad';
 import { LEAVES_2026 } from './real2026';
 import { sceneFor } from './startScene';
+import { orgTides } from './tideTurn';
 import { comebackMember, isInvented, MID_YEAR_MONTH, midYearWindow, npcContractIn, possibleMove, rosterIn, worldHistory, yearOfSeason } from './world';
 
 /** Até que posição do ranking o time entra nas notícias do diário. */
@@ -118,6 +119,7 @@ function closeMonth(state: PlayerCareerState, season: number, month: number): Pl
   if (month === MID_YEAR_MONTH && !real) julyWindow(ctx, pressure);
   if (!real) coaches(ctx, pressure);
   dazzle(ctx);
+  orgTides(ctx);
   benchRumours(ctx);
   chance(ctx);
   settleRumours(ctx);

@@ -12,7 +12,7 @@ import { isAgeEstimated, memberBirthYear, memberBornFor, memberCatalogOverall, m
 import { sceneOrgIn, usesRealScene } from './startScene';
 import { careerMonth } from './mapRotation';
 import { coreOf, CORE_PERKS, youAreCore } from './core';
-import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBases, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerRealYear, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
+import { benchIn, freeAgentsIn, inventedBorn, inventedRises, isInvented, orgIn, placeCareerMembers, registerBases, registerTides, registerBenchStart, registerCareerTaken, registerContractStart, registerGuaranteed, registerRealYear, registerOrgLife, registerSceneLevels, registerPromotedOrgs, registerRealScene, registerTransferWindow, registerSeats, registerWorldRules, yearOfSeason, seatMovesOf, slotOfNick, worldHistory, worldOrgOfNick, worldRosterIn } from './world';
 import { registerCircuitLife } from './circuitLife';
 import { coachOfOrg, type CareerCoach } from './coaches';
 import { isPhase, livingAt, registerDiary, type DiaryEntry } from './diary';
@@ -110,6 +110,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     bondsFrom: state.bondsFrom ?? state.seasonNumber + 1,
     // Save de antes das bases: subida, empréstimo e intocável começam na próxima virada.
     basesFrom: state.basesFrom ?? state.seasonNumber + 1,
+    // Save de antes dos altos e baixos: fase, desgaste e estudo dos outros times começam na próxima temporada.
+    tidesFrom: state.tidesFrom ?? state.seasonNumber + 1, vrsFrom: state.vrsFrom ?? state.seasonNumber + 1,
     // Save que ainda está em 2026: o elenco garantido até 2027 fica na virada. Quem já virou o ano segue com o mundo que viu.
     ...(state.guaranteedFrom === undefined && state.seasonNumber === 1 ? { guaranteedFrom: 2 } : {})
   }));
@@ -238,6 +240,7 @@ export const registerWorldGates = (state: PlayerCareerState) => {
   registerGuaranteed(state.seed, state.guaranteedFrom);
   registerOrgLife(state.seed, state.orgLifeFrom);
   registerBases(state.seed, state.basesFrom);
+  registerTides(state.seed, state.tidesFrom);
   registerCircuitLife(state.seed, state.orgLifeFrom === undefined ? undefined : yearOfSeason(state.orgLifeFrom));
   registerSceneLevels(state.seed, state.orgTiers);
   registerRealYear(state.seed, state.realYear ? realMonthOf(state) : undefined, [state.orgId, ...(state.seatsTaken ?? []).filter((seat) => (seat.season ?? 1) === 1).map((seat) => seat.orgId)]);
@@ -315,7 +318,10 @@ export interface SquadMate {
 /** Relacionamento inicial sorteado por seed (35-65) — o resto a carreira constrói. */
 export function relationshipOf(state: PlayerCareerState, mateId: string): number {
   const stored = state.relationships?.[mateId];
-  return typeof stored === 'number' ? stored : 35 + Math.floor(createSeededRng(`${state.seed}:bond:${mateId}`)() * 31);
+  if (typeof stored === 'number') return stored;
+  // Time novo: o encaixe da chegada (teamFit.ts) puxa a relação com todo mundo.
+  const arrival = state.arrival?.orgId === state.orgId ? state.arrival.value : 0;
+  return clamp(35 + Math.floor(createSeededRng(`${state.seed}:bond:${mateId}`)() * 31) + arrival, 15, 85);
 }
 
 /** As vagas com a temporada em que você as tomou (saves antigos não guardavam: a do time inicial é a 1; as outras,

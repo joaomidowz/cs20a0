@@ -2,7 +2,7 @@
 // Qualificatórias no calendário (plano 04): abaixo do tier do campeonato do mundo, a qualificatória da sua região entra
 // no calendário; passou, o campeonato entra na temporada; convidado pelo ranking, ela se resolve sozinha.
 import { afterEach, describe, expect, it } from 'vitest';
-import { EVENT_RANGE } from '../src/lib/game/playerCareer/calendar';
+import { EVENT_RANGE, FULL_EVENT_RANGE } from '../src/lib/game/playerCareer/calendar';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
 import { acceptMove, addExtraEvent, createPlayerCareer, recordEventResult, startSeason, type CalendarEntry, type PlayerCareerState, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { trainingWindowOf } from '../src/lib/game/playerCareer/squad';
@@ -62,7 +62,7 @@ describe('qualificatórias no calendário', () => {
 
   it('Nível 1 (Tier S sem o selo Elite) joga os campeonatos de Tier S e o Major direto, sem qualificatória (D5 revisada)', () => {
     const state = seasonAt('qual-tier-a', (org) => org.level === 1 && org.region === 'eu');
-    const [min, max] = EVENT_RANGE[1];
+    const [min, max] = FULL_EVENT_RANGE[1];
     expect(state.calendar!.length).toBeGreaterThanOrEqual(min);
     expect(state.calendar!.length).toBeLessThanOrEqual(max);
     expect(qualifiersOf(state)).toHaveLength(0);

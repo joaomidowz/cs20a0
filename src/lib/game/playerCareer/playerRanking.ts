@@ -56,7 +56,7 @@ export const RATING_FLOOR = 0.85;
 export const RATING_SCALE = 10_000;
 export const FULL_EVENTS = 6;
 /** Colocação, MVP e EVP contam só nos melhores BEST_EVENTS campeonatos de cada um (como no ranking do tênis): quem joga
- *  o circuito inteiro não passa na frente só por jogar mais (o seu calendário tem 8 a 12). */
+ *  o circuito inteiro não passa na frente só por jogar mais (o seu calendário tem 14 a 17 na elite). */
 export const BEST_EVENTS = 8;
 /** Linha sem rounds (campeonato salvo antes das linhas de todos): conta como um campeonato médio. */
 const NOMINAL_ROUNDS = 40;

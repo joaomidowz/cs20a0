@@ -219,7 +219,10 @@ describe('mundo vivo (living.ts)', () => {
     for (const line of worldMovesView(third).find((group) => group.kind === 'troca')!.lines) {
       const move = { nick: line.nick, season: 3, ...line.move };
       const { reasons } = moveReasons(third, move, (id) => id);
-      const contract = npcContractIn(SEED, 2, rosterIn(SEED, 2, line.move.fromId!, 12).find((member) => memberNick(member) === line.nick)!)?.until === 2;
+      // Duas mudanças na mesma virada (assinou livre e já foi trocado): no ano anterior ele não estava no time de saída.
+      const before = rosterIn(SEED, 2, line.move.fromId!, 12).find((member) => memberNick(member) === line.nick);
+      if (!before) continue;
+      const contract = npcContractIn(SEED, 2, before)?.until === 2;
       expect(reasons.some((reason) => reason.label === 'Contrato no fim'), line.nick).toBe(contract);
       if (!reasons.length) expect(moveStory(third, move, (id) => id).numbers[0]).toEqual(['Motivo', 'Troca direta']);
     }
@@ -239,6 +242,7 @@ describe('mundo vivo (living.ts)', () => {
     const back = JSON.parse(JSON.stringify(second.open)) as PlayerCareerState;
     expect(advanceDiary(back)).toBe(back);
     expect(worldReady({ ...second.open, diary: first.open.diary })).toBe(false);
-    expect(JSON.stringify(second.closed.diary).length).toBeLessThan(16_000);
+    // Com a fase e o estudo de cada time (tides.ts) o diário leva uns 6 mil caracteres a mais por ano.
+    expect(JSON.stringify(second.closed.diary).length).toBeLessThan(22_000);
   });
 });

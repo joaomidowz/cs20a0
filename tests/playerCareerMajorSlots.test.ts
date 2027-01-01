@@ -121,7 +121,7 @@ describe('quem está fora joga mais', () => {
   });
 
   it('o seu clube, fora do corte e com a vaga ao alcance, marca um campeonato a mais antes do Major, uma vez', () => {
-    const base = seasonAt('slots-extra', inRegion('am', 13));
+    const base = seasonAt('slots-extra-7', inRegion('am', 13));
     // O calendário já andou até fevereiro.
     const state = { ...base, calendar: base.calendar!.map((entry) => ((entry.month ?? 0) <= 1 ? { ...entry, status: 'PLAYED' as const, result: { name: entry.name, placement: 'Quartas', rating: 1, seriesWins: 0, seriesLosses: 1, tier: entry.tier, orgId: base.orgId, month: entry.month } } : entry)) };
     const major = upcomingMajor(state)!;

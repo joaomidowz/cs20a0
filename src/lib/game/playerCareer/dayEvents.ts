@@ -17,13 +17,13 @@ import { FAME_UNIT, heatRivalry, rivalriesOf } from './rivals';
 import { trainingWindowOf, applyTrained, matesOf, planOf, realArrival, relationshipOf, teamBench, TRAIN_CAP } from './squad';
 import { jetToday, type Jet } from './travel';
 import { zoneGains, zoneQuote, type ZoneTalk } from './pressZone';
-import { heatAfter, onFire, onTitleRun, pushEdges, pushFor, startHeat, type Heat, type Push } from './push';
+import { heatAfter, majorScar, onFire, onTitleRun, pushEdges, pushFor, scarEdge, startHeat, type Heat, type Push } from './push';
 import { scoutAt } from './finalScout';
-import { LATE_STUDY_EDGE, lossStreak, SKID, skidEdge, STUDY_EDGE, studiedTeam, studiesOf, studyTeam } from './teamStudy';
+import { hitEdge, LATE_STUDY_EDGE, lossStreak, SKID, skidEdge, STUDY_EDGE, studiedTeam, studiesOf, studyHit, studyTeam, type StudyHit } from './teamStudy';
 import { mateStillTired } from './bodyState';
 import { STAFF, staffMember } from './staff';
 import { teamRankOf } from './ranking';
-import { orgIn } from './world';
+import { orgIn, tidesActive } from './world';
 import { MEDIA_POSE, MEDIA_TONE, noiseEdge, noiseOf, type ArenaLog, type MediaPose, type MediaTone, type Noise, type NoisePick } from './arena';
 import { eventDayOf } from './eventDay';
 
@@ -43,11 +43,17 @@ export interface DayLog {
   /** A escolha na ocorrência, e se ela deu certo quando dependia de sorte. */
   pick?: string;
   lucky?: boolean;
-  act?: { kind: DayActKind; result?: TauntResult; who?: string; orgId?: string; skill?: TrainedAttribute };
+  /** `hit`: no que deu o estudo do adversário de hoje; `hot`: se a mão esquentou no treino (com os altos e baixos ligados). */
+  act?: { kind: DayActKind; result?: TauntResult; who?: string; orgId?: string; skill?: TrainedAttribute; hit?: StudyHit; hot?: boolean };
   /** O cansaço que você já trazia dos jogos deste campeonato quando o dia abriu. */
   load?: number;
   /** O coach já tinha estudado este time antes do dia. */
   studied?: boolean;
+  /** No que o estudo deu (teamStudy.ts), e se ele foi feito já com o campeonato rolando. Dia de save antigo: sem. */
+  hit?: StudyHit;
+  late?: boolean;
+  /** Final de Major: quantas vocês perderam em seguida (push.ts SCAR). */
+  scar?: number;
   /** Derrotas seguidas para este adversário, quando já são tantas que o estudo vale mais (teamStudy.ts SKID). */
   skid?: number;
   /** Um amigo que já enfrentou o adversário neste campeonato deu a dica. */
@@ -108,8 +114,9 @@ const TAUNT_EDGE = 0.5;
 export const TAUNT_TRAIT = { step: 6, max: 3 };
 const REST = { fatigue: -6, us: 0.2 };
 /** Treinar no dia: a habilidade sobe só para o jogo de hoje, cansa bem menos que o treino da semana, e o que você treinou
- *  no campeonato deixa +1 na habilidade quando ele fecha (até duas, no teto do treino de sempre). */
-export const DAY_TRAIN = { fatigue: 3, us: 0.2, sharp: 6, keep: 2 };
+ *  no campeonato deixa +1 na habilidade quando ele fecha (até duas, no teto do treino de sempre). `hot`: na maioria das vezes
+ *  a mão esquenta e o time inteiro joga melhor; nas outras vale só o `us`. */
+export const DAY_TRAIN = { fatigue: 3, us: 0.2, sharp: 6, keep: 2, hot: { chance: 0.7, us: 0.8 } };
 /** Campeonato longo cansa: cada série sua soma GAME_LOAD, e daqui para cima o time perde força até você descansar. */
 export const GAME_LOAD = 2;
 export const LOAD_STEPS = [{ from: 9, us: -0.25 }, { from: 16, us: -0.5 }] as const;
@@ -262,6 +269,20 @@ function skidOf(state: PlayerCareerState, eventIndex: number, campaign: Campaign
   return skid >= SKID.from ? { skid } : {};
 }
 
+/** O estudo que já estava feito para o adversário de hoje, com o que ele rendeu. */
+function studyOfDay(state: PlayerCareerState, eventIndex: number, orgId: string): Pick<DayLog, 'studied' | 'hit' | 'late'> {
+  const study = studiedTeam(state, eventIndex, orgId);
+  if (!study) return {};
+  const hit = studyHit(state, eventIndex, orgId);
+  return { studied: true, ...(hit ? { hit, ...(study.late ? { late: true } : {}) } : {}) };
+}
+/** As finais de Major perdidas em seguida, quando hoje é outra. */
+function scarOf(state: PlayerCareerState, eventIndex: number, series: LiveSeriesState): Pick<DayLog, 'scar'> {
+  if (series.config.phase !== 'final' || state.calendar?.[eventIndex]?.format !== 'major' || !tidesActive(state.seed, state.seasonNumber)) return {};
+  const scar = majorScar(state);
+  return scar ? { scar } : {};
+}
+
 /** Sorteia o dia da série: a mesma carreira e a mesma série dão sempre o mesmo dia. */
 export function openDay(state: PlayerCareerState, eventIndex: number, campaign: CampaignMajorState, stage: MajorStageKey | null, start: Heat = heatOf(state, eventIndex)): DayLog | null {
   const waiting = waitingSeries(campaign);
@@ -270,7 +291,7 @@ export function openDay(state: PlayerCareerState, eventIndex: number, campaign: 
   const seed = `${state.seed}:dia:${state.seasonNumber}:${eventIndex}:${dayKey(stage, series.config.id)}`;
   const rng = createSeededRng(seed);
   const log: DayLog = { against: against.id };
-  if (studiedTeam(state, eventIndex, against.id)) log.studied = true;
+  Object.assign(log, studyOfDay(state, eventIndex, against.id), scarOf(state, eventIndex, series));
   Object.assign(log, skidOf(state, eventIndex, campaign, against));
   const tip = tipFrom(state, campaign, against);
   if (tip) log.tip = tip;
@@ -464,7 +485,7 @@ export interface DayTarget { orgId?: string; name?: string; mateId?: string; ski
 export function actDay(state: PlayerCareerState, eventIndex: number, key: string, log: DayLog, kind: DayActKind, target?: DayTarget): { state: PlayerCareerState; log: DayLog } {
   if (log.act) return { state, log };
   if (kind === 'rest') return { state, log: withLater({ ...log, act: { kind } }, { fatigue: REST.fatigue }) };
-  if (kind === 'train') return target?.skill ? { state, log: withLater({ ...log, act: { kind, skill: target.skill } }, { fatigue: DAY_TRAIN.fatigue }) } : { state, log };
+  if (kind === 'train') return target?.skill ? { state, log: withLater({ ...log, act: { kind, skill: target.skill, ...(tidesActive(state.seed, state.seasonNumber) ? { hot: createSeededRng(`${state.seed}:mao-quente:${state.seasonNumber}:${eventIndex}:${key}`)() < DAY_TRAIN.hot.chance } : {}) } }, { fatigue: DAY_TRAIN.fatigue }) } : { state, log };
   if (kind === 'talk') {
     const mate = matesOf(state).find((item) => item.player.id === target?.mateId);
     if (!mate) return { state, log };
@@ -472,8 +493,9 @@ export function actDay(state: PlayerCareerState, eventIndex: number, key: string
   }
   if (kind === 'study') {
     if (!target?.orgId || !target.name) return { state, log };
-    if (target.orgId === log.against) return log.studied ? { state, log } : { state, log: { ...log, act: { kind, orgId: target.orgId } } };
-    const next = studyTeam(state, eventIndex, { orgId: target.orgId, name: target.name });
+    const hit = target.orgId === log.against ? studyHit(state, eventIndex, target.orgId) : null;
+    if (target.orgId === log.against) return log.studied ? { state, log } : { state, log: { ...log, act: { kind, orgId: target.orgId, ...(hit ? { hit } : {}) } } };
+    const next = studyTeam(state, eventIndex, { orgId: target.orgId, name: target.name }, true);
     return next === state ? { state, log } : { state: next, log: { ...log, act: { kind, orgId: target.orgId } } };
   }
   const { rival } = tauntWeight(state, log.against);
@@ -486,6 +508,12 @@ export function actDay(state: PlayerCareerState, eventIndex: number, key: string
   };
 }
 
+/** O teto do que um dia bem preparado soma, com os altos e baixos ligados. */
+const DAY_CAP = 4;
+const studiedNow = (log: DayLog): boolean => log.act?.kind === 'study' && log.act.orgId === log.against;
+/** O estudo de hoje serviu para alguma coisa? */
+export const readToday = (log: DayLog): boolean => { const hit = log.studied ? log.hit : log.act?.hit; return (Boolean(log.studied) || studiedNow(log)) && hit !== 'miss' && hit !== 'changed'; };
+
 /** A força que o dia soma (ou tira) de cada lado, sem contar o reserva. */
 export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; them: number } {
   let us = 0;
@@ -495,17 +523,21 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
   if (choice) us += log.lucky === false ? choice.miss ?? choice.us : choice.us;
   else if (log.occ?.side === 'us') us += Math.min(0, ...choicesOf(log).map((item) => item.us));
   if (log.occ?.side === 'them' && log.occ.kind !== 'out') them -= THEIR_COST[log.occ.kind];
-  if (log.studied) us += STUDY_EDGE + skidEdge(log.skid ?? 0);
-  else if (log.act?.kind === 'study' && log.act.orgId === log.against) us += LATE_STUDY_EDGE + skidEdge(log.skid ?? 0) / 2;
+  const tides = tidesActive(state.seed, state.seasonNumber);
+  const read = readToday(log);
+  const skid = read ? skidEdge(log.skid ?? 0) : 0;
+  if (log.studied) us += (log.hit ? hitEdge(log.hit, log.late) : STUDY_EDGE) + (log.late ? skid / 2 : skid);
+  else if (studiedNow(log)) us += (log.act?.hit ? hitEdge(log.act.hit, true) : LATE_STUDY_EDGE) + skid / 2;
+  if (log.scar) us += scarEdge(log.scar);
   if (log.tip) us += TIP_EDGE;
   if (log.analyst) us += STAFF.edge;
   if (log.sleep) us += log.sleep.us;
   us += noiseEdge(log.noise, log.arena?.noise);
   if (log.act?.kind === 'rest') us += REST.us;
-  if (log.act?.kind === 'train') us += DAY_TRAIN.us;
+  if (log.act?.kind === 'train') us += log.act.hot ? DAY_TRAIN.hot.us : DAY_TRAIN.us;
   us += loadToday(log).us - (log.jet?.us ?? 0);
   them -= log.jet?.them ?? 0;
-  const push = pushEdges(log.push, log.against, Boolean(log.studied || (log.act?.kind === 'study' && log.act.orgId === log.against)));
+  const push = pushEdges(log.push, log.against, read);
   us += push.us;
   them += push.them;
   if (log.act?.kind === 'taunt') {
@@ -513,7 +545,7 @@ export function dayEdges(state: PlayerCareerState, log: DayLog): { us: number; t
     if (log.act.result === 'hurt') them -= TAUNT_EDGE * weight;
     if (log.act.result === 'woke') them += TAUNT_EDGE * weight;
   }
-  return { us: clamp(us, -1.5, 2.5), them: clamp(them, -1.5, 1) };
+  return { us: clamp(us, -1.5, tides ? DAY_CAP : 2.5), them: clamp(them, -1.5, 1) };
 }
 
 const combat = (players: Player[]) => calculateHistoricalTeamPower({ id: 'dia', name: '', year: null, players: players.map((player) => player.id), teamPowerPreview: Math.round(players.reduce((sum, player) => sum + Number(player.overall ?? 60), 0) / Math.max(1, players.length)) } as unknown as HistoricalTeam, players).power;
@@ -565,7 +597,7 @@ export function applyDay(state: PlayerCareerState, campaign: CampaignMajorState,
 }
 
 /** Para quem simula: nenhuma tela para, mas o estudo da semana, o embalo e o dia já aberto valem na série certa. */
-export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null, days: Record<string, DayLog> | undefined = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.days : undefined, start: Heat = heatOf(state, eventIndex)): (campaign: CampaignMajorState) => void {
+export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: MajorStageKey | null, days: Record<string, DayLog> | undefined = state.liveEvent?.eventIndex === eventIndex ? state.liveEvent.days : undefined, start: Heat = heatOf(state, eventIndex), act?: (log: DayLog, key: string) => DayLog): (campaign: CampaignMajorState) => void {
   let done = '';
   return (campaign) => {
     const waiting = waitingSeries(campaign);
@@ -573,7 +605,9 @@ export function dayTuner(state: PlayerCareerState, eventIndex: number, stage: Ma
     done = waiting.series.config.id;
     const { series, mine, against } = waiting;
     const jet = jetToday(state, eventIndex, campaign, stage, against.id);
-    applyDay(state, campaign, days?.[dayKey(stage, done)] ?? { against: against.id, ...(jet ? { jet } : {}), ...(studiedTeam(state, eventIndex, against.id) ? { studied: true } : {}), ...skidOf(state, eventIndex, campaign, against), push: pushOf(state, campaign, start, series, mine, against.id) });
+    const key = dayKey(stage, done);
+    const quiet: DayLog = { against: against.id, ...(jet ? { jet } : {}), ...studyOfDay(state, eventIndex, against.id), ...scarOf(state, eventIndex, series), ...skidOf(state, eventIndex, campaign, against), push: pushOf(state, campaign, start, series, mine, against.id) };
+    applyDay(state, campaign, days?.[key] ?? (act ? act(quiet, key) : quiet));
   };
 }
 

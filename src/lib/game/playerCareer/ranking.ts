@@ -1,20 +1,23 @@
 // src/lib/game/playerCareer/ranking.ts
-// O ranking de times (D7): os resultados dos últimos 12 meses (temporada atual e a anterior, com peso caindo mês a mês),
+// O ranking de times (D7). Da temporada `vrsFrom` em diante vale a conta do vrs.ts (um pouco da HLTV e um pouco da Valve);
+// antes dela, a primeira conta: os resultados dos últimos 12 meses (temporada atual e a anterior, com peso caindo mês a mês),
 // ponderados pelo tier do campeonato e pela colocação, mais uma base pequena pela força do elenco. Na primeira temporada
 // do circuito, uma base de partida pelos pontos do ranking real da HLTV (21/12/2026) some ao longo do ano. O tier de
 // cada time sai daqui (tiers.ts levelFromRank): 1 a 16 Tier S (1 a 8 com o selo Elite), abaixo o nível de casa. Tudo é leitura:
 // nada daqui volta para a evolução do mundo (sceneWorld), e nada daqui pergunta currentLevelOf, orgOf ou levelIn
 // (eles leem este ranking: seria recursão).
 import type { EventTier, Region } from './calendar';
+import type { EventFacts } from './eventStats';
 import { ORG_BASE_POWER, sceneOrgById } from './data';
 import { sceneFor, sceneOrgIn, teamNameOf } from './startScene';
 import type { PlayerCareerState, TournamentResult } from './engine';
 import { TEAM_TIER_BY_LEVEL, homeLevelOf, levelFromRank, type TeamTier } from './tiers';
 import { canonicalOrgId, circuitClock, circuitFromOf, circuitGeneration, clockValue, placementsOf, worldEventByName, worldResultsUntil, type CircuitClock } from './circuit';
+import { paperPoints, VRS, vrsPoints, vrsTable } from './vrs';
 import { MID_YEAR_MONTH, worldOrgIn, worldStamp } from './world';
 
 /** `level`: o nível do time agora (0 = Tier S com o selo Elite; tiers.ts), de onde sai `tier`. */
-export interface RankedTeam { orgId: string; name: string; rank: number; points: number; delta: number; tier: TeamTier; level: number; region: Region }
+export interface RankedTeam { orgId: string; name: string; rank: number; points: number; delta: number; /** Pontos ganhos ou perdidos desde a leitura anterior (só na conta nova). */ swing?: number; tier: TeamTier; level: number; region: Region }
 
 /** Pontos do campeão por tier de campeonato; as outras colocações levam uma fração (PLACE_SHARE). */
 export const TIER_POINTS: Record<EventTier, number> = { Major: 1000, S: 600, A: 300, B: 100, C: 30 };
@@ -36,8 +39,8 @@ export const realPriorPoints = (points: number | null | undefined): number => Ma
 /** Base pequena pela força do elenco: ordena quem não tem resultado. */
 export const basePoints = (power: number): number => Math.max(0, Math.round((power - 60) * 4));
 
-interface RankedResult { season: number; month: number; tier: EventTier; placements: Array<{ orgId: string; place: number }> }
-interface Computed { order: string[]; points: Map<string, number>; index: Map<string, number> }
+interface RankedResult { season: number; month: number; tier: EventTier; placements: Array<{ orgId: string; place: number }>; name?: string; duels?: number[]; facts?: EventFacts }
+interface Computed { order: string[]; points: Map<string, number>; index: Map<string, number>; ruler?: number }
 
 /** Os seus campeonatos fora do circuito do mundo (regionais, lan house), com as colocações gravadas. */
 function ownResultsOf(state: PlayerCareerState, season: number): RankedResult[] {
@@ -48,7 +51,7 @@ function ownResultsOf(state: PlayerCareerState, season: number): RankedResult[] 
   const fallbackOrg = canonicalOrgId(log?.orgId ?? state.orgId);
   return source.flatMap(({ result, month }) => {
     if ((result.skipped && !result.benched) || !result.tier || worldEventByName(state, season, result.name)) return [];
-    return [{ season, month: result.month ?? month ?? 6, tier: result.tier, placements: placementsOf(result, canonicalOrgId(result.orgId ?? fallbackOrg)) }];
+    return [{ season, month: result.month ?? month ?? 6, tier: result.tier, name: result.name, placements: placementsOf(result, canonicalOrgId(result.orgId ?? fallbackOrg)), ...(result.placements?.length && result.duels ? { duels: result.duels } : {}), ...(result.facts ? { facts: result.facts } : {}) }];
   });
 }
 
@@ -79,7 +82,7 @@ function digest(state: PlayerCareerState): string {
   const cached = digests.get(state);
   if (cached) return cached;
   const result = (entry: TournamentResult | undefined) => (entry ? `${entry.name}=${entry.placement}/${entry.tier ?? ''}/${entry.skipped ? 1 : 0}${entry.benched ? 1 : 0}/${entry.orgId ?? ''}/${entry.month ?? ''}/${(entry.placements ?? []).map((place) => `${place.orgId}@${place.place}`).join('.')}` : '');
-  const parts = [state.seed, String(circuitFromOf(state)), String(state.seasonNumber), state.orgId];
+  const parts = [state.seed, String(circuitFromOf(state)), String(state.vrsFrom ?? ''), String(state.seasonNumber), state.orgId];
   for (const log of state.history) parts.push(`${log.seasonNumber}:${log.orgId}:${log.tournaments.map(result).join(',')}`);
   for (const entry of state.calendar ?? []) parts.push(`${entry.index}:${entry.name}:${entry.month ?? ''}:${entry.status}:${result(entry.result)}`);
   const value = hash(parts.join('|'));
@@ -102,13 +105,42 @@ function powerOf(seed: string, season: number, month: number): Map<string, numbe
 const computedCache = new Map<string, Computed>();
 const COMPUTED_LIMIT = 64;
 
-function computed(state: PlayerCareerState, at: CircuitClock): Computed {
-  const key = `${digest(state)}|${at.season}:${at.month}|${circuitGeneration()}|${worldStamp(state.seed)}`;
+/** A conta nova vale nesta temporada desta carreira? */
+export const vrsActive = (state: Pick<PlayerCareerState, 'vrsFrom'>, season: number): boolean => state.vrsFrom !== undefined && season >= state.vrsFrom;
+
+/** As séries do campeonato (todas ou, em resultado antigo, as que eliminaram alguém) e qual delas foi a final. */
+function duelsIn(result: RankedResult): { duels: Array<readonly [string, string]>; final: number } {
+  const duels = seriesIn(result);
+  const [first, second] = [1, 2].map((place) => canonicalOrgId(result.placements.find((entry) => entry.place === place)?.orgId ?? ''));
+  return { duels, final: duels.findLastIndex(([winner, loser]) => winner === first && loser === second) };
+}
+function seriesIn(result: RankedResult): Array<readonly [string, string]> {
+  const idAt = (index: number) => canonicalOrgId(result.placements[index]?.orgId ?? '');
+  if (result.duels) return Array.from({ length: result.duels.length / 2 }, (_, index) => [idAt(result.duels![index * 2]), idAt(result.duels![index * 2 + 1])] as const);
+  return (result.facts?.matches ?? []).filter((match) => match.out).map((match) => [canonicalOrgId(match.winner), canonicalOrgId(match.loser)] as const);
+}
+
+/** De onde cada time parte na conta nova: o que o elenco pede e, no começo da carreira, o ranking real da HLTV. */
+function startingPoints(state: PlayerCareerState, orgs: ReadonlyArray<{ id: string; worldPoints?: number | null }>, now: Map<string, number>, realWeight: number): Map<string, number> {
+  const byPower = [...orgs].sort((a, b) => (now.get(b.id) ?? 0) - (now.get(a.id) ?? 0) || a.id.localeCompare(b.id));
+  const best = Math.max(1, ...orgs.map((org) => org.worldPoints ?? 0));
+  return new Map(byPower.map((org, index) => {
+    const paper = paperPoints(index + 1);
+    const real = org.worldPoints ? vrsPoints(org.worldPoints / best) : VRS.low;
+    return [org.id, paper + (real - paper) * realWeight];
+  }));
+}
+
+/** `without`: a mesma tabela sem um campeonato, na régua da tabela com ele (eventSwings). */
+function computed(state: PlayerCareerState, at: CircuitClock, without?: { id: string; ruler?: number }): Computed {
+  const key = `${digest(state)}|${without?.id ?? ''}|${at.season}:${at.month}|${circuitGeneration()}|${worldStamp(state.seed)}`;
   const hit = computedCache.get(key);
   if (hit) return hit;
-  const points = new Map<string, number>();
+  const modern = vrsActive(state, at.season);
+  let points = new Map<string, number>();
+  let ruler: number | undefined;
   const add = (orgId: string, value: number) => { if (value) points.set(orgId, (points.get(orgId) ?? 0) + value); };
-  for (const result of rankingInputs(state, at)) {
+  if (!modern) for (const result of rankingInputs(state, at)) {
     const weight = resultWeight((at.season - result.season) * 12 + (at.month - result.month));
     if (!weight) continue;
     for (const entry of result.placements) add(canonicalOrgId(entry.orgId), TIER_POINTS[result.tier] * placeShare(entry.place) * weight);
@@ -119,7 +151,13 @@ function computed(state: PlayerCareerState, at: CircuitClock): Computed {
   const start = priorWeight && from > 1 ? powerOf(state.seed, from, 1) : null;
   // Os times da cena daquela temporada (um save antigo segue com os dele até a virada para a cena de agora).
   const { orgs } = sceneFor(state.seed, Math.max(1, at.season));
-  for (const org of orgs) {
+  if (modern) {
+    const events = rankingInputs(state, at).filter((result) => !without || eventId(result) !== without.id).map((result) => ({ ...duelsIn(result),
+      age: (at.season - result.season) * 12 + (at.month - result.month), points: TIER_POINTS[result.tier],
+      places: result.placements.map((entry) => ({ orgId: canonicalOrgId(entry.orgId), share: placeShare(entry.place) }))
+    }));
+    ({ points, ruler } = vrsTable(events, startingPoints(state, orgs, now, from <= 1 ? priorWeight : 0), without?.ruler));
+  } else for (const org of orgs) {
     add(org.id, basePoints(now.get(org.id) ?? 60));
     if (!priorWeight) continue;
     // Circuito desde a 1ª temporada: a base é o ranking real. Começou depois (save antigo): a força do mundo naquela temporada.
@@ -127,10 +165,27 @@ function computed(state: PlayerCareerState, at: CircuitClock): Computed {
   }
   const order = orgs.map((org) => org.id).sort((a, b) =>
     (points.get(b) ?? 0) - (points.get(a) ?? 0) || (now.get(b) ?? 0) - (now.get(a) ?? 0) || (sceneOrgById.get(a)?.name ?? a).localeCompare(sceneOrgById.get(b)?.name ?? b));
-  const value: Computed = { order, points, index: new Map(order.map((orgId, position) => [orgId, position])) };
+  const value: Computed = { order, points, ruler, index: new Map(order.map((orgId, position) => [orgId, position])) };
   computedCache.set(key, value);
   if (computedCache.size > COMPUTED_LIMIT) computedCache.delete(computedCache.keys().next().value!);
   return value;
+}
+
+const eventId = (event: { season: number; month: number; name?: string }): string => `${event.season}:${event.month}:${(event.name ?? '').replace(/ \d{4}$/, '')}`;
+export interface PointSwing { orgId: string; place: number; /** O que o campeonato valeu em pontos no ranking. */ points: number }
+/** O que um campeonato fechado deu e tirou de cada time no ranking do mês dele: a tabela com ele menos a tabela sem ele. */
+export function eventSwings(state: PlayerCareerState, event: { season: number; month: number; name: string }): PointSwing[] {
+  if (!vrsActive(state, event.season)) return [];
+  const at = upToNow(state, event);
+  const id = eventId(event);
+  const result = rankingInputs(state, at).find((candidate) => eventId(candidate) === id);
+  if (!result) return [];
+  const after = computed(state, at);
+  const before = computed(state, at, { id, ruler: after.ruler });
+  return result.placements.map(({ orgId: raw, place }) => {
+    const orgId = canonicalOrgId(raw);
+    return { orgId, place, points: Math.round((after.points.get(orgId) ?? 0) - (before.points.get(orgId) ?? 0)) };
+  });
 }
 
 /** Nunca depois do relógio: o ranking de um mês que ainda não aconteceu é o de hoje. */
@@ -165,6 +220,7 @@ export function teamRanking(state: PlayerCareerState, at?: { season: number; mon
       // O mês já fechou: vale o nome que saiu dele.
       orgId, name: teamNameOf(orgId, { seed: state.seed, season: now.season, month: now.month + 1 })!, rank, points: Math.round(current.points.get(orgId) ?? 0),
       delta: before ? (before.index.get(orgId) ?? position) - position : 0,
+      ...(before && previous && vrsActive(state, previous.season) ? { swing: Math.round(current.points.get(orgId) ?? 0) - Math.round(before.points.get(orgId) ?? 0) } : {}),
       tier: TEAM_TIER_BY_LEVEL[level] ?? 'LAN', level, region: org.region ?? 'eu'
     };
   });

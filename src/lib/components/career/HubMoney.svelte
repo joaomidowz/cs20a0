@@ -4,7 +4,7 @@
   import { ATTR_LABEL, type AgendaChip } from '$lib/game/playerCareer/agenda';
   import { orgOf, type PlayerCareerState } from '$lib/game/playerCareer/engine';
   import { buy, buyViews, dollars, fireAgent, hireAgent, type BuyKey, type MoneyResult } from '$lib/game/playerCareer/money';
-  import { CLUB_CUT, walletOf } from '$lib/game/playerCareer/purse';
+  import { clubCutOf, walletOf } from '$lib/game/playerCareer/purse';
   import { seeAgents } from '$lib/game/playerCareer/agents';
   import { buyThing, openShop } from '$lib/game/playerCareer/shop';
   import HubAgents from './HubAgents.svelte';
@@ -47,7 +47,7 @@
     <p class="cash"><span>No caixa</span><b>{(career.money ?? 0) < 0 ? '−' : ''}{dollars(career.money ?? 0)}</b></p>
     <dl>
       <div><dt>Salário</dt><dd>{contract ? `${dollars(contract.salaryUsd)} por mês` : 'nenhum'}</dd></div>
-      {#if wallet.split && career.orgId !== 'lan-house'}<div><dt>Prêmio</dt><dd>{CLUB_CUT * 100}% da sua parte fica com o {orgOf(career.orgId, career).name}</dd></div>{/if}
+      {#if clubCutOf(career)}<div><dt>Prêmio</dt><dd>{Math.round(clubCutOf(career) * 100)}% da sua parte fica com o {orgOf(career.orgId, career).name}</dd></div>{/if}
     </dl>
   </div>
   <div class="tabs" role="tablist" aria-label="Meu dinheiro">

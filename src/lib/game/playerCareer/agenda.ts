@@ -10,6 +10,7 @@ import { wakeUp, yourSlump } from './living';
 import rawWeek from '$lib/data/cs/career-week.game.json';
 import { createSeededRng } from '../simulation';
 import type { Player, TrainingFocus } from '../types';
+import { packedYear } from './calendar';
 import { orgOf, playedCount, type PlayerCareerState, type PlayerRole, type TrainedAttribute, type TrainedBonus } from './engine';
 import { crewNote } from './crew';
 import { countBigTraining, countTrainingSession, mediaFreeOf, mediaBlocksOf, trainingOutlook, trainingRoom, withMedia } from './growth';
@@ -19,7 +20,7 @@ import { careerCtx, conditionsHold, isUnsupported } from './conditions';
 import { lifeOf, orgRegionOf } from './life';
 import { memberBornFor, memberNick, memberRoles } from './data';
 import { sceneFor } from './startScene';
-import { orgIn } from './world';
+import { orgIn, tidesActive } from './world';
 import { currentLevelOf } from './tiers';
 import { cutRivalStudy, rivalStudyOf, studyCardOpen } from './form';
 import { MAP_NAMES } from '../maps';
@@ -222,8 +223,19 @@ export const ALL_ACTIONS: AgendaAction[] = [...AGENDA, ...WEEK_ACTIONS];
 
 export const AGENDA_BY_ID = new Map(ALL_ACTIONS.map((action) => [action.id, action]));
 
-/** Blocos da semana: 3 (2 quando o próximo é Major: a semana tem compromisso oficial). */
+/** Semana curta: no ano cheio (calendar.ts), o próximo campeonato é no mesmo mês do que acabou. Cabe 1 bloco e o treino só
+ *  mantém a mão, sem contar para o +1: o treino do ano inteiro rende o mesmo de antes. Quem ficou fora do último descansou. */
+export function shortWeek(state: PlayerCareerState): boolean {
+  if (!packedYear(state)) return false;
+  const events = (state.calendar ?? []).filter((entry) => entry.kind !== 'qualifier');
+  const at = events.findIndex((entry) => entry.status === 'UPCOMING');
+  const last = events[at - 1];
+  return at > 0 && !last.result?.skipped && !last.result?.benched && last.month !== undefined && last.month === events[at].month;
+}
+
+/** Blocos da semana: 3 (2 quando o próximo é Major: a semana tem compromisso oficial; 1 na semana curta). */
 export function weekBlocks(state: PlayerCareerState): number {
+  if (shortWeek(state)) return 1;
   const next = (state.calendar ?? []).find((entry) => entry.status === 'UPCOMING');
   return next?.format === 'major' || next?.tier === 'Major' ? 2 : 3;
 }
@@ -373,7 +385,7 @@ export const isMentoring = (action: AgendaAction): boolean => countsForOverall(a
 
 /** O que a carta promete de overall agora, já com o que ainda cabe na temporada: [mínimo, máximo], ou null (ritmo comum). */
 export function overallPromise(state: PlayerCareerState, action: AgendaAction): [number, number] | null {
-  if ((state.fatigue ?? 0) >= TIRED_AT) return null;
+  if ((state.fatigue ?? 0) >= TIRED_AT || shortWeek(state)) return null;
   const top = Math.min(trainingRoom(state), isBig(action) ? bigPoints(state, action).points : isMentoring(action) ? MENTOR_POINTS : 0);
   return top > 0 ? [isBig(action) ? top : 0, top] : null;
 }
@@ -411,7 +423,8 @@ export function drawAgenda(state: PlayerCareerState): AgendaAction[] {
   // Depois da primeira ação a mesa da semana fica parada (as cartas não trocam enquanto você faz as outras).
   if (state.week?.window === window && state.week.cards?.length) return state.week.cards.flatMap((id) => AGENDA_BY_ID.get(id) ?? []);
   const rng = createSeededRng(`${state.seed}:agenda:${window}`);
-  const pool = ALL_ACTIONS.filter((action) => !BASIC_TRAINING.has(action.id) && !onCooldown(state, action) && agendaAvailable(state, action));
+  const short = shortWeek(state);
+  const pool = ALL_ACTIONS.filter((action) => !BASIC_TRAINING.has(action.id) && (!short || costOf(action) === 1) && !onCooldown(state, action) && agendaAvailable(state, action));
   // Sorteio com peso (raro aparece menos): chave = sorteio^(1/peso), maior primeiro.
   const shuffled = pool.map((action) => ({ action, key: rng() ** (1 / RARITY_WEIGHT[action.rarity ?? 'comum']) })).sort((a, b) => b.key - a.key).map((entry) => entry.action);
   const picked: AgendaAction[] = [];
@@ -639,7 +652,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
   if (riskHit && action.risk) next = applyEffects(next, action.risk.effects, chips);
   // A semana que conta para o overall (de 1 a 6 por +1, pela idade e pela boa sequência) conta uma vez só.
   const stepped = state.week?.window === window && state.week.trainStepped;
-  const trainStep = countsForOverall(action) && !tired && !stepped && mentoring !== 'nada';
+  const trainStep = countsForOverall(action) && !tired && !stepped && !shortWeek(state) && mentoring !== 'nada';
   const points = isBig(action) ? bigPoints(state, action).points : mentoring === 'muito' ? MENTOR_POINTS : 0;
   const session = !trainStep ? null : points ? countBigTraining(next, points) : countTrainingSession(next);
   const overallUp = Boolean(session?.overallUp);
@@ -666,6 +679,7 @@ export function applyAgenda(state: PlayerCareerState, actionId: string, language
     factor < 1 ? `Repetiu o mesmo tipo de semana: rendeu ${Math.round(factor * 100)}%.` : null,
     riskHit && action.risk ? action.risk.line : null,
     overallUp ? (session?.aboveCeiling ? `Furou o teto: overall +${gain}.` : points ? `Rendeu de verdade: overall +${gain}.` : 'Treino em dia: overall +1.') : null,
+    !trainStep && !tired && !stepped && countsForOverall(action) && shortWeek(state) ? 'Semana curta: não conta para o +1 de overall.' : null,
     session?.seasonCapped ? 'O treino já deu tudo o que podia nesta temporada: o resto vem do rating.' : session && !overallUp ? overallNote(next) : null,
     crewNote(state, next),
     mediaNote(mediaBlocksOf(state), mediaBlocksOf(next), mediaFreeOf(next))
@@ -680,7 +694,7 @@ export function studyWeek(state: PlayerCareerState, eventIndex: number, team: { 
   const window = trainingWindowOf(state);
   if (!window || !canStudyWeek(state) || !canStudy(state, eventIndex, team.orgId)) return { state, line: 'Não dá para estudar este time agora.' };
   const next = spend(studyTeam(state, eventIndex, team), window, TEAM_STUDY.id, 'coach', TEAM_STUDY.cost, false, drawAgenda(state).map((card) => card.id));
-  return { state: next, line: `Você e o coach estudaram a ${team.name}. Se vocês caírem contra ela, o time entra pronto.` };
+  return { state: next, line: `Você e o coach estudaram a ${team.name}. Se vocês caírem contra ela, ${tidesActive(state.seed, state.seasonNumber) ? 'pode decidir o jogo. Nem sempre pega: a resposta vem no dia.' : 'o time entra pronto.'}` };
 }
 
 function mergeChips(chips: AgendaChip[]): AgendaChip[] {
@@ -720,7 +734,7 @@ export function applyCustomTraining(state: PlayerCareerState, attributes: Traine
   const busy = state.week?.window === window ? state.week.used : 0;
   let next = applyEffects(state, { attrs, fatigue: 12 + Object.keys(split).length * 2 + busy * 2 }, chips);
   const stepped = state.week?.window === window && state.week.trainStepped;
-  const trainStep = !tired && !stepped;
+  const trainStep = !tired && !stepped && !shortWeek(state);
   const session = trainStep ? countTrainingSession(next) : null;
   const overallUp = Boolean(session?.overallUp);
   next = spend(session?.state ?? next, window, 'treino-livre', 'treino', FREE_TRAINING_COST, trainStep, drawAgenda(state).map((card) => card.id));

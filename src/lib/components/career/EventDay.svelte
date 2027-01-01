@@ -10,12 +10,13 @@
   import type { Headline } from '$lib/game/playerCareer/eventNews';
   import { moreBelow } from './moreBelow';
   import { getMapName } from '$lib/game/maps';
-  import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
+  import { choiceOf, choicesOf, occurrenceText, sayDay, DAY_TRAIN, LOAD_STEPS, readToday, loadToday, SKILL_TEXT, EARLY_BEFORE, SLEEPS, sleepEffect, type SleepKind, type DayActKind, type DayChoice, type DayTarget, type DayLater, type DayLog } from '$lib/game/playerCareer/dayEvents';
   import { MEDIA_POSE, MEDIA_TONE, NOISE, NOISE_PICKS, NOISE_TEXT, POSES, TONES, type MediaPose, type MediaTone, type NoisePick } from '$lib/game/playerCareer/arena';
   import { SIGN, SIGN_PICKS, type SignPick } from '$lib/game/playerCareer/fanDay';
   import { MINE, onFire, pushEdges, teamHot } from '$lib/game/playerCareer/push';
   import { clockLabel, type EventDayView } from '$lib/game/playerCareer/eventDay';
-  import type { StudyFinding } from '$lib/game/playerCareer/teamStudy';
+  import { hitEdge, type StudyFinding } from '$lib/game/playerCareer/teamStudy';
+  import { scarEdge } from '$lib/game/playerCareer/push';
   import type { TrainedAttribute } from '$lib/game/playerCareer/engine';
   import type { Language } from '$lib/game/types';
 
@@ -64,11 +65,13 @@
   /** Só no Major: o ranking e o mundo. */
   export let ranking: Snippet | null = null;
   export let world: Snippet | null = null;
+  /** O estudo que pode falhar e a mão quente já valem nesta temporada. */
+  export let tides = false;
 
   const COPY = {
     'pt-BR': {
       day: 'Dia', yours: 'Seu jogo', go: 'Ir pro jogo', what: 'O que você faz?', done: 'Resolvido', act: 'Sua ação do dia', one: 'Uma por dia', games: 'Jogos do dia', inFor: (n: string) => `no lugar de ${n}`, ranking: 'Ranking', world: 'Mundo', tabs: 'Partes do dia',
-      force: 'Força', fatigue: 'Cansaço', mental: 'Mental', morale: 'Moral', bond: 'Elenco', fame: 'Fãs', odds: (n: number) => `${n}% de dar certo`, later: 'Força vale neste jogo. O resto entra no fim do campeonato.',
+      force: 'Força', fatigue: 'Cansaço', mental: 'Mental', morale: 'Moral', bond: 'Elenco', fame: 'Fãs', odds: (n: number) => `${n}% de dar certo`, hit: { full: (n: string) => `O estudo pegou em cheio: vocês leram a ${n}.`, part: (n: string) => `O estudo pegou em parte. Algumas jogadas da ${n} vocês já conhecem.`, miss: (n: string) => `O estudo não pegou: a ${n} joga diferente do que vocês viram.`, changed: (n: string) => `A ${n} mudou o jogo. O que vocês estudaram já não vale.` }, scar: (n: number) => n === 1 ? 'Vocês perderam a última final de Major. O grupo já conhece este palco.' : `Vocês perderam ${n} finais de Major seguidas. O grupo já conhece este palco.`, warm: 'A mão esquentou: o time entra mais forte.', cold: 'A mão não esquentou: ajuda pouco.', upTo: 'Até', later: 'Força vale neste jogo. O resto entra no fim do campeonato.',
       train: 'Treinar', study: 'Estudar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: 'Afiar o quê?', sharp: 'Afia hoje', team: 'Time à escolha', risk: 'Pode dar ruim', relation: 'Relação', trained: (n: string) => `Treinou ${n} para o jogo de hoje.`, you: 'Como você chega', all: 'Cansaço geral', load: 'No campeonato', loads: ['Inteiro', 'Cansado', 'Moído'], heavy: 'hoje', worn: ['Descansado', 'Rodando', 'Cansado', 'Exausto'], phases: ['Fase ruim', 'Fase normal', 'Fase boa'], ovr: 'Overall', end: 'no fim',
       whom: 'Com quem?', which: 'Qual time?', today: 'hoje', back: 'Voltar', soon: 'A seguir', live: 'Ao vivo', over: 'Encerrado',
       crowd: 'A provocação levantou a torcida. Eles não ligaram.', hurt: (n: string) => `A provocação pegou: ${n} entra pressionada.`, woke: (n: string) => `Saiu caro: ${n} entra mordida.`,
@@ -79,7 +82,7 @@
     },
     en: {
       day: 'Day', yours: 'Your match', go: 'Go to the match', what: 'What do you do?', done: 'Handled', act: 'Your move today', one: 'One per day', games: 'Matches today', inFor: (n: string) => `in for ${n}`, ranking: 'Ranking', world: 'World', tabs: 'Parts of the day',
-      force: 'Strength', fatigue: 'Fatigue', mental: 'Mental', morale: 'Morale', bond: 'Squad', fame: 'Fans', odds: (n: number) => `${n}% to work`, later: 'Strength counts in this match. The rest lands when the event ends.',
+      force: 'Strength', fatigue: 'Fatigue', mental: 'Mental', morale: 'Morale', bond: 'Squad', fame: 'Fans', odds: (n: number) => `${n}% to work`, hit: { full: (n: string) => `The study paid off: you read ${n}.`, part: (n: string) => `The study paid off in part. You know some of what ${n} runs.`, miss: (n: string) => `The study missed: ${n} plays differently from what you saw.`, changed: (n: string) => `${n} changed their game. What you studied no longer holds.` }, scar: (n: number) => n === 1 ? 'You lost the last Major final. The group knows this stage now.' : `You lost ${n} Major finals in a row. The group knows this stage now.`, warm: 'Your aim is hot: the team comes in stronger.', cold: 'Your aim never warmed up: it helps a little.', upTo: 'Up to', later: 'Strength counts in this match. The rest lands when the event ends.',
       train: 'Train', study: 'Study', rest: 'Rest', taunt: 'Taunt', talk: 'Talk', skill: 'Sharpen what?', sharp: 'Sharp today', team: 'Pick a team', risk: 'May backfire', relation: 'Bond', trained: (n: string) => `${n} sharpened for today's match.`, you: 'How you arrive', all: 'Career fatigue', load: 'This event', loads: ['Fresh', 'Tired', 'Worn out'], heavy: 'today', worn: ['Rested', 'Rolling', 'Tired', 'Exhausted'], phases: ['Bad spell', 'Normal spell', 'Good spell'], ovr: 'Overall', end: 'at the end',
       whom: 'With whom?', which: 'Which team?', today: 'today', back: 'Back', soon: 'Up next', live: 'Live', over: 'Final',
       crowd: 'The trash talk got the crowd going. They did not care.', hurt: (n: string) => `It landed: ${n} comes in under pressure.`, woke: (n: string) => `It backfired: ${n} comes in fired up.`,
@@ -90,7 +93,7 @@
     },
     es: {
       day: 'Día', yours: 'Tu partida', go: 'Ir a la partida', what: '¿Qué haces?', done: 'Resuelto', act: 'Tu acción del día', one: 'Una por día', games: 'Partidas del día', inFor: (n: string) => `por ${n}`, ranking: 'Ranking', world: 'Mundo', tabs: 'Partes del día',
-      force: 'Fuerza', fatigue: 'Cansancio', mental: 'Mental', morale: 'Moral', bond: 'Equipo', fame: 'Fans', odds: (n: number) => `${n}% de que salga bien`, later: 'La fuerza vale en esta partida. El resto entra al terminar el torneo.',
+      force: 'Fuerza', fatigue: 'Cansancio', mental: 'Mental', morale: 'Moral', bond: 'Equipo', fame: 'Fans', odds: (n: number) => `${n}% de que salga bien`, hit: { full: (n: string) => `El estudio salió perfecto: leyeron a ${n}.`, part: (n: string) => `El estudio salió en parte. Ya conocen algunas jugadas de ${n}.`, miss: (n: string) => `El estudio no salió: ${n} juega distinto a lo que vieron.`, changed: (n: string) => `${n} cambió su juego. Lo que estudiaron ya no vale.` }, scar: (n: number) => n === 1 ? 'Perdieron la última final de Major. El grupo ya conoce este escenario.' : `Perdieron ${n} finales de Major seguidas. El grupo ya conoce este escenario.`, warm: 'La puntería se encendió: el equipo entra más fuerte.', cold: 'La puntería no se encendió: ayuda poco.', upTo: 'Hasta', later: 'La fuerza vale en esta partida. El resto entra al terminar el torneo.',
       train: 'Entrenar', study: 'Estudiar', rest: 'Descansar', taunt: 'Provocar', talk: 'Conversar', skill: '¿Afinar qué?', sharp: 'Afina hoy', team: 'Equipo a elegir', risk: 'Puede salir mal', relation: 'Relación', trained: (n: string) => `Entrenaste ${n} para la partida de hoy.`, you: 'Cómo llegas', all: 'Cansancio general', load: 'En el torneo', loads: ['Entero', 'Cansado', 'Molido'], heavy: 'hoy', worn: ['Descansado', 'En ritmo', 'Cansado', 'Agotado'], phases: ['Mala racha', 'Racha normal', 'Buena racha'], ovr: 'Overall', end: 'al final',
       whom: '¿Con quién?', which: '¿Qué equipo?', today: 'hoy', back: 'Volver', soon: 'A continuación', live: 'En vivo', over: 'Terminada',
       crowd: 'La provocación levantó a la afición. A ellos les dio igual.', hurt: (n: string) => `Les afectó: ${n} entra con presión.`, woke: (n: string) => `Salió caro: ${n} entra con más ganas.`,
@@ -131,9 +134,10 @@
   /** O nome de quem acabou de ser estudado: ele sai da lista de opções. */
   let studied = '';
   $: result = !act ? null
-    : act.kind === 'train' ? { text: copy.trained(act.skill ? sayDay(SKILL_TEXT[act.skill], language) : ''), tone: 'good' }
+    : act.kind === 'train' ? { text: `${copy.trained(act.skill ? sayDay(SKILL_TEXT[act.skill], language) : '')}${act.hot === undefined ? '' : ` ${act.hot ? copy.warm : copy.cold}`}`, tone: act.hot === false ? 'plain' : 'good' }
     : act.kind === 'rest' ? { text: copy.rested, tone: 'good' }
     : act.kind === 'talk' ? { text: copy.talked(act.who ?? ''), tone: 'good' }
+    : act.kind === 'study' && act.hit ? { text: copy.hit[act.hit](them.name), tone: act.hit === 'full' ? 'good' : act.hit === 'part' ? 'plain' : 'bad' }
     : act.kind === 'study' ? { text: `${copy.studied(studiedName)}${act.orgId === log.against ? '' : ` ${copy.keep}`}`, tone: 'good' }
     : act.result === 'hurt' ? { text: copy.hurt(them.name), tone: 'good' } : act.result === 'woke' ? { text: copy.woke(them.name), tone: 'bad' } : { text: copy.crowd, tone: 'plain' };
 
@@ -151,8 +155,10 @@
     return list.length ? list : [{ text: night.none, bad: false }];
   };
   $: push = log.push;
-  $: studiedToday = Boolean(log.studied || (act?.kind === 'study' && act.orgId === log.against));
+  $: studiedToday = readToday(log);
+  $: hit = log.studied ? log.hit : undefined;
   $: edges = pushEdges(push, log.against, studiedToday);
+  $: scar = log.scar ? scarEdge(log.scar) : 0;
   $: rate = (push?.rating ?? 0).toFixed(2).replace('.', language === 'en' ? '.' : ',');
   $: litNames = lineups.them.filter((face) => face.fire).map((face) => face.nick);
   /** Só o que é verdade hoje, o de vocês primeiro. */
@@ -161,6 +167,7 @@
     ...(onFire(push) ? [{ kind: 'fire' as const, text: copy.lit, foe: false }] : []),
     ...(push?.giant ? [{ kind: 'team' as const, text: copy.giant(push.giant), foe: false }] : teamHot(push, MINE) ? [{ kind: 'team' as const, text: copy.hot, foe: false }] : []),
     ...(push?.under && !studiedToday ? [{ kind: null, text: push.run ? copy.run : copy.under, foe: false }] : []),
+    ...(log.scar ? [{ kind: 'fire' as const, text: copy.scar(log.scar), foe: false }] : []),
     ...(log.skid && !studiedToday ? [{ kind: null, text: copy.skid(log.skid, them.name), foe: false }] : []),
     ...(teamHot(push, them.id) ? [{ kind: 'team' as const, text: copy.hotThem(them.name), foe: true }] : []),
     ...(litNames.length ? [{ kind: 'fire' as const, text: copy.litThem(litNames.length > 1 ? `${litNames.slice(0, -1).join(', ')}${copy.and}${litNames.at(-1)}` : litNames[0]), foe: true }] : [])
@@ -169,8 +176,8 @@
   /** Os degraus da Central (hubView.ts): 60 tira 1 de overall, 80 tira 2. */
   $: worn = body.fatigue >= 80 ? 3 : body.fatigue >= 60 ? 2 : body.fatigue >= 30 ? 1 : 0;
   $: perks = {
-    train: [{ text: copy.sharp, bad: false }, { text: `${copy.fatigue} ${signed(DAY_TRAIN.fatigue)}`, bad: true }],
-    study: [{ text: copy.team, bad: false }],
+    train: [{ text: tides ? `${DAY_TRAIN.hot.chance * 100}%: ${copy.force} ${signed(DAY_TRAIN.hot.us)}` : copy.sharp, bad: false }, { text: `${copy.fatigue} ${signed(DAY_TRAIN.fatigue)}`, bad: true }],
+    study: [{ text: tides && !log.studied ? `${copy.upTo} ${signed(hitEdge('full', true))}` : copy.team, bad: false }],
     rest: [{ text: `${copy.fatigue} ${signed(-6)}`, bad: false }],
     taunt: [{ text: `${copy.morale} ${signed(1)}`, bad: false }, { text: copy.risk, bad: true }],
     talk: [{ text: `${copy.relation} ${signed(5)}`, bad: false }]
@@ -229,7 +236,7 @@
     {#if log.scout}<p class="fact seen">{copy.scout(log.scout.name)}</p>{/if}
     {#if pushLines.length}
       <section class="cx-panel">
-        <header class="cx-head"><h2 class="cx-title">{copy.push}</h2>{@render chips([...(edges.us ? [{ text: `${us.name} ${signed(edges.us)}`, bad: false }] : []), ...(edges.them ? [{ text: `${them.name} ${signed(edges.them)}`, bad: true }] : [])])}</header>
+        <header class="cx-head"><h2 class="cx-title">{copy.push}</h2>{@render chips([...(edges.us + scar ? [{ text: `${us.name} ${signed(Math.round((edges.us + scar) * 100) / 100)}`, bad: false }] : []), ...(edges.them ? [{ text: `${them.name} ${signed(edges.them)}`, bad: true }] : [])])}</header>
         <div class="push">{#each [pushLines.filter((line) => !line.foe), pushLines.filter((line) => line.foe)] as side, index}{#if side.length}<ul class:foe={index === 1}>{#each side as line (line.text)}<li>{#if line.kind}<HeatBadge kind={line.kind} {language} />{/if}<span>{line.text}</span></li>{/each}</ul>{/if}{/each}</div>
       </section>
     {/if}
@@ -296,9 +303,10 @@
       </section>
     {/if}
 
-    {#if finding || log.tip || log.analyst}
+    {#if finding || log.tip || log.analyst || hit}
       <section class="cx-panel">
-        <header class="cx-head"><h2 class="cx-title">{copy.coach}</h2></header>
+        <header class="cx-head"><h2 class="cx-title">{copy.coach}</h2>{#if hit && hitEdge(hit, log.late)}{@render chips([{ text: `${copy.force} ${signed(hitEdge(hit, log.late))}`, bad: false }])}{/if}</header>
+        {#if hit}<p class="result" class:good={hit === 'full'} class:bad={hit === 'miss' || hit === 'changed'} role="status">{copy.hit[hit](them.name)}</p>{/if}
         {#if log.tip}<p class="told">{copy.tip(log.tip)}</p>{:else if log.analyst}<p class="told">{copy.analyst(log.analyst)}</p>{/if}
         {#if finding}<dl class="finding"><div><dt>{copy.strong}</dt><dd>{getMapName(finding.strong)}</dd></div><div><dt>{copy.weak}</dt><dd class="weak">{getMapName(finding.weak)}</dd></div><div><dt>{copy.opener}</dt><dd>{finding.opener}</dd></div></dl>{/if}
       </section>

@@ -87,7 +87,11 @@ export interface NpcContract {
 }
 
 /** Um garoto da base jogando emprestado noutro time até o fim da temporada `until`. */
-export interface WorldLoan { nick: string; key: string; academyId: string; parentId: string; toId: string; until: number }
+export interface WorldLoan {
+  nick: string; key: string; academyId: string; parentId: string; toId: string; until: number;
+  /** Era reserva do time de cima (sem base no meio: `academyId` e `parentId` são o mesmo time). */
+  bench?: boolean;
+}
 
 interface WorldSeason {
   /** Os intocáveis da temporada (memberKey) e quem está emprestado; vazios antes de a regra das bases valer. */
@@ -454,6 +458,17 @@ export function registerBases(seed: string, from: number | undefined) {
   if (basesStart.get(seed) === from) return;
   if (from === undefined) basesStart.delete(seed);
   else basesStart.set(seed, from);
+  forgetWorld(seed);
+}
+
+const tidesStart = new Map<string, number>();
+/** Altos e baixos de todo time (tides.ts) e os empréstimos de reserva já valem nesta temporada? */
+export const tidesActive = (seed: string, season: number) => season >= (tidesStart.get(seed) ?? Infinity) && usesRealScene(seed, season);
+/** A página registra a temporada do save em que os altos e baixos e os empréstimos de reserva passam a valer. */
+export function registerTides(seed: string, from: number | undefined) {
+  if (tidesStart.get(seed) === from) return;
+  if (from === undefined) tidesStart.delete(seed);
+  else tidesStart.set(seed, from);
   forgetWorld(seed);
 }
 
@@ -927,6 +942,11 @@ const PROMOTION_CHANCE = 0.6;
 const LOAN_OUT_CHANCE = 0.35;
 const LOANS_LIMIT = 8;
 const LOAN_BUY_CHANCE = 0.3;
+/** Com os altos e baixos ligados, a base empresta mais gente e para mais perto. Vale também para o garoto criado pelo mundo e
+ *  até os 26 anos: lá por 2030 os reais da base já passaram dos 22, e sem isso ninguém mais saía emprestado. */
+const TIDE_LOANS = { age: 26, chance: 0.9, limit: 12, kids: 4 };
+/** O reserva que sai para jogar: de que níveis, até que idade, a chance e quantos no mundo por ano. */
+const BENCH_LOANS = { level: 3, age: 32, chance: 0.9, limit: 14, tries: 40, keep: 0.5 };
 
 /**
  * A virada das bases, depois das aposentadorias: quem estava emprestado sobe, volta ou fica de vez; o garoto pronto toma a
@@ -960,8 +980,30 @@ function academyTurn(turn: Turn, seed: string, market: Market, previous: readonl
     return true;
   };
   const settled = new Set<string>();
+  const tides = tidesActive(seed, season);
+  /** O reserva emprestado: toma a vaga no time dele, fica onde está ou volta para o banco. */
+  const benchLoanEnd = (loan: WorldLoan) => {
+    const [club, home] = [scene.get(loan.toId), scene.get(loan.parentId)];
+    const player = club && (rosters.get(club.id) ?? []).find((member) => memberKey(member) === loan.key);
+    if (!club || !player) return;
+    settled.add(loan.key);
+    const power = strength(player, club);
+    const top = home && !yours(club.id, player) ? seatFor(home, player) : null;
+    if (home && top && power > strength(top, home) && enter(home, player, top, club)) { move(player, 'loanBack', home, club, top); return; }
+    const five = rosters.get(club.id)!;
+    const good = power >= five.reduce((sum, member) => sum + strength(member, club), 0) / five.length;
+    const room = home && home.id !== mineId && (benches.get(home.id) ?? []).length < BENCH_LIMIT;
+    if (!room || yours(club.id, player) || rng() < (good ? BENCH_LOANS.keep : LOAN_BUY_CHANCE) || !fillSeat(turn, market, club, player)) {
+      if ((rosters.get(club.id) ?? []).includes(player)) move(player, 'loanBought', club, home);
+      return;
+    }
+    benches.set(home.id, [...(benches.get(home.id) ?? []), { member: player, since: season }]);
+    market.ranked = undefined;
+    move(player, 'loanBack', home, club);
+  };
   // 1) Quem estava emprestado.
   for (const loan of previous) {
+    if (loan.bench) { benchLoanEnd(loan); continue; }
     const [club, academy, parent] = [scene.get(loan.toId), scene.get(loan.academyId), scene.get(loan.parentId)];
     const kid = club && (rosters.get(club.id) ?? []).find((member) => memberKey(member) === loan.key);
     if (!club || !kid) continue;
@@ -997,23 +1039,59 @@ function academyTurn(turn: Turn, seed: string, market: Market, previous: readonl
   // 3) Os empréstimos do ano: para um time da região, do nível da base ou um acima, que não seja base de ninguém.
   const loans: WorldLoan[] = [];
   for (const parent of parents) {
-    if (loans.length >= LOANS_LIMIT || rng() >= LOAN_OUT_CHANCE) continue;
-    const [best] = kidsOf(parent, LOAN_AGE).filter(({ kid }) => !isInvented(kid)).sort((a, b) => b.potential - a.potential);
-    if (!best) continue;
-    const { academy, kid, power } = best;
-    const clubs = scene.orgs.filter((org) => org.id !== mineId && org.region === academy.region && !academyParentOf(org.id) && !academiesOf(org.id).length && [academy.level, academy.level - 1].includes(org.level))
-      .map((org) => ({ org, roll: rng() })).sort((a, b) => a.roll - b.roll);
-    for (const { org } of clubs.slice(0, 12)) {
-      const out = seatFor(org, kid);
-      if (!out || power < strength(out, org) - 5 || !enter(org, kid, out, academy)) continue;
-      loans.push({ nick: memberNick(kid), key: memberKey(kid), academyId: academy.id, parentId: parent.id, toId: org.id, until: season });
-      turn.held.add(memberKey(kid));
-      move(kid, 'loaned', org, academy, out);
-      break;
+    if (loans.length >= (tides ? TIDE_LOANS.limit : LOANS_LIMIT) || rng() >= (tides ? TIDE_LOANS.chance : LOAN_OUT_CHANCE)) continue;
+    const kids = kidsOf(parent, tides ? TIDE_LOANS.age : LOAN_AGE).filter(({ kid }) => tides || !isInvented(kid)).sort((a, b) => b.potential - a.potential).slice(0, tides ? TIDE_LOANS.kids : 1);
+    for (const { academy, kid, power } of kids) {
+      const clubs = scene.orgs.filter((org) => org.id !== mineId && org.region === academy.region && !academyParentOf(org.id) && !academiesOf(org.id).length && [academy.level, academy.level - 1, ...(tides ? [academy.level + 1] : [])].includes(org.level))
+        .map((org) => ({ org, roll: rng() })).sort((a, b) => a.roll - b.roll);
+      const club = clubs.slice(0, tides ? BENCH_LOANS.tries : 12).find(({ org }) => {
+        const out = seatFor(org, kid);
+        if (!out || power < strength(out, org) - 5 || !enter(org, kid, out, academy)) return false;
+        loans.push({ nick: memberNick(kid), key: memberKey(kid), academyId: academy.id, parentId: parent.id, toId: org.id, until: season });
+        turn.held.add(memberKey(kid));
+        move(kid, 'loaned', org, academy, out);
+        return true;
+      });
+      if (club) break;
     }
   }
   // Quem mudou de casa agora não muda de novo na mesma virada.
   for (const key of settled) turn.held.add(key);
+  return loans;
+}
+
+/**
+ * Os empréstimos de reserva, depois do banco: quem está no banco de um time de cima sai por um ano para ser titular num time
+ * do mesmo nível ou até dois abaixo, no lugar do mais fraco da função, que vai para o banco de lá. O seu time fica de fora.
+ */
+function benchLoans(turn: Turn, seed: string, rosters: Map<string, SceneRosterMember[]>, benches: Map<string, BenchEntry[]>, moves: SceneBenchMove[], mineId: string | null): WorldLoan[] {
+  const { scene, season, year } = turn;
+  const rng = createSeededRng(`${seed}:emprestimo-banco:${season}`);
+  const loans: WorldLoan[] = [];
+  const waiting = scene.orgs.filter((org) => org.level <= BENCH_LOANS.level && org.id !== mineId)
+    .flatMap((org) => (benches.get(org.id) ?? []).map((entry) => ({ org, entry, roll: rng() }))).sort((a, b) => a.roll - b.roll);
+  for (const { org, entry } of waiting) {
+    if (loans.length >= BENCH_LOANS.limit) break;
+    const { member } = entry;
+    const born = memberBornFor(member);
+    if (rng() >= BENCH_LOANS.chance || isInvented(member) || member.careerMade || turn.held.has(memberKey(member)) || (born !== null && year - born > BENCH_LOANS.age)) continue;
+    const clubs = scene.orgs.filter((to) => to.id !== mineId && to.id !== org.id && to.level >= org.level && to.level <= org.level + 2 && !academyParentOf(to.id) && (benches.get(to.id) ?? []).length < BENCH_LIMIT)
+      .map((to) => ({ to, roll: rng() })).sort((a, b) => a.roll - b.roll).slice(0, BENCH_LOANS.tries);
+    for (const { to } of clubs) {
+      const roster = rosters.get(to.id) ?? [];
+      if (!turn.allows(member, to) || roster.some((other) => sameNick(other, memberNick(member)))) continue;
+      const out = roster.filter((other) => fitsRole(member, mainRole(other)) && !other.careerMade && !turn.held.has(memberKey(other)) && !turn.bound.has(memberKey(other)) && turn.keeps(to.id, roster, swapIn(roster, other, member)))
+        .sort((a, b) => strength(a, to) - strength(b, to))[0];
+      if (!out || strength(member, to) <= strength(out, to)) continue;
+      rosters.set(to.id, swapIn(roster, out, dress(member, mainRole(out))));
+      if (!isInvented(out)) benches.set(to.id, [...(benches.get(to.id) ?? []), { member: out, since: season }]);
+      benches.set(org.id, (benches.get(org.id) ?? []).filter((other) => other !== entry));
+      loans.push({ nick: memberNick(member), key: memberKey(member), academyId: org.id, parentId: org.id, toId: to.id, until: season, bench: true });
+      turn.held.add(memberKey(member));
+      moves.push({ season, nick: memberNick(member), kind: 'loaned', orgId: to.id, orgName: to.name, fromId: org.id, fromName: org.name, swappedNick: memberNick(out) });
+      break;
+    }
+  }
   return loans;
 }
 
@@ -1352,6 +1430,8 @@ export function sceneWorld(seed: string, season: number): WorldSeason {
     const v2 = rulesV2(seed, season);
     if (contractsOn) freeAgents = contractMarket(turn, seed, rosters, previous.rosters, previous.contracts, benches, freeAgents, benchMoves, dev, taken, v2);
     freeAgents = benchMarket(turn, seed, rosters, benches, freeAgents, benchMoves, v2);
+    // 4b) O reserva que não achou vaga sai emprestado por um ano.
+    if (bases && tidesActive(seed, season)) loans = [...loans, ...benchLoans(turn, seed, rosters, benches, benchMoves, mine ? scene.get(mine.orgId)?.id ?? null : null)];
   }
   // 5) A janela de transferências: as trocas que faltam para cada time mudar perto de 2 titulares no ano.
   if (windowActive(seed, season)) transferWindow(turn, seed, previous, rosters, transfers, mine, wishes.filter((wish) => !wish.real));

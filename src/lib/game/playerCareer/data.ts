@@ -785,6 +785,16 @@ export function memberCatalogOverall(member: SceneRosterMember): number | null {
   return member.catalogBaseId ? CATALOG_OVERALL.get(member.catalogBaseId.toLowerCase()) ?? null : null;
 }
 
+/** A nota de IGL mais recente de quem já foi IGL no catálogo, por baseId. */
+const CATALOG_CALLING: Map<string, number> = new Map(
+  (rawPlayers as Array<{ baseId?: string; year?: number | null; role?: string; igl?: number }>).filter((player) => player.baseId && player.role?.includes('igl') && player.igl)
+    .sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).map((player) => [player.baseId!.toLowerCase(), player.igl!])
+);
+/** O quanto este jogador sabe comandar. Real: a nota do catálogo, que não cai com a idade (ler o jogo não depende da mira);
+ *  os outros, pelo overall. */
+export const callingOf = (baseId: string | null | undefined, overall: number): number => (baseId ? CATALOG_CALLING.get(baseId.toLowerCase()) : undefined) ?? Math.min(99, overall + 8);
+export const memberCalling = (member: SceneRosterMember): number => callingOf(member.catalogBaseId, Number(member.overall ?? memberCatalogOverall(member) ?? 70));
+
 /** Grafia do nick no catálogo do jogo (ZywOo, apEX), por baseId. */
 const CATALOG_NICK: Map<string, string> = new Map(
   (rawPlayers as Array<{ baseId?: string; nickname?: string }>).filter((player) => player.baseId && player.nickname).map((player) => [player.baseId!.toLowerCase(), player.nickname!])

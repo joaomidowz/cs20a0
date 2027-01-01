@@ -5,7 +5,7 @@
 import { canonicalOrgId, worldResultsUntil, type CircuitClock } from './circuit';
 import { coachWorld } from './coaches';
 import { memberNick, sceneOrgById } from './data';
-import { diaryAt, entryAt, isPhase, livingAt, MONTH_WORDS, monthOfAt, type DiaryEntry } from './diary';
+import { diaryAt, entryAt, isPhase, livingAt, MONTH_WORDS, monthOfAt, seasonOfAt, type DiaryEntry } from './diary';
 import { orgOf, type PlayerCareerState } from './engine';
 import { fiveOf } from './honors';
 import { NEW_COACH_TRUST } from './living';
@@ -18,6 +18,10 @@ import { sceneFor, teamNameOf } from './startScene';
 import { teamTierLabel } from './tiers';
 import { createSeededRng } from '../simulation';
 import { isInvented, MID_YEAR_MONTH, npcContractIn, rosterIn, worldHistory, worldOrgOfNick, yearOfSeason } from './world';
+import { tideOf } from './tides';
+
+/** Até que posição do ranking a fase do time inteiro vira notícia. */
+const PHASE_NEWS = 16;
 
 export type LivingDraft = Draft & { at: CircuitClock };
 type NameOf = (orgId: string) => string;
@@ -61,7 +65,7 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameToda
     return ranks.get(at)!.get(orgId) ?? 999;
   };
   log.forEach((entry, index) => {
-    if (!seasons.includes(entry.s) || entry.k === 'posto') return;
+    if (!seasons.includes(entry.s) || entry.k === 'posto' || entry.k === 'lido') return;
     // O nome de cada time naquele mês: a organização pode ter mudado depois.
     const nameOf: NameOf = (id) => teamNameOf(id, { seed: state.seed, season: entry.s, month: entry.m }) ?? nameToday(id);
     const orgId = entry.o ?? entry.t!;
@@ -85,6 +89,10 @@ export function livingNews(state: PlayerCareerState, seasons: number[], nameToda
       case 'banco': return add(`${entry.n} vai para o banco`, `${entry.w} assume a vaga na ${org} por enquanto.`, 45, { ...market, numbers: [['Time', org], ['Entra', entry.w!]], ...(rumour?.b === 'banco' && rumour.y === 1 ? { tag: CERTO } : {}) });
       case 'alta': return add(`${entry.n} em grande fase`, oneOf(key, [`Rende acima do normal na ${org}.`, `A ${org} cresce junto.`, `É um dos nomes do mês na ${org}.`]), 26);
       case 'baixa': return add(`${entry.n} cai de rendimento`, oneOf(key, [`Rende abaixo do normal na ${org}.`, `A ${org} sente a queda nas partidas.`, `Fase difícil na ${org}.`]), 26);
+      // A fase do time inteiro (tides.ts): só a de quem está no alto do ranking vira notícia.
+      case 'forte': return rank > PHASE_NEWS ? undefined : add(`A ${org} embalou`, oneOf(key, ['Os resultados e o jogo melhoraram juntos.', 'O time inteiro rende acima do normal.', 'Vive a melhor fase em meses.']), 24);
+      case 'queda': return rank > PHASE_NEWS ? undefined : entry.y === 1 ? add(`A ${org} sente o desgaste`, 'Depois de ganhar tanto, o time rende abaixo do normal.', 40) : add(`A ${org} caiu de rendimento`, oneOf(key, ['O time inteiro rende abaixo do normal.', 'Fase ruim, e sem um culpado só.']), 24);
+      case 'reinventa': return rank > PHASE_NEWS ? undefined : add(`A ${org} muda o jeito de jogar`, 'Os rivais já liam o time. Quem estudou precisa começar de novo.', 36);
       case 'funcao': return add(`${entry.n} muda de função`, `A ${org} mexe no time e a adaptação custa rendimento por uns meses.`, 24);
       case 'briga': return add(`Clima ruim na ${org}`, `${entry.n} se desentende com o elenco e o jogo do time sente.`, 28);
       case 'atraso': return add(`${entry.n} perde treinos`, oneOf(key, ['Chegou atrasado três vezes na mesma semana.', 'Dormiu demais e perdeu dois treinos.', 'Perdeu o voo e só chegou na véspera.']) + ` A ${org} sente no jogo.`, 26);
@@ -161,6 +169,11 @@ export function teamStatusOf(state: PlayerCareerState, orgId: string): Array<{ n
     text: entry.w ? `Fora ${entry.k === 'lesao' ? 'por lesão' : entry.k === 'banco' ? 'no banco' : entry.k === 'visto' ? 'sem visto' : 'em pausa'} até ${backIn(entry.u!)}. Joga ${entry.w}.`
       : entry.k === 'alta' ? 'Em grande fase.' : entry.k === 'funcao' ? 'Adaptando à função nova.' : 'Rendendo abaixo do normal.'
   }));
+  const at = state.diary.upTo + 1;
+  const tide = tideOf(state.seed, team, seasonOfAt(at), monthOfAt(at));
+  if (tide.phase !== 'normal') lines.push({ nick: 'Time', tone: tide.phase === 'alta' ? 'good' : 'risk', text: tide.phase === 'alta' ? 'Em alta: o time inteiro rende mais.' : 'Em baixa: o time inteiro rende menos.' });
+  if (tide.fresh) lines.push({ nick: 'Jogo novo', tone: 'good', text: 'Mudou o jeito de jogar. O estudo pode não pegar.' });
+  else if (tide.study >= 1) lines.push({ nick: 'Muito estudado', tone: 'risk', text: 'Os rivais já conhecem o jogo deste time.' });
   const coach = now.orgs.get(team);
   return coach ? [...lines, { nick: coach.w!, tone: (coach.p ?? 0) < 0 ? 'risk' : 'good', text: 'Coach novo: o time ainda se ajusta.' }] : lines;
 }

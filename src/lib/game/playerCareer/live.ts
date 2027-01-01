@@ -31,7 +31,7 @@ import type { TacticBook } from './midround/tactics';
 import type { Timing } from './midround/timing';
 import { MAP_NAMES } from '../maps';
 import { comebackOf, comebackWeight } from './broadcast';
-import { eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
+import { duelsOf, eventFactsOf, packStats, type EventFacts, type PackedStats } from './eventStats';
 import type { MapId, ClutchIntent, HistoricalTeam, Language, MajorTournament, OrgStyle, Player, PlayerRunStats, RoundDetail, SelectedPlayer, SeriesResult, TeamSide } from '../types';
 import { createRunStats } from '../runStats';
 import { aggregatePlayerLines, computeMajorAwards, fieldRatingBaseline } from '../majorAwards';
@@ -60,9 +60,10 @@ import { catchUpDiary } from './living';
 import { careerCoachOf, matesOf, myPlayerOf, realArrival } from './squad';
 import { packMatch } from './matchSheet';
 import { DUO_EDGE, duoOf } from './friends';
-import { dayTuner } from './dayEvents';
+import { dayTuner, type DayLog } from './dayEvents';
 import { averagesOf, underdogTo } from './push';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
+import { tidePower } from './tides';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
 export const SCENE_EVENT_FORMAT = { quarterfinal: 3, semifinal: 3, final: 3 } as const;
@@ -502,6 +503,11 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
     const lighter = calculateHistoricalTeamPower(sceneOrgToEngineTeam({ ...(userOrg as SceneOrg), id: campaign.userTeamId, name: userName }, userPlayers), allPlayers.map((player) => weaker.get(player.id) ?? player));
     mineNow.team = { ...mineNow.team, power: mineNow.team.power - Math.max(0, fair.power - lighter.power) };
   }
+  // Os outros times também têm fase e também são estudados (tides.ts).
+  for (const org of campaign.engine.byId.values()) {
+    const by = org.id === campaign.userTeamId ? 0 : tidePower(state.seed, org.id, state.seasonNumber, entry?.month ?? careerMonth(state));
+    if (by) org.team = { ...org.team, power: org.team.power + by };
+  }
   const arcPower = arcPowerOf(arc);
   const userEngineOrg = campaign.engine.byId.get(campaign.userTeamId);
   if (arcPower && userEngineOrg) userEngineOrg.team = { ...userEngineOrg.team, power: userEngineOrg.team.power + arcPower };
@@ -887,6 +893,7 @@ export function eventAwards(state: PlayerCareerState, campaign: CampaignMajorSta
     ...(stages?.length ? { stages } : {}),
     ...(placements.length ? { placements } : {}),
     ...(topPlayers.length ? { topPlayers } : {}),
+    ...(placements.length ? { duels: duelsOf(series, placements, orgOfTeam) } : {}),
     ...(lines.length ? { lines, facts: eventFactsOf(series, orgOfTeam) } : {}),
     ...(mine ? { me: packed(mine), big: bigGamesOf(state, campaign, series, me) } : {})
   };
@@ -1030,6 +1037,8 @@ export interface HeadlessCalls {
   style?: ClutchSituation['alternatives'][number]['profile'];
   /** Medição: avisa cada call jogada (a série e se o round foi seu). */
   onCall?: (call: { seriesId: string; won: boolean }) => void;
+  /** Medição: o que você faz no dia de cada série (estudar, treinar...). Sem ele, o dia passa em branco. */
+  onDay?: (log: DayLog, key: string) => DayLog;
 }
 
 function headlessChoice(calls: HeadlessCalls, moment: SceneClutchMoment): 0 | 1 | 2 {
@@ -1049,10 +1058,10 @@ export function simulateSceneEvent(now: PlayerCareerState, eventIndex: number, p
   if (entry?.format === 'major') {
     const stage: MajorStageKey | null = fromStage ?? majorEntryStage(state, eventIndex);
     if (!stage) return { ...notQualified(state, eventIndex), campaign: null };
-    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, policy, dayTuner(state, eventIndex, stage));
+    const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, stage, arc).campaign, 8000, policy, dayTuner(state, eventIndex, stage, undefined, undefined, calls?.onDay));
     return { ...sceneEventResult(state, eventIndex, campaign, stage, carry), campaign };
   }
-  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, policy, dayTuner(state, eventIndex, null));
+  const campaign = finishSceneEvent(startSceneEvent(state, eventIndex, played, null, arc).campaign, 8000, policy, dayTuner(state, eventIndex, null, undefined, undefined, calls?.onDay));
   return { ...sceneEventResult(state, eventIndex, campaign), campaign };
 }
 
