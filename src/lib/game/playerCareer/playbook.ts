@@ -6,6 +6,7 @@
 // O round lê e grava por `tacticBookOf` (midround/desk.ts e midround/tactics.ts).
 import { createSeededRng } from '../simulation';
 import type { MapId, MapSide } from '../types';
+import { MAP_TRAIN_STEP } from './careerMaps';
 import { playedCount, type PlayerCareerState, type PlayerRole } from './engine';
 import { rivalStudyOf } from './form';
 import { lifeOf } from './life';
@@ -48,6 +49,8 @@ export interface PlaybookState {
   studied?: string;
   swapped?: string;
   demos?: string;
+  /** O que o IGL e o coach refizeram sozinhos, e em que semana (só para quem não é IGL). */
+  rework?: { week: string; ids: string[] };
   news?: PlaybookNews;
 }
 
@@ -58,6 +61,8 @@ const USE_POINTS = 0.5;
 /** Quantas usadas no mesmo mapa deixam a tática manjada, e quantos campeonatos ela descansa. */
 export const BURN_USES = 3;
 export const BURN_REST = 2;
+/** Refazer o mapa inteiro custa dois treinos do entrosamento nele. */
+export const MAP_SWAP_DROP = MAP_TRAIN_STEP * 2;
 /** Confiança do coach para ele aceitar a troca que você sugere (quem é IGL troca direto). */
 export const SWAP_TRUST = 60;
 /** Confiança alta: a partir daqui o coach deixa o IGL fazer o veto. Abaixo disso, o veto é do coach. */
@@ -118,6 +123,8 @@ const edit = (book: PlaybookState, id: string, change: (record: TacticRecord) =>
   ({ ...book, tactics: { ...book.tactics, [id]: change(book.tactics[id] ?? { p: 0 }) } });
 /** A jogada refeita: domínio e placar do zero, e ninguém conhece. */
 const redone = (record: TacticRecord): TacticRecord => ({ p: 0, v: (record.v ?? 0) + 1 });
+/** A versão nova de uma jogada que o time já sabe fazer: ninguém conhece, e o domínio desce só um nível. */
+const renewed = (record: TacticRecord): TacticRecord => ({ ...redone(record), p: levelDown(record.p) });
 
 /** Coach novo: refaz 2 ou 3 das 7 jogadas de cada mapa, e as que ficam descem um nível. */
 export function applyNewCoach(state: PlayerCareerState, coachId: string, coachName?: string): PlayerCareerState {
@@ -158,8 +165,24 @@ export function syncPlaybook(state: PlayerCareerState): PlayerCareerState {
   const { maps } = careerPool(next);
   const gone = Object.entries(next.playbook!.tactics).filter(([id, record]) => record.p > 0 && !maps.includes(tacticById(id)?.map as MapId));
   if (gone.length) next = withBook(next, { ...next.playbook!, tactics: { ...next.playbook!.tactics, ...Object.fromEntries(gone.map(([id, record]) => [id, { ...record, p: 0 }])) } });
-  return next;
+  return teamRework(next);
 }
+
+/** Entry, AWPer e as outras funções não cuidam do caderno: uma vez por semana, o IGL e o coach refazem sozinhos as
+ *  manjadas do mapa mais marcado. Só as decoradas: a treinada voltaria a nova, pior do que esperar a marca sair. O
+ *  treino do mapa não cai, e a troca que você pode sugerir na semana continua sua. */
+function teamRework(state: PlayerCareerState): PlayerCareerState {
+  const week = trainingWindowOf(state);
+  const book = state.playbook!;
+  if (!week || state.role === 'igl' || book.rework?.week === week || !careerCoachOf(state)) return state;
+  const marked = careerPool(state).maps.map((map) => tacticsOf(map).filter((tactic) => levelOfPoints(book.tactics[tactic.id]?.p ?? 0) === 'decorada' && isBurned(state, tactic.id, book)));
+  const ids = marked.reduce((most, list) => (list.length > most.length ? list : most), []).map((tactic) => tactic.id);
+  return ids.length ? withBook(state, { ...ids.reduce((current, id) => edit(current, id, renewed), book), rework: { week, ids } }) : state;
+}
+
+/** As jogadas que o IGL e o coach refizeram nesta semana. */
+export const reworkedNow = (state: PlayerCareerState, book = playbookOf(state)): Tactic[] =>
+  book.rework && book.rework.week === trainingWindowOf(state) ? book.rework.ids.flatMap((id) => tacticById(id) ?? []) : [];
 
 /** A tática já foi muito usada no mesmo mapa e ainda não descansou, ou é a mais usada do lado e os rivais do próximo
  *  campeonato estudaram vocês. */
@@ -240,13 +263,33 @@ export const canSwapTactic = (state: PlayerCareerState): boolean => {
   return Boolean(window && state.status === 'ACTIVE' && state.playbook?.swapped !== window);
 };
 
-/** Trocar uma tática por uma versão nova (uma vez por semana). O IGL troca direto; nas outras funções você sugere e a
- *  confiança do coach decide. Sem coach (lan house), a galera topa. Recusa também gasta a vez da semana. */
-export function swapTactic(state: PlayerCareerState, id: string): { state: PlayerCareerState; result: 'trocada' | 'recusada' | 'fechada' } {
-  if (!tacticById(id) || !canSwapTactic(state)) return { state, result: 'fechada' };
-  const book = { ...playbookOf(state), swapped: trainingWindowOf(state)! };
+export interface SwapOutcome { state: PlayerCareerState; result: 'trocada' | 'recusada' | 'fechada' }
+
+/** A vez da semana de mexer no caderno, para uma jogada ou para um mapa. O IGL troca direto; nas outras funções você
+ *  sugere e a confiança do coach decide. Sem coach (lan house), a galera topa. Recusa também gasta a vez da semana. */
+function swapWeek(state: PlayerCareerState, change: (state: PlayerCareerState) => PlayerCareerState): SwapOutcome {
+  if (!canSwapTactic(state)) return { state, result: 'fechada' };
+  const spent = withBook(state, { ...playbookOf(state), swapped: trainingWindowOf(state)! });
   const accepted = state.role === 'igl' || !careerCoachOf(state) || lifeOf(state).coachTrust >= SWAP_TRUST;
-  return accepted ? { state: withBook(state, edit(book, id, redone)), result: 'trocada' } : { state: withBook(state, book), result: 'recusada' };
+  return accepted ? { state: change(spent), result: 'trocada' } : { state: spent, result: 'recusada' };
+}
+
+/** Trocar uma tática por uma versão nova: ela volta a "nova". */
+export const swapTactic = (state: PlayerCareerState, id: string): SwapOutcome =>
+  tacticById(id) ? swapWeek(state, (next) => withBook(next, edit(playbookOf(next), id, redone))) : { state, result: 'fechada' };
+
+/** O treino do mapa depois de refazer tudo nele. */
+export const mapAfterSwap = (state: PlayerCareerState, map: MapId): number => Math.max(0, (state.mapTraining?.[map] ?? 0) - MAP_SWAP_DROP);
+
+/** Trocar o mapa inteiro: as 7 jogadas ganham versão nova, sem a marca de manjada e com o placar zerado. O time já sabe
+ *  jogar o mapa, então cada uma desce um nível (em vez de voltar do zero) e o entrosamento no mapa cai. */
+export function swapMap(state: PlayerCareerState, map: MapId): SwapOutcome {
+  const all = tacticsOf(map);
+  if (!all.length || !careerPool(state).maps.includes(map)) return { state, result: 'fechada' };
+  return swapWeek(state, (next) => {
+    const book = all.reduce((current, tactic) => edit(current, tactic.id, renewed), playbookOf(next));
+    return { ...withBook(next, book), ...(next.mapTraining?.[map] ? { mapTraining: { ...next.mapTraining, [map]: mapAfterSwap(next, map) } } : {}) };
+  });
 }
 
 /** Carta "Mudar o playbook": refaz as 2 jogadas que os rivais mais conhecem (as manjadas, depois as mais usadas). */

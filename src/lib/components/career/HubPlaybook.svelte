@@ -7,7 +7,7 @@
   import { playedCount } from '$lib/game/playerCareer/engine';
   import { careerPool } from '$lib/game/playerCareer/mapRotation';
   import { careerCoachOf } from '$lib/game/playerCareer/squad';
-  import { VETO_TRUST, assignedTactic, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, playbookOf, rivalFavorite, sawDemos, studyTactic, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
+  import { VETO_TRUST, assignedTactic, canStudyTactic, canSwapTactic, canVetoMaps, knownFrom, mapAfterSwap, playbookOf, reworkedNow, rivalFavorite, sawDemos, studyTactic, swapMap, swapTactic, tacticView, tacticsOf, type TacticLevel, type TacticSide } from '$lib/game/playerCareer/playbook';
   import { lifeOf } from '$lib/game/playerCareer/life';
   import { MAP_NAMES } from '$lib/game/maps';
   import type { Language, MapId } from '$lib/game/types';
@@ -25,6 +25,8 @@
       burnedWhy: 'Os rivais já conhecem esta jogada. Ela descansa em 2 campeonatos.', never: 'Ainda não usada', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'vezes'}, ganhou ${wins}`,
       mine: 'A sua parte', studied: { nova: 'Você ainda não decorou', treinada: 'Você já estudou', decorada: 'Você sabe de cor' }, steps: 'Passo a passo', others: 'A parte de cada função', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       passed: 'O IGL passou esta. O treino do mapa já ensina a sua parte.', other: (play: string) => `Neste mapa, o IGL passou ${play}. É ela que o treino do mapa ensina.`, studyIgl: 'Estudar a jogada', studyDone: 'Estudo da semana feito', swap: 'Refazer a jogada', suggest: 'Sugerir ao coach refazer', swapDone: 'Troca da semana feita',
+      team: { rule: 'Você não precisa cuidar disto: toda semana, o IGL e o coach refazem as manjadas do mapa mais marcado.', did: (name: string) => `O IGL e o coach refizeram as manjadas de ${name}` },
+      whole: { ask: 'Refazer o mapa inteiro', suggest: 'Sugerir ao coach refazer o mapa', title: (name: string) => `Refazer as 7 jogadas de ${name}?`, why: 'Nenhuma fica manjada, e o placar delas zera. Cada uma desce um nível, e o time precisa treinar de novo.', train: (before: number, after: number) => `Entrosamento de treino no mapa: de ${before} para ${after}.`, once: 'Vale como a troca da semana.', yes: 'Refazer o mapa', yesCoach: 'Sugerir ao coach', no: 'Deixar como está', done: (name: string) => `${name} refeito. Os rivais não conhecem nenhuma destas jogadas.`, refused: 'O coach preferiu manter as jogadas do mapa.' },
       swapWhy: 'A versão nova volta a Nova, com o placar zerado.', swapped: 'Jogada refeita.', refused: 'O coach preferiu manter a jogada.',
       veto: { yours: 'O veto dos mapas é seu.', coach: (now: number, need: number) => `O coach faz o veto dos mapas. Ele passa para você com ${need} de confiança (hoje ${now}).` },
       empty: 'Ainda não há táticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} assumiu` : 'Coach novo'}: jogadas refeitas neste mapa`, parceiro: 'Parceiro novo no time: o domínio caiu um pouco.', time: 'Time novo, caderno novo.' },
@@ -36,6 +38,8 @@
       burnedWhy: 'Rivals already know this play. It cools off after 2 events.', never: 'Not used yet', used: (uses: number, wins: number) => `Used ${uses} ${uses === 1 ? 'time' : 'times'}, won ${wins}`,
       mine: 'Your part', studied: { nova: 'You do not know it by heart yet', treinada: 'You have studied it', decorada: 'You know it by heart' }, steps: 'Step by step', others: 'What each role does', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molotov' },
       passed: 'The IGL picked this one. Map practice already teaches your part.', other: (play: string) => `On this map the IGL picked ${play}. That is the one map practice teaches.`, studyIgl: 'Study the play', studyDone: 'Studied this week', swap: 'Rework the play', suggest: 'Suggest a rework to the coach', swapDone: 'Changed this week',
+      team: { rule: 'You do not have to take care of this: every week the IGL and the coach rework the scouted plays on the most marked map.', did: (name: string) => `The IGL and the coach reworked the scouted plays on ${name}` },
+      whole: { ask: 'Rework the whole map', suggest: 'Suggest a full map rework', title: (name: string) => `Rework all 7 plays on ${name}?`, why: 'None of them stays scouted, and their records go to zero. Each one drops a level, and the team has to practice again.', train: (before: number, after: number) => `Map practice: from ${before} to ${after}.`, once: 'It counts as the change of the week.', yes: 'Rework the map', yesCoach: 'Suggest it to the coach', no: 'Keep it as it is', done: (name: string) => `${name} reworked. Rivals do not know any of these plays.`, refused: 'The coach chose to keep the plays on this map.' },
       swapWhy: 'The new version goes back to New, with its record at zero.', swapped: 'Play reworked.', refused: 'The coach chose to keep the play.',
       veto: { yours: 'You run the map veto.', coach: (now: number, need: number) => `The coach runs the map veto. It becomes yours at ${need} trust (now ${now}).` },
       empty: 'No tactics written for this map yet.', news: { coach: (name: string) => `${name ? `${name} took over` : 'New coach'}: plays reworked on this map`, parceiro: 'New teammate: the team lost a bit of practice.', time: 'New team, new playbook.' },
@@ -47,6 +51,8 @@
       burnedWhy: 'Los rivales ya conocen esta jugada. Descansa en 2 torneos.', never: 'Sin usar todavía', used: (uses: number, wins: number) => `Usada ${uses} ${uses === 1 ? 'vez' : 'veces'}, ganó ${wins}`,
       mine: 'Tu parte', studied: { nova: 'Todavía no la sabes de memoria', treinada: 'Ya la estudiaste', decorada: 'La sabes de memoria' }, steps: 'Paso a paso', others: 'La parte de cada rol', nades: { smoke: 'Smoke', flash: 'Flash', molotov: 'Molo' },
       passed: 'El IGL pasó esta. El entrenamiento del mapa ya enseña tu parte.', other: (play: string) => `En este mapa el IGL pasó ${play}. Es la que enseña el entrenamiento del mapa.`, studyIgl: 'Estudiar la jugada', studyDone: 'Estudio de la semana hecho', swap: 'Rehacer la jugada', suggest: 'Sugerir al coach rehacerla', swapDone: 'Cambio de la semana hecho',
+      team: { rule: 'No tienes que ocuparte de esto: cada semana el IGL y el coach rehacen las jugadas leídas del mapa más marcado.', did: (name: string) => `El IGL y el coach rehicieron las jugadas leídas de ${name}` },
+      whole: { ask: 'Rehacer el mapa entero', suggest: 'Sugerir al coach rehacer el mapa', title: (name: string) => `¿Rehacer las 7 jugadas de ${name}?`, why: 'Ninguna queda leída, y su registro vuelve a cero. Cada una baja un nivel, y el equipo tiene que entrenar de nuevo.', train: (before: number, after: number) => `Entrenamiento del mapa: de ${before} a ${after}.`, once: 'Cuenta como el cambio de la semana.', yes: 'Rehacer el mapa', yesCoach: 'Sugerir al coach', no: 'Dejarlo como está', done: (name: string) => `${name} rehecho. Los rivales no conocen ninguna de estas jugadas.`, refused: 'El coach prefirió mantener las jugadas del mapa.' },
       swapWhy: 'La versión nueva vuelve a Nueva, con el registro en cero.', swapped: 'Jugada rehecha.', refused: 'El coach prefirió mantener la jugada.',
       veto: { yours: 'El veto de mapas es tuyo.', coach: (now: number, need: number) => `El coach hace el veto de mapas. Pasa a ti con ${need} de confianza (hoy ${now}).` },
       empty: 'Todavía no hay tácticas escritas para este mapa.', news: { coach: (name: string) => `${name ? `${name} asumió` : 'Coach nuevo'}: jugadas rehechas en este mapa`, parceiro: 'Compañero nuevo: el dominio bajó un poco.', time: 'Equipo nuevo, cuaderno nuevo.' },
@@ -62,6 +68,9 @@
   let openId: string | null = null;
   /** O que a última troca pedida deu, só na ficha em que ela foi pedida. */
   let answer: { id: string; text: string } | null = null;
+  /** A troca do mapa inteiro: a pergunta aberta, e o que ela deu neste mapa. */
+  let asking = false;
+  let mapAnswer: string | null = null;
 
   $: t = COPY[language] ?? COPY['pt-BR'];
   $: maps = careerPool(career).maps;
@@ -74,6 +83,9 @@
   $: newsLine = !news ? null : news.kind === 'coach' ? (remade.length ? `${t.news.coach(news.name ?? '')}: ${remade.join(', ')}.` : null) : t.news[news.kind];
   $: favorites = map && sawDemos(career) ? rivals.map((rival) => ({ name: rival.name, plays: SIDES.flatMap((side) => rivalFavorite(career, rival.orgId, map!, side) ?? []) })).filter((rival) => rival.plays.length) : [];
   $: remembered = map ? rivals.map((rival) => ({ name: rival.name, plays: knownFrom(career, rival.orgId).filter((tactic) => tactic.map === map) })).filter((rival) => rival.plays.length) : [];
+  /** Quem não é IGL joga com o que o IGL e o coach prepararam: a regra, ou o que eles refizeram nesta semana. */
+  $: byTeam = reworkedNow(career, book);
+  $: teamLine = career.role === 'igl' || !careerCoachOf(career) || !ongoing ? null : byTeam.length ? `${t.team.did(MAP_NAMES[byTeam[0].map])}: ${byTeam.map((tactic) => tactic.name[language]).join(', ')}.` : t.team.rule;
   $: studyOpen = canStudyTactic(career);
   /** Só o IGL escolhe o que estudar; nas outras funções vem a jogada que ele passou. */
   $: assigned = career.role !== 'igl' && map ? assignedTactic(career, map, book) : null;
@@ -87,6 +99,8 @@
     map = next;
     openId = null;
     answer = null;
+    asking = false;
+    mapAnswer = null;
   }
   let sheet: HTMLElement;
   /** Abre a ficha; no celular ela fica embaixo da lista, então a tela vai até ela. */
@@ -99,6 +113,15 @@
     const result = swapTactic(career, id);
     if (result.result === 'fechada') return;
     answer = { id, text: result.result === 'trocada' ? t.swapped : t.refused };
+    asking = false;
+    onChange(result.state);
+  }
+  function swapAll(id: MapId) {
+    const result = swapMap(career, id);
+    asking = false;
+    if (result.result === 'fechada') return;
+    answer = null;
+    mapAnswer = result.result === 'trocada' ? t.whole.done(MAP_NAMES[id]) : t.whole.refused;
     onChange(result.state);
   }
 </script>
@@ -110,6 +133,7 @@
 
   {#if vetoLine}<p class="note">{vetoLine}</p>{/if}
   {#if newsLine}<p class="note"><b>{newsLine}</b></p>{/if}
+  {#if teamLine}<p class="note">{#if byTeam.length}<b>{teamLine}</b>{:else}{teamLine}{/if}</p>{/if}
   {#each favorites as rival (rival.name)}<p class="note"><b>{rival.name}</b>, {t.rivals}: {rival.plays.map((tactic) => `${t[tactic.side]} ${tactic.name[language]}`).join(', ')}.</p>{/each}
   {#each remembered as rival (rival.name)}<p class="note">{t.known} <b>{rival.name}</b>: {rival.plays.map((tactic) => tactic.name[language]).join(', ')}.</p>{/each}
 
@@ -118,6 +142,21 @@
   {:else}
     <div class="cols">
       <div class="lists">
+        {#if ongoing && map}
+          <div class="whole">
+            {#if asking && swapOpen}
+              <h3>{t.whole.title(MAP_NAMES[map])}</h3>
+              <p class="note">{t.whole.why}{#if career.mapTraining?.[map]}{' '}{t.whole.train(career.mapTraining[map] ?? 0, mapAfterSwap(career, map))}{/if} {t.whole.once}</p>
+              <div class="acts">
+                <button type="button" class="cx-btn" on:click={() => map && swapAll(map)}>{direct ? t.whole.yes : t.whole.yesCoach}</button>
+                <button type="button" class="cx-btn" on:click={() => (asking = false)}>{t.whole.no}</button>
+              </div>
+            {:else}
+              <button type="button" class="cx-btn" disabled={!swapOpen} on:click={() => (asking = true)}>{swapOpen ? (direct ? t.whole.ask : t.whole.suggest) : t.swapDone}</button>
+            {/if}
+            <p class="after" aria-live="polite">{#if mapAnswer}<b>{mapAnswer}</b>{/if}</p>
+          </div>
+        {/if}
         {#each SIDES as side (side)}
           <section aria-label={t[side]}>
             <h3>{t[side]}</h3>
@@ -181,6 +220,9 @@
   .lists { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
   h3 { margin: 0; font: 800 17px/1.1 var(--display); text-transform: uppercase; }
   .lists h3 { margin-bottom: 4px; color: var(--muted); }
+  .whole { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .whole:has(h3) { padding: 12px; border: 1px solid var(--accent); background: var(--surface-2); }
+  .whole h3 { margin: 0; color: var(--text); }
   ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .play { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
   .play b { min-width: 0; font: 700 14px/1.25 var(--body); overflow-wrap: anywhere; }

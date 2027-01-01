@@ -11,8 +11,8 @@ import { lifeOf } from '../src/lib/game/playerCareer/life';
 import { TACTIC_PLACES, TACTICS, type Localized } from '../src/lib/game/playerCareer/playbookData';
 import type { MapId } from '../src/lib/game/types';
 import {
-  applyNewCoach, applyNewMates, changePlaybook, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, rivalFavorite, sawDemos,
-  assignedTactic, studyDemos, studyTactic, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
+  MAP_SWAP_DROP, applyNewCoach, applyNewMates, canSwapTactic, changePlaybook, isBurned, knownFrom, levelOfPoints, markBurned, partPoints, playbookOf, progressLine, registerTacticUse, reworkedNow, rivalFavorite, sawDemos,
+  assignedTactic, studyDemos, studyTactic, swapMap, swapTactic, syncPlaybook, tacticCall, tacticsOf, trainTactic
 } from '../src/lib/game/playerCareer/playbook';
 
 const LANGUAGES = ['pt-BR', 'en', 'es'] as const;
@@ -169,6 +169,35 @@ describe('treinar, estudar e trocar', () => {
     expect(points(refused.state, EXEC_B)).toBe(5);
     expect(swapTactic(refused.state, EXEC_B)).toEqual({ state: refused.state, result: 'fechada' });
   });
+
+  it('mapa inteiro: tira a marca das 7, cada uma desce um nível, o treino do mapa cai e os outros mapas ficam iguais', () => {
+    let state: PlayerCareerState = { ...ready('swap-mapa', 'igl'), mapTraining: { inferno: 30, mirage: 24 } };
+    const [first, second, third] = tacticsOf('inferno');
+    const other = tacticsOf('mirage')[0];
+    for (const [tactic, p] of [[first, 5], [second, 3], [third, 0], [other, 5]] as const) state = markBurned(setPoints(state, tactic.id, p), tactic.id);
+    const mine = { ...state, playbook: { ...state.playbook!, part: { [`igl:${first.id}`]: 4 } } };
+    const { state: next, result } = swapMap(mine, 'inferno');
+    expect(result).toBe('trocada');
+    expect(tacticsOf('inferno').some((tactic) => isBurned(next, tactic.id))).toBe(false);
+    expect([first, second, third].map((tactic) => next.playbook!.tactics[tactic.id])).toEqual([{ p: 2, v: 1 }, { p: 0, v: 1 }, { p: 0, v: 1 }]);
+    expect(next.mapTraining).toEqual({ inferno: 30 - MAP_SWAP_DROP, mirage: 24 });
+    expect(next.playbook!.tactics[other.id]).toEqual(mine.playbook.tactics[other.id]);
+    expect(partPoints(next.playbook!, 'igl', first.id)).toBe(4);
+    // Uma troca por semana, de jogada ou de mapa; na seguinte abre de novo, e o treino do mapa nunca fica negativo.
+    expect(swapMap(next, 'mirage')).toEqual({ state: next, result: 'fechada' });
+    expect(swapTactic(next, EXEC_B).result).toBe('fechada');
+    expect(swapMap(play(next), 'inferno').state.mapTraining!.inferno).toBe(0);
+  });
+
+  it('mapa inteiro: o coach que não confia recusa, e o mapa fica como estava', () => {
+    const base = setPoints(ready('swap-mapa-2'), EXEC_B, 5);
+    const low = { ...base, mapTraining: { inferno: 16 }, life: { ...lifeOf(base), coachTrust: 59 } } as PlayerCareerState;
+    const refused = swapMap(low, 'inferno');
+    expect(refused.result).toBe('recusada');
+    expect(points(refused.state, EXEC_B)).toBe(5);
+    expect(refused.state.mapTraining).toEqual({ inferno: 16 });
+    expect(swapMap(refused.state, 'inferno').result).toBe('fechada');
+  });
 });
 
 describe('manjada', () => {
@@ -180,6 +209,30 @@ describe('manjada', () => {
     expect(isBurned(state, EXEC_B)).toBe(true);
     expect(isBurned(play(state), EXEC_B)).toBe(true);
     expect(isBurned(play(play(state)), EXEC_B)).toBe(false);
+  });
+
+  it('quem não é IGL não cuida disso: o IGL e o coach refazem por semana as decoradas do mapa mais marcado', () => {
+    const marked = (role: PlayerRole): PlayerCareerState => {
+      let state: PlayerCareerState = { ...ready('burn-time', role), mapTraining: { inferno: 24 } };
+      const [a, b, c] = tacticsOf('inferno');
+      for (const [id, p] of [[a.id, 5], [b.id, 5], [c.id, 3], [tacticsOf('mirage')[0].id, 5]] as const) state = markBurned(setPoints(state, id, p), id);
+      return state;
+    };
+    const [a, b, c] = tacticsOf('inferno').map((tactic) => tactic.id);
+    const other = tacticsOf('mirage')[0].id;
+    for (const role of ['entry', 'awper'] as const) {
+      const next = syncPlaybook(marked(role));
+      expect(reworkedNow(next).map((tactic) => tactic.id)).toEqual([a, b]);
+      expect([a, b, c, other].map((id) => isBurned(next, id))).toEqual([false, false, true, true]);
+      expect([a, b, c, other].map((id) => points(next, id))).toEqual([2, 2, 3, 5]);
+      expect(next.mapTraining).toEqual({ inferno: 24 });
+      // Um mapa por semana, e a sugestão da semana continua livre. Na semana seguinte vai o próximo mapa.
+      expect(syncPlaybook(next)).toBe(next);
+      expect(canSwapTactic(next)).toBe(true);
+      expect(reworkedNow(syncPlaybook(play(next))).map((tactic) => tactic.id)).toEqual([other]);
+    }
+    const igl = marked('igl');
+    expect(syncPlaybook(igl)).toBe(igl);
   });
 
   it('as cartas da semana: mudar o playbook refaz a manjada, as demos tiram a marca e abrem as preferidas dos rivais', () => {
