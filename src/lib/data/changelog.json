@@ -1,8 +1,15 @@
 {
-  "version": "5.4",
-  "total": 488,
+  "version": "5.5",
+  "total": 489,
   "generatedAt": "2027-01-01",
   "entries": [
+    {
+      "version": "5.5",
+      "date": "2027-01-01",
+      "hash": "7b7bbcb",
+      "title": "Carreira: mais zebra, mais campeões diferentes",
+      "summary": "Poucos times ganhavam quase tudo. Na vida real, de 2021 a 2026, uns 17 times diferentes levantaram campeonato grande, e agora a Carreira chega perto disso. Um time com média de 85 a 88 pode chegar iluminado a um campeonato e jogar acima do nível dele, com mais chance no Tier S, um pouco menos no Tier A e menos ainda no Major. O seu time também pode ser a zebra, se estiver nessa faixa. Contra os times de 89 para cima nada mudou. Carreira que já existe entra nisso na próxima temporada."
+    },
     {
       "version": "5.4",
       "date": "2027-01-01",
@@ -835,13 +842,6 @@
       "hash": "1217445",
       "title": "Raridades históricas ajustadas",
       "summary": "Ajustamos as raridades de jogadores entre 2013 e 2015."
-    },
-    {
-      "version": "3.6",
-      "date": "2026-09-25",
-      "hash": "5d1556e",
-      "title": "Overalls de f0rest e GeT_RiGhT atualizados",
-      "summary": "Atualizamos os overalls de f0rest e GeT_RiGhT na temporada de 2014."
     }
   ]
 }
