@@ -48,6 +48,10 @@ const isMetaCommit = (commit) => META_HASHES.has(commit.hash) || /^chore\(change
 function noteOf(commit) {
   // Notas públicas aprovadas: manter os textos nas próximas regenerações.
   const pinned = {
+    'c12d66e': {
+      title: 'Carreira: o mundo também sofre, e a elite joga mais',
+      summary: 'Ninguém mais fica no topo de graça. Todo time tem fase boa, fase ruim e desgaste, e quem ganha muito fica manjado. O melhor do mundo depende de quem lê o jogo: o IGL primeiro, depois o coach. Estudar um rival na semana vale o triplo de estudar no dia, mas pode não pegar, e a tela mostra a chance. Elite e Tier S jogam de 14 a 17 campeonatos por ano, com semana curta quando caem dois no mesmo mês. A proposta mostra o encaixe no time novo, e elenco que não se entende rende menos. O ranking agora é o cs13a0.org, um pouco da HLTV e um pouco da Valve, e mostra quantos pontos cada time ganhou ou perdeu. Entraram também as telas de emprestados e contratos. Carreira que já existe entra em tudo isso na próxima temporada.'
+    },
     'bf38eb8': {
       title: 'Carreira: a sua escolha não entrega mais o round',
       summary: 'Ao escolher uma jogada antes do round, os cards já apagavam quem ia morrer, com o relógio ainda no começo. Agora todo round começa com os dez de pé, e cada um só cai quando a kill aparece na tela. A página inicial também ficou certa no celular deitado.'
