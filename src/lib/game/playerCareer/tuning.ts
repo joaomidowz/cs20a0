@@ -221,8 +221,9 @@ export const PEAK_YEAR = { share: 10 / 17, free: 0.05, first: 0.3, step: 2.2, ma
 /** A zebra de quem tem média de 85 a 88 (pedido do dono, 2027-01-01). Na vida real, de 2021 a 2026, uns 17 times diferentes
  *  ganharam os 88 campeonatos grandes (6 a 7 por ano, o melhor com 38%), e no jogo saíam 9 em 70 (4,9 por ano, 43%): cada time
  *  da faixa ganhava só 1,6% dos Tier S que jogava. `chance`: de chegar iluminado a um campeonato do tier; `power`: a força que
- *  isso soma. A chance é inteira de `from` a `to` e some em `low` e `high`. */
-export const ZEBRA = { low: 82.5, from: 84.5, to: 88.5, high: 90.5, power: 6, chance: { Major: 0.16, S: 0.25, A: 0.2 } };
+ *  isso soma. A chance é inteira de `from` a `to` e some em `low` e `high`. Major quase sempre fica com o topo (fora do top 10, só a
+ *  Gambit de 2017), e o Tier A é o mais aberto (16 campeões em 24 campeonatos em 2024). */
+export const ZEBRA = { low: 82.5, from: 84.5, to: 88.5, high: 90.5, power: 6, chance: { Major: 0.1, S: 0.25, A: 0.3 } };
 
 /** Quantos coaches pedem a pausa depois de cada número de rounds perdidos em sequência (pesos somam 100). */
 export const PAUSE_HABIT = [
