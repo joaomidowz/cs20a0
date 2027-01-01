@@ -1,8 +1,15 @@
 {
-  "version": "5.3",
-  "total": 487,
+  "version": "5.4",
+  "total": 488,
   "generatedAt": "2027-01-01",
   "entries": [
+    {
+      "version": "5.4",
+      "date": "2027-01-01",
+      "hash": "7ed959e",
+      "title": "Carreira: refaça o mapa inteiro, e deixe as manjadas com o IGL",
+      "summary": "Antes só dava para refazer uma jogada manjada por semana. Agora a aba Táticas refaz as 7 de um mapa de uma vez: nenhuma fica manjada, mas cada uma desce um nível, o entrosamento no mapa cai e o time precisa treinar de novo. Entry, AWPer, suporte, rifler e lurker não precisam cuidar disso: toda semana, o IGL e o coach refazem sozinhos as manjadas do mapa mais marcado."
+    },
     {
       "version": "5.3",
       "date": "2027-01-01",
@@ -835,13 +842,6 @@
       "hash": "5d1556e",
       "title": "Overalls de f0rest e GeT_RiGhT atualizados",
       "summary": "Atualizamos os overalls de f0rest e GeT_RiGhT na temporada de 2014."
-    },
-    {
-      "version": "3.6",
-      "date": "2026-09-25",
-      "hash": "8774445",
-      "title": "Funções de jogadores históricos corrigidas",
-      "summary": "Corrigimos funções de jogadores no catálogo histórico."
     }
   ]
 }

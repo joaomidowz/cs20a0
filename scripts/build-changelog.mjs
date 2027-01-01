@@ -24,6 +24,10 @@ const ENTRIES_SHOWN = 120;
 
 /** As notas públicas aprovadas, pelo começo do hash do commit. */
 const PINNED = {
+  '7ed959e': {
+    title: 'Carreira: refaça o mapa inteiro, e deixe as manjadas com o IGL',
+    summary: 'Antes só dava para refazer uma jogada manjada por semana. Agora a aba Táticas refaz as 7 de um mapa de uma vez: nenhuma fica manjada, mas cada uma desce um nível, o entrosamento no mapa cai e o time precisa treinar de novo. Entry, AWPer, suporte, rifler e lurker não precisam cuidar disso: toda semana, o IGL e o coach refazem sozinhos as manjadas do mapa mais marcado.'
+  },
   'c12d66e': {
     title: 'Carreira: o mundo também sofre, e a elite joga mais',
     summary: 'Ninguém mais fica no topo de graça. Todo time tem fase boa, fase ruim e desgaste, e quem ganha muito fica manjado. O melhor do mundo depende de quem lê o jogo: o IGL primeiro, depois o coach. Estudar um rival na semana vale o triplo de estudar no dia, mas pode não pegar, e a tela mostra a chance. Elite e Tier S jogam de 14 a 17 campeonatos por ano, com semana curta quando caem dois no mesmo mês. A proposta mostra o encaixe no time novo, e elenco que não se entende rende menos. O ranking agora é o cs13a0.org, um pouco da HLTV e um pouco da Valve, e mostra quantos pontos cada time ganhou ou perdeu. Entraram também as telas de emprestados e contratos. Carreira que já existe entra em tudo isso na próxima temporada.'
