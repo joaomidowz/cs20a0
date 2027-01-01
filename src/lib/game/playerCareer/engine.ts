@@ -720,6 +720,8 @@ export interface PlayerCareerState {
   ceilingBonus?: number;
   /** Anos de elite da carreira (growth.ts, provenYear); os pontos que eles deram estão dentro de `truePotential`. Save antigo: conta uma vez ao abrir. */
   provenYears?: number;
+  /** Quantos desses anos foram como top 1 do mundo: cada um subiu o teto em 1. Save antigo: conta uma vez ao abrir. */
+  crowns?: number;
   /** Sessões de treino desde o último +1 de overall (quantas precisa depende da idade, growth.ts). */
   trainProgress?: number;
   /** O treino da temporada em curso: sessões que contaram e o overall que elas somaram (vai para o SeasonLog). */
@@ -905,6 +907,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     trainCount: 0,
     ceilingBonus: 0,
     provenYears: 0,
+    crowns: 0,
     trainProgress: 0,
     morale: 60,
     form: 0,
@@ -1147,7 +1150,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
   const awards = seasonAwards(state, org.level, org.name, playerTop);
   const grown = careerGrowth({
     seed: state.seed, seasonNumber: state.seasonNumber, age: state.age, overall: state.overall, truePotential: state.truePotential,
-    ceilingBonus: ceilingBonusOf(state), seasonRating, hltvRank: awards.hltvRank, provenYears: state.provenYears, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state), ...(underHype(state) ? { hype: hypeBar(state.role) } : {})
+    ceilingBonus: ceilingBonusOf(state), seasonRating, hltvRank: awards.hltvRank, provenYears: state.provenYears, crowns: state.crowns, injured, teamCeiling: teamCeilingOf(state), media: mediaHeavy(state), ...(underHype(state) ? { hype: hypeBar(state.role) } : {})
   });
   // O risco de aposentadoria pela idade vira AVISO (o corpo pede para parar); quem decide é você.
   const retireHint = grown.retireHint;
@@ -1230,6 +1233,7 @@ export function finishSeason(open: PlayerCareerState, worldRank: number | null =
     ceilingBonus: grown.ceilingBonus,
     truePotential: state.truePotential + grown.provenGain - grown.potentialLoss,
     provenYears: (state.provenYears ?? 0) + (grown.proven ? 1 : 0),
+    crowns: (state.crowns ?? 0) + (grown.crowned ? 1 : 0),
     seasonTrain: null,
     seasonNumber: state.seasonNumber + 1,
     year: state.year + 1,

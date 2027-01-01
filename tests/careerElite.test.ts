@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayerCareer, finishSeason, recordEventResult, startSeason, type PlayerCareerState, type SeasonLog, type TournamentResult } from '../src/lib/game/playerCareer/engine';
 import { sceneOrgs } from '../src/lib/game/playerCareer/data';
-import { careerGrowth, PROVEN, provenDefaults, provenPoints, provenYear, trainingOutlook, type CareerGrowthInput } from '../src/lib/game/playerCareer/growth';
+import { careerGrowth, eliteTotal, PROVEN, provenDefaults, provenPoints, provenYear, trainingOutlook, type CareerGrowthInput } from '../src/lib/game/playerCareer/growth';
 import { ensureSquad } from '../src/lib/game/playerCareer/squad';
 import { lossStreak, SKID, skidEdge, STUDY_EDGE, LATE_STUDY_EDGE, studyTeam } from '../src/lib/game/playerCareer/teamStudy';
 import { dayEdges, openDay, waitingSeries } from '../src/lib/game/playerCareer/dayEvents';
@@ -35,7 +35,7 @@ describe('ano de elite', () => {
     expect(grow({ truePotential: 93, overall: 90, ceilingBonus: 0 }).provenGain).toBe(0);
     expect(trainingOutlook(career({ overall: 97, truePotential: 93 })).elite).toBe(0);
     const { provenYears: _none, ...old } = career({ truePotential: 92, overall: 96, history: [1, 2, 3].map((seasonNumber) => past({ seasonNumber })) });
-    expect(provenDefaults(old as PlayerCareerState)).toEqual({ provenYears: 3, truePotential: 93, ceilingBonus: 4 });
+    expect(provenDefaults(old as PlayerCareerState)).toEqual({ provenYears: 3, crowns: 0, truePotential: 93, ceilingBonus: 4 });
   });
 
   it('cada ponto pede mais anos de elite', () => {
@@ -52,7 +52,26 @@ describe('ano de elite', () => {
     expect(ensureSquad(open)).toMatchObject({ truePotential: 86, provenYears: 1 });
     // Sem o teto do treino guardado: ele sai do teto antigo, não do que acabou de subir.
     const { ceilingBonus: _bonus, ...older } = old;
-    expect(provenDefaults({ ...older, overall: 88 } as PlayerCareerState)).toEqual({ provenYears: 1, truePotential: 86, ceilingBonus: 3 });
+    expect(provenDefaults({ ...older, overall: 88 } as PlayerCareerState)).toEqual({ provenYears: 1, crowns: 0, truePotential: 86, ceilingBonus: 3 });
+  });
+
+  it('top 1 do mundo sobe o teto em 1 todo ano, com o rating de elite, e só até 97', () => {
+    for (let years = 0; years < 12; years += 1) expect(grow({ hltvRank: 1, provenYears: years, crowns: 0 })).toMatchObject({ proven: true, crowned: true, provenGain: 1, overall: 90 });
+    expect(grow({ hltvRank: 1, seasonRating: 1.29 })).toMatchObject({ proven: false, crowned: false, provenGain: 0 });
+    expect(grow({ hltvRank: 1, age: 34 })).toMatchObject({ crowned: false, provenGain: 0 });
+    expect(grow({ hltvRank: 1, truePotential: 93, overall: 97 })).toMatchObject({ crowned: true, provenGain: 0, overall: 97 });
+    // O ano de top 1 não gasta a escada dos outros anos de elite, e a conta nova nunca dá menos que a antiga.
+    expect(grow({ provenYears: 3, crowns: 1 }).provenGain).toBe(1);
+    for (let years = 0; years <= 15; years += 1) for (let crowns = 0; crowns <= years; crowns += 1) expect(eliteTotal(years, crowns)).toBeGreaterThanOrEqual(provenPoints(years));
+  });
+
+  it('carreira de antes da regra recebe o ponto do top 1 uma vez só', () => {
+    // O caso do dono: teto 91, 5 anos de elite (2 pontos já pagos), o último como top 1.
+    const { crowns: _none, ...old } = career({ overall: 91, truePotential: 87, provenYears: 5, history: [3, 2, 4, 2, 1].map((hltvRank, index) => past({ seasonNumber: index + 1, hltvRank })) });
+    const open = ensureSquad(old as PlayerCareerState);
+    expect(open).toMatchObject({ overall: 91, truePotential: 88, provenYears: 5, crowns: 1 });
+    expect(ensureSquad(open)).toMatchObject({ truePotential: 88, provenYears: 5, crowns: 1 });
+    expect(trainingOutlook(open)).toMatchObject({ top: 92, crown: true, elite: 2 });
   });
 
   it('a temporada fechada grava o ano e o degrau', () => {

@@ -289,7 +289,7 @@ describe('tela', () => {
   });
 
   it('a Evolução diz se o treino sobe, fura, espera, está no máximo ou só segura', () => {
-    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0, streak: false, usual: 2, streakOpens: false, more: true, media: false, top: 94, elite: 1, team: 99 });
+    expect(trainingOutlook(player({ age: 20, overall: 80, truePotential: 90, ceilingBonus: 0, trainProgress: 1 }))).toEqual({ stage: 'sobe', need: 2, left: 1, bonus: 0, streak: false, usual: 2, streakOpens: false, more: true, media: false, top: 94, crown: true, elite: 1, team: 99 });
     expect(trainingOutlook(player({ age: 25, overall: 90, truePotential: 90, ceilingBonus: 0, trainProgress: 0 })).stage).toBe('fura');
     expect(trainingOutlook(player({ age: 25, overall: 91, truePotential: 90, ceilingBonus: 0 })).stage).toBe('espera');
     expect(trainingOutlook(player({ age: 25, overall: 94, truePotential: 90, ceilingBonus: 4 })).stage).toBe('maximo');

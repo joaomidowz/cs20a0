@@ -259,7 +259,7 @@
   {#if outlook}
     {@render squares()}
     {#if topped && outlook.top < 99}
-      <p><b>Teto no máximo: {outlook.top}.</b> {outlook.elite ? `Para subir 1: mais ${outlook.elite === 1 ? '1 ano' : `${outlook.elite} anos`} com rating 1,30 e top 5 da HLTV.` : 'O treino mantém os atributos.'}</p>
+      <p><b>Teto no máximo: {outlook.top}.</b> {outlook.crown ? `Para subir 1: rating 1,30 no ano e top 1 da HLTV${outlook.elite ? `, ou top 5 por mais ${outlook.elite === 1 ? '1 ano' : `${outlook.elite} anos`}` : ''}.` : 'O treino mantém os atributos.'}</p>
     {:else if maxedYear}
       <p>O treino já rendeu os +{trainingCapOf(career)} desta temporada.{#if steps} <b>Guardado para {career.year + 1}: {steps.done} de {steps.need}.</b>{/if} O resto vem do seu rating no fim do ano.</p>
     {:else if outlook.stage === 'sobe' || outlook.stage === 'fura'}

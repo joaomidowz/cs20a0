@@ -30,8 +30,10 @@ export const CEILING_BONUS_CAP = 4;
 export const PROVEN = { rating: 1.3, rank: 5, years: [1, 3, 6, 10], top: 97 };
 /** Quanto o ano de elite ainda pode somar ao teto do arquétipo, contando que o treino vai dar tudo o que pode. */
 const provenRoom = (truePotential: number): number => Math.max(0, PROVEN.top - CEILING_BONUS_CAP - truePotential);
-/** Quantos pontos de teto este tanto de anos de elite já deu. */
+/** Quantos pontos de teto este tanto de anos de elite (sem ser top 1) já deu. */
 export const provenPoints = (years: number): number => PROVEN.years.filter((at) => years >= at).length;
+/** Os pontos de teto da carreira: cada ano como top 1 do mundo dá 1, sempre; os outros anos de elite sobem a escada. */
+export const eliteTotal = (years: number, crowns: number): number => crowns + provenPoints(Math.max(0, years - crowns));
 /** O treino rende no máximo isto de overall por temporada (o resto vem do rating no fechamento). */
 export const TRAINING_SEASON_CAP = 5;
 /** Quanto o treino rende a mais no ano para quem aprende com um veterano (contracts.ts, projectOf). */
@@ -124,13 +126,20 @@ export const trainedTop = (state: Pick<PlayerCareerState, 'truePotential'>): num
 export const provenYear = (rating: number, hltvRank: number | null | undefined, age: number): boolean =>
   age <= GROWTH_LAST_AGE && hundredths(rating) >= hundredths(PROVEN.rating) && typeof hltvRank === 'number' && hltvRank <= PROVEN.rank;
 
-/** Save de antes dos anos de elite: conta uma vez só os que já estão no histórico. Sobe o teto, nunca o overall. */
-export function provenDefaults(state: PlayerCareerState): Pick<PlayerCareerState, 'provenYears' | 'truePotential' | 'ceilingBonus'> {
+/** Ano de elite como o melhor do mundo: dá 1 de teto, sempre. */
+export const crownYear = (rating: number, hltvRank: number | null | undefined, age: number): boolean => hltvRank === 1 && provenYear(rating, hltvRank, age);
+
+/** Save de antes dos anos de elite, ou de antes de o top 1 valer sempre: conta uma vez só os anos que já estão no histórico
+ *  e paga a diferença. Sobe o teto, nunca o overall. */
+export function provenDefaults(state: PlayerCareerState): Pick<PlayerCareerState, 'provenYears' | 'crowns' | 'truePotential' | 'ceilingBonus'> {
   const ceilingBonus = ceilingBonusOf(state);
-  if (state.provenYears !== undefined) return { provenYears: state.provenYears, truePotential: state.truePotential, ceilingBonus };
-  const years = (state.history ?? []).filter((log) => log.age !== undefined && provenYear(log.seasonRating, log.hltvRank, log.age)).length;
-  const gain = Math.min(provenPoints(years), provenRoom(state.truePotential));
-  return { provenYears: years, truePotential: state.truePotential + gain, ceilingBonus };
+  if (state.provenYears !== undefined && state.crowns !== undefined) return { provenYears: state.provenYears, crowns: state.crowns, truePotential: state.truePotential, ceilingBonus };
+  const aged = (state.history ?? []).filter((log) => log.age !== undefined);
+  const crowns = aged.filter((log) => crownYear(log.seasonRating, log.hltvRank, log.age!)).length;
+  const counted = aged.filter((log) => provenYear(log.seasonRating, log.hltvRank, log.age!)).length;
+  const years = Math.max(counted, state.provenYears ?? 0);
+  const gain = Math.min(Math.max(0, eliteTotal(years, crowns) - provenPoints(state.provenYears ?? 0)), provenRoom(state.truePotential));
+  return { provenYears: years, crowns, truePotential: state.truePotential + gain, ceilingBonus };
 }
 
 type StreakFields = Pick<PlayerCareerState, 'calendar' | 'history'>;
@@ -262,6 +271,8 @@ export interface CareerGrowthInput {
   hltvRank?: number | null;
   /** Anos de elite que a carreira já tinha antes desta temporada. */
   provenYears?: number;
+  /** Quantos deles foram como top 1 do mundo. */
+  crowns?: number;
   /** Fenômeno nos anos de cobrança (phenom.ts hypeBar): temporada abaixo deste rating custa o dobro e baixa o teto. */
   hype?: number;
 }
@@ -269,6 +280,8 @@ export interface CareerGrowthInput {
 export interface CareerGrowthOutcome {
   /** Esta temporada foi de elite (conta para o próximo degrau). */
   proven: boolean;
+  /** Ano de elite como top 1 do mundo: o teto sobe 1, sempre (até PROVEN.top). */
+  crowned: boolean;
   /** Ano de elite: quanto o teto do arquétipo subiu (0 ou 1). */
   provenGain: number;
   /** Quanto o teto do arquétipo baixou nesta temporada (só com `hype`). */
@@ -302,7 +315,9 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   const ceilingBonus = bonusBefore + ceilingGain;
   // O ano de elite abre mais um, com ou sem o do treino no máximo, e o desempenho abaixo já sobe até ele.
   const proven = provenYear(input.seasonRating, input.hltvRank, age);
-  const provenGain = proven && provenPoints((input.provenYears ?? 0) + 1) > provenPoints(input.provenYears ?? 0) && provenRoom(input.truePotential) > 0 ? 1 : 0;
+  const crowned = crownYear(input.seasonRating, input.hltvRank, age);
+  const [years, crowns] = [input.provenYears ?? 0, input.crowns ?? 0];
+  const provenGain = proven && eliteTotal(years + 1, crowns + (crowned ? 1 : 0)) > eliteTotal(years, crowns) && provenRoom(input.truePotential) > 0 ? 1 : 0;
   const ceiling = Math.min(99, input.truePotential + ceilingBonus + provenGain);
 
   // 2. Desempenho: o rating da temporada (a lesão pesa nele) pelas faixas, de −2 a +3. Não há crescimento automático.
@@ -326,6 +341,7 @@ export function careerGrowth(input: CareerGrowthInput): CareerGrowthOutcome {
   return {
     age,
     proven,
+    crowned,
     provenGain,
     potentialLoss: missed ? PHENOM.ceilingLoss : 0,
     overall: clamp(input.overall + delta - injuryLoss, 40, 99),
@@ -378,7 +394,9 @@ export interface TrainingOutlook {
   media: boolean;
   /** O teto com tudo o que o treino pode dar: daqui para cima, só um ano de elite. */
   top: number;
-  /** Quantos anos de elite faltam para o teto subir mais 1 (0: não sobe mais, pela idade, pelo limite de PROVEN.top ou porque já deu tudo). */
+  /** Fechar o ano como top 1 do mundo ainda sobe o teto em 1. */
+  crown: boolean;
+  /** Quantos anos de elite, sem ser top 1, faltam para o teto subir mais 1 (0: não sobe mais, pela idade, pelo limite de PROVEN.top ou porque já deu tudo). */
   elite: number;
   /** Até onde o time de hoje leva você (no estágio 'time', você já chegou lá). */
   team: number;
@@ -404,5 +422,7 @@ export function trainingOutlook(state: PlayerCareerState): TrainingOutlook {
     : 'espera';
   const streakOpens = stage === 'espera' && !streak && !media && state.overall < Math.min(99, ceiling + Math.min(CEILING_STREAK_ROOM, CEILING_BONUS_CAP - bonus));
   const more = state.overall < Math.min(99, ceiling + CEILING_BONUS_CAP - bonus);
-  return { stage, need, left, bonus, streak, usual, streakOpens, more, media, top: trainedTop(state), elite: state.age < GROWTH_LAST_AGE && provenRoom(state.truePotential) > 0 ? Math.max(0, (PROVEN.years.find((at) => at > (state.provenYears ?? 0)) ?? 0) - (state.provenYears ?? 0)) : 0, team };
+  const crown = state.age < GROWTH_LAST_AGE && provenRoom(state.truePotential) > 0;
+  const plain = Math.max(0, (state.provenYears ?? 0) - (state.crowns ?? 0));
+  return { stage, need, left, bonus, streak, usual, streakOpens, more, media, top: trainedTop(state), crown, elite: crown ? Math.max(0, (PROVEN.years.find((at) => at > plain) ?? 0) - plain) : 0, team };
 }

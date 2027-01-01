@@ -123,7 +123,7 @@
   import { bodyOf, PAIN_LABEL, painAsk, restNow, staffRested, tiredMate } from '$lib/game/playerCareer/health';
   import { staffLine, staffOf } from '$lib/game/playerCareer/staff';
   import { PHENOM, hypeBar, underHype } from '$lib/game/playerCareer/phenom';
-  import { CEILING_BONUS_CAP, GROWTH_LAST_AGE, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, PROVEN, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
+  import { careerCeiling, CEILING_BONUS_CAP, GROWTH_LAST_AGE, MEDIA_FREE_BLOCKS, PROJECT_TRAINING, PROVEN, RATING_PLUS_1_ABOVE, STREAK_EVENTS, TEAM_CEILING, TRAINING_SEASON_CAP, seasonSwing, sessionsPerOverall, trainingOutlook, trainProgressOf } from '$lib/game/playerCareer/growth';
   import { type CalendarEntry,
     ARCHETYPES, ROLE_META, GOAL_MORALE, MEETING_BOND, MEETING_TRUST, TOGETHER_BOND, answerMeeting, canLeaveCrisis, crisisLine, crisisOf, WARNING_EVENTS, activeWarning, clubGoal, acceptMove, agePhase, acceptOffer, declineMove, canRequestTransfer, requestTransfer, goToLanHouse, midSeasonCheck, chooseStartingOrg, createPlayerCareer, ensureCircuitFrom, ensureDraw, eventsFor, finishSeason,
     marketValueUsd, orgOf, retire, seatToTake, startSeason, stayAtOrg, trophyCase, trophyShelf, isYourEvp,
@@ -2348,8 +2348,11 @@
     if (log.ceilingGain) add('teto', 'good', `Teto conquistado: +${log.ceilingGain}`, `Muito treino e nenhuma lesão. Total +${state.ceilingBonus ?? 0} de ${CEILING_BONUS_CAP}.`);
     else if (log.ceilingBlocked && log.injury) add('teto', 'bad', 'A lesão segurou o teto', 'O overall do treino ficou, mas o teto só sobe numa temporada sem lesão.');
     else if (log.ceilingBlocked) add('teto', 'bad', 'A mídia segurou o teto', `O overall do treino ficou, mas o teto só sobe num ano com até ${underHype({ archetype: state.archetype, seasonNumber: log.seasonNumber }) ? PHENOM.media : MEDIA_FREE_BLOCKS} blocos de mídia.`);
-    if (log.provenGain) add('elite', 'good', 'Ano de elite: teto +1', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. O teto subiu.`);
-    else if (log.proven) add('elite', 'good', 'Ano de elite', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV.${trainingOutlook(state).elite ? ' Conta para o próximo ponto do teto.' : ''}`);
+    const growth = trainingOutlook(state);
+    const nextPoint = growth.crown ? `O próximo ponto: rating 1,30 no ano e top 1 da HLTV${growth.elite ? `, ou top 5 por mais ${growth.elite === 1 ? '1 ano' : `${growth.elite} anos`}` : ''}.` : '';
+    if (log.provenGain) add('elite', 'good', log.hltvRank === 1 ? 'Top 1 do mundo: teto +1' : 'Ano de elite: teto +1', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. O teto subiu.`);
+    else if (log.proven) add('elite', 'good', 'Ano de elite', `Rating ${log.seasonRating.toFixed(2).replace('.', ',')} e ${log.hltvRank}º da HLTV. ${log.hltvRank === 1 ? 'O seu teto já está no limite.' : nextPoint ? `Conta para o teto, mas ainda não deu ponto. ${nextPoint}` : ''}`.trim());
+    if (!log.provenGain && !log.ageDecline && log.overallAfter <= log.overallBefore && log.seasonRating > RATING_PLUS_1_ABOVE && state.overall >= careerCeiling(state)) add('no-teto', '', `Por que o overall não subiu: você está no seu teto, ${state.overall}`, `Rating bom só sobe até ele. ${growth.stage === 'maximo' ? (log.proven ? '' : nextPoint) : 'Quem passa do teto é o treino.'}`.trim());
     if (log.hypeMiss) add('cobranca', 'bad', 'A cobrança pesou', `Rating abaixo de ${hypeBar(state.role).toFixed(2).replace('.', ',')} num ano de Fenômeno: a queda vale o dobro e o seu teto baixou.`);
     if (log.ageDecline) add('idade', 'bad', `A idade pesou: −${log.ageDecline} de overall`, `Aos ${log.age ?? state.age} anos. Temporada boa segura, e o treino devolve até o teto.`);
     if (log.injury) add('lesao', 'bad', `Lesão: ${log.injury}`, log.agingNote && !/^Evoluiu/.test(log.agingNote) ? log.agingNote : '');
@@ -3784,8 +3787,8 @@
             Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
           {#if look.media && look.stage !== 'espera' && look.stage !== 'maximo'} <b>Mídia demais neste ano:</b> o +1 pede uma semana a mais, e o que passar do teto não vira teto novo.{/if}
-          {#if look.elite && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano de elite, com rating 1,30 ou mais e top 5 da HLTV. {look.elite === 1 ? 'Falta 1' : `Faltam ${look.elite}`} para o teto subir 1. Vale até os {GROWTH_LAST_AGE} anos e leva o teto até {PROVEN.top}.{/if}
-          {#if career.provenYears} Anos de elite na carreira: {career.provenYears}.{/if}
+          {#if look.crown && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano com rating 1,30 ou mais. Como top 1 da HLTV, o teto sobe 1 todo ano.{#if look.elite} Como top 5, {look.elite === 1 ? 'falta 1 ano' : `faltam ${look.elite} anos`} para subir 1.{/if} Vale até os {GROWTH_LAST_AGE} anos e leva o teto até {PROVEN.top}.{/if}
+          {#if career.provenYears} Anos de elite na carreira: {career.provenYears}{career.crowns ? `, ${career.crowns} como top 1` : ''}.{/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>
         <p class="label">Treino nas habilidades (teto +{TRAIN_CAP})</p>
