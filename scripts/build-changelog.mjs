@@ -26,7 +26,7 @@ const ENTRIES_SHOWN = 120;
 const PINNED = {
   '7b7bbcb': {
     title: 'Carreira: mais zebra, mais campeões diferentes',
-    summary: 'Poucos times ganhavam quase tudo. Na vida real, de 2021 a 2026, uns 17 times diferentes levantaram campeonato grande, e agora a Carreira chega perto disso. Um time com média de 85 a 88 pode chegar iluminado a um campeonato e jogar acima do nível dele, com mais chance no Tier S, um pouco menos no Tier A e menos ainda no Major. O seu time também pode ser a zebra, se estiver nessa faixa. Contra os times de 89 para cima nada mudou. Carreira que já existe entra nisso na próxima temporada.'
+    summary: 'Poucos times ganhavam quase tudo. Na vida real, de 2021 a 2026, uns 17 times diferentes levantaram campeonato grande, e agora a Carreira chega perto disso. Um time com média de 85 a 88 pode chegar iluminado a um campeonato e jogar acima do nível dele, com mais chance no Tier A e no Tier S, e menos no Major. O seu time também pode ser a zebra, se estiver nessa faixa. Contra os times de 89 para cima nada mudou. Carreira que já existe entra nisso na próxima temporada.'
   },
   '7ed959e': {
     title: 'Carreira: refaça o mapa inteiro, e deixe as manjadas com o IGL',
