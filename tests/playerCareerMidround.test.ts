@@ -384,9 +384,9 @@ describe('o que faz a escolha dar certo', () => {
       expect(gain(other)).toBe(1);
       expect(fit(type, { role, drilled: true }, { alive: true, ...on })).toBeCloseTo(fit(type, { role }, { alive: true, ...on }) + 0.08, 5);
     }
-    // O AWPer bom já está no teto do acerto: o ensaio dele corta metade dos atrasos, só com a AWP na mão.
+    // O AWPer bom já está no teto do acerto: o ensaio dele corta três de cada quatro atrasos, só com a AWP na mão.
     const late = (on: Partial<MomentFacts>, drilled: boolean, awp = 90) => 1 - onTime('duel', { ...plainProfile(90, 80, 60), awp, role: 'awper', drilled }, { ...facts, alive: true, ...on });
-    expect(late({ awp: true }, true)).toBeCloseTo(late({ awp: true }, false) / 2, 5);
+    expect(late({ awp: true }, true)).toBeCloseTo(late({ awp: true }, false) / 4, 5);
     expect(late({ awp: true }, true, 99)).toBeGreaterThan(0);
     expect(late({ awp: false }, true)).toBe(late({ awp: false }, false));
     const seed = Array.from({ length: 50 }, (_, index) => `s${index}`).find((candidate) => !judge(80, 0, 0.5, candidate).answered)!;
@@ -596,6 +596,22 @@ describe('dinheiro e arma de cada jogador', () => {
     buyRound(force, context({ plan: 'force' }));
     expect(force.reduce((sum, kit) => sum + kit.money, 0)).toBeLessThan(eco.reduce((sum, kit) => sum + kit.money, 0));
     for (const kit of [...eco, ...full, ...force]) expect(kit.money).toBeGreaterThanOrEqual(0);
+  });
+
+  it('o AWPer com dinheiro compra a AWP: com rifle na mão ele passa o rifle, e nunca saem duas', () => {
+    let bought = 0;
+    for (let index = 0; index < 200; index += 1) {
+      const kits = five('a', 6000);
+      kits[0].gun = 'ak47';
+      buyRound(kits, context({ awpers: ['a0'], rng: createSeededRng(`awp:${index}`) }));
+      if (kits.some((kit) => kit.id === 'a0' && kit.gun === 'awp')) bought += 1;
+      expect(kits.filter((kit) => kit.gun === 'awp').length).toBeLessThanOrEqual(1);
+      expect(kits.every((kit) => isRifle(kit.gun) && kit.money >= 0)).toBe(true);
+    }
+    expect(bought).toBeGreaterThan(150);
+    const poor = five('a', 4700);
+    buyRound(poor, context({ awpers: ['a0'] }));
+    expect(poor[0].gun).not.toBe('awp');
   });
 
   it('quem sobrevive fica com a arma; quem morre perde; derrota seguida paga mais; TR vivo no fim do tempo não recebe', () => {

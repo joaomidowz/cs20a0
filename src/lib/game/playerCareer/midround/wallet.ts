@@ -157,8 +157,14 @@ function mixedBuy(kit: Kit, context: BuyContext) {
 function fullBuy(kits: Kit[], context: BuyContext) {
   const { side } = context;
   const rifle = rifleOf(side);
-  const awper = kits.find((kit) => context.awpers.includes(kit.id) && !isRifle(kit.gun) && kit.money >= PRICE.awp + ARMOR_PRICE * (kit.armor ? 0 : 1));
-  if (awper && !kits.some((kit) => kit.gun === 'awp') && context.rng() < 0.85) { pay(awper, PRICE.awp); setGun(awper, 'awp', context, 'full'); }
+  // O AWPer com dinheiro compra a AWP mesmo com um rifle na mão (que vai para quem está sem) ou sem sobrar para o colete.
+  const awper = kits.find((kit) => context.awpers.includes(kit.id) && kit.money >= PRICE.awp);
+  if (awper && !kits.some((kit) => kit.gun === 'awp') && context.rng() < 0.85) {
+    const mate = isRifle(awper.gun) ? kits.find((kit) => kit !== awper && !isRifle(kit.gun)) : undefined;
+    if (mate) { mate.gun = awper.gun; mate.model = awper.model; mate.kept = false; mate.dropped = true; }
+    pay(awper, PRICE.awp);
+    setGun(awper, 'awp', context, 'full');
+  }
   for (const kit of kits) {
     const need = kit.armor ? 0 : ARMOR_PRICE;
     if (!isRifle(kit.gun) && kit.money >= PRICE[rifle] + need) { pay(kit, PRICE[rifle]); setGun(kit, rifle, context, 'full'); }
