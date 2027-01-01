@@ -26,7 +26,7 @@ const ENTRIES_SHOWN = 120;
 const PINNED = {
   '7ed959e': {
     title: 'Carreira: refaça o mapa inteiro, e deixe as manjadas com o IGL',
-    summary: 'Antes só dava para refazer uma jogada manjada por semana. Agora a aba Táticas refaz as 7 de um mapa de uma vez: nenhuma fica manjada, mas cada uma desce um nível, o entrosamento no mapa cai e o time precisa treinar de novo. Entry, AWPer, suporte, rifler e lurker não precisam cuidar disso: toda semana, o IGL e o coach refazem sozinhos as manjadas do mapa mais marcado. No lugar, cada um ganhou o ensaio da sua parte, de graça e uma vez por semana: no campeonato seguinte, acertar no momento da sua função rende mais, e a AWP sai na hora mais vezes. O AWPer também joga mais de AWP: quem tem dinheiro compra a arma mesmo com um rifle na mão, no seu time e nos rivais.'
+    summary: 'Antes só dava para refazer uma jogada manjada por semana. Agora a aba Táticas refaz as 7 de um mapa de uma vez: nenhuma fica manjada, mas cada uma desce um nível, o entrosamento no mapa cai e o time precisa treinar de novo. Entry, AWPer, suporte, rifler e lurker não precisam cuidar disso: toda semana, o IGL e o coach refazem sozinhos as manjadas do mapa mais marcado. No lugar, cada um ganhou o ensaio da sua parte, de graça e uma vez por semana: no campeonato seguinte, acertar no momento da sua função rende mais, e a AWP sai na hora mais vezes. O AWPer também joga mais de AWP: quem tem dinheiro compra a arma mesmo com um rifle na mão, no seu time e nos rivais. E ano com rating 1,30 como top 1 da HLTV agora sempre sobe o seu teto em 1, até 97. Carreira que já existe recebe o ponto ao abrir, e o resumo do ano explica quando o overall não sobe.'
   },
   'c12d66e': {
     title: 'Carreira: o mundo também sofre, e a elite joga mais',
