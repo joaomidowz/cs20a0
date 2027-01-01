@@ -3787,7 +3787,7 @@
             Com semifinal ou melhor em {STREAK_EVENTS} campeonatos seguidos, o +1 pede {weeksText(sessionsPerOverall(career.age, look.stage === 'fura', true))}.
           {/if}
           {#if look.media && look.stage !== 'espera' && look.stage !== 'maximo'} <b>Mídia demais neste ano:</b> o +1 pede uma semana a mais, e o que passar do teto não vira teto novo.{/if}
-          {#if look.crown && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano com rating 1,30 ou mais. Como top 1 da HLTV, o teto sobe 1 todo ano.{#if look.elite} Como top 5, {look.elite === 1 ? 'falta 1 ano' : `faltam ${look.elite} anos`} para subir 1.{/if} Vale até os {GROWTH_LAST_AGE} anos e leva o teto até {PROVEN.top}.{/if}
+          {#if look.crown && (look.stage === 'maximo' || (look.stage === 'espera' && !look.more))} <b>O que ainda abre mais:</b> ano com rating 1,30 ou mais. Como top 1 da HLTV, o teto sobe 1 todo ano.{#if look.elite}{' '}Como top 5, {look.elite === 1 ? 'falta 1 ano' : `faltam ${look.elite} anos`} para subir 1.{/if} Vale até os {GROWTH_LAST_AGE} anos e leva o teto até {PROVEN.top}.{/if}
           {#if career.provenYears} Anos de elite na carreira: {career.provenYears}{career.crowns ? `, ${career.crowns} como top 1` : ''}.{/if}
           {#if look.bonus && look.stage !== 'maximo'} Teto conquistado: +{look.bonus} de {CEILING_BONUS_CAP}.{/if}
         </div>
