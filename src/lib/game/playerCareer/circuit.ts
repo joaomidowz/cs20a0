@@ -29,6 +29,7 @@ import { fieldOrg } from './diary';
 import { advanceDiary, diaryAllows } from './living';
 import { worldOrgIn, yearOfSeason } from './world';
 import { tidePower } from './tides';
+import { zebraActive, zebraPower } from './zebra';
 
 /** Sobe quando a simulação do circuito muda: o cache antigo deixa de valer e o circuito é jogado de novo. */
 export const WORLD_SIM_VERSION = 2;
@@ -394,7 +395,8 @@ export function startWorldRun(state: PlayerCareerState, event: WorldEvent): Worl
   const ceiling = (ranked[1]?.team.power ?? 0) + SUPERTEAM_EDGE;
   if (ranked[0] && ranked[1] && ranked[0].team.power > ceiling) ranked[0].team = { ...ranked[0].team, power: ceiling + (ranked[0].team.power - ceiling) * SUPERTEAM_DAMPING };
   // A fase e o estudo dos rivais (tides.ts) entram depois do teto: o time dominante sente inteiro.
-  for (const org of organizations) org.team = { ...org.team, power: org.team.power + tidePower(state.seed, org.id, event.season, event.month) };
+  const zebra = (orgId: string) => (zebraActive(state, event.season) ? zebraPower(seed, orgId, rosters.get(orgId) ?? [], event.tier) : 0);
+  for (const org of organizations) org.team = { ...org.team, power: org.team.power + tidePower(state.seed, org.id, event.season, event.month) + zebra(org.id) };
   const strategies: MapSimulationContext['strategies'] = new Map();
   for (const org of organizations) {
     const strategy = createNeutralMapStrategy(org.id, pool, true);

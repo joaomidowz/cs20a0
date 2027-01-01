@@ -218,6 +218,12 @@ export const ARC_TUNING: ArcTuning = {
  *  tivesse pelo menos estes campeonatos. */
 export const PEAK_YEAR = { share: 10 / 17, free: 0.05, first: 0.3, step: 2.2, max: 9, events: 8 };
 
+/** A zebra de quem tem média de 85 a 88 (pedido do dono, 2027-01-01). Na vida real, de 2021 a 2026, uns 17 times diferentes
+ *  ganharam os 88 campeonatos grandes (6 a 7 por ano, o melhor com 38%), e no jogo saíam 9 em 70 (4,9 por ano, 43%): cada time
+ *  da faixa ganhava só 1,6% dos Tier S que jogava. `chance`: de chegar iluminado a um campeonato do tier; `power`: a força que
+ *  isso soma. A chance é inteira de `from` a `to` e some em `low` e `high`. */
+export const ZEBRA = { low: 82.5, from: 84.5, to: 88.5, high: 90.5, power: 6, chance: { Major: 0.16, S: 0.25, A: 0.2 } };
+
 /** Quantos coaches pedem a pausa depois de cada número de rounds perdidos em sequência (pesos somam 100). */
 export const PAUSE_HABIT = [
   { after: 1, weight: 10 }, { after: 2, weight: 26 }, { after: 3, weight: 26 }, { after: 4, weight: 12 }, { after: 5, weight: 15 }, { after: 6, weight: 11 }

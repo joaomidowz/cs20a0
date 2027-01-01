@@ -112,6 +112,8 @@ export function ensureSquad(saved: PlayerCareerState): PlayerCareerState {
     basesFrom: state.basesFrom ?? state.seasonNumber + 1,
     // Save de antes dos altos e baixos: fase, desgaste e estudo dos outros times começam na próxima temporada.
     tidesFrom: state.tidesFrom ?? state.seasonNumber + 1, vrsFrom: state.vrsFrom ?? state.seasonNumber + 1,
+    // Save de antes da zebra: ela entra na próxima temporada, e o campeonato aberto segue como estava.
+    zebraFrom: state.zebraFrom ?? state.seasonNumber + 1,
     // Save que ainda está em 2026: o elenco garantido até 2027 fica na virada. Quem já virou o ano segue com o mundo que viu.
     ...(state.guaranteedFrom === undefined && state.seasonNumber === 1 ? { guaranteedFrom: 2 } : {})
   }));

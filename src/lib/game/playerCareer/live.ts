@@ -64,6 +64,7 @@ import { dayTuner, type DayLog } from './dayEvents';
 import { averagesOf, underdogTo } from './push';
 import { RIVAL_DRAW_CHANCE, rivalOrgsMet } from './rivals';
 import { tidePower } from './tides';
+import { zebraActive, zebraPower } from './zebra';
 
 /** Mesmo formato de evento da carreira manager: 8 times, tudo BO3. */
 export const SCENE_EVENT_FORMAT = { quarterfinal: 3, semifinal: 3, final: 3 } as const;
@@ -507,6 +508,13 @@ function buildSceneEvent(state: PlayerCareerState, eventIndex: number, played: R
   for (const org of campaign.engine.byId.values()) {
     const by = org.id === campaign.userTeamId ? 0 : tidePower(state.seed, org.id, state.seasonNumber, entry?.month ?? careerMonth(state));
     if (by) org.team = { ...org.team, power: org.team.power + by };
+  }
+  // A zebra (zebra.ts), a mesma do mundo: o seu time também pode ser ela. Qualificatória fica de fora.
+  if (zebraActive(state, state.seasonNumber) && entry && entryKind(entry) !== 'qualifier') {
+    for (const org of campaign.engine.byId.values()) {
+      const up = zebraPower(seed, org.id, org.id === campaign.userTeamId ? userPlayers : rosters.get(org.id) ?? [], entry.tier);
+      if (up) org.team = { ...org.team, power: org.team.power + up };
+    }
   }
   const arcPower = arcPowerOf(arc);
   const userEngineOrg = campaign.engine.byId.get(campaign.userTeamId);

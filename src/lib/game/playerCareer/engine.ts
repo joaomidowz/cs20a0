@@ -659,6 +659,8 @@ export interface PlayerCareerState {
   tidesFrom?: number;
   /** Temporada a partir da qual o ranking usa a conta nova (vrs.ts). Save antigo: a próxima. */
   vrsFrom?: number;
+  /** Temporada a partir da qual vale a zebra dos times de 85 a 88 (zebra.ts). Save antigo: a próxima. */
+  zebraFrom?: number;
   /** Times que vocês venceram com o estudo na última vez: podem mudar o jogo (teamStudy.ts). */
   burned?: string[];
   /** Os times que mudaram de nível em cada virada, pelo ranking do fim do ano (orgLife.ts): temporada que começa -> time ->
@@ -894,6 +896,7 @@ export function createPlayerCareer(input: { nick: string; country: string; role:
     basesFrom: 2,
     tidesFrom: 2,
     vrsFrom: 1,
+    zebraFrom: 1,
     year: 2026,
     history: [],
     calendar: null,
